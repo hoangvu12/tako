@@ -2,6 +2,8 @@ import type { SteerOutcome } from "../contracts.ts";
 
 interface Steered { text: string; unread?: () => void; accepted: boolean; read: boolean; lost: boolean }
 
+export const answeredButNotHandedBack = () => {};
+
 export const userMessageText = (content: unknown): string => {
   if (typeof content === "string") return content;
   return Array.isArray(content) ? content.map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : "")).join("") : "";
@@ -19,9 +21,10 @@ export function createSteeredMessages() {
       message.accepted = true;
       return outcome;
     },
-    read(text: string): void {
+    read(text: string): { owedAnswer: boolean } {
       const message = [...held].find((waiting) => !waiting.read && waiting.text === text);
       if (message) message.read = true;
+      return { owedAnswer: !message || message.unread !== undefined };
     },
     answered(): void {
       for (const message of held) if (message.read) held.delete(message);

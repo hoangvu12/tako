@@ -5,12 +5,14 @@ export type ActiveChatTurn = {
   turnId: string;
   done: Promise<void>;
   ending: boolean;
+  replySent: boolean;
   toolAborts: Map<string, AbortController>;
 };
 
-export async function interruptChatTurn(active: Map<string, ActiveChatTurn>, threadId: string, turnId?: string): Promise<void> {
+export async function interruptChatTurn(active: Map<string, ActiveChatTurn>, threadId: string, turnId?: string, replySent = false): Promise<void> {
   const turn = active.get(threadId);
   if (!turn || (turnId && turn.turnId !== turnId)) return;
+  turn.replySent = replySent && (turn.replySent || !turn.abort.signal.aborted);
   turn.abort.abort();
   await turn.done;
 }

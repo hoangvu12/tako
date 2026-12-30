@@ -57,7 +57,7 @@ import { permissionLaunchCwd } from "./permission-command.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { piStepRequest, type PiStepRequest } from "./pi-step-request.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
-import { createSteeredMessages, userMessageText } from "./steered-messages.ts";
+import { answeredButNotHandedBack, createSteeredMessages, userMessageText } from "./steered-messages.ts";
 import { piIsIdle, reopenOrRebuildPiSession, PiRpcRefusalError, type PiSession } from "./pi-session.ts";
 import { startPi, type PiProcess } from "./pi-process.ts";
 
@@ -341,7 +341,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
 
     const listeners = new Set<RuntimeEventListener>();
     const active = new Map<string, {
-      stop: () => Promise<void>;
+      stop: (reason?: "reply-sent") => Promise<void>;
       end: () => Promise<void>;
       turnId: string;
       pending: Map<string, (decision: { behavior: PiAnswer; message?: string }) => PiAnswer>;
@@ -383,6 +383,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       const pending = new Map<string, (decision: { behavior: PiAnswer; message?: string }) => PiAnswer>();
       const askTimers = new Set<ReturnType<typeof setTimeout>>();
       let settled = false;
+      let replySent = false;
       let completion: Promise<void> | null = null;
       let endStopReason: string | undefined;
       const runUsage = new PiRunUsage();
@@ -471,7 +472,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           ...(runUsage.cost === undefined ? {} : { cost: runUsage.cost }),
         };
         settled = true;
-        const { handedBack } = outcome.stopReason === "cancelled" ? { handedBack: false } : steered.turnOver();
+        const { handedBack } = outcome.stopReason === "cancelled" && !replySent ? { handedBack: false } : steered.turnOver();
         cancelGrace();
         clearTimeout(abortTimer);
         for (const timer of askTimers) clearTimeout(timer);
@@ -536,13 +537,16 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         if (replying) abort();
         abortTimer = setTimeout(() => void end(), PI_ABORT_CONFIRM_MS);
       };
-      const stop = turn.onCall ? stopReply : end;
+      const stop = (reason?: "reply-sent") => {
+        replySent = reason === "reply-sent" && (replySent || !abortWanted);
+        return turn.onCall ? stopReply() : end();
+      };
 
       // pi queues a steer into the running agent without aborting the step, answers success only after
       // session.steer() accepted it, and echoes each frame's id.
       const steerActiveTurn = async (text: string, unread?: () => void): Promise<SteerOutcome> => {
         if (settled || child.exitCode !== null || child.signalCode !== null) return "refused";
-        return steered.deliver(text, text.startsWith("/") ? undefined : unread, async () => {
+        return steered.deliver(text, unread && text.startsWith("/") ? answeredButNotHandedBack : unread, async () => {
           let ack: Promise<unknown>;
           try {
             const id = `steer:${++steerSeq}`;
@@ -690,7 +694,10 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             return;
           }
           case "message_end": {
-            if (evt.message?.role === "user") steered.read(userMessageText(evt.message.content));
+            if (evt.message?.role === "user") {
+              const { owedAnswer } = steered.read(userMessageText(evt.message.content));
+              if (owedAnswer) emit({ ...base(threadId, turnId), type: "message.read" });
+            }
             if (evt.message?.role !== "assistant") return;
             runUsage.add(evt.message.usage);
             const contextTokens = piPromptTokens(evt.message.usage);
@@ -944,7 +951,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           queueing: true, askTool: { kind: "native", name: "ask_user" },
         },
         sendTurn,
-        interruptTurn: async (threadId) => { await active.get(threadId)?.stop(); },
+        interruptTurn: async (threadId, _turnId, reason) => { await active.get(threadId)?.stop(reason); },
         respondToRequest: async (threadId, requestId, decision) => {
           const entry = active.get(threadId);
           const answer = entry?.pending.get(requestId);

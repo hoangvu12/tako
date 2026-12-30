@@ -100,6 +100,7 @@ export class EventBus {
   }
 
   publish(raw: RuntimeEvent) {
+    if (raw.type === "message.read") return;
     if (raw.type === "turn.progress") {
       const own = this.status.ownCall(raw);
       if (own.kind === "typing") this.progress.offer(own.frame);

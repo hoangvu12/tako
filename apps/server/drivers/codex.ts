@@ -75,7 +75,7 @@ import type { OwnServer } from "../../../packages/shared/mcp-name.ts";
 import { ownTool } from "../permissions/own-tool.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
-import { createSteeredMessages, userMessageText } from "./steered-messages.ts";
+import { answeredButNotHandedBack, createSteeredMessages, userMessageText } from "./steered-messages.ts";
 import { additionalPermissionSummary, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
@@ -1098,7 +1098,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         }
         if (msg.method.startsWith("item/")) {
           if (p.item?.type === "userMessage") {
-            if (msg.method === "item/completed") steered.read(userMessageText(p.item.content));
+            if (msg.method === "item/completed") {
+              const { owedAnswer } = steered.read(userMessageText(p.item.content));
+              if (owedAnswer) emit({ ...base(threadId, turnId), type: "message.read" });
+            }
           } else {
             state.streamed = true;
             if (!UNSEEN_ITEMS.has(p.item?.type) && !msg.method.startsWith("item/reasoning/")) steered.answered();
@@ -1155,7 +1158,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
                 state.sawStreamDelta = false;
                 emit({ ...base(threadId, turnId), type: "item.completed", itemType: "assistant_text", text: item.text });
               }
-              openAsyncQuestion(item, asks, steerActiveTurn, (event) => emit({ ...base(threadId, turnId), ...event }));
+              openAsyncQuestion(item, asks, (text) => steerActiveTurn(text, answeredButNotHandedBack), (event) => emit({ ...base(threadId, turnId), ...event }));
             } else if (item.type === "imageGeneration" && item.status !== "failed") {
               // The app-server returns the generated raster as base64 `result` and may expose a local
               // `savedPath`; use the bytes, never the provider-owned path.

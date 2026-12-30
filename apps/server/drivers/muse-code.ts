@@ -194,6 +194,7 @@ interface ActiveTurn {
   finished: boolean;
   steered: ReturnType<typeof createSteeredMessages>;
   stopping?: Promise<void>;
+  replySent?: boolean;
   onFinished?: () => void;
   receipt?: { key: string; receipt: PromptSplitReceipt };
 }
@@ -391,7 +392,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
 
     const finishTurn = (state: ThreadState, active: ActiveTurn, completed: { ok: boolean; stopReason?: string; usage?: { input: number; output: number; cachedInput?: number } }) => {
       if (active.finished) return;
-      if (!active.stopping && completed.stopReason !== "interrupted") active.steered.turnOver();
+      if (active.replySent || (!active.stopping && completed.stopReason !== "interrupted")) active.steered.turnOver();
       active.finished = true;
       active.onFinished?.();
       if (state.active === active) state.active = undefined;
@@ -430,7 +431,10 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           if (!active || !item || item.turnId !== active.nativeTurnId) return;
           const seen = active.items.get(item.itemId);
           active.items.set(item.itemId, item);
-          if (item.kind === "userMessage") active.steered.read(item.text ?? "");
+          if (item.kind === "userMessage") {
+            const { owedAnswer } = active.steered.read(item.text ?? "");
+            if (!seen && owedAnswer) emit({ type: "message.read", threadId, turnId: active.turnId });
+          }
           else if (item.kind === "agentMessage" || TOOL_KINDS.has(item.kind)) active.steered.answered();
           if (item.kind === "agentMessage") {
             if (item.status !== "completed" || item.retracted) return;
@@ -738,10 +742,11 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         void runTurn(state, turn, active);
         return { turnId };
       },
-      async interruptTurn(threadId) {
+      async interruptTurn(threadId, _turnId, reason) {
         const state = threads.get(threadId);
         const active = state?.active;
         if (!state || !active || active.finished) return;
+        active.replySent = reason === "reply-sent" && (active.replySent || !active.stopping);
         if (active.stopping) return active.stopping;
         if (state.host && state.sessionId && active.nativeTurnId) {
           const interrupt = state.host.connection.command("turn/interrupt", { sessionId: state.sessionId, turnId: active.nativeTurnId });

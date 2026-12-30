@@ -13,13 +13,15 @@ export const holdsUnread = (turn: Steered, session: Reader): boolean =>
 const onlyThought = (frame: Frame): boolean => Array.isArray(frame.message?.content)
   && frame.message.content.every((part: { type?: unknown }) => part.type === "thinking" || part.type === "redacted_thinking");
 
-export function trackRead(turn: Steered | null, session: Reader, frame: Frame | null): void {
+export function trackRead(turn: Steered | null, session: Reader, frame: Frame | null): boolean {
   if (frame?.type === "user" && frame.isReplay === true) {
     session.echoesWhatItRead = true;
-    if (typeof frame.uuid !== "string" || !turn?.pendingSteers.has(frame.uuid)) return;
+    if (typeof frame.uuid !== "string" || !turn?.pendingSteers.has(frame.uuid)) return false;
     turn.unansweredSteers.set(frame.uuid, turn.pendingSteers.get(frame.uuid));
-    turn.pendingSteers.delete(frame.uuid);
-  } else if ((frame?.type === "result" && frame.is_error !== true) || (frame?.type === "assistant" && !frame.parent_tool_use_id && !frame.error && !onlyThought(frame))) turn?.unansweredSteers.clear();
+    return turn.pendingSteers.delete(frame.uuid);
+  }
+  if ((frame?.type === "result" && frame.is_error !== true) || (frame?.type === "assistant" && !frame.parent_tool_use_id && !frame.error && !onlyThought(frame))) turn?.unansweredSteers.clear();
+  return false;
 }
 
 export function keepUnread(logical: LogicalTurn | undefined, turn: Steered | null, session: Reader): void {

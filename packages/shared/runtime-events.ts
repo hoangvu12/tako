@@ -54,6 +54,8 @@ export type RuntimeEvent = RuntimeEventBase &
     | { type: "session.model-variants"; model: string; variants: ModelVariantState }
     | { type: "session.exited"; reason?: string }
     | { type: "turn.started" }
+    /** The model takes in a message added while the turn runs, and its sender is owed an answer: what it does next answers that message. Stays on the server. */
+    | { type: "message.read" }
     | {
         type: "turn.retrying";
         /** 1-based: the retry about to be launched (1 = first relaunch). */

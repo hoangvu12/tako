@@ -1299,7 +1299,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           if (current) current.volatile = null;
           notesInSession.delete(threadId);
         }
-        trackRead(session.turn, session, o);
+        if (trackRead(session.turn, session, o)) emit({ ...base(threadId, currentTurnId()), type: "message.read" });
         if (session.closing) return;
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });

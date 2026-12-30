@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { PretendAi, Turn } from "./pretend-ai.ts";
 
 interface ToolServer { url: string; headers: Record<string, string> }
-interface Heard { type: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
+interface Heard { type: string; uuid?: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
 
 const VERSION = "2.1.354 (Claude Code)\n";
 const USD_FOR_A_TURN = 1;
@@ -19,9 +19,11 @@ class TurnInTheProgram implements Turn {
   readonly #says: (frame: Record<string, unknown>) => void;
   readonly #tools: ToolServer;
   readonly #ai: PretendAi;
+  readonly #programEnds: AbortSignal;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi, programEnds: AbortSignal) {
     this.#ai = ai;
+    this.#programEnds = programEnds;
     this.#says = says;
     this.#tools = tools;
   }
@@ -31,6 +33,7 @@ class TurnInTheProgram implements Turn {
     this.#says({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__agents__${tool}`, input }] } });
     const response = await this.#ai.waitsFor(tool, fetch(this.#tools.url, {
       method: "POST",
+      signal: this.#programEnds,
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...this.#tools.headers },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: input } }),
     }));
@@ -93,27 +96,40 @@ export class PretendProgramAi {
     const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: { agents: ToolServer } }).mcpServers.agents;
     const session = wordAfter(words, "--session-id") ?? wordAfter(words, "--resume")!;
     const says = (frame: Record<string, unknown>) => { caller.write(`${JSON.stringify({ session_id: session, ...frame })}\n`); };
-    for await (const line of lines) {
-      const heard = JSON.parse(line) as Heard;
-      if (heard.type === "control_request") {
-        const response = heard.request!.subtype === "initialize" ? { models: this.#ai.models.map((value) => ({ value, displayName: value })) } : {};
-        says({ type: "control_response", response: { subtype: "success", request_id: heard.request_id, response } });
-      } else if (heard.type === "user" && model && tools) {
-        await this.#takesTurn(model, tools, heard, says);
-        const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
-        this.#spentIn.set(session, spentInTheSession);
-        says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: spentInTheSession, usage: USAGE });
-      } else throw new Error(`it heard a line it does not know: ${line.slice(0, 400)}`);
-    }
+    const goesWrong = Promise.withResolvers<never>(), unread: Heard[] = [], program = new AbortController();
+    let work = Promise.resolve();
+    const listens = async () => {
+      for await (const line of lines) {
+        const heard = JSON.parse(line) as Heard;
+        if (heard.type === "control_request") {
+          const response = heard.request!.subtype === "initialize" ? { models: this.#ai.models.map((value) => ({ value, displayName: value })) } : {};
+          says({ type: "control_response", response: { subtype: "success", request_id: heard.request_id, response } });
+        } else if (heard.type === "user" && model && tools) {
+          unread.push(heard);
+          work = work.then(async () => {
+            if (unread.length === 0) return;
+            await this.#takesTurn(model, tools, unread, says, program.signal);
+            const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
+            this.#spentIn.set(session, spentInTheSession);
+            says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: spentInTheSession, usage: USAGE });
+          });
+          work.catch(goesWrong.reject);
+        } else if (heard.type !== "control_cancel_request") throw new Error(`it heard a line it does not know: ${line.slice(0, 400)}`);
+      }
+    };
+    await Promise.race([listens(), goesWrong.promise]).finally(() => program.abort());
     caller.end();
   }
 
-  async #takesTurn(model: string, tools: ToolServer, { message }: Heard, says: (frame: Record<string, unknown>) => void): Promise<void> {
-    const content = message!.content;
-    const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
-    const turn = new TurnInTheProgram(says, tools, this.#ai);
+  async #takesTurn(model: string, tools: ToolServer, unread: Heard[], says: (frame: Record<string, unknown>) => void, programEnds: AbortSignal): Promise<void> {
     says({ type: "system", subtype: "init", model, tools: [] });
-    const text = await this.#ai.answerTo(model, said)(turn);
-    await turn.uses("send_message", { text, end_turn: true });
+    for (let heard = unread.shift(); heard; heard = unread.shift()) {
+      const { uuid, message } = heard, content = message!.content;
+      if (uuid) says({ type: "user", isReplay: true, uuid, message });
+      const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
+      const turn = new TurnInTheProgram(says, tools, this.#ai, programEnds);
+      const text = await this.#ai.answerTo(model, said)(turn);
+      await turn.uses("send_message", { text, end_turn: true });
+    }
   }
 }

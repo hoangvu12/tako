@@ -495,7 +495,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     });
     let resolveDone!: () => void;
     const done = new Promise<void>((resolve) => { resolveDone = resolve; });
-    const turnEntry = { abort, turnId, done, approval, asides: [] as ChatSteer[], ending: false, toolAborts: new Map<string, AbortController>() };
+    const turnEntry = { abort, turnId, done, approval, asides: [] as ChatSteer[], ending: false, replySent: false, toolAborts: new Map<string, AbortController>() };
     active.set(turn.threadId, turnEntry);
     emit({ ...base(turn.threadId, turnId), type: "turn.started" });
     emit({ ...base(turn.threadId, turnId), type: "session.started", sessionId: null, model });
@@ -552,7 +552,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           abort.signal.throwIfAborted();
           unread = turnEntry.asides.splice(0);
           for (const { aside } of unread) aside?.cancel();
-          if (unread.length) messages.push({ role: "user", content: unread.map(({ text }) => text).join("\n\n") });
+          if (unread.length) {
+            messages.push({ role: "user", content: unread.map(({ text }) => text).join("\n\n") });
+            if (unread.some((message) => message.unread)) emit({ ...base(turn.threadId, turnId), type: "message.read" });
+          }
           turnEntry.ending = round === MAX_CHAT_ROUNDS - 1;
           if (round > 0) { retainImages.release(trimBrowserContext(messages)); boundTurnResults(messages, messages.indexOf(request)); }
           native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
@@ -876,7 +879,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         }
         if (abort.signal.aborted) { ok = false; stopReason = "interrupted"; }
         const unanswered = [...unread, ...turnEntry.asides];
-        if (!abort.signal.aborted) for (const message of unanswered) message.unread?.();
+        if (!abort.signal.aborted || turnEntry.replySent) for (const message of unanswered) message.unread?.();
         else if (unanswered.length) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: "The reply ended before your last message was read. Send it again." });
         if (failure && (!abort.signal.aborted || cleanupFailed)) {
           // "upstream" (an OpenAI-compatible URL) names no provider, so its raw line is kept.
@@ -928,7 +931,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           .then((completion) => ({ ...completion, contextWindow: contextWindowOf(model) }));
       },
       chatSeesImages: modelSeesImages,
-      interruptTurn: (threadId, turnId) => interruptChatTurn(active, threadId, turnId),
+      interruptTurn: (threadId, turnId, reason) => interruptChatTurn(active, threadId, turnId, reason === "reply-sent"),
       cancelTool: async (threadId, itemId, turnId) => cancelChatTool(active, threadId, itemId, turnId),
       respondToRequest: async (threadId, requestId, decision) =>
         active.get(threadId)?.approval.answer(requestId, decision.behavior, decision.behavior === "deny" && !decision.byTako ? undefined : decision.message, decision.always) ?? "unavailable",

@@ -63,6 +63,17 @@ export const MAP = {
       "K4.1": ["Asked to copy a voice, a bot only puts a card in the chat", "Whatever the bot sends, no voice is made without the person's own press"],
     },
   },
+  "T-A6": {
+    says: "Words added while a bot works are read once, in the order typed",
+    code: ["apps/server/host/turn-sends.ts", "apps/server/host/quick-replies.ts", "apps/server/steer-queue.ts", "apps/server/routes/bot-messages.ts", "apps/server/drivers/openai-chat.ts", "apps/server/drivers/steered-messages.ts"],
+    cases: {
+      "A5.1": [
+        "Words added while the bot writes its last words are answered, also when it needs a tool for them",
+        "So are words added while it writes the end of that answer",
+        "Each answer comes once, and then the bot is done",
+      ],
+    },
+  },
   "T-B3": {
     says: "Tako is killed, or switched off and on, in the middle of all kinds of work",
     code: ["apps/server/runtime", "apps/server/coordinator", "apps/server/turn-outcome.ts", "apps/server/secret-card", "apps/server/host/secret-cards.ts", "apps/server/remote-threads", "apps/server/graceful-shutdown.ts"],
