@@ -20,6 +20,8 @@ export interface Form { messageId: string; version: number; holds: unknown }
 export interface AiAccount { id: string }
 type ChosenAi = "web" | "program" | AiAccount;
 interface Wait { id: string; label: string }
+interface Remembered { id: string; text: string }
+interface Memory { facts: Remembered[]; shared: Remembered[]; review: Remembered[] }
 export interface Backup { file: Buffer; password: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
 export type SignIn = { authorization: string } | { cookie: string };
@@ -43,6 +45,27 @@ export class Person {
   async makesBot(name: string, answers: Answers, ai: ChosenAi = "web"): Promise<WireBot> {
     const modelSelection = this.#modelThat(answers, ai), settings = { browserProfile: this.#sharedBrowser };
     return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection, settings })).bot;
+  }
+
+  async opensANewChatWith(bot: WireBot): Promise<WireBot> {
+    return (await this.asks<{ bot: WireBot }>("POST", `/api/bots/${bot.id}/tasks`, {})).bot;
+  }
+
+  async whatItRemembers(bot: WireBot): Promise<Memory> {
+    return await this.asks("GET", `/api/bots/${bot.id}/library`);
+  }
+
+  async makesItForget(bot: WireBot, fact: string): Promise<void> {
+    await this.asks("DELETE", `/api/bots/${bot.id}/library/facts/${await this.#idOfFact(bot, fact)}`);
+  }
+
+  async approvesTheFact(bot: WireBot, fact: string): Promise<void> {
+    await this.asks("POST", `/api/bots/${bot.id}/library/facts/${await this.#idOfFact(bot, fact)}/keep`);
+  }
+
+  async #idOfFact(bot: WireBot, fact: string): Promise<string> {
+    const { facts, shared, review } = await this.whatItRemembers(bot);
+    return [...facts, ...shared, ...review].find(({ text }) => text === fact)!.id;
   }
 
   async sharesOneBrowserWithAllBots(): Promise<void> {

@@ -266,6 +266,27 @@ export const MAP = {
       "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
     },
   },
+  "T-E1": {
+    says: "A bot remembers what it was told, for itself, until the person makes it forget",
+    code: ["apps/server/memory-", "apps/server/message-db-memory-index.ts", "apps/server/routes/memory-library.ts", "apps/server/system-prompt.ts", "packages/shared/memory-library.ts"],
+    cases: {
+      "E1.1": [
+        "What a bot saved in one chat it knows in a new one, also after Tako was off",
+        "Once the person makes it forget, nothing holds it from the next message on, and the bot finds it no more",
+      ],
+      "E1.2": ["What one bot saved for itself reaches no other bot, not in what that one is given and not by searching", "What is saved about the person reaches every bot"],
+    },
+  },
+  "T-E2": {
+    says: "What a web page or a mail wants remembered waits for the person",
+    code: ["apps/server/memory-", "apps/server/held-memory.ts", "apps/server/routes/memory-library.ts", "packages/shared/memory-library.ts"],
+    cases: {
+      "E2.1": [
+        "A bot that has read a web page or a mail and saves what it says there knows nothing of it in a new chat, and doesn't find it",
+        "What the person approves it knows from then on, and what they reject it never does",
+      ],
+    },
+  },
   "T-F11": {
     says: "A check-in buys only what a rule allows beforehand, and never twice",
     code: [
