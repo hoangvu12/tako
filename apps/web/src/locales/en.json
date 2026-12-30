@@ -452,6 +452,8 @@
   "server.notify.openToSignIn": "Open Tako to sign in to {site}.",
   "server.notify.humanCheckBody": "Open Tako, tap Take over and tick the box.",
   "server.stop.nothingRunning": "Nothing was running here, so nothing needed stopping.",
+  "server.chatsLost.title": "Your chats could not be repaired",
+  "server.chatsLost.body": "The file with your chats is damaged and no message in it could be read, so your chats are empty. The damaged file is kept here: {file}",
   "server.chatsRepaired.title": "Your chats were repaired",
   "server.chatsRepaired.body": "A damaged chat file was repaired when Tako started, and a copy of the damaged file is kept in its data folder.",
   "server.limitHold.gaveUp": "{engine} is still at its limit, so this stopped waiting. Send a message to try again.",

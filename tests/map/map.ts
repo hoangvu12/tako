@@ -169,8 +169,9 @@ export const MAP = {
     says: "The store of messages is damaged, or the disk refuses to save",
     code: ["apps/server/message-db", "apps/server/sqlite-rollback.ts", "apps/server/disk-room.ts", "apps/server/routes/bot-messages.ts", "apps/server/store.ts"],
     cases: {
-      "B5.1": ["The store of messages is damaged on the disk: Tako still starts, and a bot answers", "The damaged file is kept", "The person is told"],
+      "B5.1": ["The store of messages is damaged on the disk: Tako still starts, and a bot answers", "The damaged file is kept", "What can be read is still in the chats", "The person is told"],
       "B5.2": ["A message that could not be saved is not shown as sent", "The old chats still open"],
+      "B5.3": ["A few letters of one message are damaged on the disk: Tako still starts, and the other messages are shown", "The end of the file is missing: the messages before it are shown"],
     },
   },
   "T-G1": {

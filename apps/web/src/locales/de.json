@@ -448,6 +448,8 @@
   "server.notify.openToSignIn": "Öffne Tako, um dich bei {site} anzumelden.",
   "server.notify.humanCheckBody": "Öffne Tako, tippe auf Übernehmen und setze das Häkchen.",
   "server.stop.nothingRunning": "Hier lief nichts, es gab also nichts zu stoppen.",
+  "server.chatsLost.title": "Deine Chats konnten nicht repariert werden",
+  "server.chatsLost.body": "Die Datei mit deinen Chats ist beschädigt und keine Nachricht darin war lesbar, deshalb sind deine Chats leer. Die beschädigte Datei liegt hier: {file}",
   "server.chatsRepaired.title": "Deine Chats wurden repariert",
   "server.chatsRepaired.body": "Eine beschädigte Chat-Datei wurde beim Start von Tako repariert, und eine Kopie der beschädigten Datei liegt in seinem Datenordner.",
   "server.limitHold.gaveUp": "{engine} ist weiter am Limit, daher wird nicht mehr gewartet. Schick eine Nachricht, um es erneut zu versuchen.",

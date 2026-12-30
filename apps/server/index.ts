@@ -11105,7 +11105,7 @@ for (const row of chatFollowups()) {
   settleChatFollowups([row.id], null);
 }
 restoreSteeredMessages((botId, threadId) => Boolean(store.taskByThread(botId, threadId)));
-{ const recovered = takeStartRecovery(), first = store.bots[0]; if (recovered && first) notify({ kind: "notice", botId: first.id, botName: first.name, threadId: first.threadId, title: serverLine(threadLanguage(first.threadId), "server.chatsRepaired.title"), body: serverLine(threadLanguage(first.threadId), "server.chatsRepaired.body") }); }
+{ const recovered = takeStartRecovery(), first = store.bots[0]; if (recovered && first) { const language = threadLanguage(first.threadId), [title, body] = recovered.hasChats ? ["server.chatsRepaired.title", "server.chatsRepaired.body"] as const : ["server.chatsLost.title", "server.chatsLost.body"] as const; notify({ kind: "notice", botId: first.id, botName: first.name, threadId: first.threadId, title: serverLine(language, title), body: serverLine(language, body, { file: recovered.movedTo }) }); } }
 
 
 const workProbes = {

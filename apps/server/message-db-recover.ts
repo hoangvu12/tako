@@ -2,15 +2,18 @@ import { chmodSync, closeSync, existsSync, openSync, readdirSync, renameSync, rm
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { closeHolesInChats } from "./message-db-mend.ts";
+
 /** Past this a full check would hold up every start for seconds; a large damaged file still fails on open or first use. */
 const CHECK_MAX_BYTES = 512 * 1024 * 1024;
 const CHUNK = 500;
 const SKIP_LIMIT = 2 ** 50;
 const CHUNK_BY_CHUNK_ROWS = 1_000_000;
 const MAX_UNREADABLE_IN_A_ROW = 50_000;
+const JSON_COLUMNS = ["json", "origin", "things"];
 const SIDE_FILES = ["-wal", "-shm"];
 
-export interface MessageDbRecovery { movedTo: string; rows: number }
+export interface MessageDbRecovery { movedTo: string; rows: number; hasChats: boolean }
 
 /** Transcripts are private: the file is created owner-only, and an existing file's permissive umask is repaired. */
 export function ownerOnly(file: string): void {
@@ -48,6 +51,7 @@ function checked(db: DatabaseSync, file: string): void {
   const row = db.prepare("PRAGMA quick_check(1)").get() as Record<string, unknown> | undefined;
   const verdict = row ? Object.values(row)[0] : "ok";
   if (verdict !== "ok") throw Object.assign(new Error(`database disk image is malformed: ${String(verdict)}`), { errcode: 11 });
+  if (db.prepare("SELECT 1 FROM messages WHERE NOT json_valid(json) LIMIT 1").get()) throw Object.assign(new Error("database disk image is malformed: a message cannot be read"), { errcode: 11 });
 }
 
 /** Moves a database file and its -wal and -shm (those first, so a crash between never leaves a log beside the wrong file). */
@@ -60,72 +64,122 @@ function drop(file: string): void {
   for (const suffix of ["", ...SIDE_FILES]) rmSync(file + suffix, { force: true });
 }
 
-function keptTables(old: DatabaseSync): Array<{ name: string; sql: string }> {
-  const all = old.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string; sql: string | null }>;
-  const virtual = all.filter((table) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(table.sql ?? "")).map((table) => table.name);
+interface Table { name: string; sql: string | null }
+
+function readableTables(db: DatabaseSync): Table[] {
+  const tables: Table[] = [];
+  try {
+    for (const table of db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").iterate()) tables.push(table as unknown as Table);
+  } catch (error) {
+    console.warn(`[messages] the list of tables is damaged after ${tables.length} of them (${why(error)})`);
+  }
+  return tables;
+}
+
+function keptTables(old: DatabaseSync, into: DatabaseSync): Array<{ name: string; sql: string }> {
+  const all = readableTables(old);
+  const virtual = [...all, ...readableTables(into)].filter((table) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(table.sql ?? "")).map((table) => table.name);
   return all.filter((table): table is { name: string; sql: string } => Boolean(table.sql) && !table.name.startsWith("sqlite_")
     && !virtual.includes(table.name) && !virtual.some((name) => table.name.startsWith(`${name}_`)));
 }
 
 const quoted = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
+type Row = Record<string, never>;
+
+const why = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+const isReadable = (row: Row): boolean => JSON_COLUMNS.every((name) => {
+  if (row[name] === undefined || row[name] === null) return true;
+  try { JSON.parse(String(row[name])); return true; } catch { return false; }
+});
+
+function columnsOf(db: DatabaseSync, table: string): Array<{ name: string; pk: number }> {
+  try { return db.prepare(`PRAGMA table_info(${quoted(table)})`).all() as Array<{ name: string; pk: number }>; } catch { return []; }
+}
+
+function carryTable(old: DatabaseSync, into: DatabaseSync, table: { name: string; sql: string }, carried: () => void): void {
+  if (!columnsOf(into, table.name).length) into.exec(table.sql);
+  const target = new Set(columnsOf(into, table.name).map((column) => column.name));
+  const shared = columnsOf(old, table.name).filter((column) => target.has(column.name));
+  if (!shared.length) return;
+  const hasRowid = (old.prepare(`PRAGMA table_list(${quoted(table.name)})`).get() as { wr: number }).wr === 0;
+  const names = [...(hasRowid ? ["_rowid"] : []), ...shared.map((column) => column.name)];
+  const insert = into.prepare(`INSERT OR IGNORE INTO ${quoted(table.name)} (${names.map((name) => (name === "_rowid" ? "rowid" : quoted(name))).join(", ")}) VALUES (${names.map(() => "?").join(", ")})`);
+  const put = (row: Row) => {
+    if (!isReadable(row)) return;
+    try { if (insert.run(...names.map((name) => row[name]!)).changes) carried(); } catch {}
+  };
+  const list = shared.map((column) => quoted(column.name)).join(", ");
+  if (hasRowid) carryByRowid(old, table.name, list, put);
+  else carryByKey(old, table.name, list, shared.filter((column) => column.pk > 0).sort((a, b) => a.pk - b.pk).map((column) => quoted(column.name)), put);
+}
+
+function carryByKey(old: DatabaseSync, table: string, list: string, key: string[], put: (row: Row) => void): void {
+  for (const direction of ["ASC", "DESC"]) {
+    try {
+      for (const row of old.prepare(`SELECT ${list} FROM ${quoted(table)} ORDER BY ${key.map((name) => `${name} ${direction}`).join(", ")}`).iterate()) put(row as Row);
+      return;
+    } catch (error) {
+      console.warn(`[messages] ${table}: a row is damaged reading ${direction} (${why(error)})`);
+    }
+  }
+}
+
+function carryByRowid(old: DatabaseSync, table: string, list: string, put: (row: Row) => void): void {
+  const after = old.prepare(`SELECT rowid AS _rowid, ${list} FROM ${quoted(table)} WHERE rowid > ? ORDER BY rowid LIMIT ${CHUNK}`);
+  const one = old.prepare(`SELECT rowid AS _rowid, ${list} FROM ${quoted(table)} WHERE rowid = ?`);
+  // the end is never read from max(rowid): a damaged last page, the usual crash, would hide the whole table
+  let at = 0;
+  for (;;) {
+    let chunk: Row[];
+    try { chunk = after.all(at) as Row[]; } catch {
+      let skip = CHUNK, resumed = false;
+      while (skip < SKIP_LIMIT) {
+        try { after.all(at + skip); resumed = true; break; } catch { skip += skip < CHUNK_BY_CHUNK_ROWS ? CHUNK : skip; }
+      }
+      let unreadable = 0;
+      while (resumed && skip - unreadable > 1) {
+        const middle = Math.floor((unreadable + skip) / 2);
+        try { after.all(at + middle); skip = middle; } catch { unreadable = middle; }
+      }
+      console.warn(`[messages] ${table}: rows after ${at} are damaged, ${resumed ? `reading on after ${at + skip}` : "nothing after them can be read"}`);
+      let unreadableInARow = 0;
+      for (let id = at + 1; id <= at + skip && unreadableInARow < MAX_UNREADABLE_IN_A_ROW; id++) {
+        unreadableInARow++;
+        try {
+          const row = one.get(id) as Row | undefined;
+          if (row) { put(row); unreadableInARow = 0; }
+        } catch {}
+      }
+      if (!resumed) break;
+      at += skip;
+      continue;
+    }
+    for (const row of chunk) put(row);
+    const furthest = chunk.reduce((most, row) => Math.max(most, Number(row._rowid)), at);
+    if (furthest === at) break;
+    at = furthest;
+  }
+}
+
 function salvage(from: string, into: DatabaseSync): number {
   let old: DatabaseSync;
-  try { old = new DatabaseSync(from, { readOnly: true }); } catch { return 0; }
+  try { old = new DatabaseSync(from, { readOnly: true, defensive: false }); } catch { return 0; }
   let rows = 0;
   try {
-    let tables: Array<{ name: string; sql: string }>;
-    try { tables = keptTables(old); } catch { return 0; }
-    const columnsOf = (db: DatabaseSync, table: string) => {
-      try { return (db.prepare(`PRAGMA table_info(${quoted(table)})`).all() as Array<{ name: string }>).map((column) => column.name); } catch { return []; }
-    };
+    // SQLite reads a file whose end is missing only with writable_schema on, which defensive mode ignores: https://sqlite.org/recovery.html, https://sqlite.org/c3ref/c_dbconfig_defensive.html
+    old.exec("PRAGMA writable_schema = ON");
+    const tables = keptTables(old, into);
     into.exec("BEGIN");
     try {
       for (const table of tables) {
-        if (!columnsOf(into, table.name).length) {
-          try { into.exec(table.sql); } catch { continue; }
+        try { carryTable(old, into, table, () => { rows++; }); } catch (error) {
+          console.warn(`[messages] ${table.name} could not be read any further (${why(error)})`);
         }
-        const target = new Set(columnsOf(into, table.name));
-        const columns = columnsOf(old, table.name).filter((name) => target.has(name));
-        if (!columns.length) continue;
-        const list = columns.map(quoted).join(", ");
-        const insert = into.prepare(`INSERT OR IGNORE INTO ${quoted(table.name)} (${list}) VALUES (${columns.map(() => "?").join(", ")})`);
-        const after = old.prepare(`SELECT rowid AS _rowid, ${list} FROM ${quoted(table.name)} WHERE rowid > ? ORDER BY rowid LIMIT ${CHUNK}`);
-        const one = old.prepare(`SELECT ${list} FROM ${quoted(table.name)} WHERE rowid = ?`);
-        const put = (row: Record<string, never>) => {
-          try { rows += Number(insert.run(...columns.map((name) => row[name])).changes); } catch {}
-        };
-        // the end is never read from max(rowid): a damaged last page, the usual crash, would hide the whole table
-        let at = 0;
-        for (;;) {
-          let chunk: Array<Record<string, never> & { _rowid: number }>;
-          try { chunk = after.all(at) as typeof chunk; } catch {
-            let skip = CHUNK, resumed = false;
-            while (skip < SKIP_LIMIT) {
-              try { after.all(at + skip); resumed = true; break; } catch { skip += skip < CHUNK_BY_CHUNK_ROWS ? CHUNK : skip; }
-            }
-            let unreadable = 0;
-            while (resumed && skip - unreadable > 1) {
-              const middle = Math.floor((unreadable + skip) / 2);
-              try { after.all(at + middle); skip = middle; } catch { unreadable = middle; }
-            }
-            console.warn(`[messages] ${table.name}: rows after ${at} are damaged, ${resumed ? `reading on after ${at + skip}` : "nothing after them can be read"}`);
-            let unreadableInARow = 0;
-            for (let id = at + 1; id <= at + skip && unreadableInARow < MAX_UNREADABLE_IN_A_ROW; id++) {
-              unreadableInARow++;
-              try {
-                const row = one.get(id) as Record<string, never> | undefined;
-                if (row) { put(row); unreadableInARow = 0; }
-              } catch {}
-            }
-            if (!resumed) break;
-            at += skip;
-            continue;
-          }
-          if (!chunk.length) break;
-          for (const row of chunk) put(row);
-          at = Number(chunk[chunk.length - 1]!._rowid);
-        }
+      }
+      try { closeHolesInChats(old, into); } catch (error) {
+        console.warn(`[messages] the chats could not be joined where a message is lost (${why(error)})`);
       }
       into.exec("COMMIT");
     } catch (error) {
@@ -143,19 +197,20 @@ function latestKept(file: string): string | null {
   return kept[0] ? join(dirname(file), kept[0]) : null;
 }
 
-function rebuild(file: string, from: string, open: (file: string) => DatabaseSync, why: string): { db: DatabaseSync; recovered: MessageDbRecovery } {
+function rebuild(file: string, from: string, open: (file: string) => DatabaseSync, reason: string): { db: DatabaseSync; recovered: MessageDbRecovery } {
   const recovering = `${file}.recovering`;
-  console.warn(`[messages] recovering ${basename(file)} from ${basename(from)} (${why})`);
+  console.warn(`[messages] recovering ${basename(file)} from ${basename(from)} (${reason})`);
   const fresh = open(recovering);
   let rows = 0;
   try { rows = salvage(from, fresh); } catch (error) {
-    console.warn(`[messages] could not carry rows out of ${basename(from)} (${error instanceof Error ? error.message : String(error)}); starting with an empty one`);
+    console.warn(`[messages] could not carry rows out of ${basename(from)} (${why(error)}); starting with an empty one`);
   }
   fresh.close();
   if (existsSync(file)) drop(file);
   move(recovering, file);
   console.warn(`[messages] kept the damaged file as ${from} and carried ${rows} readable rows into a new ${basename(file)}`);
-  return { db: open(file), recovered: { movedTo: from, rows } };
+  const db = open(file);
+  return { db, recovered: { movedTo: from, rows, hasChats: db.prepare("SELECT 1 FROM messages LIMIT 1").get() !== undefined } };
 }
 
 export function openMessageDb(file: string, open: (file: string) => DatabaseSync, { check = true }: { check?: boolean } = {}): { db: DatabaseSync; recovered: MessageDbRecovery | null } {
@@ -176,7 +231,7 @@ export function openMessageDb(file: string, open: (file: string) => DatabaseSync
     const movedTo = `${file}.damaged-${Date.now()}`;
     open(recovering).close();
     move(file, movedTo);
-    return rebuild(file, movedTo, open, error instanceof Error ? error.message : String(error));
+    return rebuild(file, movedTo, open, why(error));
   }
 }
 

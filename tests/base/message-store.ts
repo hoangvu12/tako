@@ -26,6 +26,19 @@ export class MessageStore {
     writeFileSync(this.#file, bytes.fill("damaged ", start, start + pageSize));
   }
 
+  losesAFewLettersOf(words: string): void {
+    const bytes = readFileSync(this.#file), wanted = Buffer.from(words);
+    let at = bytes.indexOf(wanted);
+    if (at < 0) throw new Error(`the store does not say "${words}"`);
+    for (; at >= 0; at = bytes.indexOf(wanted, at)) bytes.fill(0, at, at + wanted.length);
+    writeFileSync(this.#file, bytes);
+  }
+
+  losesItsEnd(): void {
+    const bytes = readFileSync(this.#file);
+    writeFileSync(this.#file, bytes.subarray(0, bytes.length - bytes.readUInt16BE(PAGE_SIZE_AT)));
+  }
+
   async whileTheDiskIsFull(happens: () => Promise<void>): Promise<void> {
     const store = new DatabaseSync(this.#file);
     try {
