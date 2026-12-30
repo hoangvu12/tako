@@ -41,6 +41,10 @@ export class Person {
     return app;
   }
 
+  async looksAtTheAppAgain(): Promise<void> {
+    await this.asks("GET", "/api/boot");
+  }
+
   async adds(service: PretendService): Promise<void> {
     await this.asks("POST", "/api/mcp/servers", { name: service.name, type: "http", url: await service.opens() });
     await this.asks("PATCH", `/api/mcp/servers/${service.name}`, { enabled: true });

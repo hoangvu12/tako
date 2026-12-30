@@ -15,12 +15,12 @@ mappedTest("T-F2", ["F1.2"], async (step) => {
   });
   await person.makesRoutine(mia, "plants", "Speak of the plants", { day: "8:00", timeZone });
   await person.makesRoutine(mia, "bins", "Speak of the bins", { day: "20:00", timeZone });
-  await person.makesRoutine(mia, "news", "Speak of the news", { day: "21:30", timeZone });
+  await person.makesRoutine(mia, "news", "Speak of the news", { day: "21:01", timeZone });
   await tako.isOffUntil(at("21:00"));
 
   await step("An hour late it runs once", async () => {
     await person.sees(mia, "The bins are full.");
-    await clock.goesOnTo(at("21:30"));
+    await clock.goesOnTo(at("21:01"));
     await person.sees(mia, "The news is good.");
     expect(await person.hasHeard(mia, "The bins are full.")).toHaveLength(1);
   });

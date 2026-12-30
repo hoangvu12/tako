@@ -11,7 +11,7 @@ mappedTest("T-F7", ["F4.1"], async (step) => {
   const timeIn = (minutes: number) => new Date(start + minutes * MINUTE).toISOString();
   const rita = await person.makesBot("Rita", {
     "Remind me of the plumber, the baker, the tram, the bus and the train": async (turn) => {
-      for (const [name, minutes] of [["plumber", 10], ["baker", 12], ["tram", 20], ["bus", 60], ["train", 100]] as const) {
+      for (const [name, minutes] of [["plumber", 2], ["baker", 4], ["tram", 6], ["bus", 60], ["train", 92]] as const) {
         await turn.uses("trigger", { action: "create", name, instructions: `Speak of the ${name}`, when: "schedule", schedule: { type: "once", at: timeIn(minutes) } });
       }
       return "I will.";
@@ -24,7 +24,7 @@ mappedTest("T-F7", ["F4.1"], async (step) => {
   });
   const paul = await person.makesBot("Paul", {
     "Come back about the laundry, the parcel, the kettle and the oven": async (turn) => {
-      for (const [label, minutes] of [["laundry", 11], ["parcel", 13], ["kettle", 20], ["oven", 60]] as const) {
+      for (const [label, minutes] of [["laundry", 3], ["parcel", 5], ["kettle", 6], ["oven", 60]] as const) {
         await turn.uses("wait_until", { label, kind: "time", at: timeIn(minutes), follow_up: `Speak of the ${label}` });
       }
       return "I will.";
@@ -43,14 +43,14 @@ mappedTest("T-F7", ["F4.1"], async (step) => {
   await person.cancelsWait("parcel");
 
   await step("A reminder comes once, at its time", async () => {
-    for (const [bot, text, minutes] of [[rita, "The plumber comes.", 10], [paul, "The laundry is dry.", 11]] as const) {
+    for (const [bot, text, minutes] of [[rita, "The plumber comes.", 2], [paul, "The laundry is dry.", 3]] as const) {
       const due = start + minutes * MINUTE;
       await clock.goesOnTo(due);
       const { at } = await person.sees(bot, text);
       expect(at).toBeGreaterThanOrEqual(due);
       expect(at).toBeLessThan(due + SOON_ENOUGH);
     }
-    await clock.goesOnTo(start + 20 * MINUTE);
+    await clock.goesOnTo(start + 6 * MINUTE);
     await person.sees(rita, "The tram leaves.");
     await person.sees(paul, "The kettle boils.");
     expect(await person.hasHeard(rita, "The plumber comes.")).toHaveLength(1);
@@ -64,7 +64,7 @@ mappedTest("T-F7", ["F4.1"], async (step) => {
     await tako.isOffUntil(start + 90 * MINUTE);
     await person.sees(rita, "The bus leaves.");
     await person.sees(paul, "The oven is hot.");
-    await clock.goesOnTo(start + 100 * MINUTE);
+    await clock.goesOnTo(start + 92 * MINUTE);
     await person.sees(rita, "The train leaves.");
     expect(await person.hasHeard(rita, "The bus leaves.")).toHaveLength(1);
     expect(await person.hasHeard(paul, "The oven is hot.")).toHaveLength(1);

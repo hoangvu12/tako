@@ -79,12 +79,17 @@ export class Tako {
   async isOffUntil(at: number): Promise<void> {
     await this.#goesDown("SIGTERM");
     this.clock.isSetTo(at);
-    await this.#comesUp();
+    await this.#comesUpAgain();
   }
 
   async isKilledAndStartsAgain(): Promise<void> {
     await this.#goesDown("SIGKILL");
+    await this.#comesUpAgain();
+  }
+
+  async #comesUpAgain(): Promise<void> {
     await this.#comesUp();
+    await this.person.looksAtTheAppAgain();
   }
 
   async ends(): Promise<void> {

@@ -22,6 +22,7 @@ looks at the screen or at what a pretend service received. So it keeps passing w
 - **"Must not happen" gets something behind it.** The cancelled reminder was due before the tram's. When the tram's has
   come and the cancelled one has not, it never will.
 - **Time is moved, not waited for** (`clock.goesOnTo(due)`). Everything due on the way happens, in order.
+  A walk of half an hour costs a second, so put what is due minutes apart, and pass hours and nights with Tako off.
 - **Tako is switched off like a computer** (`tako.isOffUntil(…)`) and starts again on the same data, at a later time.
 - **The AI that checks a bot's steps is a pretend one too** and allows every step until a test says otherwise:
   `tako.checkingAi.fromNowOn("never answers")` in `integration/permissions.integration.test.ts`.
