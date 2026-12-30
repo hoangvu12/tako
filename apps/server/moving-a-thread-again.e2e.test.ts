@@ -55,7 +55,14 @@ async function movesTo(thread: ScriptedBot, device: string): Promise<void> {
   await runsOn(thread, device);
 }
 const lines = async (thread: ScriptedBot) => (await bots.messages(laptop, thread.threadId)).flatMap(({ event }) => (event?.kind === "moved" ? [`${event.state} ${event.name}`] : []));
-const folderOf = async (server: LinkedServer, thread: ScriptedBot) => (await bots.api(server, "GET", "bots?messages=0")).body.bots.flatMap(({ tasks }: { tasks: Array<{ threadId: string; cwd?: string }> }) => tasks).find((task: { threadId: string }) => task.threadId === thread.threadId).cwd as string;
+async function folderOf(server: LinkedServer, thread: ScriptedBot): Promise<string> {
+  return vi.waitFor(async () => {
+    const tasks = (await bots.api(server, "GET", "bots?messages=0")).body.bots.flatMap((bot: { tasks: Array<{ threadId: string; cwd?: string }> }) => bot.tasks) as Array<{ threadId: string; cwd?: string }>;
+    const folder = tasks.find((task) => task.threadId === thread.threadId)?.cwd;
+    if (!folder) throw new Error(`${server.host} doesn't list the thread's folder yet`);
+    return folder;
+  }, { timeout: 20_000, interval: 50 });
+}
 const recordedOn = (server: LinkedServer, thread: ScriptedBot) => {
   const { hosted, started } = JSON.parse(readFileSync(join(server.dataDir, "remote-threads.json"), "utf8")) as Record<"hosted" | "started", Array<{ threadId: string }>>;
   return [hosted, started].map((rows) => rows.some(({ threadId }) => threadId === thread.threadId));
