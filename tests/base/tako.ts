@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, inject } from "vite-plus/test";
-import { botsBrowser } from "./bots-browser.ts";
+import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
 import { LiveConnection } from "./live-connection.ts";
@@ -31,6 +31,7 @@ export interface TakoSettings {
 
 const END_OF_LOG = 3_000;
 
+const LONGEST_FIRST_START_OF_CHROME_MS = 60_000;
 const PORTS_OF_THIS_PROCESS = 10, FIRST_PORT = 20_000, PROCESSES = 1_200;
 let nextPort = FIRST_PORT + (process.pid % PROCESSES) * PORTS_OF_THIS_PROCESS;
 
@@ -196,6 +197,7 @@ export class Tako {
 
 export function takoForThisFile(settings: TakoSettings): Tako {
   const tako = new Tako(settings);
+  if (settings.botsHaveABrowser) beforeAll(startsChromeOnce, LONGEST_FIRST_START_OF_CHROME_MS);
   beforeAll(async () => {
     startTimeLeft();
     await tako.starts();

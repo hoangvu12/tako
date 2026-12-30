@@ -72,7 +72,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `await bank.opens()` the bot works on it by the words on the page:
   `turn.uses("control", { steps: [{ do: "open", url: bank.address("/") }, { do: "type", name: "Words", text: "Hello" }, { do: "press", name: "Send" }] })`.
   `bank.got` is every form it received. `bank.address("/", "bank.evil")` is the same site under another name. The browser's
-  first use costs about a second and a half, and the file one second more.
+  first use costs about a second and a half, and the file two seconds more. Chrome is started once before the file's Tako
+  starts, because its first start on a machine takes up to 17 seconds: no test shows how a bot copes with that first one.
 - **Save a password or a key.** `person.savesLogin("bank.localhost", "ada", password, [mia])` saves a login for these bots,
   and the bot fills it in with `turn.uses("fill_login", {})`. When a bot has asked with `request_credential`,
   `person.typesTheSecretOnTheCard(mia, key)` answers and keeps the key in the Vault.

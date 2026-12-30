@@ -1,10 +1,17 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { browserInstallCommand } from "./server-command.ts";
 
 const KEPT_FOR_THE_NEXT_TEST = join(tmpdir(), "tako-bots-browser"), INSTALLED_CHROME = "/opt/google/chrome/chrome";
+
+export async function startsChromeOnce(): Promise<void> {
+  const profile = await mkdtemp(join(tmpdir(), "tako-chrome-once-"));
+  await promisify(execFile)(INSTALLED_CHROME, ["--headless=new", "--no-sandbox", "--no-first-run", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${profile}`, "--dump-dom", "about:blank"]);
+  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+}
 
 export async function botsBrowser(): Promise<Record<string, string>> {
   const [program, ...words] = browserInstallCommand();
