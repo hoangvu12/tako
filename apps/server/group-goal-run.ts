@@ -130,6 +130,7 @@ export type GoalRunEnd = Exclude<GroupGoalRunStatus, "working">;
 export interface GoalRunDeps {
   run: { goal: string; turnCount: number; maxTurns: number; finished: boolean };
   bot: GoalRunBot;
+  note?: string;
   cancelled(): boolean;
   /** One turn of the bot; it counts against the run's turns once the bot is claimed. */
   step(instructions: string): Promise<GoalStepResult>;
@@ -149,7 +150,7 @@ async function stepOnceRetried(deps: GoalRunDeps, instructions: string): Promise
 export async function runGoalRun(deps: GoalRunDeps): Promise<void> {
   const { run, bot } = deps;
   const assignmentCounts = new Map<string, number>();
-  let note: string | undefined;
+  let { note } = deps;
   while (!deps.cancelled() && run.turnCount < run.maxTurns) {
     const turn = run.turnCount + 1;
     const result = await stepOnceRetried(deps, groupGoalCoordinatorInstructions({

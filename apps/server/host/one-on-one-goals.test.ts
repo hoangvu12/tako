@@ -38,6 +38,7 @@ function goalChat(startTurn: (call: number, lead: GoalLeadTurn, settle: (outcome
       bot: () => ({ id: "b", name: "Solo" } as BotRecord),
       taskByThread: () => ({} as TaskRecord),
       appendMessage: () => ({ id: "m1" } as Message),
+      messagesFor: () => [],
       onChange: (listener) => { botChanged = listener as typeof botChanged; return () => {}; },
       titleTaskFromFirstMessage: () => null,
     },

@@ -58,10 +58,10 @@ export async function finish(bot: ScriptedBot, title: string): Promise<string> {
   return (await answersIn(bot, title))[0]!;
 }
 
-export function projectsOnTwoComputers(): void {
+export function projectsOnTwoComputers(env?: NodeJS.ProcessEnv): void {
   beforeAll(async () => {
     process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
-    bots = await launchScriptedBots(["desktop-d", "server-a"], { wires: true });
+    bots = await launchScriptedBots(["desktop-d", "server-a"], { wires: true, env });
     [here, there] = bots.servers as [LinkedServer, LinkedServer];
     await alwaysAllowBotsOn(bots.servers);
     for (const server of bots.servers) mkdirSync(home(server), { recursive: true });

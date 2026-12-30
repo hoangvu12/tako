@@ -2438,7 +2438,7 @@ const publicBotQueuedMessages = () => queuedSteerSnapshot((botId, threadId) => B
 const goalTurns = createGoalTurns({ retireProviderTurn });
 const goalCards = createGoalCards({ store, routines: () => routines, notify, routineSourceOwner, routineSourceThread });
 const oneOnOneGoals = createOneOnOneGoals({
-  store, cards: goalCards, turns: goalTurns, canStart: canAdmitDirectTurn, startTurn, isUnattended,
+  store, cards: goalCards, turns: goalTurns, canStart: (botId, threadId) => canAdmitDirectTurn(botId, threadId) && !movingThreads.waitsToLeave(threadId), startTurn, isUnattended,
 });
 
 
@@ -8549,7 +8549,7 @@ const worktreeMoves = createWorktreeMoves({ dataDir: DATA_DIR, store, worktrees:
 const jobHelpers = createJobHelpers({ coordinator, worktrees: threadWorktrees, betweenBots: chatBetweenBots, stop: async (botId, threadIds) => { const bot = store.bot(botId); if (bot) await remoteThreads.stopThreads(bot, threadIds); }, lastSender: (threadId) => { const mail = store.activePath(threadId).map((row) => threadMail(row)).findLast((one) => one?.kind === "message"); return mail?.kind === "message" ? mail.threadId : undefined; } });
 const resultWakes = createResultWakes({ moreToCome: (botId, threadId) => resultsToCome(botId, threadId), keepForJobs: jobHelpers.keepForJobs, chatToWake: jobHelpers.chatToWake, busy: threadBusy, steer: workerThreadHost.workers.steer, steered: (threadId, { text, peerAsk }) => store.appendMessage(threadId, { role: "user", kind: "text", text, peerAsk, steered: true }).id, queue: (botId, threadId, { text, prompt, peerAsk, origin }, rowId) => void queueSteeredMessage(botId, threadId, text, { prompt, peerAsk, origin, rowId }), startQueuedTurns: drainQueuedSends });
 const rerunsAfterRestart = (threadId: string) => coordinator.active().some((node) => node.threadId === threadId && node.status === "queued" && node.restart === "rerun");
-const hasTurnToFinish = (botId: string, threadId: string) => threadBusy(botId, threadId) || goingOn.owes(threadId) || cutOffContinue.carryOnPending(threadId) || rerunsAfterRestart(threadId);
+const hasTurnToFinish = (botId: string, threadId: string) => threadBusy(botId, threadId) || goingOn.owes(threadId) || cutOffContinue.carryOnPending(threadId) || movingThreads.waitsToLeave(threadId) || rerunsAfterRestart(threadId);
 const threadWorkUnder = (botId: string, threadId: string) => resultWakes.waiting(threadId) || resultsToCome(botId, threadId);
 const resultsToCome = (botId: string, threadId: string) => threadResults.owes(threadId) || remoteThreads.waitsElsewhere(threadId) || store.tasks(botId).some((task) => (task.parent?.threadId === threadId && task.subagent?.status === "running") || (task.openedBy?.threadId === threadId && ["running", "queued"].includes(workerThreadHost.workers.state(botId, task.threadId))));
 function stopThreadJobs(botId: string, threadIds: readonly string[]): { stopped: string[]; failed: string[] } { const stopped: string[] = [], failed: string[] = []; for (const job of jobs.supervisor.list().filter((one) => one.botId === botId && one.state === "running" && threadIds.includes(one.threadId))) (jobs.supervisor.stop(job.id, botId, "stopped with the work that started it")?.state === "stopped" ? stopped : failed).push(job.label); return { stopped, failed }; }
@@ -8681,19 +8681,20 @@ const projectsElsewhere = createProjectsElsewhere({ dataDir: DATA_DIR, link: dev
   return cwd && hosted.place ? { cwd, ...hosted.place } : undefined;
 } });
 const movedLine = (threadId: string, state: "moved" | "stayed", name: string, why?: string) => store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(conversationLanguage(threadId), state === "moved" ? "server.thread.moved" : "server.thread.stayed", { name, why: why ?? "" }), ok: true }, event: { kind: "moved", state, name, ...(why ? { why } : {}) } });
+const goOnWithWork = async (botId: string, threadId: string, note: string) => oneOnOneGoals.goOnWithUnfinished(botId, threadId, note) || goingOn.whenFree(botId, threadId, note);
 const threadMoves = createLeavingThreads({
-  dataDir: DATA_DIR, saved: movingThreads, link: deviceLink, files: linkFiles, store, placeElsewhere: projectPlace.elsewhere, projectsElsewhere, runs: turnRuns, hasQueuedMessages: hasQueuedSteeredMessages, freed: drainQueuedSends,
+  dataDir: DATA_DIR, saved: movingThreads, link: deviceLink, files: linkFiles, store, placeElsewhere: projectPlace.elsewhere, projectsElsewhere, runs: turnRuns, owesTurn, stoppedByPerson: (threadId) => personStops.holds(threadId), goals: oneOnOneGoals, hasQueuedMessages: hasQueuedSteeredMessages, freed: carryOnSettled,
   whyItStays: (botId, { threadId, cwd, project, routineRunId }) => store.ownBot(botId) && botMainThread(botId) === threadId ? "The main chat doesn't move this way: move the whole bot instead." : routineRunId || lockedThread(threadId) || chatBetweenBots(threadId) ? "This chat stays with its bot." : cwd && project ? null : "This thread works in no project, so there is nothing to move it to.",
   workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.active().some((node) => node.job && (node.threadId === threadId || node.requester.threadId === threadId)),
   reportOnItsWay: remoteThreads.reportOnItsWay, identity: (botId, threadId) => remoteThreads.moveIdentity(store.bot(botId)!, threadId), letGo: remoteThreads.letGo,
   listedThere: (threadId, deviceId) => remoteThreads.hostedFor(threadId)?.ownerDeviceId === deviceId || (deviceBots.index.lastRead()?.threads.some((row) => row.id === threadId && row.owner === deviceId && row.hostedTask !== undefined) ?? false),
   handOver: (botId, thread, ...where) => remoteThreads.movedAway(store.bot(botId)!, thread, ...where), takeBack: remoteThreads.stayedAfterAll, stopCommands: (botId, threadId) => void stopThreadJobs(botId, [threadId]),
-  tellStayed: (threadId, name, why) => void movedLine(threadId, "stayed", name, why), goOnHere: (botId, threadId, why) => void goingOn.whenFree(botId, threadId, `[This thread did not move: ${why} It works on where it was. Go on here with what you were doing.]`),
+  tellStayed: (threadId, name, why) => void movedLine(threadId, "stayed", name, why), goOnHere: (botId, threadId, why) => void goOnWithWork(botId, threadId, `[This thread did not move: ${why} It works on where it was. Go on here with what you were doing.]`),
 }); ROUTES.push(threadMoveRoutes({ leaving: threadMoves, desktopManaged: DESKTOP_MANAGED }));
 const arrivingThreads = createArrivingThreads({
   dataDir: DATA_DIR, link: deviceLink, files: linkFiles, store, worktrees: threadWorktrees, engines: deviceEngines, engineContext: selectionContext, clearLeftCopy: threadMoves.clearLeftCopy, isHere: (threadId) => store.botByThread(threadId) !== null, neverHere: () => deviceControl.neverHere() ? whyNotUsed("never", deviceName(deviceLink.id)) : null,
   host: (thread, task, place) => { remoteThreads.hostMoved(thread, task, place); threadResults.watchAgain(thread.bot.botId, thread.threadId); }, arrivedLine: (threadId) => void movedLine(threadId, "moved", deviceLink.name),
-  goOn: (botId, threadId) => goingOn.whenFree(botId, threadId, `[This thread runs on ${deviceLink.name} now, in its own worktree there, with its commits and unfinished changes. Commands that ran before, such as a dev server, did not come along, and neither did .env files. Tell the person in one short line that you are on ${deviceLink.name} now, and go on with what you were doing.]`),
+  goOn: (botId, threadId) => goOnWithWork(botId, threadId, `[This thread runs on ${deviceLink.name} now, in its own worktree there, with its commits and unfinished changes. Commands that ran before, such as a dev server, did not come along, and neither did .env files. Tell the person in one short line that you are on ${deviceLink.name} now, and go on with what you were doing.]`),
 });
 const botJobs = createBotJobs({ store, projectFolder: projectPlace.named, projectElsewhere: projectPlace.elsewhere, startFor: threadWorktrees.startFor, coordinator, lines: jobLines, files: jobFiles, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from); return (named) => resolve(named); },
   away: teammateAway, outside: outsideDrivenThread, inReach: jobInReach, waitingFor: queuedStatus, kickAway: () => awayJobs.kick(),

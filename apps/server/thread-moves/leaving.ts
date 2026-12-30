@@ -11,6 +11,7 @@ import { onlineDevice, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { chatsToCarry, pagesShown } from "../device-move/chats.ts";
 import { savedById } from "../device-move/saved-by-id.ts";
+import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProjectPlace } from "../host/project-place.ts";
 import { writtenByPersonOf } from "../memory-trust.ts";
 import type { Store, TaskRecord } from "../store.ts";
@@ -27,7 +28,13 @@ type Move = z.infer<typeof moveSchema>;
 
 export function savedThreadMoves(dataDir: string) {
   const { entries, save } = savedById(join(dataDir, "thread-moves-out.json"), moveSchema);
-  return { entries, save, holds: (threadId: string): boolean => ["copying", "left"].includes(entries.get(threadId)?.phase ?? ""), hasLeft: (threadId: string): boolean => entries.get(threadId)?.phase === "left" };
+  const phase = (threadId: string) => entries.get(threadId)?.phase ?? "";
+  return {
+    entries, save,
+    waitsToLeave: (threadId: string): boolean => phase(threadId) === "waiting",
+    holds: (threadId: string): boolean => ["copying", "left"].includes(phase(threadId)),
+    hasLeft: (threadId: string): boolean => phase(threadId) === "left",
+  };
 }
 
 export type Answer = { status: number; body: Record<string, unknown> };
@@ -43,6 +50,9 @@ export interface LeavingDeps {
   projectsElsewhere: Pick<ProjectsElsewhere, "put">;
   whyItStays(botId: string, thread: TaskRecord): string | null;
   runs(botId: string, threadId: string): boolean;
+  owesTurn(threadId: string): boolean;
+  stoppedByPerson(threadId: string): boolean;
+  goals: Pick<OneOnOneGoals, "runsIn" | "leaveUnfinished">;
   workUnder(botId: string, threadId: string): boolean;
   reportOnItsWay(threadId: string): boolean;
   hasQueuedMessages(botId: string, threadId: string): boolean;
@@ -155,11 +165,20 @@ export function createLeavingThreads(deps: LeavingDeps) {
     return project.id;
   }
 
+  async function leaveOnceAnswered(threadId: string): Promise<void> {
+    const move = moves.get(threadId)!, wasStoppedBefore = deps.stoppedByPerson(threadId);
+    while (deps.runs(move.botId, threadId) || deps.owesTurn(threadId)) {
+      await later(LOOK_AGAIN_MS);
+      if (moves.get(threadId) !== move) return;
+    }
+    if (!wasStoppedBefore && deps.stoppedByPerson(threadId)) return stay(threadId, move, "You stopped it.", false);
+    await leave(threadId);
+  }
+
   async function leave(threadId: string): Promise<void> {
     const move = { ...moves.get(threadId)!, phase: "copying" as const }, { botId } = move;
     put(threadId, move);
     try {
-      while (deps.runs(botId, threadId)) await later(LOOK_AGAIN_MS);
       if (!store.taskByThread(botId, threadId)) return stay(threadId, move, "It was deleted.");
       if (deps.workUnder(botId, threadId)) throw new Error("Its subagents are still working.");
       for (const until = Date.now() + REPORTED_MS; deps.reportOnItsWay(threadId);) {
@@ -169,6 +188,7 @@ export function createLeavingThreads(deps: LeavingDeps) {
       const project = await copy(threadId, move);
       if (personSpoke(threadId, move)) throw new PersonSpoke();
       put(threadId, { ...move, phase: "left", project });
+      deps.goals.leaveUnfinished(threadId);
     } catch (error) {
       return stay(threadId, move, (error as Error).message, move.goesOn && !(error instanceof PersonSpoke));
     }
@@ -232,18 +252,16 @@ export function createLeavingThreads(deps: LeavingDeps) {
       if (engines instanceof Error) return refuse(502, engines.message);
       if (!engines.some(({ connected }) => connected)) return refuse(409, `No AI is signed in on ${device.name}. Sign one in there first.`);
       if (isMoving(threadId)) return refuse(409, `This thread is moving to ${moves.get(threadId)!.name} already.`);
-      const isWorking = deps.runs(botId, threadId), { trackedBy } = deps.identity(botId, threadId);
+      const isWorking = store.taskByThread(botId, threadId)?.busy === true, { trackedBy } = deps.identity(botId, threadId);
       linesWhenAsked.set(threadId, lastPersonLine(threadId));
-      put(threadId, { to: device.id, name: device.name, botId, goesOn: isWorking || by === "bot", askedByPerson: by === "person", phase: "waiting", ...(trackedBy === link.id ? {} : { trackedBy }) });
-      if (!isWorking) void leave(threadId);
+      put(threadId, { to: device.id, name: device.name, botId, goesOn: isWorking || deps.goals.runsIn(threadId) || by === "bot", askedByPerson: by === "person", phase: "waiting", ...(trackedBy === link.id ? {} : { trackedBy }) });
+      void leaveOnceAnswered(threadId);
       return { status: 200, body: { device: device.name, afterReply: isWorking, told: isWorking ? `The thread moves to ${device.name} when this turn ends, and goes on there by itself: end the turn now.` : `The thread is moving to ${device.name}.` } };
     },
 
     turnEnded(threadId: string, stoppedByPerson: boolean): void {
       const move = moves.get(threadId);
-      if (move?.phase !== "waiting") return;
-      if (stoppedByPerson) return stay(threadId, move, "You stopped it.", false);
-      void leave(threadId);
+      if (move?.phase === "waiting" && stoppedByPerson) stay(threadId, move, "You stopped it.", false);
     },
 
     whyNotWritable(threadId: string): string | undefined {

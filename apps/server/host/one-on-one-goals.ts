@@ -8,7 +8,7 @@ import type { GoalCards, LiveGoalRun } from "./goal-cards.ts";
 import type { GoalTurns } from "./goal-turns.ts";
 
 export interface OneOnOneGoalDeps {
-  store: Pick<Store, "appendMessage" | "bot" | "onChange" | "taskByThread" | "titleTaskFromFirstMessage">;
+  store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "onChange" | "taskByThread" | "titleTaskFromFirstMessage">;
   cards: GoalCards;
   turns: GoalTurns;
   canStart(botId: string, threadId: string): boolean;
@@ -36,6 +36,8 @@ type LiveGoal = {
   cancelled: boolean;
   wake?: () => void;
 };
+
+type GoalRequest = { id: string; origin: WorkOrigin };
 
 type Availability = "ready" | "cancelled" | "unavailable" | "timed_out";
 
@@ -86,7 +88,7 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     });
   }
 
-  async function step(goal: LiveGoal, threadId: string, request: { id: string; origin: WorkOrigin }, bot: BotRecord, instructions: string): Promise<GoalStepResult> {
+  async function step(goal: LiveGoal, threadId: string, request: GoalRequest, bot: BotRecord, instructions: string): Promise<GoalStepResult> {
     const { run } = goal;
     const stayedBusy = (): GoalStepResult => {
       const minutes = Math.max(1, Math.round(GROUP_GOAL_WAIT_MAX_MS / 60_000));
@@ -146,6 +148,25 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     }
   }
 
+  function begin(bot: BotRecord, threadId: string, run: LiveGoalRun, request: GoalRequest, note?: string): void {
+    const goal: LiveGoal = { run, botId: bot.id, cancelled: false };
+    live.set(threadId, goal);
+    void runGoalRun({
+      run,
+      bot,
+      note,
+      cancelled: () => goal.cancelled,
+      step: (instructions) => step(goal, threadId, request, bot, instructions),
+      finish: (status, detail) => finish(threadId, goal, status, detail),
+      progress: (detail) => deps.cards.progress(threadId, run, detail),
+    })
+      .catch((error: unknown) => finish(threadId, goal, "failed", error instanceof Error ? error.message : String(error)))
+      .finally(() => {
+        finish(threadId, goal, "failed", "The goal run ended before the bot reported an outcome.");
+        if (live.get(threadId) === goal) live.delete(threadId);
+      });
+  }
+
   function start(botId: string, threadId: string, text: string, options: OneOnOneGoalStart = {}): Message {
     const bot = store.bot(botId);
     if (!bot || !store.taskByThread(botId, threadId)) throw Object.assign(new Error("no such conversation"), { status: 404 });
@@ -161,26 +182,8 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
       ...(options.sender ? { sender: options.sender } : {}),
     });
     store.titleTaskFromFirstMessage(botId, text, threadId);
-    const goal: LiveGoal = {
-      run: deps.cards.start(threadId, bot, text, options.runId ?? `goal-${Date.now().toString(36)}-${randomUUID()}`),
-      botId,
-      cancelled: false,
-    };
-    live.set(threadId, goal);
-    const request = { id: message.id, origin: options.runId ? OUTSIDE : workOrigin(message) };
-    void runGoalRun({
-      run: goal.run,
-      bot,
-      cancelled: () => goal.cancelled,
-      step: (instructions) => step(goal, threadId, request, bot, instructions),
-      finish: (status, detail) => finish(threadId, goal, status, detail),
-      progress: (detail) => deps.cards.progress(threadId, goal.run, detail),
-    })
-      .catch((error: unknown) => finish(threadId, goal, "failed", error instanceof Error ? error.message : String(error)))
-      .finally(() => {
-        finish(threadId, goal, "failed", "The goal run ended before the bot reported an outcome.");
-        if (live.get(threadId) === goal) live.delete(threadId);
-      });
+    const run = deps.cards.start(threadId, bot, text, options.runId ?? `goal-${Date.now().toString(36)}-${randomUUID()}`);
+    begin(bot, threadId, run, { id: message.id, origin: options.runId ? OUTSIDE : workOrigin(message) });
     return message;
   }
 
@@ -194,6 +197,23 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     return true;
   }
 
+  function leaveUnfinished(threadId: string): void {
+    const goal = live.get(threadId);
+    if (!goal) return;
+    goal.cancelled = goal.run.finished = true;
+    live.delete(threadId);
+    goal.wake?.();
+  }
+
+  function goOnWithUnfinished(botId: string, threadId: string, note: string): boolean {
+    if (live.has(threadId)) return true;
+    const rows = store.messagesFor(threadId), card = rows.findLast(({ goalRun }) => goalRun?.status === "working");
+    const asked = card && rows.slice(0, rows.indexOf(card)).findLast(({ channelMode }) => channelMode === "goal"), bot = store.bot(botId);
+    if (!card?.goalRun || !asked || !bot) return false;
+    begin(bot, threadId, { ...card.goalRun, goal: asked.text ?? card.goalRun.goal, cardMessageId: card.id, finished: false }, { id: asked.id, origin: workOrigin(asked) }, note);
+    return true;
+  }
+
   function isLive(threadId: string, runId: string): boolean {
     const goal = live.get(threadId);
     return Boolean(goal && !goal.cancelled && goal.run.runId === runId);
@@ -201,7 +221,7 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
 
   const runs = (botId: string): boolean => [...live.values()].some((goal) => goal.botId === botId);
 
-  return { start, stop, isLive, runs };
+  return { start, stop, leaveUnfinished, goOnWithUnfinished, isLive, runs, runsIn: (threadId: string): boolean => live.has(threadId) };
 }
 
 export type OneOnOneGoals = ReturnType<typeof createOneOnOneGoals>;
