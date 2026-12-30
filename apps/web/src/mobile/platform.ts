@@ -31,17 +31,6 @@ export type CameraPermission = "granted" | "denied" | "prompt";
 export interface CameraSession {
   stop(): Promise<void>;
   torch?: { set(on: boolean): Promise<void> };
-  fullScreen?: boolean;
-  busy?(on: boolean, label?: string): void;
-}
-
-export interface ScanOverlay {
-  title: string;
-  hint: string;
-  close: string;
-  torch: string;
-  /** `icon` is an SF Symbol. */
-  actions: { key: string; title: string; icon?: string }[];
 }
 
 export interface CameraScanner {
@@ -51,14 +40,7 @@ export interface CameraScanner {
   start(options: {
     onCode: (text: string) => void;
     video?: HTMLVideoElement | null;
-    overlay?: ScanOverlay;
-    onAction?: (key: string) => void;
   }): Promise<CameraSession>;
-}
-
-export interface OrientationBridge {
-  allowLandscape(on: boolean): void;
-  rotate(to: "portrait" | "landscape"): void;
 }
 
 export class SecretsLocked extends Error {
@@ -85,7 +67,6 @@ export interface MobilePlatform {
   hideKeyboard?(): void;
   keyboardMode?(ride: boolean): void;
   setStatusBar?(style: "dark" | "light"): void;
-  setAppearance?(scheme: "system" | "light" | "dark"): void;
   onBack?(listener: () => boolean): () => void;
   backAtRoot?(listener: () => boolean, atRoot: boolean): void;
   /** Android 14 and later. */
@@ -130,7 +111,6 @@ export interface MobilePlatform {
   cacheNotificationAvatars?(avatars: readonly NotificationAvatar[]): Promise<void>;
   onPhoneAction?(listener: (action: NativeAction) => void): () => void;
   launchOpens?(): boolean;
-  orientation?: OrientationBridge;
   shortcuts?: ShortcutsBridge;
   deviceName(): string;
   appVersion: string;

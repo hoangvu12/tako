@@ -22,29 +22,13 @@ const SECRET_PREFIX = "tako.";
 /** the prefix every Keychain/Keystore item had under the app's first name */
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
-import { handleBack, pageCamera, type BackGestureEvent, type CameraPermission, type CameraScanner, type DeliveredNotification, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay } from "@/mobile/platform";
+import { handleBack, pageCamera, type BackGestureEvent, type CameraPermission, type CameraScanner, type DeliveredNotification, type NotificationAvatar, type MobilePlatform } from "@/mobile/platform";
 import type { ShortcutBot, ShortcutsBridge } from "@/mobile/shortcuts";
 import { createNotificationTaps, pushedChat, type NativeAction } from "@/mobile/notification-taps";
 import { createVoiceEvents, type VoiceBridge, type VoiceEnd } from "@/lib/voice-input/bridge";
 import type { DeviceSpeaker } from "@/lib/device-voice";
 import { registerPhoneVoice } from "@/lib/voice-input/device";
-import { PickProblem, setNativeAttach } from "@/lib/native-attach";
-import { FILE_MAX_BYTES } from "../../../packages/shared/upload-limits";
-import { t } from "@/lib/i18n";
 
-interface QrScannerPlugin {
-  checkPermissions(): Promise<{ camera: string }>;
-  requestPermissions(): Promise<{ camera: string }>;
-  openSettings(): Promise<void>;
-  startScan(options?: { overlay?: ScanOverlay }): Promise<{ fullScreen?: boolean } | undefined>;
-  stopScan(): Promise<void>;
-  isTorchAvailable(): Promise<{ available: boolean }>;
-  setTorch(options: { on: boolean }): Promise<void>;
-  setBusy(options: { busy: boolean; label?: string }): Promise<void>;
-  addListener(event: "codeScanned", listener: (event: { text?: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "scannerAction", listener: (event: { key?: string }) => void): Promise<PluginListenerHandle>;
-}
-const QrScanner = registerPlugin<QrScannerPlugin>("QrScanner");
 /** @capacitor/filesystem 8's native methods, reached by name so a build without the plugin still loads. */
 const Filesystem = registerPlugin<{
   writeFile(options: { path: string; data: string; directory: "CACHE"; recursive: boolean }): Promise<{ uri: string }>;
@@ -71,13 +55,9 @@ async function shareFileNatively(file: File): Promise<void> {
   }
 }
 
-const TakoBrowser = registerPlugin<{ open(options: { url: string }): Promise<void>; close(): Promise<void> }>("TakoBrowser");
-/** The app's own look on the system's surfaces (ios/App/App/AppearancePlugin.swift). */
-const TakoAppearance = registerPlugin<{ set(options: { scheme: "system" | "light" | "dark" }): Promise<void> }>("TakoAppearance");
 const TakoScreen = registerPlugin<{ keepOn(options: { on: boolean }): Promise<void> }>("TakoScreen");
-const TakoClipboard = registerPlugin<{ read(): Promise<{ text?: string }>; write(options: { text: string }): Promise<void> }>("TakoClipboard");
 
-/** The app's own dictation(ios/App/App/SpeechRecognizerPlugin.swift, android .../SpeechRecognizerPlugin.java): the
+/** The app's own dictation (android .../SpeechRecognizerPlugin.java): the
  * phone's recognizer, offline where it can be. Events carry the session number `start` was given. */
 export interface SpeechPermissions { microphone: string; speech?: string }
 export interface SpeechPlugin {
@@ -93,119 +73,13 @@ export interface SpeechPlugin {
 }
 const TakoSpeech = registerPlugin<SpeechPlugin>("TakoSpeech");
 
-/** The phone's own voice (ios/App/App/DeviceVoicePlugin.swift: AVSpeechSynthesizer, android .../DeviceVoicePlugin.java:
- * TextToSpeech). `speak` settles when the words are done, stopped or failed. */
+/** The phone's own voice (android .../DeviceVoicePlugin.java: TextToSpeech). `speak` settles when the words are done, stopped or failed. */
 export interface VoicePlugin {
   speak(options: { text: string; id: number; language?: string; rate?: number }): Promise<{ status?: string }>;
   stop(): Promise<void>;
   addListener(event: "start", listener: (event: { id?: number }) => void): Promise<PluginListenerHandle>;
 }
 const TakoVoice = registerPlugin<VoicePlugin>("TakoVoice");
-
-/** A file the app wrote to its tmp folder for the page (ios/App/App/PickerPlugin.swift). */
-interface NativeFile { path: string; name: string; type: string }
-interface PickerLabels {
-  allPhotos: string;
-  addPhotoOne: string;
-  addPhotosCount: string;
-  addItemOne: string;
-  addItemsCount: string;
-  back: string;
-  takePhoto: string;
-  moreOptions: string;
-  switchCamera: string;
-  flash: string;
-  flashAuto: string;
-  flashOn: string;
-  flashOff: string;
-  photoLibrary: string;
-  cameraOffTitle: string;
-  cameraOffBody: string;
-  cameraUnavailable: string;
-  photosOffTitle: string;
-  photosOffBody: string;
-  openSettings: string;
-}
-interface PickerSourceFrame {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  radius?: number;
-}
-/** The composer's photo library, camera and Files pickers (ios/App/App/PickerPlugin.swift). */
-const TakoPicker = registerPlugin<{
-  photos(options: { multiple: boolean; maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
-  files(options: { multiple: boolean }): Promise<{ files: NativeFile[] }>;
-  camera(options?: { maxBytes?: number; labels?: PickerLabels; source?: PickerSourceFrame }): Promise<PickedAnswer>;
-}>("TakoPicker");
-
-function composerSourceFrame(): PickerSourceFrame | undefined {
-  if (typeof document === "undefined") return undefined;
-  const el = document.querySelector<HTMLElement>('[data-mobile-chat] [data-tour="composer"]')
-    ?? document.querySelector<HTMLElement>('[data-tour="composer"]');
-  if (!el) return undefined;
-  const rect = el.getBoundingClientRect();
-  if (rect.width < 40 || rect.height < 24) return undefined;
-  const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || Math.min(24, rect.height / 2);
-  return { x: rect.left, y: rect.top, w: rect.width, h: rect.height, radius };
-}
-
-function pickerLabels(): PickerLabels {
-  return {
-    allPhotos: t("composer.attach.allPhotos"),
-    addPhotoOne: t("composer.attach.addPhotoOne"),
-    addPhotosCount: t("composer.attach.addPhotosCount"),
-    addItemOne: t("composer.attach.addItemOne"),
-    addItemsCount: t("composer.attach.addItemsCount"),
-    back: t("mobile.chat.back"),
-    takePhoto: t("composer.attach.camera"),
-    moreOptions: t("composer.attach.moreOptions"),
-    switchCamera: t("composer.attach.switchCamera"),
-    flash: t("composer.attach.flash"),
-    flashAuto: t("composer.attach.flashAuto"),
-    flashOn: t("composer.attach.flashOn"),
-    flashOff: t("composer.attach.flashOff"),
-    photoLibrary: t("composer.attach.photos"),
-    cameraOffTitle: t("mobile.onboarding.deniedTitle"),
-    cameraOffBody: t("composer.attach.cameraOffBody"),
-    cameraUnavailable: t("composer.attach.cameraUnavailable"),
-    photosOffTitle: t("composer.attach.photosOffTitle"),
-    photosOffBody: t("composer.attach.photosOffBody"),
-    openSettings: t("mobile.onboarding.openSettings"),
-  };
-}
-
-/** The photo library leaves out what it could not load (`failed`) and anything over `maxBytes` (named in `tooLarge`). */
-interface PickedAnswer { files: NativeFile[]; failed?: number; tooLarge?: string[] }
-
-/** Photos picked on the phone; a pick that left something out says so, carrying what it did get. */
-export async function pickedPhotos(answer: PickedAnswer, read?: typeof fetch): Promise<File[]> {
-  const files = await nativeFiles(answer.files, read);
-  const failed = (answer.failed ?? 0) + (answer.files.length - files.length);
-  const tooLarge = answer.tooLarge ?? [];
-  if (failed > 0 || tooLarge.length) throw new PickProblem(files, failed, tooLarge);
-  return files;
-}
-
-export async function nativeFiles(list: readonly NativeFile[], read: typeof fetch = fetch): Promise<File[]> {
-  const files = await Promise.all(list.map(async (one) => {
-    try {
-      const response = await read(Capacitor.convertFileSrc(one.path));
-      return response.ok ? new File([await response.blob()], one.name, { type: one.type }) : null;
-    } catch {
-      return null;
-    }
-  }));
-  return files.filter((file): file is File => file !== null);
-}
-
-/** Which way the app may turn (ios/App/App/AppViewController.swift). */
-interface OrientationPlugin {
-  allowLandscape(options: { on: boolean }): Promise<void>;
-  rotate(options: { to: "portrait" | "landscape" }): Promise<void>;
-}
-const TakoOrientation = registerPlugin<OrientationPlugin>("TakoOrientation");
 
 interface NotificationsPlugin {
   setViewing(options: { threadId: string | null }): Promise<void>;
@@ -256,8 +130,6 @@ export interface StreamPlugin {
     headers?: Record<string, string>;
     body?: string;
     connectTimeout?: number;
-    /** ios: fail a stream whose response head has not come in this many ms */
-    headTimeout?: number;
     readTimeout?: number;
     stream?: boolean;
     followRedirects?: boolean;
@@ -380,7 +252,6 @@ export function createNativeStreamFetch(plugin: StreamPlugin, webFetch?: typeof 
         method: request.method,
         headers,
         connectTimeout: isStream ? STREAM_CONNECT_MS : 8_000,
-        ...(promptHead ? { headTimeout: STREAM_CONNECT_MS } : {}),
         stream: isStream,
         followRedirects: request.redirect !== "error" && request.redirect !== "manual",
         ...(rawBody && rawBody.length ? { body: toBase64(rawBody) } : {}),
@@ -420,20 +291,10 @@ export function createNativeStreamFetch(plugin: StreamPlugin, webFetch?: typeof 
   };
 }
 
-
 async function groundHex(): Promise<string> {
   const { cssHex } = await import("@/mobile/glass/colors");
   const root = document.querySelector(".tako-mobile") ?? document.documentElement;
   return cssHex(getComputedStyle(root).getPropertyValue("--color-app")) ?? "";
-}
-
-
-
-export function orientationBridge(plugin: OrientationPlugin): OrientationBridge {
-  return {
-    allowLandscape: (on) => { void plugin.allowLandscape({ on }).catch(() => {}); },
-    rotate: (to) => { void plugin.rotate({ to }).catch(() => {}); },
-  };
 }
 
 const UNSUPPORTED = new Set(["recognizer-unavailable", "unsupported-locale"]);
@@ -558,35 +419,6 @@ export function phoneSpeech(plugin: SpeechPlugin): VoiceBridge {
   };
 }
 
-/** What a live scan needs of whichever scanner the platform has. */
-export interface ScanDriver {
-  permission(): Promise<string>;
-  request(): Promise<string>;
-  openSettings(): Promise<void>;
-  listen(onCode: (text: string | undefined) => void, onAction?: (key: string) => void): Promise<PluginListenerHandle[]>;
-  /** with an overlay a scanner may draw the whole screen itself, and says so */
-  start(overlay?: ScanOverlay): Promise<{ fullScreen?: boolean } | void>;
-  busy?(on: boolean, label?: string): Promise<void>;
-  stop(): Promise<void>;
-  torchAvailable(): Promise<boolean>;
-  torch(on: boolean): Promise<void>;
-}
-
-const iosScanner: ScanDriver = {
-  permission: async () => (await QrScanner.checkPermissions()).camera,
-  request: async () => (await QrScanner.requestPermissions()).camera,
-  openSettings: () => QrScanner.openSettings(),
-  listen: async (onCode, onAction) => [
-    await QrScanner.addListener("codeScanned", ({ text }) => onCode(text)),
-    await QrScanner.addListener("scannerAction", ({ key }) => { if (typeof key === "string") onAction?.(key); }),
-  ],
-  start: async (overlay) => (await QrScanner.startScan(overlay ? { overlay } : undefined)) ?? undefined,
-  busy: (busy, label) => QrScanner.setBusy({ busy, label }),
-  stop: () => QrScanner.stopScan(),
-  torchAvailable: async () => (await QrScanner.isTorchAvailable()).available,
-  torch: (on) => QrScanner.setTorch({ on }),
-};
-
 /** Android's own camera permission (android/.../CameraPermissionPlugin.java): the web view's page can't read it. */
 interface CameraPermissionPlugin {
   checkPermissions(): Promise<{ camera: string }>;
@@ -612,70 +444,6 @@ function androidCamera(page: CameraScanner): CameraScanner {
   };
 }
 
-/** One live scan under the page's own viewfinder: the camera draws behind the web view while `mobile-scanning` is on. */
-export function scannerCamera(driver: ScanDriver, scanning: (on: boolean) => void = setScanning): CameraScanner {
-  return {
-    permission: async () => cameraPermission(await driver.permission()),
-    request: async () => cameraPermission(await driver.request()),
-    openSettings: () => driver.openSettings(),
-    async start({ onCode, overlay, onAction }) {
-      let handles: PluginListenerHandle[] = [];
-      const deliver = distinctCodes(onCode);
-      let stopped = false;
-      let stopping: Promise<void> | undefined;
-      let torchOn = false;
-      let torchPending = Promise.resolve();
-      const stop = () => {
-        if (stopping) return stopping;
-        stopped = true;
-        scanning(false);
-        stopping = (async () => {
-          try {
-            await Promise.allSettled(handles.map((handle) => handle.remove()));
-            await torchPending.catch(() => {});
-            if (torchOn) await driver.torch(false).catch(() => {});
-            await driver.stop();
-          } finally {
-            scanning(false);
-          }
-        })();
-        return stopping;
-      };
-      try {
-        scanning(true);
-        handles = await driver.listen(
-          (text) => { if (!stopped) deliver(text); },
-          (key) => { if (!stopped) onAction?.(key); },
-        );
-        const fullScreen = Boolean((await driver.start(overlay))?.fullScreen);
-        // the system's own scanner covers the page, which stays as it is under it
-        if (fullScreen) scanning(false);
-        const available = !fullScreen && await driver.torchAvailable();
-        const busy = driver.busy;
-        return {
-          stop,
-          fullScreen,
-          busy: fullScreen && busy ? (on, label) => { if (!stopped) void busy(on, label).catch(() => {}); } : undefined,
-          torch: available ? {
-            set(on) {
-              if (stopped) return Promise.resolve();
-              torchPending = torchPending.catch(() => {}).then(async () => {
-                if (stopped) return;
-                await driver.torch(on);
-                torchOn = on;
-              });
-              return torchPending;
-            },
-          } : undefined,
-        };
-      } catch (error) {
-        await stop().catch(() => {});
-        throw error;
-      }
-    },
-  };
-}
-
 type PendingHandle = Promise<PluginListenerHandle>;
 let overlayReady: Promise<void> | undefined;
 let streamInstalled = false;
@@ -683,15 +451,6 @@ let cleartextGuarded = false;
 
 export function cameraPermission(value: string): CameraPermission {
   return value === "granted" || value === "limited" ? "granted" : value === "denied" ? "denied" : "prompt";
-}
-
-export function distinctCodes(onCode: (text: string) => void): (text: string | undefined) => void {
-  const seen = new Set<string>();
-  return (text) => {
-    if (typeof text !== "string" || seen.has(text)) return;
-    seen.add(text);
-    onCode(text);
-  };
 }
 
 function unsubscribe(handles: PendingHandle[]): () => void {
@@ -712,20 +471,14 @@ let paintBars: (() => void) | null = null;
 export const onPhone = () => Capacitor.isNativePlatform();
 
 export async function nativePlatform(): Promise<MobilePlatform> {
-  const kind = Capacitor.getPlatform() as "ios" | "android";
-  if (kind === "android") {
-    overlayReady ??= StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
-  } else {
-    // WKWebView draws a form bar (previous, next, Done) over the keyboard; a chat has one field and its own send
-    void Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
-  }
+  overlayReady ??= StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
   if (!streamInstalled && Capacitor.isPluginAvailable("TakoStream")) {
     streamInstalled = true;
     const win = window as Window & { CapacitorWebFetch?: typeof fetch };
     const origWebFetch = (win.CapacitorWebFetch ?? window.fetch).bind(window);
     win.CapacitorWebFetch = createNativeStreamFetch(TakoStream, origWebFetch);
   }
-  if (kind === "android" && !cleartextGuarded) {
+  if (!cleartextGuarded) {
     cleartextGuarded = true;
     const win = window as Window & { CapacitorWebFetch?: typeof fetch };
     const base = () => window.location.href;
@@ -738,15 +491,14 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     work.then(resolve, () => resolve(undefined)).finally(() => clearTimeout(timer));
   });
   // only what the first render reads waits (the app's version, the status bar,
-  // push); the launch link and a scan left running by a reloaded page finish behind it
+  // push); the launch link finishes behind it
   const launchRead = bounded(App.getLaunchUrl(), "launch url");
-  if (kind === "ios" && Capacitor.isPluginAvailable("QrScanner")) void bounded(QrScanner.stopScan(), "scanner");
   const [info, , pushSetup] = await Promise.all([
     bounded(App.getInfo(), "app info"),
-    bounded(overlayReady ?? Promise.resolve(), "status bar"),
-    kind === "android" && Capacitor.isPluginAvailable("TakoPushSetup") ? bounded(TakoPushSetup.configured(), "push setup") : undefined,
+    bounded(overlayReady, "status bar"),
+    Capacitor.isPluginAvailable("TakoPushSetup") ? bounded(TakoPushSetup.configured(), "push setup") : undefined,
   ]);
-  const pushOn = kind === "ios" || Boolean(pushSetup?.configured);
+  const pushOn = Boolean(pushSetup?.configured);
   let pendingLaunchUrl: string | undefined;
   void launchRead.then((launch) => { pendingLaunchUrl = launch?.url; });
   const prefs: MobilePlatform["prefs"] = {
@@ -760,7 +512,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       set: (key, value, access) => keystore.internalSetItem({ prefixedKey: key, data: value, sync: false, ...(access === undefined ? {} : { access }) }),
       remove: async (key) => { await keystore.internalRemoveItem({ prefixedKey: key, sync: false }); },
     },
-    prefix: SECRET_PREFIX, ios: kind === "ios", active: async () => (await App.getState()).isActive, prefs,
+    prefix: SECRET_PREFIX, ios: Capacitor.getPlatform() === "ios", active: async () => (await App.getState()).isActive, prefs,
   });
   const speech = Capacitor.isPluginAvailable("TakoSpeech");
   const voice = Capacitor.isPluginAvailable("TakoVoice");
@@ -770,13 +522,13 @@ export async function nativePlatform(): Promise<MobilePlatform> {
   if (pushOn) void PushNotifications.addListener("pushNotificationActionPerformed", ({ actionId, notification }) => {
     taps.feed({ actionId, data: notification.data ?? {} });
   }).catch(() => {});
-  if (notificationsOn && kind === "android") {
+  if (notificationsOn) {
     void TakoNotifications.addListener("action", taps.feed)
       .then(() => TakoNotifications.takeOpened())
       .then(({ actions }) => { for (const action of actions) taps.feed(action); })
       .catch(() => {});
   }
-  const insetsOn = kind === "android" && Capacitor.isPluginAvailable("TakoInsets");
+  const insetsOn = Capacitor.isPluginAvailable("TakoInsets");
   const backs: Array<() => boolean> = [];
   let backButton: Promise<PluginListenerHandle> | undefined;
   const atRoot = new WeakSet<() => boolean>();
@@ -791,7 +543,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       void TakoInsets.setBackGesture({ on: gesture }).catch(() => {});
     }
     const on = backs.some((one) => !atRoot.has(one));
-    if (kind !== "android" || on === backOn) return;
+    if (on === backOn) return;
     backOn = on;
     void App.toggleBackButtonHandler({ enabled: on }).catch(() => {});
   };
@@ -802,15 +554,8 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       if (phase === "commit" && !taken && !handleBack(backs)) void App.minimizeApp().catch(() => {});
     }).catch(() => {});
   }
-  if (kind === "ios" && Capacitor.isPluginAvailable("TakoPicker")) {
-    setNativeAttach({
-      photos: async () => pickedPhotos(await TakoPicker.photos({ multiple: true, maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
-      files: async () => nativeFiles((await TakoPicker.files({ multiple: true })).files),
-      camera: async () => pickedPhotos(await TakoPicker.camera({ maxBytes: FILE_MAX_BYTES, labels: pickerLabels(), source: composerSourceFrame() })),
-    });
-  }
   registerPhoneVoice({
-    os: kind,
+    os: "android",
     speech: speech ? phoneSpeech(TakoSpeech) : undefined,
     voice: voice ? phoneVoiceOut(TakoVoice) : undefined,
     secrets,
@@ -819,11 +564,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
   });
 
   return {
-    kind,
+    kind: "android",
     native: true,
     appVersion: info?.version || __APP_VERSION__,
-    deviceName: () => kind === "ios" ? "iPhone" : "Android phone",
-    orientation: Capacitor.isPluginAvailable("TakoOrientation") ? orientationBridge(TakoOrientation) : undefined,
+    deviceName: () => "Android phone",
     haptic(type) {
       if (Capacitor.isPluginAvailable("TakoHaptics")) { void TakoHaptics.play({ kind: type }).catch(() => {}); return; }
       void (async () => {
@@ -854,8 +598,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       return unsubscribe([
         Keyboard.addListener("keyboardDidShow", ({ keyboardHeight }) => listener({ height: keyboardHeight, phase: "did" })),
         Keyboard.addListener("keyboardDidHide", () => listener({ height: 0, phase: "did" })),
-        Keyboard.addListener("keyboardWillShow", ({ keyboardHeight }) => listener({ height: keyboardHeight, phase: "will" })),
-        Keyboard.addListener("keyboardWillHide", () => listener({ height: 0, phase: "will" })),
       ]);
     },
     hideKeyboard() {
@@ -873,11 +615,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       }
       void StatusBar.setStyle({ style: style === "dark" ? Style.Light : Style.Dark }).catch(() => {});
     },
-    setAppearance: kind === "ios" && Capacitor.isPluginAvailable("TakoAppearance") ? (scheme) => { void TakoAppearance.set({ scheme }).catch(() => {}); } : undefined,
     onBack(listener) {
       backs.push(listener);
       backButton ??= App.addListener("backButton", () => {
-        if (!handleBack(backs) && kind === "android") void App.minimizeApp().catch(() => {});
+        if (!handleBack(backs)) void App.minimizeApp().catch(() => {});
       });
       backRoute();
       return () => { const at = backs.indexOf(listener); if (at >= 0) backs.splice(at, 1); backRoute(); };
@@ -919,25 +660,11 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefs,
     secrets,
-    camera: kind === "ios" ? (Capacitor.isPluginAvailable("QrScanner") ? scannerCamera(iosScanner) : undefined) : androidCamera(pageCamera()!),
+    camera: androidCamera(pageCamera()!),
     async readClipboard() {
-      if (kind === "ios" && Capacitor.isPluginAvailable("TakoClipboard")) {
-        try {
-          const { text } = await TakoClipboard.read();
-          return typeof text === "string" ? text : null;
-        } catch {
-          return null;
-        }
-      }
       try { return await navigator.clipboard?.readText() ?? null; } catch { return null; }
     },
     async writeClipboard(text) {
-      if (kind === "ios" && Capacitor.isPluginAvailable("TakoClipboard")) {
-        try {
-          await TakoClipboard.write({ text });
-          return true;
-        } catch {}
-      }
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(text);
@@ -950,10 +677,9 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     // browser view takes web pages only
     async openExternal(url) {
       if (!/^https?:/i.test(url)) { window.location.href = url; return; }
-      if (kind === "ios") await TakoBrowser.open({ url });
-      else await Browser.open({ url, presentationStyle: "popover" });
+      await Browser.open({ url, presentationStyle: "popover" });
     },
-    closeBrowser() { void (kind === "ios" ? TakoBrowser : Browser).close().catch(() => {}); },
+    closeBrowser() { void Browser.close().catch(() => {}); },
     share: async (data) => { await Share.share(data); },
     shareFile: Capacitor.isPluginAvailable("Filesystem") ? shareFileNatively : undefined,
     registerPush: pushOn ? async (options) => {
@@ -1010,7 +736,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     setBadge: notificationsOn ? (count) => { void TakoNotifications.setBadge({ count }).catch(() => {}); } : undefined,
     pushPreviewKey: notificationsOn ? async () => { try { return (await TakoNotifications.previewKey()).key ?? null; } catch { return null; } } : undefined,
-    pushDraws: notificationsOn && kind === "android",
+    pushDraws: notificationsOn,
     cacheNotificationAvatars: notificationsOn ? async (avatars) => { try { await TakoNotifications.cacheAvatars({ avatars: [...avatars] }); } catch {} } : undefined,
     onNotificationOpen: (listener) => taps.onOpen(listener),
     onPushReceived: pushOn ? (listener) => unsubscribe([PushNotifications.addListener("pushNotificationReceived", ({ data }) => {

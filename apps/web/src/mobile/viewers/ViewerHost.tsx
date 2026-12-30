@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { Copy, Check } from "../../icons";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { setPhoneBridge, webFileShare, type PhoneBridge, type PhoneView } from "@/lib/phone-bridge";
+import { setPhoneBridge, type PhoneBridge, type PhoneView } from "@/lib/phone-bridge";
 import { haptic, KIND_ACTION } from "../haptics";
 import { usePlatform } from "../platform";
 import { RoundButton } from "../RoundButton";
@@ -118,7 +118,7 @@ function bridgeFor(platform: ReturnType<typeof usePlatform>, view: PhoneBridge["
     haptic: (kind) => haptic(KIND_ACTION[kind]),
     openLink: (url) => void platform.openExternal(url).catch(() => {}),
     share: platform.share,
-    shareFile: platform.shareFile ?? webFileShare(),
+    shareFile: platform.shareFile,
     view,
   };
 }

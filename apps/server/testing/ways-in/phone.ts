@@ -8,7 +8,6 @@ const each = (at: string, answer: Answer, ...names: string[]): Record<string, An
 
 const LINKING: Answer = { person: { place: "workspaces" }, why: "points the phone's camera at the code that links it" };
 const TALKING: Answer = { person: { spot: "message-to-the-bot" }, why: "the person's own voice" };
-const PICKING: Answer = { person: { spot: "message-to-the-bot" }, why: "the person picks what of their own to send" };
 const SHARING: Answer = { person: { spot: "phone-share" }, why: "the person picks the app on their phone that gets it" };
 const CLIPBOARD: Answer = { person: { spot: "phone-bot-desktop" }, why: "the phone's own clipboard, between the person and a screen they control" };
 const NOTIFICATIONS: Answer = { person: { place: "notifications" }, why: "the phone asks the person itself before an app may notify" };
@@ -18,8 +17,7 @@ const DRAWING: Answer = { notAPersons: "draws the page in the phone's own style;
 const PHONE_TELLS: Answer = { notAPersons: "the phone tells the page something happened" };
 
 export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
-  ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "setAppearance", "backAtRoot", "backGesture",
-    "orientation.allowLandscape", "orientation.rotate"),
+  ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "backAtRoot", "backGesture"),
 
   ...each("MobilePlatform", PHONE_TELLS, "onKeyboard", "onBack", "onBackGesture", "onAppUrl", "onResume", "onPause", "onNetworkChange", "onNotificationOpen",
     "onPushReceived"),
@@ -34,7 +32,6 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps the launcher's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the phone's screen on while a call is live" }, "keepScreenOn"),
-  ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),
   ...each("PhoneVoice.voice", { notAPersons: "reads a bot's words aloud in a call or after Listen, and changes nothing" }, "speak", "stop"),
 
   ...each("MobilePlatform", LINKING, "camera.request", "camera.openSettings", "camera.start", "camera.start().stop", "camera.start().torch.set"),
@@ -44,7 +41,6 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform", NOTIFICATIONS, "registerPush", "requestPushPermission", "openPushSettings"),
   ...each("PhoneVoice.speech", TALKING, "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel"),
   ...each("PhoneVoice", { person: { place: "voice" }, why: "the phone lets only the person turn its microphone on for an app" }, "openSettings"),
-  ...each("NativeAttach", PICKING, "photos", "files", "camera"),
 
 
   "MobilePlatform.onPhoneAction": { action: "thread.open" },

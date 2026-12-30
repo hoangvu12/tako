@@ -37,20 +37,3 @@ export function setPhoneBridge(next: PhoneBridge): () => void {
 export function phoneBridge(): PhoneBridge | null {
   return bridge;
 }
-
-/** iOS WebKit shares files through Web Share; Android's WebView has no Web Share. */
-export function webFileShare(): ((file: File) => Promise<void>) | undefined {
-  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function" || typeof navigator.share !== "function") return undefined;
-  try {
-    if (!navigator.canShare({ files: [new File([""], "probe.txt", { type: "text/plain" })] })) return undefined;
-  } catch {
-    return undefined;
-  }
-  return async (file) => {
-    try {
-      await navigator.share({ files: [file] });
-    } catch (error) {
-      if ((error as { name?: string })?.name !== "AbortError") throw error;
-    }
-  };
-}

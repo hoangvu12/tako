@@ -38,13 +38,12 @@ function OpenProfile({ bot, onOpen, alone = false }: { bot: Bot; onOpen: () => v
   );
 }
 
-export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, split = false }: {
+export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer }: {
   bot: Bot;
   onBack: () => void;
   onOpenChat: (botId: string) => void;
   onProfile: () => void;
   onComputer: (onlyToLook: boolean) => void;
-  split?: boolean;
 }) {
   const { state } = useStore();
   useOwnerRecord(bot);
@@ -80,11 +79,9 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
         data-glass-nav=""
         className="pointer-events-none absolute inset-x-0 top-0 z-30 grid grid-cols-[minmax(44px,1fr)_minmax(0,auto)_minmax(96px,1fr)] items-center gap-2 px-4 pt-[var(--m-safe-top)]"
       >
-        {split ? <span aria-hidden /> : (
-          <RoundButton floating glass data-glass="back" label={t("mobile.chat.back")} onClick={onBack} className="pointer-events-auto">
-            <BackGlyph size={22} strokeWidth={2} />
-          </RoundButton>
-        )}
+        <RoundButton floating glass data-glass="back" label={t("mobile.chat.back")} onClick={onBack} className="pointer-events-auto">
+          <BackGlyph size={22} strokeWidth={2} />
+        </RoundButton>
         <div ref={pillAnchor} className="relative flex min-w-0 justify-center">
           {crumb ? (
             <div data-glass="title" data-phone-crumb-pill="" className="m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center rounded-full text-ink">

@@ -46,7 +46,7 @@ const BAR_TOP = "var(--m-safe-top)";
 const LIST_TOP = "calc(var(--m-safe-top) + 58px)";
 const CALL_PILL_ROOM = 48;
 
-export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpenChat: (id: string) => void; onOpenSheet: OpenSheet; activeId?: string | null }) {
+export function HomeScreen({ onOpenChat, onOpenSheet }: { onOpenChat: (id: string) => void; onOpenSheet: OpenSheet }) {
   const { state, dispatch } = useStore();
   const connection = useContext(ActiveConnection);
   const platform = usePlatform();
@@ -200,7 +200,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                           <ul role="list" aria-label={folder.name} className="px-2">
                             {folder.entries.map((entry) => (
                               <li key={entry.id} data-flip-key={entry.id} {...dragRow(entry)}>
-                                <HomeRow entry={entry} onOpen={onOpenChat} onMenu={openMenu} reordering={reordering} active={entry.id === activeId} />
+                                <HomeRow entry={entry} onOpen={onOpenChat} onMenu={openMenu} reordering={reordering} />
                               </li>
                             ))}
                           </ul>
@@ -214,7 +214,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                       <ul role="list" aria-label={t("mobile.home.chats")} className="px-2">
                         {loose.map((entry) => (
                           <li key={entry.id} data-flip-key={entry.id} {...dragRow(entry)}>
-                            <HomeRow entry={entry} onOpen={onOpenChat} onMenu={openMenu} reordering={reordering} active={entry.id === activeId} />
+                            <HomeRow entry={entry} onOpen={onOpenChat} onMenu={openMenu} reordering={reordering} />
                           </li>
                         ))}
                       </ul>

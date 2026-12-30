@@ -7,7 +7,7 @@ import { TabBoundary } from "@/components/molecules/TabBoundary";
 import { OfflineLine, OffWhen, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { t } from "@/lib/i18n";
 import { SWAP } from "@/lib/motion-presets";
-import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
+import { panelTabs, phoneApp } from "@/lib/store-app";
 import { phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import type { Bot } from "@/state/store";
 import { AvatarPopover } from "./AvatarPopover";
@@ -62,7 +62,7 @@ export function PanelTabsView({ bot, derived, place }: TabsViewProps) {
   const content = (
     <OffWhen off={bot.deviceOffline && tab !== "details"}>
       {tab === "details" && <PanelDetailsTab bot={bot} />}
-      {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
+      {tab === "computer" && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
       {tab === "designs" && <PanelDesignsTab bot={bot} />}
       {tab === "library" && <PanelLibraryTab key={bot.id} bot={bot} />}
       {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} />}

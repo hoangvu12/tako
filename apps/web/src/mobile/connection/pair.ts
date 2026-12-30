@@ -4,7 +4,7 @@ import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
 
 export type TypedPairing = MobilePairingPayload;
-type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
+type PairErrorCode = "expired" | "unknown" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
 
 const CLOCK_SKEW_MS = 10 * 60_000;
 const lapsed = (expiresAt: number | undefined) => Boolean(expiresAt && expiresAt + CLOCK_SKEW_MS <= Date.now());
@@ -39,17 +39,6 @@ export class PairError extends Error {
     this.name = "PairError";
     this.code = code;
   }
-}
-
-export function isStoreLink(input: string): boolean {
-  return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim());
-}
-
-export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing };
-export function readScanned(input: string): Scanned | null {
-  if (isStoreLink(input)) return { kind: "store" };
-  const parsed = parseTypedPairing(input);
-  return parsed ? { kind: "pair", payload: parsed } : null;
 }
 
 export function pairingLinkIsNewer(input: string): boolean {

@@ -82,7 +82,6 @@ export function voicePrefs(): VoicePrefs {
   return cached.prefs;
 }
 
-/** iOS can clear a web view's storage, never the app's own preferences. */
 export interface VoicePrefsStore {
   read(): Promise<string | null>;
   write(raw: string): Promise<void>;

@@ -8,7 +8,7 @@ import { PopupsHere } from "@/components/molecules/PopupsHere";
 import { windowHome } from "@/components/molecules/popup";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { readSkinChoice, THEME_SKINS } from "@/lib/skins";
+import { THEME_SKINS } from "@/lib/skins";
 import { haptic } from "../haptics";
 import type { MobilePlatform } from "../platform";
 import { closesOnBack } from "../back-layers";
@@ -19,11 +19,8 @@ import { TakeoverControlButton } from "./TakeoverControlButton";
 import { useViewerKeyboardHeight } from "./use-viewer-keyboard-height";
 import { UsingComputerHelpSheet } from "./UsingComputerHelpSheet";
 
-function restoreAppearance(platform: MobilePlatform): void {
-  const skin = readSkinChoice();
-  const dark = document.documentElement.dataset.skin === THEME_SKINS.dark;
-  platform.setStatusBar?.(dark ? "light" : "dark");
-  platform.setAppearance?.(skin === THEME_SKINS.dark ? "dark" : skin === THEME_SKINS.light ? "light" : "system");
+function restoreStatusBar(platform: MobilePlatform): void {
+  platform.setStatusBar?.(document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
 }
 
 export function PhoneTakeoverShell({
@@ -90,15 +87,11 @@ export function PhoneTakeoverShell({
   }, []);
 
   useEffect(() => {
-    if (helpOpen) restoreAppearance(platform);
-    else {
-      platform.setStatusBar?.("light");
-      platform.setAppearance?.("dark");
-    }
+    if (helpOpen) restoreStatusBar(platform);
+    else platform.setStatusBar?.("light");
   }, [helpOpen, platform]);
 
   useEffect(() => {
-    platform.orientation?.allowLandscape(true);
     const unback = platform.onBack?.(() => {
       if (helpOpenRef.current) { setHelpOpen(false); return true; }
       exitRef.current();
@@ -108,8 +101,7 @@ export function PhoneTakeoverShell({
     return () => {
       unlayer();
       unback?.();
-      platform.orientation?.allowLandscape(false);
-      restoreAppearance(platform);
+      restoreStatusBar(platform);
     };
   }, [platform]);
 

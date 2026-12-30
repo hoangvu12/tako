@@ -50,10 +50,8 @@ describe("the computer's voice when the window's server has none", () => {
     expect(localSystemVoiceActive({ configured: true, ready: true })).toBe(false);
   });
 
-  it("speaks with the phone app's own voice when the server cannot, and never with its web view's", () => {
+  it("speaks with the phone app's own voice when the server cannot", () => {
     vi.stubGlobal("window", { SpeechSynthesisUtterance: class {}, speechSynthesis: { getVoices: () => voices } });
-    registerPhoneVoice({ os: "ios", secrets: { get: async () => null, set: async () => {}, remove: async () => {} } });
-    expect(localSystemVoiceActive(silent)).toBe(false);
     registerPhoneVoice({ os: "ios", voice: { speak: async () => "done", stop: () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} } });
     expect(localSystemVoiceActive(silent)).toBe(true);
     expect(localSystemVoiceActive({ configured: true, ready: true })).toBe(false);

@@ -1,6 +1,6 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
-import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps } from "react";
 import { MotionConfig } from "motion/react";
 import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
@@ -30,9 +30,7 @@ import { ChatScreen } from "./ChatScreen";
 import { DmScreen } from "./DmScreen";
 import { placeForTarget, readOpenChat, rememberOpenChat, rereadDue, restoredChat } from "./open-chat-restore";
 import { HomeScreen } from "./HomeScreen";
-import { lastAt } from "./home/home-entry";
 import { releasePressed } from "./home/opening-mark";
-import { useSplitView } from "./split";
 import { usePanelLink } from "@/components/organisms/bot-panel/panel-link";
 import { panelOpenAction, panelOwner, SheetHost } from "./SheetHost";
 import { uncoverChat } from "./back-layers";
@@ -74,7 +72,6 @@ function Shell() {
   const [kept] = useState(() => launchOpening(platform) ? null : readOpenChat(place));
   const [chat, setChat] = useState<{ id: string; entrance: Entrance } | null>(() => kept && restoredChat(kept, state) === kept ? { id: kept, entrance: "instant" } : null);
   const chatId = chat?.id ?? null;
-  const split = useSplitView();
   const places = useConnections();
   const saved = useRef(places);
   saved.current = places;
@@ -238,23 +235,6 @@ function Shell() {
     return () => clearTimeout(warm);
   }, [chatId]);
 
-  const wasSplit = useRef(split);
-  useEffect(() => {
-    if (wasSplit.current === split) return;
-    wasSplit.current = split;
-    if (shownChat.current) setChat({ id: shownChat.current, entrance: "instant" });
-  }, [split]);
-  const lastShown = useRef(chatId);
-  if (chatId) lastShown.current = chatId;
-  useEffect(() => {
-    if (!split || chatId || restoring.current || !state.hydrated) return;
-    const last = lastShown.current ?? readOpenChat(place);
-    const listed = state.bots.filter((b) => !b.hidden);
-    const next = (last && listed.some((owner) => owner.id === last) ? last : null)
-      ?? listed.reduce<{ id: string; at: number } | null>((best, owner) => { const at = lastAt(owner); return !best || at > best.at ? { id: owner.id, at } : best; }, null)?.id;
-    if (next) openChat(next, "instant");
-  }, [split, chatId, state.hydrated, state.bots, place, openChat]);
-
   const bot = chatId ? state.bots.find((b) => b.id === chatId) : undefined;
   useEffect(() => { if (chatId && state.hydrated && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, bot, sayWhyClosed]);
 
@@ -265,7 +245,6 @@ function Shell() {
       bot={bot}
       onBack={backToList}
       onOpenChat={tapChat}
-      split={split}
       onProfile={() => openSheet({ kind: "profile", id: bot.id })}
       onComputer={(onlyToLook) => {
         if (!onlyToLook && opensBrowserTakeoverDirectly(bot, state)) openTakeover(bot.id);
@@ -275,37 +254,26 @@ function Shell() {
   ) : null;
 
   const closeDm = () => dispatch({ type: "closeDm" });
-  const underTheDm = (under: ReactNode) => (
-    <NavStack
-      base={under}
-      page={state.dm && <DmScreen dm={state.dm} onBack={closeDm} onMessage={(id) => { closeDm(); openChat(id, "instant"); }} />}
-      pageKey={state.dm ? "dm" : null}
-      onBack={closeDm}
-    />
-  );
-
   return (
     <div ref={rootRef} className="tako-mobile relative">
-      {split ? (
-        <div className="mobile-split flex h-full">
-          <div data-split-list="" className="relative h-full shrink-0">
-            <HomeScreen onOpenChat={tapChat} onOpenSheet={openSheet} activeId={chatId} />
-          </div>
-          <div key={chatId ?? ""} data-split-chat="" className="relative h-full min-w-0 flex-1 bg-app">{underTheDm(page)}</div>
-        </div>
-      ) : underTheDm(
-        <NavStack
-          ignoresBackGesture={dmOpen}
-          base={<HomeScreen onOpenChat={tapChat} onOpenSheet={openSheet} />}
-          page={page}
-          pageKey={page ? chatId : null}
-          entrance={chat?.entrance}
-          onBack={backToList}
-          onKeep={keepChat}
-          onSettled={releasePressed}
-          onLeave={leaveChat}
-        />,
-      )}
+      <NavStack
+        base={
+          <NavStack
+            ignoresBackGesture={dmOpen}
+            base={<HomeScreen onOpenChat={tapChat} onOpenSheet={openSheet} />}
+            page={page}
+            pageKey={page ? chatId : null}
+            entrance={chat?.entrance}
+            onBack={backToList}
+            onKeep={keepChat}
+            onSettled={releasePressed}
+            onLeave={leaveChat}
+          />
+        }
+        page={state.dm && <DmScreen dm={state.dm} onBack={closeDm} onMessage={(id) => { closeDm(); openChat(id, "instant"); }} />}
+        pageKey={state.dm ? "dm" : null}
+        onBack={closeDm}
+      />
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
       <FailedAnswerToast onOpen={openTarget} />
       <GpuFailedToast />

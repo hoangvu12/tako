@@ -167,8 +167,6 @@ export const webSpeaker: DeviceSpeaker = {
 export function deviceSpeaker(): DeviceSpeaker | null {
   const phone = phoneVoice();
   if (phone?.voice) return phone.voice;
-  // iOS mutes a web view's speech with the silent switch
-  if (phone) return null;
   return webVoiceAvailable() ? webSpeaker : null;
 }
 

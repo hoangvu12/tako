@@ -1,5 +1,4 @@
 import type { CapacitorConfig } from "@capacitor/cli";
-import type { KeyboardResize } from "@capacitor/keyboard";
 
 const config: CapacitorConfig = {
   appId: "io.github.hoangvu12.tako.mobile",
@@ -11,7 +10,7 @@ const config: CapacitorConfig = {
   ...(process.env.TAKO_MOBILE_DEV_URL ? { server: { url: process.env.TAKO_MOBILE_DEV_URL, cleartext: true } } : {}),
   android: { backgroundColor: "#fcfcfc", allowMixedContent: true },
   plugins: {
-    Keyboard: { resize: "none" as KeyboardResize, resizeOnFullScreen: false },
+    Keyboard: { resizeOnFullScreen: false },
     SplashScreen: { launchAutoHide: false },
     StatusBar: { overlaysWebView: true, style: "DEFAULT" },
     // on Android the window's insets and the keyboard's are the app's own (android/.../InsetsPlugin.java)

@@ -15,7 +15,7 @@ import "@/styles/overlays.css";
 import "@/styles/motion.css";
 import "./mobile.css";
 import { installHaptics } from "./haptics";
-import { followSystemTextSize } from "./text-scale";
+import { followTextSize } from "./text-scale";
 import { PlatformContext, type MobilePlatform } from "./platform";
 import { ConnectionGate } from "./connection/ConnectionGate";
 import { MobileApp } from "./MobileApp";
@@ -45,7 +45,7 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (params.has("frame")) document.documentElement.dataset.phoneFrame = "";
   if (!platform.native) { watchStaleChunks(); startBootReads(); }
   else installNativeAbort();
-  followSystemTextSize(platform);
+  followTextSize();
   document.documentElement.dataset.mobileApp = platform.kind;
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   applySkinChoice(phoneSkin(params));

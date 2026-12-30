@@ -18,7 +18,7 @@ import { listTime } from "../time";
 import { type Entry, unreadRowLabel } from "./home-entry";
 import { holdPressed } from "./opening-mark";
 
-export const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, reordering = false, active = false }: { entry: Entry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null) => void; reordering?: boolean; active?: boolean }) {
+export const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, reordering = false }: { entry: Entry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null) => void; reordering?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   useLongPress(ref, (rect) => onMenu(entry, rect, ref.current), !reordering);
   if (reordering) {
@@ -34,7 +34,6 @@ export const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, reordering
       ref={ref}
       onClick={(event) => { holdPressed(event.currentTarget); onOpen(entry.id); }}
       aria-label={unreadRowLabel(entry.bot.name, entry)}
-      aria-current={active ? "page" : undefined}
       className="mobile-row block w-full rounded-card text-left"
     >
       <RowFace entry={entry} />

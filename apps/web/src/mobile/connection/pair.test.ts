@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobilePairingPayload, type MobileRedeemResponse } from "../../../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "../platform";
 import { connectToWorkspace, createConnectionStore } from "./connections";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, redeemPairing } from "./pair";
 import { MOBILE_LINK_VERSION, pairingQrLink } from "../../../../../packages/shared/mobile-link";
 import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
@@ -35,7 +35,7 @@ describe("typed pairing", () => {
   it("reads a server's own browser sign-in QR (https://host/pair#code=), which the phone redeems with that server", () => {
     const browserQr = { v: 1, transport: "https", origin: "https://tako.example.test", credential: "", code: "ABCDEFGHJKLM" };
     expect(parseTypedPairing("https://tako.example.test/pair#code=ABCD-EFGH-JKLM")).toEqual(browserQr);
-    expect(readScanned(" https://tako.example.test:8443/pair#code=abcdefghjklm ")).toEqual({ kind: "pair", payload: { ...browserQr, origin: "https://tako.example.test:8443" } });
+    expect(parseTypedPairing(" https://tako.example.test:8443/pair#code=abcdefghjklm ")).toEqual({ ...browserQr, origin: "https://tako.example.test:8443" });
   });
 
   it.each(["http://tako.example.test/pair#code=ABCD-EFGH-JKLM", "https://person:secret@tako.example.test/pair#code=ABCD-EFGH-JKLM", "https://tako.example.test/elsewhere#code=ABCD-EFGH-JKLM",
@@ -473,17 +473,16 @@ describe("the app's own scanner reads every qr the desktop, the site or an older
 
   it("pairs from this computer's qr and the bare tako:// link alike", () => {
     for (const text of [pairingQrLink(v2), v2, ` ${v2} `]) {
-      expect(readScanned(text), text).toMatchObject({ kind: "pair", payload: { v: 2, credential: "s3cret", grantId: "g1" } });
+      expect(parseTypedPairing(text), text).toMatchObject({ v: 2, credential: "s3cret", grantId: "g1" });
     }
   });
 
   it("pairs from an older server or companion qr", () => {
-    expect(readScanned(`tako://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ kind: "pair", payload: { origin: "https://workspace.test" } });
+    expect(parseTypedPairing(`tako://pair?address=https%3A%2F%2Fworkspace.test&token=${credential}`)).toMatchObject({ origin: "https://workspace.test" });
   });
 
-  it("knows the store qr and refuses anything else", () => {
-    expect(readScanned("https://apps.apple.com/app/id6834725640")).toEqual({ kind: "store" });
-    for (const text of ["https://evil.example/pair#m=x", "https://example.com/pricing", "hello", ""]) expect(readScanned(text), text).toBeNull();
+  it("refuses anything else", () => {
+    for (const text of ["https://evil.example/pair#m=x", "https://example.com/pricing", "hello", ""]) expect(parseTypedPairing(text), text).toBeNull();
   });
 });
 

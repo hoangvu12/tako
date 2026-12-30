@@ -35,7 +35,7 @@ import { ComposerActions } from "./ComposerActions";
 import { ComposerAttachmentStrip } from "./ComposerAttachments";
 import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends";
 import { ComposerField } from "./ComposerField";
-import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
+import { AttachNoticeCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { KeyGateWarning } from "./ComposerKeyWarning";
 import { ComposerPlusMenu, GoalChip } from "./ComposerPlusMenu";
 import { QueuedComposerMessages } from "./ComposerQueuedMessages";
@@ -140,7 +140,6 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
 
   return (
     <div className={cn("pointer-events-none relative px-5", isPhoneLayout ? "pb-3" : "pb-4")}>
-      {pickers.problem && <PickProblemCard pickers={pickers} />}
       {files.notice && <AttachNoticeCard notice={files.notice} onDismiss={() => files.setNotice(null)} onPick={pickers.files} />}
       {bot && contextOf && !isLocked && <ComposerResendNotice botId={bot.id} task={contextOf} busy={busy} draftId={draftId} />}
       <div className="group/dock pointer-events-auto relative w-full">

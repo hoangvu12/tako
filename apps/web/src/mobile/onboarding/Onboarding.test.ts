@@ -77,16 +77,16 @@ it("leads with scanning your own computer and offers pasting its link", async ()
   expect(entries().map((button) => button.textContent)).toEqual(["Scan a QR code", "Paste a link"]);
 });
 
-it("a scan of the desktop's App Store qr says so, and the screen after a failed scan offers scanning again", async () => {
+it("a scan of some other code says so, and the screen after a failed scan offers scanning again", async () => {
   platform = { ...platform, camera: {
     permission: async () => "granted", request: async () => "granted",
-    start: async ({ onCode }: { onCode: (text: string) => void }) => { setTimeout(() => onCode("https://apps.apple.com/app/id6834725640"), 0); return { stop: async () => {} }; },
+    start: async ({ onCode }: { onCode: (text: string) => void }) => { setTimeout(() => onCode("https://example.com/pricing"), 0); return { stop: async () => {} }; },
   } as unknown as MobilePlatform["camera"] };
   await mount(onboarding());
   await press("[data-entry=scan]");
   for (let i = 0; i < 100 && !host.querySelector("[role=alert]"); i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
   expect(host.querySelector("[data-step]")?.getAttribute("data-step")).toBe("paste");
-  expect(host.querySelector("[role=alert]")?.textContent).toContain("That's the App Store code");
+  expect(host.querySelector("[role=alert]")?.textContent).toContain("That isn't a phone code");
   const again = host.querySelector<HTMLButtonElement>("[data-scan-again]");
   expect(again?.disabled, "never a disabled Try again over an empty field").toBe(false);
   expect(host.querySelector("button[type=submit]")).toBeNull();
@@ -131,11 +131,11 @@ describe("the camera question comes up in place", () => {
   it("asks the system right away, and on yes reads the code in front of the camera", async () => {
     platform = { ...platform, camera: {
       permission: async () => "prompt", request: async () => "granted",
-      start: async ({ onCode }: { onCode: (text: string) => void }) => { onCode("https://apps.apple.com/app/id6834725640"); return { stop: async () => {} }; },
+      start: async ({ onCode }: { onCode: (text: string) => void }) => { onCode("https://example.com/pricing"); return { stop: async () => {} }; },
     } as unknown as MobilePlatform["camera"] };
     await mount(onboarding());
     await press("[data-entry=scan]");
-    await vi.waitFor(() => expect(host.querySelector("[role=alert]")?.textContent).toContain("That's the App Store code"), { timeout: 3_000 });
+    await vi.waitFor(() => expect(host.querySelector("[role=alert]")?.textContent).toContain("That isn't a phone code"), { timeout: 3_000 });
   });
 
   it("stays with one line and Open settings on no", async () => {

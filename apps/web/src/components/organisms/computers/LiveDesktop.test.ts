@@ -285,7 +285,7 @@ describe("the live desktop", () => {
       const platform = {
         kind: "android", native: true, appVersion: "test", deviceName: () => "Phone", haptic: () => {}, openExternal: async () => {},
         prefs: { get: async () => null, set: async () => {}, remove: async () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
-        setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} },
+        setStatusBar: () => {},
         writeClipboard: async (text: string) => { if (!isRefused) onPhone = text; return !isRefused; },
       } as unknown as MobilePlatform;
       draw = async (target) => {

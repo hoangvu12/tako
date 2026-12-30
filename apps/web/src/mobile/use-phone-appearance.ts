@@ -12,6 +12,4 @@ export function usePhoneAppearance(platform: MobilePlatform, sheetOpen: boolean)
     system?.addEventListener("change", later);
     return () => system?.removeEventListener("change", later);
   }, [platform, skin, sheetOpen]);
-
-  useEffect(() => platform.setAppearance?.(skin === THEME_SKINS.dark ? "dark" : skin === THEME_SKINS.light ? "light" : "system"), [platform, skin]);
 }

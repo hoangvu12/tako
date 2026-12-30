@@ -14,7 +14,7 @@ import { haptic } from "../haptics";
 import { TakoPicture } from "@/components/molecules/TakoPicture";
 import { useKeyboardSync } from "../keyboard";
 import { usePlatform, type CameraPermission } from "../platform";
-import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, type TypedPairing } from "../connection/pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, parseTypedPairing, redeemPairing, type TypedPairing } from "../connection/pair";
 import { Scanner } from "./Scanner";
 import { MascotTrio } from "./SkyScene";
 import { BackButton, ErrorLine, HEADLINE, LINE, Screen, StepPane } from "./parts";
@@ -84,11 +84,9 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     let payload: TypedPairing | null = typeof text === "string" ? null : text;
     try {
       if (typeof text === "string") {
-        const scanned = readScanned(text);
-        if (scanned?.kind === "store") throw new PairError("store-qr");
         if (pairingLinkIsNewer(text)) throw new PairError("newer-app");
-        if (scanned?.kind === "pair") payload = scanned.payload;
-        else throw new PairError("invalid");
+        payload = parseTypedPairing(text);
+        if (!payload) throw new PairError("invalid");
       }
       const work = new AbortController();
       const result = await linkDeadline((async () => {

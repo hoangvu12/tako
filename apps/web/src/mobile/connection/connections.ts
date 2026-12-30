@@ -136,7 +136,6 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
           await platform.prefs.remove(`tako.mobile.push.${old.id}`);
           await platform.prefs.remove(lastRouteKey(old.id));
           await moveOutbox(platform, old.id, saved.id);
-          // IndexedDB can stall in WKWebView.
           void forgetTranscriptShelf(old.id).catch(() => {});
         }
       });
