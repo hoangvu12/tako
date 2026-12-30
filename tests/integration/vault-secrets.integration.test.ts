@@ -67,6 +67,7 @@ mappedTest("T-I1", ["I1.1", "M3.1"], async (step) => {
   });
 
   await step("Neither stands in the chat, an export, a notification, the log, an answer of the server, a file or what the AI was given", async () => {
+    await person.isNotified(noa, "It is sunny.");
     expect(await tako.placesWith("It is sunny.")).toEqual(expect.arrayContaining(["the live connection", "the answer of /api/notifications", `the answer of /api/threads/${noa.threadId}/export?format=markdown`]));
     expect(await tako.placesWith(PASSWORD)).toEqual([]);
     expect(await tako.placesWith(WEATHER_KEY)).toEqual([]);

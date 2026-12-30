@@ -80,6 +80,7 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Show that a word stands nowhere.** `await tako.placesWith(password)` names each place that holds it: the server's log and
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.
+  A notification comes a moment after the answer in the chat: `await person.isNotified(mia, "It is sunny.")` waits for it.
 - **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer.
 - **Connect an app.** `const notes = new PretendApp("notes", { read_notes: "reads", add_note: "changes" })` beside
   `takoForThisFile({ permissionMode, offers: notes })`. `person.signsInTo(notes, "ada")` connects her account, and a bot uses it

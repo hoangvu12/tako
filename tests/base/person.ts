@@ -94,6 +94,10 @@ export class Person {
     await this.#live.until(`the turn of ${bot.name} ends with "${text}"`, async () => (await this.hasHeard(bot, text)).some(({ turnSucceeded }) => turnSucceeded));
   }
 
+  async isNotified(bot: WireBot, text: string): Promise<void> {
+    await this.#live.until(`a notification of ${bot.name} says "${text}"`, async () => (await this.asks<{ notifications: { botId: string; body: string }[] }>("GET", "/api/notifications")).notifications.some(({ botId, body }) => botId === bot.id && body === text));
+  }
+
   async isTold(bot: WireBot, what: string): Promise<void> {
     await this.#live.until(`the chat with ${bot.name} says "${what}"`, async () => (await this.chatWith(bot)).some(({ tool }) => tool?.name.includes(what)));
   }
