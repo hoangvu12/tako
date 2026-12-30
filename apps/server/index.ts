@@ -7180,7 +7180,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
     return task;
   },
   routineChat: (routine, threadId) => readableRoutineChat(routineChatGate, routine, threadId) ? store.messagesFor(threadId) : null, joinConversation: (run) => {
-    if (limitResetRoutineOf(routines, run.routineId)) { const source = run.target === "bot" ? routineSourceOwner({ botId: run.botId, sourceThreadId: run.sourceThreadId }) : null; return source && source.bot.id === run.botId ? source.threadId : null; }
+    if (limitResetRoutineOf(routines, run.routineId)) { const source = run.target === "bot" ? routineSourceOwner(run.sourceThreadId ? { botId: run.botId, sourceThreadId: run.sourceThreadId } : run) : null; return source && source.bot.id === run.botId ? source.threadId : null; }
     return automationDestinations.runChat(run) ?? null;
   }, chatBusy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId),
   isResultsThread: (botId, threadId) => {
