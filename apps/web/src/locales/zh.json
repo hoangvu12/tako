@@ -4227,7 +4227,6 @@
   "settings.advancedMode.title": "高级模式",
   "settings.advancedMode.subtitle": "开启主要的高级功能。每一项仍可单独更改。",
   "settings.advancedTab.error": "无法保存此设置。",
-  "settings.advancedTab.serverBehind": "此处运行的 Tako 版本较旧，暂时无法保存此设置。更新后即可支持。",
   "settings.advancedTab.group.see": "显示内容",
   "settings.advancedTab.group.controls": "控制",
   "settings.advancedTab.group.developer": "开发者",

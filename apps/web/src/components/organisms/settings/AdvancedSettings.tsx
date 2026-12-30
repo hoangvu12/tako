@@ -41,9 +41,6 @@ export function useAdvancedSwitches() {
     try {
       const next: ConfigStatus = await api("/api/config", { method: "PATCH", body: JSON.stringify({ features }) });
       dispatch({ type: "configStatus", config: next });
-      const kept = next.features as Record<string, unknown> | undefined;
-      const isDroppedByAnOlderServer = Object.entries(features).some(([key, on]) => kept?.[key] !== on);
-      if (isDroppedByAnOlderServer) setError(t("settings.advancedTab.serverBehind"));
     } catch (cause) {
       setError(friendlyError(cause, t("settings.advancedTab.error")));
     }
