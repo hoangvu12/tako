@@ -14,7 +14,7 @@ export const DESKTOP_ANSWERS = answers(
   [person({ place: "import-backup" }, "it ends a restore, which the person confirms"), ["relaunch"]],
   [person({ spot: "places-page" }, "it shows only while this computer has no bots to ask"), ["elsewhere.stay"]],
   [person({ place: "save-logs" }, "a report for support, which the person reads before they send it"), ["exportDiagnostics", "openLogsFolder"]],
-  [person({ place: "voice" }, "voice settings are the person's to choose"), ["voiceInput.keys.clear", "voiceInput.prefs.write"]],
+  [person({ place: "voice" }, "voice settings are the person's to choose"), ["voiceInput.prefs.write"]],
   [no("a developer tool; the installed app has no button for it"), ["startFresh.finish", "startFresh.retry", "startFresh.run"]],
   [action("desktop.set-workspace-color"), ["workspaces.color"]],
   [action("desktop.remove-workspace"), ["workspaces.remove"]],
@@ -29,17 +29,12 @@ export const DESKTOP_ANSWERS = answers(
   [tool("app_settings"), ["applySkin", "desktopLanguage.set"]],
   [tool("run_command"), ["revealInFolder", "openHtmlInBrowser"]],
   [person({ place: "texting" }, "the code has to be scanned with the phone"), ["companion.pairing"]],
-  [person({ place: "voice" }, "a key the person types"), ["voiceInput.keys.set"]],
   [person({ place: "copy-vault" }, "it hands over every login in the Vault"), ["vaultCopy.run"]],
   [person({ spot: "message-box" }, "it needs the person's voice or their pointer"), each(`
     point.start
     speechFinish
     speechStart
-    speechStop
-    voiceInput.audio
-    voiceInput.finish
-    voiceInput.start
-    voiceInput.stop`)],
+    speechStop`)],
   [person({ place: "voice" }, "the computer asks the person itself"), ["permRequestMic"]],
   [person({ place: "computer" }, "the computer asks the person itself"), ["permOpenSettings"]],
   [person({ spot: "server-not-answering" }, "no bot answers while the server is away"), ["reconnect.open", "reconnect.remove", "reconnect.retry"]],
@@ -73,8 +68,6 @@ export const DESKTOP_ANSWERS = answers(
     talkShortcut.state
     vaultCopy.bots
     vaultCopy.places
-    voiceInput.findWhisperCpp
-    voiceInput.keys.status
     voiceInput.prefs.read
     windowControls.state
     workspaces.places
@@ -231,7 +224,7 @@ export const LIVE_ANSWERS = answers(
     RTCPeerConnection opened in apps/web/src/lib/call/direct.ts
     WebSocket opened in apps/web/src/lib/call/call-socket.ts
     WebSocket taken in apps/server/voice/page-socket.ts`)],
-  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs", "WebSocket opened in apps/web/src/lib/dictation/link.ts"]],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/web/src/lib/dictation/link.ts"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`

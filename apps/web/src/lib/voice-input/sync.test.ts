@@ -34,7 +34,7 @@ const shared = (over: Partial<SyncedVoiceInput> = {}): SyncedVoiceInput => ({
   cleanup: { on: true, instanceId: "claude", model: "haiku" }, at: 2_000, ...over,
 });
 
-const OWN = { whisperCpp: { binary: "/opt/whisper", model: "/opt/base.bin" }, firstRunSeen: true };
+const OWN = { dictateThrough: "this-device" } as const;
 
 describe("voice input choices follow the person through the bots' server", () => {
   beforeEach(() => {
@@ -71,7 +71,7 @@ describe("voice input choices follow the person through the bots' server", () =>
     expect(sent[0]!.body).toEqual({ voiceInput: expect.objectContaining({ engine: "deepgram", language: "fr-FR", at: 5_000 }) });
   });
 
-  it("sends a change made here with a fresh time, and never this device's own paths or first-run sheet", async () => {
+  it("sends a change made here with a fresh time, and never what only this device listens with", async () => {
     vi.setSystemTime(9_000);
     const here = await device({ ...OWN });
     here.noteServerVoiceInput(null);
@@ -90,7 +90,7 @@ describe("voice input choices follow the person through the bots' server", () =>
   it("a change to this device's own setting is not shared", async () => {
     const here = await device({ engine: "openai", at: 3_000 });
     here.noteServerVoiceInput(shared({ engine: "openai", language: "", models: {}, realtime: true, cleanup: { on: false, instanceId: "", model: "" }, at: 3_000 }));
-    here.setVoicePrefs({ firstRunSeen: true, whisperCpp: { binary: "/x", model: "/y" } });
+    here.setVoicePrefs(OWN);
     await vi.runAllTimersAsync();
     expect(here.voicePrefs().at).toBe(3_000);
     expect(sent).toEqual([]);

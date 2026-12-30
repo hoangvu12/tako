@@ -1,6 +1,4 @@
-// Speech-to-text requests to the services in voice-catalog.mjs, and the piece session that feeds them while the person
-// talks. Pure (global fetch, FormData and Blob only, no Node builtins): the desktop app's main process and the phone's
-// web view both import it.
+// Speech-to-text requests to the services in voice-catalog.mjs.
 import { VOICE_PROVIDER_INFO, voiceProviderModel } from "./voice-catalog.mjs";
 
 export class VoiceProviderError extends Error {
@@ -12,7 +10,6 @@ export class VoiceProviderError extends Error {
   }
 }
 
-const SAMPLE_RATE = 16_000;
 const ASSEMBLY_POLL_MS = 600;
 const ASSEMBLY_MAX_MS = 90_000;
 const SONIOX_POLL_MS = 300;
@@ -50,26 +47,15 @@ async function send(doFetch, url, init, service) {
     throw new VoiceProviderError("network", `Could not reach ${service}.`);
   }
   if (response.ok) return response;
-  const said = await response.text().then((text) => serviceMessage(text), () => "");
   const status = response.status;
-  const error = status === 401 || status === 403 ? new VoiceProviderError("bad-key", `${service} did not accept the key.`, status)
+  throw status === 401 || status === 403 ? new VoiceProviderError("bad-key", `${service} did not accept the key.`, status)
     : status === 429 ? new VoiceProviderError("rate-limited", `${service} is busy or out of credit right now.`, status)
       : new VoiceProviderError("service", `${service} could not hear that.`, status);
-  // the service's own words are for the log, never the card
-  error.detail = `${service} ${status}${said ? `: ${said}` : ""}`;
-  throw error;
 }
 
-/** A short readable reason from an error body, never the whole body. */
-function serviceMessage(text) {
-  let message = text;
-  try {
-    const body = JSON.parse(text);
-    const found = body?.error?.message ?? body?.detail?.message ?? body?.detail ?? body?.error ?? body?.message ?? body?.err_msg;
-    message = typeof found === "string" ? found : "";
-  } catch {
-  }
-  message = String(message ?? "").replace(/\s+/g, " ").trim();
+/** A short readable reason, never the service's whole answer. */
+function serviceMessage(said) {
+  const message = typeof said === "string" ? said.replace(/\s+/g, " ").trim() : "";
   return message.length > MESSAGE_MAX ? `${message.slice(0, MESSAGE_MAX)}…` : message;
 }
 
@@ -168,7 +154,7 @@ async function assemblyAi({ wav, key, model, language, signal }, doFetch) {
     const polled = await send(doFetch, `${base}/transcript/${id}`, { method: "GET", headers: { authorization: key }, signal }, service);
     const body = await json(polled, service);
     if (body?.status === "completed") return typeof body.text === "string" ? body.text : "";
-    if (body?.status === "error") throw new VoiceProviderError("service", `${service} could not hear it. ${serviceMessage(JSON.stringify({ message: body.error ?? "" }))}`.trim());
+    if (body?.status === "error") throw new VoiceProviderError("service", `${service} could not hear it. ${serviceMessage(body.error)}`.trim());
     if (Date.now() - started > ASSEMBLY_MAX_MS) throw new VoiceProviderError("service", `${service} took too long.`);
     await sleep(ASSEMBLY_POLL_MS, signal);
   }
@@ -199,16 +185,11 @@ async function soniox({ wav, key, model, language, signal }, doFetch) {
     transcriptionId = id;
     const started = Date.now();
     for (let status = created.status; status !== "completed";) {
-      if (status === "error") {
-        const error = new VoiceProviderError("service", `${service} could not hear that.`);
-        error.detail = `${service} transcription error${typeof created.error_message === "string" ? `: ${serviceMessage(JSON.stringify({ message: created.error_message }))}` : ""}`;
-        throw error;
-      }
+      if (status === "error") throw new VoiceProviderError("service", `${service} could not hear that.`);
       if (Date.now() - started > SONIOX_MAX_MS) throw new VoiceProviderError("service", `${service} took too long.`);
       await sleep(SONIOX_POLL_MS, signal);
       const polled = await json(await send(doFetch, `${base}/transcriptions/${id}`, { method: "GET", headers: auth, signal }, service), service);
       status = polled?.status;
-      if (status === "error") created.error_message = polled?.error_message;
     }
     const transcript = await json(await send(doFetch, `${base}/transcriptions/${id}/transcript`, { method: "GET", headers: auth, signal }, service), service);
     return typeof transcript?.text === "string" ? transcript.text : "";
@@ -219,7 +200,7 @@ async function soniox({ wav, key, model, language, signal }, doFetch) {
   }
 }
 
-/** One clip's words through one service's batch endpoint. Not whisper.cpp, which runs a program (voice-input-main.mjs). */
+/** One clip's words through one service's batch endpoint. */
 export async function transcribeClip(request) {
   const { provider, wav, signal } = request ?? {};
   const info = VOICE_PROVIDER_INFO[provider];
@@ -278,214 +259,4 @@ export async function transcribeClip(request) {
       ? body?.transcript
       : body?.text;
   return typeof text === "string" ? text.trim() : "";
-}
-
-/** A 16-bit mono PCM WAV file around the samples. */
-export function encodeWav16(pcm, sampleRate = SAMPLE_RATE) {
-  const bytes = pcm.length * 2;
-  const out = new DataView(new ArrayBuffer(44 + bytes));
-  const text = (at, value) => { for (let i = 0; i < value.length; i += 1) out.setUint8(at + i, value.charCodeAt(i)); };
-  text(0, "RIFF");
-  out.setUint32(4, 36 + bytes, true);
-  text(8, "WAVEfmt ");
-  out.setUint32(16, 16, true);
-  out.setUint16(20, 1, true);
-  out.setUint16(22, 1, true);
-  out.setUint32(24, sampleRate, true);
-  out.setUint32(28, sampleRate * 2, true);
-  out.setUint16(32, 2, true);
-  out.setUint16(34, 16, true);
-  text(36, "data");
-  out.setUint32(40, bytes, true);
-  for (let i = 0; i < pcm.length; i += 1) out.setInt16(44 + i * 2, pcm[i], true);
-  return new Uint8Array(out.buffer);
-}
-
-// the endpointer, in fixed frames so it behaves the same whatever size the audio arrives in
-const FRAME_MS = 32;
-const SPEECH_RMS = 0.015 * 32768;
-const SPEECH_FRAMES = 3;
-const LEAD_MS = 300;
-const TAIL_MS = 250;
-const PIECE_MAX_MS = 25_000;
-// past this, a gap between words is enough to send the piece, so a long run of speech still shows as it goes
-const PIECE_SOFT_MS = 8_000;
-const WORD_GAP_MS = 160;
-const PIECE_TIMEOUT_MS = 60_000;
-// ElevenLabs refuses a file under 100 ms with a 400
-const PIECE_MIN_MS = 120;
-
-function levelOf(frame) {
-  let sum = 0;
-  for (let i = 0; i < frame.length; i += 1) sum += frame[i] * frame[i];
-  return Math.sqrt(sum / (frame.length || 1));
-}
-
-/** The frames as one run of samples, padded with silence to at least `min` samples. */
-function joinFrames(frames, min = 0) {
-  const out = new Int16Array(Math.max(min, frames.reduce((n, frame) => n + frame.length, 0)));
-  let at = 0;
-  for (const frame of frames) {
-    out.set(frame, at);
-    at += frame.length;
-  }
-  return out;
-}
-
-const joinText = (texts) => texts.map((text) => text.trim()).filter(Boolean).join(" ");
-
-/** Batch services heard while the person talks: each pause ends a piece that is sent at once, and the words so far are
- * reported in order as pieces come back. */
-export function createPieceSession({ transcribe, onText, onError, sampleRate = SAMPLE_RATE, pauseMs = 500, softPieceMs = PIECE_SOFT_MS, maxPieceMs = PIECE_MAX_MS, concurrency = 3, timeoutMs = PIECE_TIMEOUT_MS }) {
-  const frameSamples = Math.max(1, Math.round((sampleRate * FRAME_MS) / 1000));
-  const leadFrames = Math.ceil(LEAD_MS / FRAME_MS) + SPEECH_FRAMES;
-  const tailFrames = Math.ceil(TAIL_MS / FRAME_MS);
-  const softFrames = Math.ceil(softPieceMs / FRAME_MS);
-  const maxFrames = Math.ceil(maxPieceMs / FRAME_MS);
-
-  let carry = new Int16Array(0);
-  let frames = [];
-  let loud = 0, quietMs = 0, spoke = false, lastLoud = -1;
-
-  const texts = [];
-  const queue = [];
-  const running = new Set();
-  let reported = "";
-  let closed = false, stopped = false, failed = false;
-  let settle = null;
-
-  const live = () => !stopped && !failed;
-
-  const report = () => {
-    if (!live()) return;
-    let done = 0;
-    while (done < texts.length && texts[done] !== null) done += 1;
-    const text = joinText(texts.slice(0, done));
-    if (text && text !== reported) {
-      reported = text;
-      onText(text, true);
-    }
-  };
-
-  const fail = (error) => {
-    if (!live()) return;
-    failed = true;
-    for (const job of running) job.abort.abort();
-    queue.length = 0;
-    onError(error);
-    settle?.();
-  };
-
-  const pump = () => {
-    while (live() && running.size < concurrency && queue.length) {
-      const { index, wav } = queue.shift();
-      const job = { abort: new AbortController() };
-      running.add(job);
-      const timer = setTimeout(() => job.abort.abort(new VoiceProviderError("network", "The speech service took too long.")), timeoutMs);
-      let request;
-      try {
-        request = Promise.resolve(transcribe(wav, job.abort.signal));
-      } catch (error) {
-        request = Promise.reject(error);
-      }
-      request
-        .then((text) => {
-          if (!live()) return;
-          texts[index] = typeof text === "string" ? text : "";
-          report();
-        }, (error) => {
-          const reason = job.abort.signal.reason;
-          fail(reason instanceof VoiceProviderError ? reason : error);
-        })
-        .finally(() => {
-          clearTimeout(timer);
-          running.delete(job);
-          pump();
-          if (closed && !running.size && !queue.length) settle?.();
-        });
-    }
-  };
-
-  const cut = (keep) => {
-    if (!spoke) return;
-    const piece = frames.slice(0, Math.min(frames.length, lastLoud + 1 + tailFrames));
-    // the quiet after the piece stays as the next one's lead-in
-    frames = keep ? frames.slice(-leadFrames) : [];
-    loud = 0;
-    quietMs = 0;
-    spoke = false;
-    lastLoud = -1;
-    const index = texts.length;
-    texts.push(null);
-    queue.push({ index, wav: encodeWav16(joinFrames(piece, Math.ceil((sampleRate * PIECE_MIN_MS) / 1000)), sampleRate) });
-    pump();
-  };
-
-  const hear = (frame) => {
-    const level = levelOf(frame);
-    frames.push(frame);
-    if (level > SPEECH_RMS) {
-      loud += 1;
-      quietMs = 0;
-      lastLoud = frames.length - 1;
-      if (loud >= SPEECH_FRAMES) spoke = true;
-    } else {
-      loud = 0;
-      if (spoke) quietMs += FRAME_MS;
-    }
-    if (!spoke && frames.length > leadFrames) frames = frames.slice(-leadFrames);
-    if (spoke && quietMs >= pauseMs) cut(true);
-    // without a lead-in: the frames just before a word gap are speech already in this piece
-    else if (spoke && frames.length >= softFrames && quietMs >= WORD_GAP_MS) cut(false);
-    else if (spoke && frames.length >= maxFrames) {
-      // one long run of speech: send what there is and keep listening without a lead-in, so nothing is heard twice
-      lastLoud = frames.length - 1 - tailFrames;
-      cut(false);
-    }
-  };
-
-  return {
-    push(pcm) {
-      if (closed || !live() || !(pcm instanceof Int16Array) || !pcm.length) return;
-      let samples = pcm;
-      if (carry.length) {
-        samples = new Int16Array(carry.length + pcm.length);
-        samples.set(carry);
-        samples.set(pcm, carry.length);
-      }
-      let at = 0;
-      for (; at + frameSamples <= samples.length; at += frameSamples) hear(samples.slice(at, at + frameSamples));
-      carry = samples.slice(at);
-    },
-    finish() {
-      if (closed) return Promise.resolve();
-      closed = true;
-      if (!live()) return Promise.resolve();
-      if (carry.length) {
-        hear(carry);
-        carry = new Int16Array(0);
-      }
-      // the last piece ends at the end of the audio, whatever the pause
-      if (spoke) {
-        lastLoud = frames.length - 1;
-        cut(false);
-      }
-      return new Promise((resolve) => {
-        settle = () => {
-          settle = null;
-          if (live()) onText(joinText(texts.map((text) => text ?? "")), false);
-          resolve();
-        };
-        if (!live() || (!running.size && !queue.length)) settle();
-      });
-    },
-    stop() {
-      if (stopped) return;
-      stopped = true;
-      closed = true;
-      queue.length = 0;
-      for (const job of running) job.abort.abort();
-      settle?.();
-    },
-  };
 }

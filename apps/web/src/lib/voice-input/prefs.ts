@@ -10,9 +10,7 @@ export interface VoicePrefs {
   models: Partial<Record<VoiceProvider, string>>;
   realtime: boolean;
   compatBaseUrl: string;
-  whisperCpp: { binary: string; model: string };
   cleanup: { on: boolean; instanceId: string; model: string };
-  firstRunSeen: boolean;
   dictateThrough: "service" | "this-device";
   at: number;
 }
@@ -23,9 +21,7 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   models: {},
   realtime: true,
   compatBaseUrl: "",
-  whisperCpp: { binary: "", model: "" },
   cleanup: { on: false, instanceId: "", model: "" },
-  firstRunSeen: false,
   dictateThrough: "service",
   at: 0,
 };
@@ -43,7 +39,6 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
       if (isVoiceProvider(provider) && text(model, 200)) models[provider] = text(model, 200);
     }
   }
-  const whisper = (value.whisperCpp ?? {}) as Record<string, unknown>;
   const cleanup = (value.cleanup ?? {}) as Record<string, unknown>;
   const cleanupModel = text(cleanup.model, 500);
   const language = text(value.language, 35);
@@ -53,9 +48,7 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
     models,
     realtime: value.realtime !== false,
     compatBaseUrl: text(value.compatBaseUrl, 2_000),
-    whisperCpp: { binary: text(whisper.binary, 2_000), model: text(whisper.model, 2_000) },
     cleanup: { on: cleanup.on === true, instanceId: cleanupModel && text(cleanup.instanceId, 200), model: cleanupModel },
-    firstRunSeen: value.firstRunSeen === true,
     dictateThrough: value.dictateThrough === "this-device" ? "this-device" : "service",
     at: typeof value.at === "number" && Number.isSafeInteger(value.at) && value.at > 0 ? value.at : 0,
   };

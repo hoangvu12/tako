@@ -1,35 +1,7 @@
 declare global {
 const __APP_VERSION__: string;
 
-  type VoiceInputProvider = import("../../../desktop/voice-catalog.mjs").VoiceProvider;
-  interface VoiceInputSessionOptions {
-    provider: VoiceInputProvider;
-    /** A BCP 47 tag; unset lets the service detect the language. */
-    language?: string;
-    model?: string;
-    realtime?: boolean;
-    baseUrl?: string;
-    whisperCpp?: { binary: string; model: string };
-    vocabulary?: string[];
-  }
   interface VoiceInputBridge {
-    keys: {
-      /** Which services have a key saved on this computer. Never the keys. */
-      status(): Promise<Partial<Record<VoiceInputProvider, boolean>>>;
-      set(provider: VoiceInputProvider, key: string): Promise<void>;
-      clear(provider: VoiceInputProvider): Promise<void>;
-    };
-    /** Rejects when the service is not set up. */
-    start(options: VoiceInputSessionOptions): Promise<{ id: string }>;
-    /** 16 kHz mono 16-bit little-endian PCM. */
-    audio(id: string, pcm: ArrayBuffer): void;
-    finish(id: string): Promise<void>;
-    stop(id: string): Promise<void>;
-    /** `text` is everything heard in the session so far. */
-    onTranscript(cb: (event: { id: string; text: string; partial: boolean }) => void): () => void;
-    onEnd(cb: (event: { id: string; code: number; reason?: string; message?: string }) => void): () => void;
-    findWhisperCpp(): Promise<{ binaries: string[]; models: string[] }>;
-    /** Never keys. */
     prefs?: { read(): Promise<string | null>; write(raw: string): Promise<void> };
   }
 

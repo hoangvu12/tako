@@ -82,8 +82,8 @@ describe("stored voice settings", () => {
   });
 
   it("keeps valid choices", () => {
-    const read = parseVoicePrefs({ engine: "elevenlabs", language: "pt-BR", realtime: false, models: { elevenlabs: "scribe_v2" }, cleanup: { on: true, instanceId: "a", model: "b" }, firstRunSeen: true });
-    expect(read).toMatchObject({ engine: "elevenlabs", language: "pt-BR", realtime: false, models: { elevenlabs: "scribe_v2" }, cleanup: { on: true, instanceId: "a", model: "b" }, firstRunSeen: true });
+    const read = parseVoicePrefs({ engine: "elevenlabs", language: "pt-BR", realtime: false, models: { elevenlabs: "scribe_v2" }, cleanup: { on: true, instanceId: "a", model: "b" } });
+    expect(read).toMatchObject({ engine: "elevenlabs", language: "pt-BR", realtime: false, models: { elevenlabs: "scribe_v2" }, cleanup: { on: true, instanceId: "a", model: "b" } });
   });
 });
 

@@ -1,5 +1,5 @@
 // Settings > Voice's input choices that follow the person, kept in the bots' server config so a phone shows what was
-// picked on the desktop. What belongs to one device stays there: whisper.cpp's paths, the first-run sheet and every key.
+// picked on the desktop. What only one device listens with stays there.
 import { z } from "zod";
 
 const text = (max: number) => z.string().trim().max(max);

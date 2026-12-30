@@ -19,7 +19,7 @@ const VOICE = "voice settings are the person's to choose";
 const LAYOUT = "the person's own layout";
 
 const PERSONS: Readonly<Record<string, Answer>> = {
-  ...fromPerson({ place: "voice-engine" }, VOICE, ["compatBaseUrl", "dictateThrough", "engine", "models", "realtime", "whisperCpp"].map((field) => `tako.voice-input.v1: ${field}`)),
+  ...fromPerson({ place: "voice-engine" }, VOICE, ["compatBaseUrl", "dictateThrough", "engine", "models", "realtime"].map((field) => `tako.voice-input.v1: ${field}`)),
   ...fromPerson({ place: "voice-language" }, VOICE, ["tako.voice-input.v1: language"]),
   ...fromPerson({ place: "voice-cleanup" }, VOICE, ["tako.voice-input.v1: cleanup"]),
   ...fromPerson({ spot: "panel-edge" }, LAYOUT, ["tako-composer-height", "tako.sidebarWidth", "tako.sidebarWidth.simple", "tako.rightSide.v1: draggedWidth"]),
@@ -48,7 +48,6 @@ export const SAVED_ANSWERS: Readonly<Record<string, Answer>> = {
   "tako.rightSide.v1: appFront": { notAPersons: "which tab was in front, to open there again" },
   "tako.rightSide.v1: openedLast": { notAPersons: "which side opened last, to know which one gives way" },
   "tako.voice-input.v1: at": { notAPersons: "when the choices last changed" },
-  "tako.voice-input.v1: firstRunSeen": { notAPersons: "a note already seen" },
 };
 
 export function unusedNames(names: readonly string[], sources: Sources): string[] {
