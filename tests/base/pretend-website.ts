@@ -6,7 +6,8 @@ import { onTestFinished } from "vite-plus/test";
 import { complain, onRedTell } from "./witness.ts";
 
 export interface Visit { form: Readonly<Record<string, string>>; signedInAs: string | undefined }
-export type Page = (visit: Visit) => string | { goesTo: string; signsIn?: string };
+type Shown = string | { goesTo: string; signsIn?: string };
+export type Page = (visit: Visit) => Shown | Promise<Shown>;
 
 const SIGNED_IN = "signed-in-as";
 
@@ -42,7 +43,7 @@ export class PretendWebsite {
     const form = Object.fromEntries(new URLSearchParams(await text(request)));
     if (request.method === "POST") this.got.push({ site: hostname.replace(/\.localhost$/, ""), page: pathname, form });
     const signedInAs = new RegExp(`${SIGNED_IN}=([^;]+)`).exec(request.headers.cookie ?? "")?.[1];
-    const shown = page({ form, signedInAs });
+    const shown = await page({ form, signedInAs });
     if (typeof shown === "string") return void reply.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(shown);
     reply.writeHead(303, { location: shown.goesTo, ...(shown.signsIn ? { "set-cookie": `${SIGNED_IN}=${shown.signsIn}; Path=/` } : {}) }).end();
   }

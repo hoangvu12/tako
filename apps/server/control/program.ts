@@ -94,10 +94,10 @@ export function programScreen(call: CallComputer, title: string): Screen {
   const notes: string[] = [];
 
   async function ask(name: DesktopTool, args: Record<string, unknown>): Promise<unknown> {
-    const result = await call(name, args), text = textOf(result), answer = ANSWER.safeParse(jsonIn(text)).data;
+    const result = await call(name, args), text = textOf(result), [first, ...more] = result.content.flatMap((part) => part.type === "text" ? [part.text] : []), answer = ANSWER.safeParse(jsonIn(first ?? "")).data;
     if (result.endsScript) throw new StepFailed(text, { endsList: true });
     if (answer?.error) {
-      if (answer.error.disposition?.delivery !== "not_delivered") throw new StepFailed(`it is not known whether it worked: ${answer.error.message}. Look before you do it again`);
+      if (answer.error.disposition?.delivery !== "not_delivered") throw new StepFailed([`it is not known whether it worked: ${answer.error.message}. Look before you do it again.`, ...more].join(" "));
       if (/^(?:STALE_REF|ELEMENT_NOT_FOUND|SNAPSHOT_NOT_FOUND)$/u.test(answer.error.code ?? "")) throw new StepFailed(WENT_AWAY);
       throw new NotDelivered(answer.error);
     }

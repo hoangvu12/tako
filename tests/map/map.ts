@@ -443,6 +443,10 @@ export const MAP = {
       ],
       "G6.1-killed": ["Tako is killed after a purchase in an app: nothing is bought again, not by the work that was cut and not by another try of the bot"],
       "G6.3-unsure": ["The page doesn't change after the press on the last button, so nobody knows whether it was paid: the same yes pays no second time"],
+      "G6.3-frozen": [
+        "The shop takes the order and freezes, so the press reports an error: the same yes pays no second time",
+        "In Auto another try comes with a card, though the person's words cover it",
+      ],
       "G6.3-nothing-pressed": ["A press that surely did nothing, since a banner lies over the button, leaves the yes standing: the next press pays"],
     },
   },

@@ -355,7 +355,7 @@ import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createControlTools } from "./control/control-tools.ts"; import { createJobStore } from "./control/jobs/job-store.ts"; import { createKnownJobs, type JobPlace } from "./control/jobs/known-jobs.ts"; import { createKnownJobRoutes } from "./routes/known-jobs.ts"; import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
+import { createControlTools } from "./control/control-tools.ts"; import { createJobStore } from "./control/jobs/job-store.ts"; import { createKnownJobs, type JobPlace } from "./control/jobs/known-jobs.ts"; import { createKnownJobRoutes } from "./routes/known-jobs.ts"; import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { purchaseGate, type Payment } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused, groupSearchesTheWeb } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
@@ -8461,26 +8461,31 @@ const atCheckoutInBrowser = async (turn: InternalCapability, signal: AbortSignal
   const unread = device ? await seeTabsOrSayWhyNot(browserSession, device, signal) : await browserCall({ ...turn, browserSession }, { method: "tools/call", params: { name: "agent_browser_get_url" } }, signal).then(() => null, () => null);
   return unread === null ? browserPages.atCheckout(browserSession) : { unread };
 };
-const computerStepRefusal = async (turn: InternalCapability, args: Record<string, unknown>, signal: AbortSignal) => {
+const mayTakeComputerStep = async (turn: InternalCapability, args: Record<string, unknown>, signal: AbortSignal): Promise<{ refusal: string } | { payment?: Payment }> => {
   const deciding = screenTurn(turn);
-  if (deciding.mode === "full") return null;
+  if (deciding.mode === "full") return {};
   const sorted = await computerScreens.sort(turn.threadId, args, () => atCheckoutInBrowser(turn, signal));
-  if ("unread" in sorted) return sorted.unread;
-  if (deciding.mode === "read-only") return stepGate(deciding, computerStep(sorted, args, threadLanguage(turn.threadId)), { signal });
-  if (ACTION_KINDS[sorted.kind].asks === "never") return null;
+  if ("unread" in sorted) return { refusal: sorted.unread };
+  if (deciding.mode === "read-only") {
+    const refusal = await stepGate(deciding, computerStep(sorted, args, threadLanguage(turn.threadId)), { signal });
+    return refusal === null ? {} : { refusal };
+  }
+  if (ACTION_KINDS[sorted.kind].asks === "never") return {};
   const deviceId = deviceComputers.deviceOf(turn), setToNever = deviceId === null ? undefined : computerGate.untilNever(deviceId);
-  const refusal = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stepGate(deciding, computerStep(step, args, threadLanguage(turn.threadId)), { signal: setToNever ? AbortSignal.any([signal, setToNever]) : signal, script: turn.scriptRun }));
-  return setToNever?.aborted ? whyNotUsed("never", deviceName(deviceId!)) : refusal;
+  const asking = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stepGate(deciding, computerStep(step, args, threadLanguage(turn.threadId)), { signal: setToNever ? AbortSignal.any([signal, setToNever]) : signal, script: turn.scriptRun }));
+  if (!setToNever?.aborted) return asking;
+  if ("payment" in asking && asking.payment) purchaseGate.ended(asking.payment, "did-nothing");
+  return { refusal: whyNotUsed("never", deviceName(deviceId!)) };
 };
 const computerTools = createComputerTools<InternalCapability>({
   desktopTools: DESKTOP_TOOL_DEFINITIONS,
   target: (turn) => deviceComputers.target(turn) ?? virtualComputers.target(turn),
   whyNoTarget: pickFirst,
   browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: browserSessionOf(turn) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
-  refusal: async (turn, name, args, signal) => { const asleep = deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal); if (asleep) return asleep; const state = await computerCallGate(turn, signal); if (state.held) return controlRefusal(state); return await deviceComputers.whyNotEntered(turn, { tool: name, arguments: args }, signal) ?? computerStepRefusal(turn, args, signal); },
+  mayAct: async (turn, name, args, signal) => { const asleep = deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal); if (asleep) return { refusal: asleep }; const state = await computerCallGate(turn, signal); if (state.held) return { refusal: controlRefusal(state) }; const notEntered = await deviceComputers.whyNotEntered(turn, { tool: name, arguments: args }, signal); return notEntered === null ? mayTakeComputerStep(turn, args, signal) : { refusal: notEntered }; },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
-  used: (turn, _name, _args, result) => { purchaseGate.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
+  used: (turn, _name, _args, result) => { computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
 });
 function placeOfControl(turn: InternalCapability, isWebsite: boolean): JobPlace {
   const devices = deviceLink.devices(), used = devices.find(({ id }) => id === deviceComputers.deviceOf(turn));

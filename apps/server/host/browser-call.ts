@@ -10,7 +10,6 @@ import { showsAnotherTotal, showsTotal } from "../../../packages/shared/amount.t
 import { controlAnswer, knownCall, type ToolCall } from "../browser/control-step.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
-import { surelyDidNothing } from "../browser/step-answer.ts";
 import { browserPages, type BrowserStep, type CallBrowserTool } from "../browser/step-kind.ts";
 import { BATCH_TOOL, isBrowserTool } from "../browser/tools.ts";
 import type { ToolResult } from "../computers/code-mode/script-tool.ts";
@@ -19,7 +18,8 @@ import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page
 import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
-import { anotherTotal, ONE_PURCHASE_A_CALL, PAY_ALONE, PAY_ALONE_IN_A_LIST, purchaseGate, totalNotOnPage } from "../purchase-gate.ts";
+import { anotherTotal, ONE_PURCHASE_A_CALL, PAY_ALONE, PAY_ALONE_IN_A_LIST, purchaseGate, totalNotOnPage, type Payment } from "../purchase-gate.ts";
+import { payingWith, surelyDidNothing } from "../paying-step.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { trailError } from "../trail.ts";
 import type { TurnOwner } from "../turn-resources.ts";
@@ -96,37 +96,40 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return { files: uploads };
   }
 
-  async function whyStopped(turn: Turn, session: string, asked: AskedCall, callBrowserTool: CallBrowserTool, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<string | null> {
+  async function mayAct(turn: Turn, session: string, asked: AskedCall, callBrowserTool: CallBrowserTool, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<{ refusal: string } | { payment?: Payment }> {
     const mode = modeOf(turn);
-    if (mode === "full") return null;
+    if (mode === "full") return {};
     const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool, asked.control, nobodyWatches(turn));
     requireActive(turn);
-    if (mode === "read-only") return stopped(turn, sorted, asked, signal);
-    if (ACTION_KINDS[sorted.kind].asks === "never") return null;
-    if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
+    if (mode === "read-only") {
+      const refusal = await stopped(turn, sorted, asked, signal);
+      return refusal === null ? {} : { refusal };
+    }
+    if (ACTION_KINDS[sorted.kind].asks === "never") return {};
+    if (sorted.purchases > 1) return { refusal: ONE_PURCHASE_A_CALL };
     const confirmed = sorted.kind === "buy" ? purchaseGate.confirmed(turn.threadId) : undefined;
     if (confirmed) {
-      if (asked.isOneOfSeveral) return PAY_ALONE_IN_A_LIST;
-      if (Array.isArray(asked.args.steps) && asked.args.steps.length > 1) return PAY_ALONE;
+      if (asked.isOneOfSeveral) return { refusal: PAY_ALONE_IN_A_LIST };
+      if (Array.isArray(asked.args.steps) && asked.args.steps.length > 1) return { refusal: PAY_ALONE };
       const { total, mayTryOnce } = confirmed, page = await browserPages.linesWithNumbers(callBrowserTool);
       if (mayTryOnce ? !showsTotal(page, total) : showsAnotherTotal(page, total)) {
         purchaseGate.withdraw(turn.threadId);
-        if (!mayTryOnce) return anotherTotal(total);
+        if (!mayTryOnce) return { refusal: anotherTotal(total) };
         notPaid(turn, sorted);
-        return totalNotOnPage(total);
+        return { refusal: totalNotOnPage(total) };
       }
     }
     requireActive(turn);
-    const why = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stopped(turn, step, asked, signal));
+    const asking = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stopped(turn, step, asked, signal));
     requireActive(turn);
-    if (why === null && nobodyWatches(turn)) letThrough(sorted);
-    return why;
+    if (!("refusal" in asking) && nobodyWatches(turn)) letThrough(sorted);
+    return asking;
   }
 
   async function onDevice(turn: Turn, target: ComputerTarget, asked: AskedCall, { name, args }: Pick<ToolCall, "name" | "args">, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<ToolResult> {
     const session = turn.browserSession!;
-    const why = await whyStopped(turn, session, asked, (tool, given) => target.call(tool, given, signal), signal, letThrough);
-    if (why) return refused(why);
+    const gate = await mayAct(turn, session, asked, (tool, given) => target.call(tool, given, signal), signal, letThrough);
+    if ("refusal" in gate) return refused(gate.refusal);
     let sent = args;
     if (name === BROWSER_UPLOAD_TOOL) {
       const upload = uploadsInDevice(turn, args.files);
@@ -137,7 +140,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       catch (error) { return refused(error instanceof Error ? error.message : String(error)); }
     }
     requireActive(turn);
-    const result = await target.call(name, sent, signal);
+    const result = await payingWith(gate.payment, name, () => target.call(name, sent, signal));
     browserPages.observe(session, result);
     return withPasskeyNotice(result, "device") as ToolResult;
   }
@@ -182,10 +185,12 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       }
     };
     const context = stepContext(bot, turn, () => liveTurn(turn.threadId));
+    let payment: Payment | undefined;
     if (calls) {
       const look: CallBrowserTool = (tool, given) => browserToolCall(browser.session, browser.spec, "tools/call", { name: tool, arguments: given }, requireAccess, { ...context, record: false });
-      const why = await whyStopped(turn, browser.session, asked, look, signal, letThrough);
-      if (why) return refused(why);
+      const gate = await mayAct(turn, browser.session, asked, look, signal, letThrough);
+      if ("refusal" in gate) return refused(gate.refusal);
+      ({ payment } = gate);
     }
     let params = frame.params;
     if (frame.method === "tools/call" && params?.name === BROWSER_UPLOAD_TOOL) {
@@ -193,7 +198,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
         params = { ...params, arguments: { ...params.arguments, files: await uploadsAtHome(turn, params.arguments?.files, signal) } };
       } catch (error) { requireActive(turn); if (!(error instanceof BrowserUploadRefusal)) throw error; return refused(error.message); }
     }
-    const result = await browserToolCall(browser.session, browser.spec, frame.method, params, requireAccess, context).catch((error: unknown) => {
+    const result = await payingWith(payment, asked.name, () => browserToolCall(browser.session, browser.spec, frame.method, params, requireAccess, context) as Promise<ToolResult>).catch((error: unknown) => {
       if (typeof (error as { status?: unknown })?.status !== "number") trailError("browser.mcp", error, { method: frame.method, call: typeof params?.name === "string" ? params.name : undefined });
       throw error;
     });
@@ -226,8 +231,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     try {
       result = computer ? await onDevice(internalCapability, computer, asked, { name, args }, signal, letThrough) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, asked, signal, letThrough);
     } finally {
-      const { isError, content = [] } = (result ?? {}) as Partial<ToolResult>, didNothing = isError === true && content.some((part) => part.type === "text" && surelyDidNothing(part.text));
-      purchaseGate.stepEnded(internalCapability.threadId, isError !== true, didNothing);
+      const { isError, content = [] } = (result ?? {}) as Partial<ToolResult>, didNothing = isError === true && surelyDidNothing(asked.name, content);
       if (!didNothing) for (const step of steps) pressed(internalCapability, step, result !== undefined && !isError && controlAnswer({ content }).answer?.acted?.isKnown !== false);
     }
     requireActive(internalCapability);

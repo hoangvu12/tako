@@ -46,6 +46,7 @@ export interface Step {
   asked?: { requestId: string; summary: string };
   click?: { page: string; button: string };
   belongsToBot?: string;
+  mayBePaidAlready?: boolean;
   yesCovers?: string;
 }
 
@@ -198,7 +199,7 @@ export function createDecide(deps: DecideDeps) {
       ? { ...refuse(refusal.earlierAnswer === "said-no" ? "declined-before" : "not-answered", refusal.text), earlierAnswer: refusal.earlierAnswer }
       : card(serverLine(deps.language(threadId), "server.approval.saidNo"));
     const earlier = standingAnswer({ bot, mode, threadId }, key, scheduled), drafted = step.kind === "message";
-    const secondAiDecides = mode === "auto" && (asks === "checked" || drafted || (step.kind === "buy" && !step.click));
+    const secondAiDecides = mode === "auto" && !step.mayBePaidAlready && (asks === "checked" || drafted || (step.kind === "buy" && !step.click));
     const neverAsk = earlier ? rulesMadeSince(earlier) : rules.neverAsk, yeses = earlier ? NO_YESES : allowed;
     if (earlier && !(secondAiDecides && neverAsk.length)) return goBy(earlier);
     const allowedByAnEarlierYes = () => turn.script !== undefined && step.yesCovers !== undefined && yeses.has(step.yesCovers);

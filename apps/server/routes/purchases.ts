@@ -5,6 +5,7 @@ import { parsePurchaseSummary } from "../../../packages/shared/purchase.ts";
 import { CONFIRM_PURCHASE_TOOL, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
 import type { EarlierRefusal, Step, StepDecision } from "../permissions/decide.ts";
 import type { json as sendJson } from "../harness/http.ts";
+import { purchaseGate } from "../purchase-gate.ts";
 import type { ScriptRun } from "../script-run.ts";
 import { PASS } from "./table.ts";
 
@@ -40,7 +41,7 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     const parsed = parsePurchaseSummary(body.summary);
     if (!parsed.ok) return void ctx.json(ctx.res, 400, { error: parsed.error });
     const summary = parsed.value, { script, threadId } = ctx;
-    const step: Step = { kind: "buy", tool: CONFIRM_PURCHASE_TOOL, target: summary.merchant, input: summary };
+    const step: Step = { kind: "buy", tool: CONFIRM_PURCHASE_TOOL, target: summary.merchant, input: summary, mayBePaidAlready: purchaseGate.mayHavePaid(threadId) };
     const decide = async (): Promise<StepDecision> => {
       if (!script?.alone) return deps.decide(bot, threadId, step);
       const before = await deps.refusedBeforeInSchedule(bot, threadId, step);

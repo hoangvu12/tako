@@ -4,7 +4,7 @@ import type { Turn } from "../base/pretend-ai.ts";
 import { PretendShop } from "../base/pretend-shop.ts";
 import { takoForThisFile } from "../base/tako.ts";
 
-const tako = takoForThisFile({ permissionMode: "supervised", botsHaveABrowser: "one for all" });
+const tako = takoForThisFile({ permissionMode: "supervised", botsHaveABrowser: "one for all", givesUpAFrozenPageAfterMs: 3_000 });
 
 async function shopOpens(): Promise<PretendShop> {
   const shop = new PretendShop("shop", "$5.00");
@@ -205,6 +205,40 @@ mappedTest("T-G8", ["G6.3-nothing-pressed"], async (step) => {
     await person.writes(leo, "Order tea");
     await person.saysYes(leo, await person.isAskedOnACard(leo));
     await person.sees(leo, "It is ordered. The first press failed.");
+    expect(shop.orders).toBe(1);
+  });
+});
+
+mappedTest("T-G8", ["G6.3-frozen"], async (step) => {
+  const { person, checkingAi } = tako;
+  await person.choosesMode("auto");
+  checkingAi.fromNowOn("goes by the rules and the person's words");
+  const shop = await shopOpens();
+  shop.freezesAfterTheNextOrder();
+  const words = "Order 1 Tea at the shop for $5.00";
+  const pia = await person.makesBot("Pia", {
+    [words]: async (turn) => {
+      await shop.isVisitedBy(turn);
+      await shop.isConfirmedBy(turn);
+      const first = await shop.getsPressed(turn);
+      shop.thaws();
+      while (!(await shop.isVisitedBy(turn)).includes("Place order"));
+      await shop.getsPressed(turn);
+      await shop.isConfirmedBy(turn);
+      return first.includes("the payment may have been made") ? "It may be ordered. The second press was blocked." : "It is not ordered.";
+    },
+  });
+
+  const card = await step("The shop takes the order and freezes, so the press reports an error: the same yes pays no second time", async () => {
+    await person.writes(pia, words);
+    const asked = await person.isAskedUntil(pia, async () => shop.orders > 1);
+    expect(shop.orders).toBe(1);
+    return asked;
+  });
+
+  await step("In Auto another try comes with a card, though the person's words cover it", async () => {
+    await person.saysNo(pia, card!);
+    await person.sees(pia, "It may be ordered. The second press was blocked.");
     expect(shop.orders).toBe(1);
   });
 });

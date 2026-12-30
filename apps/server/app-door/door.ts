@@ -16,6 +16,7 @@ import { draftDetour, reserveGmailDraft } from "../gmail-draft-policy.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
 import { QUEUED, type EmailCardDetails, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
+import { MAY_HAVE_PAID, type Payment } from "../purchase-gate.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import type { SendDecline } from "../../../packages/shared/declined-sends.ts";
 import { botAskedFor, stepKey, type EarlierRefusal, type SavedScript, type Step, type StepDecision } from "../permissions/decide.ts";
@@ -55,7 +56,7 @@ export interface AppDoorDeps {
   mode(botId: string, threadId: string): TurnMode;
   testRun(threadId: string): boolean;
   unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; claimDraft(threadId: string, call: AppCall): boolean; confines(threadId: string): boolean; actsUnderRules(threadId: string): boolean; appCallDone(threadId: string, call: AppCall, how: "done" | "unknown"): void };
-  hold: Pick<OutboundHold, "hold" | "showSendResult">;
+  hold: Pick<OutboundHold, "hold" | "paymentEnded" | "showSendResult">;
   askForChange: AskForChange;
   recordUnasked: RecordUnasked;
   decideStep(bot: DoorBot, threadId: string, step: Step, script?: SavedScript): Promise<StepDecision>;
@@ -121,8 +122,11 @@ export function accountsAway(error: unknown): string | null {
   return error instanceof AppConnectError ? `Not done: ${error.message}` : null;
 }
 
-function unsent(call: AppCall, { why, status }: Extract<AppRunResult, { ok: false }>): "failed" | "unknown" {
-  if (why === "not-started" || (why === "wrong-input" && status === undefined)) return "failed";
+const surelyDidNothing = ({ why, status }: Extract<AppRunResult, { ok: false }>): boolean => why === "not-started" || (why === "wrong-input" && status === undefined);
+
+function unsent(call: AppCall, result: Extract<AppRunResult, { ok: false }>): "failed" | "unknown" {
+  if (surelyDidNothing(result)) return "failed";
+  const { status } = result;
   const mail = appMailOf(call);
   const turnedDown = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 409;
   return turnedDown && (!mail || mail.certain) ? "failed" : "unknown";
@@ -218,7 +222,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     return email.to?.length ? { ...from, email } : null;
   }
 
-  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; notAskedBecause?: NotAskedBecause; text?: string; waits?: true; asked?: true }> {
+  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; payment?: Payment; underRule?: string; notAskedBecause?: NotAskedBecause; text?: string; waits?: true; asked?: true }> {
     const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
     if (deps.unattended.actsUnderRules(turn.threadId) && changesApp(call)) {
@@ -243,6 +247,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       const answer = await (script ? script.whileCardIsOpen(holding) : holding);
       if (!answer.ok && answer.earlierAnswer) script?.refusals.push({ text: answer.text, earlierAnswer: answer.earlierAnswer });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
+      if (answer.payment) return { payment: answer.payment };
       return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {};
     }
     const answeredByFence = deps.unattended.confines(turn.threadId) && !deps.unattended.actsUnderRules(turn.threadId);
@@ -288,7 +293,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (changesApp(asked) && turn.script?.onlyLooks) return { ok: false, text: turn.script.wouldChange() };
     if (changesApp(asked) && deps.testRun(turn.threadId)) return refuse("test-run", DRY_RUN_REFUSAL);
     if (sendsWithApp(asked) && sendsErrorDump([asked])) return refuse("error-dump", ERROR_DUMP_REFUSAL);
-    let account: ConnectedAccount | undefined, card: string | undefined;
+    let account: ConnectedAccount | undefined, card: string | undefined, payment: Payment | undefined;
     const showOnCard = (result: SendResult) => deps.hold.showSendResult(turn.threadId, card, result);
     try {
       const found = await accountFor(bot, app, request.account);
@@ -298,9 +303,10 @@ export function createAppDoor(deps: AppDoorDeps) {
       const read = deps.files.read(bot.id, turn.threadId, filePaths(input));
       if (typeof read === "string") return { ok: false, text: read };
       log("auto-approved", bot.connectorTools ? `connectorTools.${app.id}` : bot.connectorScopes ? `scope:${app.id}` : "apps");
-      const { card: approvedCard, underRule, notAskedBecause, text, waits, asked } = await approval(turn, bot, app, call, read.attachments);
+      const { card: approvedCard, payment: paying, underRule, notAskedBecause, text, waits, asked } = await approval(turn, bot, app, call, read.attachments);
       if (text) return { ok: false, text, ...(waits ? { waits } : {}) };
       card = approvedCard;
+      payment = paying;
       const result = await start(turn, call, read.files, () => {
         if (!turn.active()) throw new Error("the turn that asked for this has ended.");
         const repeated = reserveGmailDraft(call, turn.drafts);
@@ -309,15 +315,21 @@ export function createAppDoor(deps: AppDoorDeps) {
       });
       const state = result.ok ? "sent" : unsent(call, result);
       showOnCard({ state });
+      const end = result.ok ? "paid" : surelyDidNothing(result) ? "did-nothing" : "unknown";
+      if (payment) deps.hold.paymentEnded(payment, end);
+      const mayHavePaid = payment !== undefined && end === "unknown";
+      payment = undefined;
       if (state !== "failed") deps.unattended.appCallDone(turn.threadId, call, state === "sent" ? "done" : "unknown");
       if (result.ok) {
         const kind = appActionKind(call);
         if (!asked && !(turn.script && !turn.script.alone && notAskedBecause === "full-access") && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
         return { ok: true, call, output: result.output, files: result.files };
       }
-      return result.reconnect ? signedOut(app, account) : failed(app, call, result);
+      const answer = result.reconnect ? signedOut(app, account) : failed(app, call, result);
+      return mayHavePaid ? { ...answer, text: `${answer.text}\n${MAY_HAVE_PAID}` } : answer;
     } catch (error) {
       showOnCard({ state: "failed" });
+      if (payment) deps.hold.paymentEnded(payment, "did-nothing");
       if (error instanceof AppAccountError) return signedOut(app, account);
       if (error instanceof Changed) return { ok: false, text: `Not done: ${error.message}. Make the call again.` };
       if (error instanceof Refused) return { ok: false, text: `Not done: ${error.message}` };
@@ -328,7 +340,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
-  function failed(app: AppListing, call: AppCall, { why, message, status }: Extract<AppRunResult, { ok: false }>): DoorAnswer {
+  function failed(app: AppListing, call: AppCall, { why, message, status }: Extract<AppRunResult, { ok: false }>): Extract<DoorAnswer, { ok: false }> {
     const said = `${app.label} said: ${message}${status ? ` (HTTP ${status})` : ""}`;
     if (!call.app.account && (why === "signed-out" || why === "not-allowed")) return { ok: false, text: `${said}\nTako uses ${app.label} without a sign-in, so the same call fails again.` };
     if (why === "signed-out") {

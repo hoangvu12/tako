@@ -19,7 +19,8 @@ export interface RelayedBrowser {
   remainingMs(): number;
 }
 
-const PAGE_READ_MS = 5_000, COMMAND_MS = 15_000, LOADING_PAGE_MS = 3_000, LATE_REQUEST_MS = 1_500, RECENT_REQUEST_MS = 10_000, POLL_MS = 25;
+const COMMAND_MS = Number(process.env.TAKO_BROWSER_SILENCE_MS) || 15_000;
+const PAGE_READ_MS = 5_000, LOADING_PAGE_MS = 3_000, LATE_REQUEST_MS = 1_500, RECENT_REQUEST_MS = 10_000, POLL_MS = 25;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const failed = (text: string) => ({ isError: true, content: [{ type: "text", text }] });
 

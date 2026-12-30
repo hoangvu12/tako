@@ -10,8 +10,6 @@ const LOADING_LOOK_MS = 1_000, UNFINISHED_ANSWER_MS = 2_500;
 export const NOT_KNOWN = "so it is not known whether it worked. Look at the page before doing it again.";
 export const NOTHING_ELSE = "Nothing else on the page changed.";
 export const SAME_PAGE_AGAIN = "It shows the same text.";
-const SURELY_NOTHING = /nothing was done|this call did nothing|^not pressed/u;
-export const surelyDidNothing = (error: string): boolean => SURELY_NOTHING.test(error);
 export const LAST_STEP_DID_NOTHING = "The step before this one did nothing: the page was still the same when this one ran.";
 export const NEW_CONTROLS = "New to act on, with refs that work now beside the earlier ones:";
 

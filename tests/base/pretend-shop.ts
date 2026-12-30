@@ -12,6 +12,7 @@ export class PretendShop {
   asks: string;
   afterAnOrder: keyof typeof BUTTONS = "shows the cart again";
   hasABannerOverTheButton = false;
+  #froze?: PromiseWithResolvers<void>;
   readonly #name: string;
   readonly #site: PretendWebsite;
 
@@ -20,12 +21,23 @@ export class PretendShop {
     this.#name = name;
     this.#site = new PretendWebsite(name, {
       "/checkout": () => `<title>Checkout</title><h1>Your cart</h1><p>1 Tea</p><p>Total ${this.asks}</p>${BUTTONS[this.afterAnOrder]}<p>Orders so far: ${this.orders}</p>${this.hasABannerOverTheButton ? BANNER : ""}`,
-      "/order": () => ({ goesTo: "/checkout" }),
+      "/order": async () => {
+        await this.#froze?.promise;
+        return { goesTo: "/checkout" };
+      },
     });
   }
 
   async opens(): Promise<void> {
     await this.#site.opens();
+  }
+
+  freezesAfterTheNextOrder(): void {
+    this.#froze = Promise.withResolvers();
+  }
+
+  thaws(): void {
+    this.#froze?.resolve();
   }
 
   get orders(): number {

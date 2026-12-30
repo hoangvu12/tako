@@ -100,7 +100,8 @@ describe("a press in the browser", () => {
       browserToolCall: gatedAgentRpc({ agentRpc: async (_session, _spec, _method, params) => {
         const { name, arguments: args } = params as { name: string; arguments: { ref?: string; do?: string } };
         if (!["agent_browser_get_url", "agent_browser_eval"].includes(name) && args.do !== "words") reached.push(`${name.replace("agent_browser_", "")}${args.ref ? ` ${args.ref}` : ""}`);
-        return { content: [{ type: "text", text: name === "agent_browser_snapshot" ? SNAPSHOT : name === "agent_browser_get_url" ? address : args.do === "words" ? "" : "done" }], ...(args.ref === "e2" && reached.filter((step) => step === "click e2").length === 1 ? { isError: true } : {}) };
+        if (args.ref === "e2" && reached.filter((step) => step === "click e2").length === 1) return { content: [{ type: "text", text: "Element not found." }], isError: true };
+        return { content: [{ type: "text", text: name === "agent_browser_snapshot" ? SNAPSHOT : name === "agent_browser_get_url" ? address : args.do === "words" ? "" : "done" }] };
       } }),
       browserChat: { used() {}, screenshot() {} } as unknown as BrowserCallDeps<BrowserTurn>["browserChat"],
       noteVpsTurnActivity() {},
@@ -136,7 +137,7 @@ describe("a press in the browser", () => {
     expect(await use("click", { ref: "e2" })).toBe("Show the order first.");
     expect(asked).toEqual([{ kind: "buy", button: "Pay now", page: "https://shop.example/checkout" }]);
     purchaseGate.grant(session, "$45.00");
-    expect([await use("click", { ref: "e2" }), await use("click", { ref: "e2" }), await use("click", { ref: "e2" })]).toEqual(["done", "done", "Show the order first."]);
+    expect([await use("click", { ref: "e2" }), await use("click", { ref: "e2" }), await use("click", { ref: "e2" })]).toEqual(["Element not found.", "done", "Show the order first."]);
   });
 
   it("is refused to a Read-only bot, as is typing, ticking, picking and any other step that doesn't only look", async () => {

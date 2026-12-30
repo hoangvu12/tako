@@ -14,11 +14,17 @@ export const PAY_ALONE = "Tako ran none of these steps: the step that pays has t
 
 export const ONE_PURCHASE_A_CALL = "Tako ran none of these steps: more than one of them could finish a purchase, and Tako confirms one purchase at a time. Send the steps before the first of them as one call, then that step as a call of its own.";
 
+export const MAY_HAVE_PAID = "This was the step that pays, and Tako can't tell whether it went through: the payment may have been made. That confirmation is used up. Look first, on the shop's order page or for its mail. Pay again only when you see that nothing was paid, after a new confirm_purchase; if you can't tell, ask the person.";
+
 interface Pass {
+  threadId: string;
   until: number;
   total: string;
   mayTryOnce: boolean;
 }
+
+export type Payment = Readonly<Pass>;
+export type PaymentEnd = "paid" | "did-nothing" | "unknown";
 
 interface PurchaseStep {
   kind: string;
@@ -28,12 +34,11 @@ interface PurchaseStep {
 
 export class PurchaseGate {
   readonly #passes = new Map<string, Pass>();
-  /** A pass a call is using: given back when that call fails, since nothing was bought. */
-  readonly #using = new Map<string, Pass>();
+  readonly #mayHavePaid = new Set<string>();
 
   /** One purchase was confirmed in this conversation: its first buying step goes ahead, once, whether in an app, on its computer or in its browser. */
   grant(threadId: string, total: string, { mayTryOnce = false }: { mayTryOnce?: boolean } = {}): void {
-    this.#passes.set(threadId, { until: Date.now() + PURCHASE_PASS_MS, total, mayTryOnce });
+    this.#passes.set(threadId, { threadId, until: Date.now() + PURCHASE_PASS_MS, total, mayTryOnce });
   }
 
   confirmed(threadId: string): Pick<Pass, "total" | "mayTryOnce"> | undefined {
@@ -45,28 +50,33 @@ export class PurchaseGate {
     this.#passes.delete(threadId);
   }
 
-  spend(threadId: string): boolean {
+  spend(threadId: string): Payment | undefined {
     const pass = this.#passes.get(threadId);
-    if (!pass) return false;
     this.#passes.delete(threadId);
-    if (pass.until <= Date.now()) return false;
-    this.#using.set(threadId, pass);
-    return true;
+    return pass && pass.until > Date.now() ? pass : undefined;
   }
 
-  /** Security: with nobody watching, a step that failed may still have bought, so its pass comes back only when it surely did nothing. */
-  stepEnded(threadId: string, worked: boolean, surelyDidNothing = false): void {
-    const using = this.#using.get(threadId);
-    this.#using.delete(threadId);
-    if (using && !worked && (surelyDidNothing || !using.mayTryOnce)) this.#passes.set(threadId, using);
+  ended(payment: Payment, end: PaymentEnd): void {
+    const { threadId, mayTryOnce } = payment;
+    if (end === "did-nothing" && !this.#passes.has(threadId)) this.#passes.set(threadId, payment);
+    if (end === "unknown" && !mayTryOnce) this.#mayHavePaid.add(threadId);
   }
 
-  async askBeyondYes<Step extends PurchaseStep>(threadId: string, step: Step, ask: (step: Step) => Promise<string | null>): Promise<string | null> {
-    const confirmed = step.kind === "buy" && this.spend(threadId), { besidesBuying } = step;
-    if (confirmed && !besidesBuying) return null;
-    const refusal = await ask(confirmed ? { ...step, button: undefined, ...besidesBuying } : step);
-    if (confirmed && refusal !== null) this.stepEnded(threadId, false, true);
-    return refusal;
+  mayHavePaid(threadId: string): boolean {
+    return this.#mayHavePaid.has(threadId);
+  }
+
+  personConfirmed(threadId: string): void {
+    this.#mayHavePaid.delete(threadId);
+  }
+
+  async askBeyondYes<Step extends PurchaseStep>(threadId: string, step: Step, ask: (step: Step) => Promise<string | null>): Promise<{ refusal: string } | { payment?: Payment }> {
+    const payment = step.kind === "buy" ? this.spend(threadId) : undefined, { besidesBuying } = step;
+    if (payment && !besidesBuying) return { payment };
+    const refusal = await ask(payment ? { ...step, button: undefined, ...besidesBuying } : step);
+    if (refusal === null) return { payment };
+    if (payment) this.ended(payment, "did-nothing");
+    return { refusal };
   }
 }
 

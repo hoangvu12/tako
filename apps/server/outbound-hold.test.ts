@@ -264,7 +264,7 @@ describe("purchases and emails on their own cards", () => {
     await confirming;
     const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order };
     await expect(held.hold.hold({ ...buy, threadId: "t2", active: () => true }), "another conversation").resolves.toMatchObject({ ok: false });
-    await expect(held.hold.hold({ ...buy, active: () => true })).resolves.toEqual({ ok: true });
+    await expect(held.hold.hold({ ...buy, active: () => true })).resolves.toMatchObject({ ok: true });
     await expect(held.hold.hold({ ...buy, active: () => true }), "the pass is spent").resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
     expect(held.appended).toHaveLength(1);
   });
@@ -427,7 +427,7 @@ describe("purchases and emails on their own cards", () => {
     expect(held.appended.map(({ message }) => message.card)).toMatchObject([{ purchase: summary, answered: "allow", autoApplied: true, ...because }]);
     expect(held.notified).toEqual([]);
     const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: [{ slug: "SHOPIFY_CREATE_ORDER", arguments: {} }], active: () => true };
-    await expect(held.hold.hold(buy)).resolves.toEqual({ ok: true });
+    await expect(held.hold.hold(buy)).resolves.toMatchObject({ ok: true });
     await expect(held.hold.hold(buy)).resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
   });
 

@@ -35,6 +35,7 @@ export interface TakoSettings {
   permissionMode: "auto" | "full" | "supervised";
   startsAt?: number;
   botsHaveABrowser?: true | "one for all";
+  givesUpAFrozenPageAfterMs?: number;
   trusts?: PretendCertificate;
   offers?: PretendApp;
   standsIn?: HomeNetwork;
@@ -242,6 +243,7 @@ export class Tako {
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
+        ...(this.#settings.givesUpAFrozenPageAfterMs ? { TAKO_BROWSER_SILENCE_MS: String(this.#settings.givesUpAFrozenPageAfterMs) } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },
     });

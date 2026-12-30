@@ -23,7 +23,7 @@ import type { OutboundRequestService } from "./outbound-requests.ts";
 import { outboundCard } from "./outbound-requests.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
-import type { PurchaseGate } from "./purchase-gate.ts";
+import type { Payment, PurchaseGate } from "./purchase-gate.ts";
 import type { NotAskedBecause } from "../../packages/shared/permission-rules.ts";
 
 export const OUTBOUND_HOLD_MS = Number(process.env.TAKO_OUTBOUND_HOLD_MS) || 9 * 60_000;
@@ -40,7 +40,7 @@ export interface OutboundHoldDeps {
   notify: (notification: Notification | null) => void;
 }
 
-export type OutboundHoldAnswer = { ok: true; approvedCardId?: string; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true; earlierAnswer?: EarlierAnswer };
+export type OutboundHoldAnswer = { ok: true; payment?: Payment; approvedCardId?: string; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true; earlierAnswer?: EarlierAnswer };
 
 export interface EmailCardDetails {
   files: Attachment[];
@@ -96,6 +96,7 @@ export interface OutboundHold {
     step?: { key?: string; declined?: SendDecline; decide(): Promise<StepDecision> };
     emailDetails?: () => Promise<EmailCardDetails>;
     appAction?: () => Promise<OptionCardData["appAction"]> }): Promise<OutboundHoldAnswer>;
+  paymentEnded: PurchaseGate["ended"];
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
   confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; mode: TurnMode; active: () => boolean; appOrder?: string; decide(): Promise<StepDecision> }): Promise<OutboundHoldAnswer>;
 }
@@ -175,11 +176,10 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       }
       if (mode === "full") return { ok: true, notAskedBecause: "full-access" };
       if (ask.kind === "purchase") {
-        const confirmed = purchases.spend(threadId);
-        purchases.stepEnded(threadId, true);
+        const payment = purchases.spend(threadId);
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool,
-          decision: confirmed ? "auto-approved" : "auto-denied", source: "outbound", rule: confirmed ? "purchase-confirmed" : "purchase-needs-summary" });
-        return confirmed ? { ok: true } : refuseOutbound(appPurchaseRefusal(step?.key ?? sent));
+          decision: payment ? "auto-approved" : "auto-denied", source: "outbound", rule: payment ? "purchase-confirmed" : "purchase-needs-summary" });
+        return payment ? { ok: true, payment } : refuseOutbound(appPurchaseRefusal(step?.key ?? sent));
       }
       const { app, calls, summary } = outboundCard(outboundCalls);
       const decided = step ? await step.decide() : undefined;
@@ -226,6 +226,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       patchCard(threadId, asked.messageId, { sendResult: { state: "sending" } });
       return { ok: true, approvedCardId: asked.messageId };
     },
+    paymentEnded: (payment, end) => { purchases.ended(payment, end); },
     showSendResult(threadId, cardId, result) {
       if (cardId) patchCard(threadId, cardId, { sendResult: result });
     },
@@ -247,6 +248,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       }
       const asked = await askOnCard(bot, threadId, CONFIRM_PURCHASE_TOOL, text, active, { ...order, options: PURCHASE_OPTIONS, send: { ...decided.send, ...(appOrder ? { alsoAbout: [appOrder] } : {}) }, ...(decided.held ? { held: decided.held } : {}), ...decided.rule });
       if (!asked.ok) return { ok: false, text: asked.text };
+      purchases.personConfirmed(threadId);
       purchases.grant(threadId, summary.total);
       return { ok: true, approvedCardId: asked.messageId };
     },

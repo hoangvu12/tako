@@ -1,4 +1,6 @@
 import { callRunScript, RUN_SCRIPT_DEFINITION, RUN_SCRIPT_TOOL, type OfferedTool, type ToolResult } from "./code-mode/script-tool.ts";
+import { payingWith } from "../paying-step.ts";
+import type { Payment } from "../purchase-gate.ts";
 import { windowRecords } from "./window-lines.ts";
 
 export interface ComputerTarget {
@@ -12,7 +14,7 @@ export interface ComputerToolsDeps<Turn extends ComputerTurn> {
   target(turn: Turn): ComputerTarget | null;
   whyNoTarget(turn: Turn): string;
   browser(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult>;
-  refusal(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string | null>;
+  mayAct(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<{ refusal: string } | { payment?: Payment }>;
   withSecrets(turn: Turn, args: Record<string, unknown>): Promise<Record<string, unknown>>;
   masked<T>(value: T): T;
   requireActive(turn: Turn): void;
@@ -30,10 +32,11 @@ export function createComputerTools<Turn extends ComputerTurn>(deps: ComputerToo
     const target = deps.target(turn);
     if (!target) return said(deps.whyNoTarget(turn), { endsScript: true });
     if (!deps.desktopTools.some((tool) => tool.name === name)) return said(`There is no ${name} tool.`);
-    const refused = await deps.refusal(turn, name, args, signal);
+    const gate = await deps.mayAct(turn, name, args, signal);
     deps.requireActive(turn);
-    if (refused) return said(refused, { endsScript: true });
-    const result = deps.masked(await target.call(name, await deps.withSecrets(turn, args), signal));
+    if ("refusal" in gate) return said(gate.refusal, { endsScript: true });
+    const given = await deps.withSecrets(turn, args);
+    const result = deps.masked(await payingWith(gate.payment, name, () => target.call(name, given, signal)));
     deps.requireActive(turn);
     deps.used(turn, name, args, result);
     return result;
