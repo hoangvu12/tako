@@ -40,10 +40,10 @@ function useBotAccounts(slug: string, accounts: readonly Choice[], bots: readonl
       const next = id === usual ? accounts.find((account) => account.id !== id)?.id : usual;
       const picked = bots.filter((bot) => pickOf(bot) === id);
       if (!next) return t("connectApps.account.leaving.last");
-      const account = nameOf(next);
-      if (id === usual) return t("connectApps.account.leaving.usual", { account });
-      if (picked.length === 1) return t("connectApps.account.leaving.one", { bots: picked[0]!.name, account });
-      return picked.length ? t("connectApps.account.leaving.many", { count: formatCount(picked.length), account }) : "";
+      const moves = id === usual && bots.some((bot) => pickOf(bot) === undefined) ? t("connectApps.account.leaving.usual", { account: nameOf(next) }) : "";
+      const asks = picked.length === 1 ? t("connectApps.account.leaving.asks.one", { bots: picked[0]!.name })
+        : picked.length ? t("connectApps.account.leaving.asks.many", { count: formatCount(picked.length) }) : "";
+      return [moves, asks].filter(Boolean).join(" ");
     },
     afterDisconnect: async (id: string) => {
       const next = accounts.find((account) => account.id !== id)?.id;

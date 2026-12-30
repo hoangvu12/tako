@@ -1,11 +1,10 @@
 import type { AppSignIn, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { AppAccess } from "../app-actions/contract.ts";
 
-export interface AppAccountChange {
-  kind: "connected" | "disconnected" | "needs-reconnect";
-  app: string;
-  account: string;
-}
+export type AppAccountChange = { app: string; account: string } & (
+  | { kind: "connected" | "needs-reconnect" }
+  | { kind: "disconnected"; was: Pick<Partial<ConnectedAccount>, "label" | "identity"> }
+);
 
 export interface NewAppAccount {
   app: string;

@@ -257,7 +257,7 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
 
   return {
     list: (): ConnectedAccount[] => store.list().map(accountView),
-    states: (): AccountState[] => store.list().map(({ id, app, signedInAt, needsReconnect: broken }) => ({ id, app, signedInAt, needsReconnect: broken === true })),
+    states: (): AccountState[] => store.list().map(({ id, app, signedInAt, label, identity, needsReconnect: broken }) => ({ id, app, signedInAt, label, identity, needsReconnect: broken === true })),
     async access({ app, account, refused }: { app: string; account: string; refused?: AppAccess }): Promise<{ access: AppAccess; connectedAt: number; secrets: string[] }> {
       const saved = store.get(account);
       if (saved?.app !== app) throw new AppAccountError("gone");

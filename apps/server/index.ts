@@ -420,7 +420,7 @@ import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
 import { createMainBotRoutes, mainBotRefusal } from "./routes/main-bot.ts";
 import { followMainBotChoice } from "./host/proactive-owner.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
-import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createApiKeys, type ApiKeysSealed } from "./host/api-keys.ts"; import { onAccountChoice, readAccountChoices, accountChoicesOrThrow, createAccountChoiceRoutes, forgetAccount } from "./connector-account-choice.ts"; import { changeDefaultKeepingBots } from "./app-default-account.ts";
+import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createApiKeys, type ApiKeysSealed } from "./host/api-keys.ts"; import { onAccountChoice, readAccountChoices, accountChoicesOrThrow, createAccountChoiceRoutes, markAccountGone } from "./connector-account-choice.ts"; import { changeDefaultKeepingBots } from "./app-default-account.ts";
 import { serverUpdatesFor } from "./routes/update-check.ts"; import { createTimeZoneRoutes } from "./routes/time-zone.ts"; import { createPersonZone } from "./time-zone.ts";
 import { createBrowserSiteRoutes } from "./routes/browser-sites.ts";
 import { createInternalSignInRoutes } from "./routes/sign-in.ts";
@@ -8375,17 +8375,22 @@ function connectedAppOf(server: string, spec: McpServerSpec): { id: string; labe
   return spec_ ? { id: spec_.id, label: spec_.label, domain: spec_.domain, apiServer: Boolean(url?.includes(APP_TOKENS_MCP_PREFIX)) } : undefined;
 }
 
+function mcpAccountName(name: string): string | undefined {
+  const parsed = parseStoredMcpServer(name, cfg.mcpServers?.[name]);
+  return parsed.ok && isRemoteMcpServer(parsed.server) ? parsed.server.account : undefined;
+}
+
 function mcpPrompt(bot: BotRecord, mounted: Readonly<Record<string, unknown>>): string {
   warmToolHints(bot);
   return mcpServersPrompt({
-    mounted: Object.keys(mounted), configured: mcpServersHost.mounted(bot), off: mcpServersHost.off(bot),
+    mounted: Object.keys(mounted), configured: mcpServersHost.mounted(bot), off: mcpServersHost.off(bot), goneAccounts: mcpServersHost.goneAccounts(bot),
     needsSignIn: (name, url) => mcpOAuth.authState(name, url) === "needs-sign-in", toolsOf: (name) => { const spec = engineMcpServers(bot)[name]; return spec ? mcpToolHints.names(name, spec) : []; },
-    accountOf: (name) => { const parsed = parseStoredMcpServer(name, cfg.mcpServers?.[name]); return parsed.ok && isRemoteMcpServer(parsed.server) ? parsed.server.account : undefined; },
+    accountOf: mcpAccountName,
   });
 }
 
 function persistMcpServers(next: Record<string, unknown>, newServers: "join-every-bot" | "for-their-own-bots" = "join-every-bot"): void {
-  const joins = newServers === "join-every-bot" ? sharedServerJoins(cfg.mcpServers, next, store.bots) : []; saveConfig({ mcpServers: next }); for (const name of Object.keys(cfg.mcpServers ?? {})) if (!Object.hasOwn(next, name)) forgetAccount(name);
+  const joins = newServers === "join-every-bot" ? sharedServerJoins(cfg.mcpServers, next, store.bots) : []; saveConfig({ mcpServers: next }); for (const name of Object.keys(cfg.mcpServers ?? {})) if (!Object.hasOwn(next, name)) markAccountGone(name, { label: mcpAccountName(name) });
   cfg.mcpServers = next; for (const join of joins) store.patchBot(join.botId, { mcpServers: join.mcpServers });
 }
 

@@ -19,7 +19,7 @@ describe("account choices", () => {
 
   it.each<[string, (dir: string) => unknown]>([
     ["one bot's pick", (dir) => setAccountChoice({ slug: "gmail", accountId: "home", botId: "b1" }, dir)],
-    ["a bot's picks at once", (dir) => replaceBotAccounts("b1", { gmail: "home" }, dir)],
+    ["a bot's picks at once", (dir) => replaceBotAccounts("b1", { accounts: { gmail: "home" }, goneAccounts: {} }, dir)],
     ["the default", (dir) => changeDefaultKeepingBots({ slug: "gmail", accountId: "home" }, holding({}), dir)],
   ])("keeps a file of choices it could not read when it saves %s", async (_name, change) => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);

@@ -1,5 +1,6 @@
 // Which connected account each app uses when it has more than one: a default per app, and a bot's own pick over it,
 // kept in the person's own data folder beside config.json.
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -17,7 +18,12 @@ const MAX_ENTRIES = 20_000;
 
 export const isDirectLink = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
 
-const choicesSchema = z.object({ defaults: picks.default({}), bots: z.record(z.string().regex(BOT_ID), picks).default({}) });
+export const goneAccounts = z.record(z.string().regex(ACCOUNT_ID), z.object({ label: z.string().optional(), identity: z.string().optional() }));
+export type GoneAccount = z.infer<typeof goneAccounts>[string];
+const GONE = "gone-";
+export const isGoneAccount = (choice: string): boolean => choice.startsWith(GONE);
+
+const choicesSchema = z.object({ defaults: picks.default({}), bots: z.record(z.string().regex(BOT_ID), picks).default({}), gone: goneAccounts.optional() });
 export type AccountChoices = z.infer<typeof choicesSchema>;
 
 const file = (dir: string) => join(dir, "connector-accounts.json");
@@ -44,16 +50,24 @@ export function accountChoicesToChange(dir: string): AccountChoices {
   }
 }
 
+export interface BotAccounts { accounts: Record<string, string>; goneAccounts: Record<string, GoneAccount> }
+
 const listeners = new Set<() => void>();
 export function onAccountChoice(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
 
+function stillPicked({ gone, ...choices }: AccountChoices): AccountChoices {
+  const picked = new Set(Object.values(choices.bots).flatMap((own) => Object.values(own)));
+  const kept = Object.entries(gone ?? {}).filter(([id]) => picked.has(id));
+  return kept.length ? { ...choices, gone: Object.fromEntries(kept) } : choices;
+}
+
 export function writeAccountChoices(choices: AccountChoices, dir: string): void {
   mkdirSync(dir, { recursive: true });
   const temporary = `${file(dir)}.${process.pid}.tmp`;
-  writeFileSync(temporary, JSON.stringify(choices, null, 2), { mode: 0o600 });
+  writeFileSync(temporary, JSON.stringify(stillPicked(choices), null, 2), { mode: 0o600 });
   renameSync(temporary, file(dir));
   listChanged("connected-apps");
   for (const listener of listeners) { try { listener(); } catch (error) { console.warn(`connected apps: the account choice was saved here, but not shared with the other devices: ${error instanceof Error ? error.message : String(error)}`); } }
@@ -70,10 +84,15 @@ export function setAccountChoice(input: { slug: string; accountId: string | null
   return choices;
 }
 
-export function replaceBotAccounts(botId: string, accounts: Record<string, string>, dir = DATA_DIR): void {
+export function accountsOfBot(botId: string, dir = DATA_DIR): BotAccounts {
+  const { bots, gone = {} } = readAccountChoices(dir), accounts = bots[botId] ?? {}, picked = Object.values(accounts);
+  return { accounts, goneAccounts: Object.fromEntries(Object.entries(gone).filter(([id]) => picked.includes(id))) };
+}
+
+export function replaceBotAccounts(botId: string, { accounts, goneAccounts }: BotAccounts, dir = DATA_DIR): void {
   if (!Object.keys(accounts).length) return forgetBotAccounts(botId, dir);
   const choices = accountChoicesToChange(dir);
-  writeAccountChoices({ ...choices, bots: { ...choices.bots, [botId]: accounts } }, dir);
+  writeAccountChoices({ ...choices, bots: { ...choices.bots, [botId]: accounts }, gone: { ...choices.gone, ...goneAccounts } }, dir);
 }
 
 export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
@@ -82,9 +101,24 @@ export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
   if (held) writeAccountChoices({ ...choices, bots }, dir);
 }
 
-export function forgetAccount(accountId: string, dir = DATA_DIR): void {
-  for (const [botId, own] of Object.entries(readAccountChoices(dir).bots))
-    for (const [slug, picked] of Object.entries(own)) if (picked === accountId) setAccountChoice({ slug, accountId: null, botId }, dir);
+function repick(choices: AccountChoices, moves: (slug: string, picked: string) => boolean, to: string): AccountChoices["bots"] {
+  return Object.fromEntries(Object.entries(choices.bots).map(([botId, own]) =>
+    [botId, Object.fromEntries(Object.entries(own).map(([slug, picked]) => [slug, moves(slug, picked) ? to : picked]))]));
+}
+
+export function markAccountGone(accountId: string, was: GoneAccount, dir = DATA_DIR): void {
+  const isPicked = Object.values(readAccountChoices(dir).bots).some((own) => Object.values(own).includes(accountId));
+  if (!isPicked) return;
+  const choices = accountChoicesToChange(dir), goneId = `${GONE}${randomBytes(8).toString("hex")}`;
+  writeAccountChoices({ ...choices, bots: repick(choices, (_slug, picked) => picked === accountId, goneId), gone: { ...choices.gone, [goneId]: was } }, dir);
+}
+
+export function restoreAccount({ id, app, identity }: ConnectedAccount, dir = DATA_DIR): void {
+  const { bots, gone = {} } = readAccountChoices(dir), address = identity?.toLowerCase();
+  const isBack = (slug: string, picked: string) => slug === app && address !== undefined && gone[picked]?.identity?.toLowerCase() === address;
+  if (!Object.values(bots).some((own) => Object.entries(own).some(([slug, picked]) => isBack(slug, picked)))) return;
+  const choices = accountChoicesToChange(dir);
+  writeAccountChoices({ ...choices, bots: repick(choices, isBack, id) }, dir);
 }
 
 export function keepDefaultAccount(app: string, accounts: readonly ConnectedAccount[], dir = DATA_DIR): void {

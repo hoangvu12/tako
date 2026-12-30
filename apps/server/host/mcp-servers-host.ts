@@ -7,7 +7,7 @@ import { customMcpServers } from "../config.ts";
 import { readAccountChoices } from "../connector-account-choice.ts";
 import type { McpServerSpec, RemoteMcpSpec, SendTurnInput, StdioMcpSpec } from "../contracts.ts";
 import { addBotMcpServer, keepForBot, withBotMcpServersOff, withoutBotMcpServers, type BotKept, type BotMcpServerAdd, type McpAudience } from "../mcp-bot-servers.ts";
-import { withChosenAppAccounts } from "../mcp-app-accounts.ts";
+import { goneAppAccounts, withChosenAppAccounts } from "../mcp-app-accounts.ts";
 import { MCP_RESTART_ENV } from "../mcp-app-catalog.ts";
 import type { McpAuthState } from "../mcp-oauth.ts";
 import { createMcpHealth, type McpHealthDeps } from "../mcp-health.ts";
@@ -97,6 +97,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     Object.fromEntries(Object.entries(deps.own().servers).flatMap(([name, { spec }]) => (spec === "value-missing" ? [] : [[name, spec]])));
   const added = (bot: Bot): Record<string, McpServerSpec> =>
     withChosenAppAccounts(customMcpServers(deps.cfg(), bot.mcpServers, bot.id), bot.id, readAccountChoices(deps.dataDir));
+  const goneAccounts = (bot: Bot) => goneAppAccounts(customMcpServers(deps.cfg(), bot.mcpServers, bot.id), bot.id, readAccountChoices(deps.dataDir));
   const configured = (bot: Bot): Record<string, McpServerSpec> =>
     ({ ...Object.fromEntries(Object.entries(ownSpecs()).filter(([name]) => !bot.mcpServersOff?.includes(name))), ...added(bot) });
   const started = (bot: Bot): string[] => (deps.startsServers(bot.id) ? Object.keys(configured(bot)).filter((name) => canUseMcpServer(bot.toolScope, name)) : []);
@@ -170,6 +171,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     probeAs: (server: { bot?: string }) => (server.bot ? asBot(server.bot) : {}),
     mounted: (bot: Bot): Record<string, McpServerSpec> => withRestarts(health.usable(bot.id, configured(bot)), restarts),
     prepare: (bot: Bot): Promise<void> => health.prepare(bot.id, started(bot)),
+    goneAccounts,
     off: (bot: Bot) => health.off(bot.id, started(bot)),
     listing: <T extends { name: string }>(server: T): T & { offFor?: string[] } => {
       const offFor = health.offFor(server.name);

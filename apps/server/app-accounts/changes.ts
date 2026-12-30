@@ -12,7 +12,7 @@ export const LOOK_MS = 2_000;
 
 const accountsChanged = linkRoute("app-accounts-changed", z.object({}), z.object({}));
 
-const stateSchema = z.object({ id: z.string(), app: z.string(), signedInAt: z.number(), needsReconnect: z.boolean() });
+const stateSchema = z.object({ id: z.string(), app: z.string(), signedInAt: z.number(), needsReconnect: z.boolean(), label: z.string().optional(), identity: z.string().optional() });
 export type AccountState = z.infer<typeof stateSchema>;
 const seenSchema = z.object({ accounts: z.array(stateSchema.extend({ listedBy: z.string() })) });
 type Seen = z.infer<typeof seenSchema>["accounts"];
@@ -26,10 +26,11 @@ function compare(seen: Seen, listed: readonly AccountState[], home: string): { c
     return [{ kind: needsReconnect ? "needs-reconnect" : "connected", app, account: id }];
   });
   const missing = [...known.values()];
+  const sharesItsAddress = ({ app, identity }: AccountState) => listed.some((other) => other.app === app && other.identity === identity);
   const gone = missing.filter((account) => account.listedBy === home);
   const notHandedOverYet = missing.filter((account) => account.listedBy !== home);
   return {
-    changes: [...changes, ...gone.map(({ id, app }): AppAccountChange => ({ kind: "disconnected", app, account: id }))],
+    changes: [...changes, ...gone.map((account): AppAccountChange => ({ kind: "disconnected", app: account.app, account: account.id, was: { label: account.label, identity: sharesItsAddress(account) ? undefined : account.identity } }))],
     next: [...listed.map((account) => ({ ...account, listedBy: home })), ...notHandedOverYet],
   };
 }

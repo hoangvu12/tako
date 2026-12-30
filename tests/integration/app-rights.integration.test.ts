@@ -72,7 +72,14 @@ mappedTest("T-H3", ["H2.2", "H2.3"], async (step) => {
   const accounts = await person.appAccounts();
   const [bea, cleo] = ["bea@example.com", "cleo@example.com"].map((address) => accounts.find(({ identity }) => identity === address));
   const before = shop.got.length;
-  const lou = await person.makesBot("Lou", { "Write a note": uses("write_note", { text: "Red ink" }) });
+  const lou = await person.makesBot("Lou", {
+    "Write a note": uses("write_note", { text: "Red ink" }),
+    "securely connected stationery": uses("write_note", { text: "Red ink" }),
+    "What is wrong?": async (turn) => {
+      const said = await turn.uses("run_app_action", { app: "stationery", action: "read_orders", input: {} });
+      return said.includes("cleo@example.com, isn't connected any more") && said.includes("Ask the person which one to use: bea@example.com") ? "I can't use Cleo's account any more. Shall I use Bea's?" : said;
+    },
+  });
   const whoWrote = () => shop.got.slice(before).map(({ account }) => account);
 
   await step("Of two accounts the one chosen for the bot is used", async () => {
@@ -93,12 +100,27 @@ mappedTest("T-H3", ["H2.2", "H2.3"], async (step) => {
     expect(whoWrote()).toHaveLength(3);
   });
 
-  await step("After Disconnect no bot can use the account, also not after a restart", async () => {
-    for (const { id } of [bea!, cleo!]) await person.asks("DELETE", `/api/connectors/accounts/${id}`);
-    await tako.isKilledAndStartsAgain();
+  await step("When that one is disconnected, the other is not used in its place", async () => {
+    await person.asks("DELETE", `/api/connectors/accounts/${cleo!.id}`);
     await person.writes(lou, "Write a note");
     await person.sees(lou, "I can't do that.", 3);
-    expect(await person.appAccounts()).toEqual([]);
     expect(whoWrote()).toHaveLength(3);
+    await person.writes(lou, "What is wrong?");
+    await person.sees(lou, "I can't use Cleo's account any more. Shall I use Bea's?");
+  });
+
+  await step("Connected again at the same address, the chosen one is used again", async () => {
+    await person.signsInTo(shop, "cleo");
+    await person.sees(lou, "Done.", 4);
+    expect(whoWrote()).toEqual(["cleo", "bea", "cleo", "cleo"]);
+  });
+
+  await step("After Disconnect no bot can use the account, also not after a restart", async () => {
+    for (const { id } of await person.appAccounts()) await person.asks("DELETE", `/api/connectors/accounts/${id}`);
+    await tako.isKilledAndStartsAgain();
+    await person.writes(lou, "Write a note");
+    await person.sees(lou, "I can't do that.", 4);
+    expect(await person.appAccounts()).toEqual([]);
+    expect(whoWrote()).toHaveLength(4);
   });
 });

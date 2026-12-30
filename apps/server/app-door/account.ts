@@ -1,5 +1,5 @@
 import { REPLACED_BY_EMAIL, type AppListing, type ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
-import { isDirectLink, type AccountChoices } from "../connector-account-choice.ts";
+import { isDirectLink, type AccountChoices, type GoneAccount } from "../connector-account-choice.ts";
 
 export type AccountPick =
   | { ok: true; account: ConnectedAccount }
@@ -9,7 +9,9 @@ export const needsNoAccount = (app: AppListing): boolean => app.ways.every((way)
 
 export const USE_EMAIL = "Mailboxes connect through Tako's own Email now, on any mail host. Call request_credential with credential_id email to show the person a card for theirs.";
 
-const nameOf = (account: ConnectedAccount): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
+const nameOf = (account: Pick<ConnectedAccount, "label" | "identity">): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
+
+const wasCalled = (gone: GoneAccount | undefined): string => gone?.label ? `, ${nameOf({ ...gone, label: gone.label })},` : "";
 
 export function pickAccount({ app, wanted, botId, accounts, choices }: {
   app: { id: string; label: string };
@@ -33,7 +35,7 @@ export function pickAccount({ app, wanted, botId, accounts, choices }: {
   const chosen = own ?? standard;
   const found = connected.find((account) => account.id === chosen);
   if (found) return { ok: true, account: found };
-  if (own) return { ok: false, why: "ask", text: `The ${app.label} account picked for this bot isn't connected any more. Ask the person which one to use: ${names}. They can also pick it in the bot's Access settings.` };
+  if (own) return { ok: false, why: "ask", text: `The ${app.label} account picked for this bot${wasCalled(choices.gone?.[own])} isn't connected any more. Don't go on with another one by yourself. Ask the person which one to use: ${names}. They can also pick it on ${app.label}'s page in Connect apps.` };
   if (connected.length === 1) return { ok: true, account: connected[0]! };
   return { ok: false, why: "ask", text: `Several ${app.label} accounts are connected: ${names}. Ask the person which one to use, then pass it as account.` };
 }

@@ -15,6 +15,8 @@ export function remoteMcpAppFor(url: string | undefined): DirectoryApp | undefin
   return key ? REMOTE_MCP_APPS.find((app) => app.url && endpoint(app.url) === key) : undefined;
 }
 
+export const remoteMcpAppById = (id: string): DirectoryApp | undefined => REMOTE_MCP_APPS.find((app) => app.id === id);
+
 export function mcpServerLabel(name: string, url: string | undefined): string {
   return remoteMcpAppFor(url)?.label ?? name;
 }

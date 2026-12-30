@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { carriedSkills, carriedSkillSchema, takeInSkills } from "../app-skills/own-skills.ts";
-import { ACCOUNT_ID, readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
+import { ACCOUNT_ID, accountsOfBot, goneAccounts, replaceBotAccounts } from "../connector-account-choice.ts";
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
@@ -22,6 +22,7 @@ const pause = z.union([z.object({ by: z.literal("cap"), capUsd: z.number(), at: 
 export const parcelSchema = z.object({
   fields: z.record(z.string(), z.unknown()),
   accounts: z.record(z.string(), z.string().regex(ACCOUNT_ID)),
+  goneAccounts: goneAccounts.default({}),
   threadComputers: z.record(z.string(), z.string()),
   cap: carriedCapSchema,
   routines: z.record(z.string(), z.object({ cap: carriedCapSchema, pause: pause.nullable() })),
@@ -68,7 +69,7 @@ export function createParcels(deps: ParcelDeps) {
       const waits = (deps.waits()?.all() ?? []).filter((wait) => wait.botId === botId);
       return parcelSchema.parse({
         fields: inParcel(bot),
-        accounts: readAccountChoices(deps.dataDir).bots[botId] ?? {},
+        ...accountsOfBot(botId, deps.dataDir),
         threadComputers: deps.threadComputers().of(botId),
         cap: deps.spend.carriedCap("bot", botId, deps.deviceId),
         routines: Object.fromEntries((deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === botId)
@@ -89,7 +90,7 @@ export function createParcels(deps: ParcelDeps) {
       const parcel = parcelSchema.parse(JSON.parse(raw));
       deps.store.patchBot(botId, inParcel(parcel.fields));
       takeInSkills(botId, parcel.skills);
-      replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
+      replaceBotAccounts(botId, parcel, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.keepCarriedCap("bot", botId, parcel.cap, deps.deviceId);
       keepRoutineLimits(parcel.routines);

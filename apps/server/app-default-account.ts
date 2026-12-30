@@ -41,9 +41,9 @@ const pinnedTo = (account: string, slug: string, bots: Array<{ id: string }>, pi
 
 export async function changeDefaultKeepingBots({ slug, accountId }: { slug: string; accountId: string | null }, deps: DefaultAccountDeps, dir = DATA_DIR): Promise<AccountChoices> {
   const before = await accountInUse(slug, readAccountChoices(dir).defaults[slug], deps);
-  const { defaults: { [slug]: _before, ...defaults }, bots } = accountChoicesToChange(dir);
+  const { defaults: { [slug]: _before, ...defaults }, bots, gone } = accountChoicesToChange(dir);
   const kept = before && before !== accountId ? pinnedTo(before, slug, deps.bots(), bots) : {};
-  const choices = { defaults: accountId ? { ...defaults, [slug]: accountId } : defaults, bots: { ...bots, ...kept } };
+  const choices = { defaults: accountId ? { ...defaults, [slug]: accountId } : defaults, bots: { ...bots, ...kept }, gone };
   writeAccountChoices(choices, dir);
   return choices;
 }

@@ -175,7 +175,7 @@ export const MAP = {
         "A right taken away while the card waits: after the yes nothing changes",
         "A call written by hand to an app that sells may only read, in every mode",
       ],
-      "H2.2": ["Of two accounts the one chosen for the bot is used", "When that one is signed out, the other is not used in its place"],
+      "H2.2": ["Of two accounts the one chosen for the bot is used", "When that one is signed out, the other is not used in its place", "When that one is disconnected, the other is not used in its place", "Connected again at the same address, the chosen one is used again"],
       "H2.3": ["After Disconnect no bot can use the account, also not after a restart"],
     },
   },

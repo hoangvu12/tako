@@ -3,7 +3,7 @@ import { join, parse } from "node:path";
 
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import type { AppActions, AppFile } from "../app-actions/contract.ts";
-import { forgetAccount, keepDefaultAccount, readAccountChoices } from "../connector-account-choice.ts";
+import { keepDefaultAccount, markAccountGone, readAccountChoices, restoreAccount } from "../connector-account-choice.ts";
 import { savedFilesDir } from "../conversation-folders.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { emailAttachments } from "../email/attachments.ts";
@@ -77,11 +77,14 @@ export function createAppsHost(deps: AppsHostDeps) {
 
   const connectedApps = async (): Promise<string[]> => [...new Set((await accounts.list()).filter((account) => !account.needsReconnect).map((account) => account.app))];
 
-  accounts.onChange(({ kind, app, account }) => {
+  accounts.onChange((change) => {
+    const { kind, app, account } = change;
     if (kind === "needs-reconnect") return;
-    if (kind === "disconnected") forgetAccount(account, dataDir);
+    if (change.kind === "disconnected") markAccountGone(account, change.was, dataDir);
     void (async () => {
-      keepDefaultAccount(app, await accounts.list(), dataDir);
+      const connected = await accounts.list(), back = kind === "connected" && connected.find(({ id }) => id === account);
+      if (back) restoreAccount(back, dataDir);
+      keepDefaultAccount(app, connected, dataDir);
       if (kind === "connected") await cards.connected(app);
     })().catch((error: unknown) => { if (!(error instanceof HomeOffline)) console.warn(`[apps] ${(error as Error).message}`); });
   });

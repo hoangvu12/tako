@@ -1,5 +1,6 @@
 import type { DirectoryApp } from "../../packages/shared/connector-directory.ts";
-import { mcpServerLabel, remoteMcpAppFor } from "./remote-mcp-label.ts";
+import { mcpServerLabel, remoteMcpAppById, remoteMcpAppFor } from "./remote-mcp-label.ts";
+import type { GoneAppAccount } from "./mcp-app-accounts.ts";
 import { nameList } from "./mcp-health.ts";
 import { customMcpPrompt } from "./system-prompt.ts";
 
@@ -10,6 +11,7 @@ const urlOf = (server: unknown): string | undefined =>
 export interface McpPromptInput {
   mounted: readonly string[];
   configured: Readonly<Record<string, unknown>>;
+  goneAccounts?: readonly GoneAppAccount[];
   off?: ReadonlyArray<{ name: string; error: string }>;
   needsSignIn?: (name: string, url: string) => boolean;
   accountOf?: (name: string) => string | undefined;
@@ -18,7 +20,7 @@ export interface McpPromptInput {
 
 const accountWords = (account: string) => /\baccount$/iu.test(account) ? account : `${account} account`;
 
-export function mcpServersPrompt({ mounted, configured, off = [], needsSignIn = () => false, accountOf = () => undefined, toolsOf = () => [] }: McpPromptInput): string {
+export function mcpServersPrompt({ mounted, configured, goneAccounts = [], off = [], needsSignIn = () => false, accountOf = () => undefined, toolsOf = () => [] }: McpPromptInput): string {
   const apps: Array<{ name: string; app: DirectoryApp }> = [];
   const others: string[] = [];
   for (const name of mounted) {
@@ -39,6 +41,11 @@ export function mcpServersPrompt({ mounted, configured, off = [], needsSignIn = 
       + " After you create or change something, end with a link to it taken from the tool's result (never a made-up one), and keep the reply to what was done, with no \"Want me to…?\" or other offer after it. These apps' own notes about offering, suggesting or asking first don't apply here.";
   }
   text += customMcpPrompt(others, off, toolsOf);
+  for (const { app, account, others } of goneAccounts) {
+    const label = remoteMcpAppById(app)?.label ?? app;
+    text += ` The ${label} account picked for you${account ? `, ${account},` : ""} isn't connected any more, so ${label}'s tools aren't here.`
+      + ` If the task needs ${label}, don't do it another way: ask the person which account to use (${nameList(others.map((name) => accountOf(name) ?? name))}). They pick it for you on ${label}'s page in Connect apps.`;
+  }
   const expired = Object.entries(configured).flatMap(([name, server]) => {
     const url = urlOf(server);
     return url && !mounted.includes(name) && needsSignIn(name, url) ? [mcpServerLabel(name, url)] : [];

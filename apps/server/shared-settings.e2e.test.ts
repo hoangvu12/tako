@@ -92,7 +92,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
   const takeDefault = async (slug: string, accountId: string) =>
     expect((await api(serverA, `/api/connectors/${slug}/account-choice`, { method: "PUT", body: { accountId } })).status).toBe(200);
 
-  it("where a bot keeps the connected account it followed, until any device disconnects that account", async () => {
+  it("where a bot keeps the connected account it followed, and is marked as without one once any device disconnects that account", async () => {
     const connect = async (label: string) => {
       const { status, body } = await api<{ account: ConnectedAccount }>(laptopC, "/api/connectors/apps/gmail/key", { method: "POST", body: { label, values: apps.key } });
       expect(status, JSON.stringify(body)).toBe(201);
@@ -106,11 +106,11 @@ describe("a default account chosen on another device reaches Laptop C", () => {
     expect(await writersPick("gmail")).toBe(studio);
 
     expect((await api(serverA, `/api/connectors/accounts/${studio}`, { method: "DELETE" })).status).toBe(200);
-    await expect.poll(() => writersPick("gmail"), { timeout: 20_000 }).toBeUndefined();
+    await expect.poll(() => writersPick("gmail"), { timeout: 20_000 }).toMatch(/^gone-/);
     expect((await choices()).defaults.gmail).toBe(shop);
   }, 60_000);
 
-  it("where a bot keeps the app's own server it used, until that server is removed", async () => {
+  it("where a bot keeps the app's own server it used, and is marked as without one once that server is removed", async () => {
     for (const name of ["deepwiki", "deepwiki-2"]) {
       expect((await api(laptopC, "/api/mcp/servers", { method: "POST", body: { name, type: "http", url: "https://mcp.deepwiki.com/mcp" } })).status).toBe(201);
       expect((await api(laptopC, `/api/mcp/servers/${name}`, { method: "PATCH", body: { enabled: true } })).status).toBe(200);
@@ -121,7 +121,7 @@ describe("a default account chosen on another device reaches Laptop C", () => {
     await takeDefault("mcp-deepwiki", "deepwiki-2");
     await expect.poll(() => writersPick("mcp-deepwiki"), SHOWS).toBe("deepwiki");
     expect((await api(laptopC, "/api/mcp/servers/deepwiki", { method: "DELETE" })).status).toBe(200);
-    expect(await writersPick("mcp-deepwiki")).toBeUndefined();
+    expect(await writersPick("mcp-deepwiki")).toMatch(/^gone-/);
   }, 30_000);
 });
 
