@@ -1,5 +1,5 @@
 import { kindOf } from "@/components/organisms/right-side/tab-kinds";
-import { PanelAdvancedTab, PanelAvatarEditor, PanelDetailsTab, PanelPageBody } from "@/components/organisms/bot-panel/panel-screens";
+import { PanelAdvancedTab, PanelAvatarEditor, PanelDetailsTab } from "@/components/organisms/bot-panel/panel-screens";
 import { EngineSetupCard, lazyScreen } from "./lazy-screens";
 
 export const KeyboardShortcutsModal = lazyScreen("KeyboardShortcutsModal", async () => (await import("./KeyboardShortcutsModal")).KeyboardShortcutsModal);
@@ -11,7 +11,7 @@ const MOST_OPENED_FIRST = [
 ];
 const DEV_SCREENS = [
   ...MOST_OPENED_FIRST,
-  PanelDetailsTab, PanelAdvancedTab, PanelPageBody, PanelAvatarEditor,
+  PanelDetailsTab, PanelAdvancedTab, PanelAvatarEditor,
 ];
 
 if (typeof location !== "undefined" && new URLSearchParams(location.search).has("desktop-settings")) {

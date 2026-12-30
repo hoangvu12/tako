@@ -31,7 +31,7 @@ function whenLine(automation: Automation): string {
   return automation.schedule ? plainWhen(automation.schedule) : t("automations.newBox.whenApp");
 }
 
-export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }) {
+export function BotRoutines({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
   const [openWaitId, setOpenWaitId] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
     </>
   );
 
-  const heading = label ? t("botPanel.ui.botSettingsSimpleRoutines") : undefined;
+  const heading = t("botPanel.ui.botSettingsSimpleRoutines");
   const loadFailed = state.routinesLoadState === "error" || (followUpsFailed && !bot.deviceOffline);
   if (automations.length === 0 && followUps.length === 0) {
     return (

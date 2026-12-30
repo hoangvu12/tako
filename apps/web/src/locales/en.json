@@ -2932,7 +2932,6 @@
   "model.picker.wentOffline": "{device} went offline, so no bot was changed.",
   "model.picker.newBotsNotSet": "New bots don't start on it. {reason}",
   "botPanel.closePanel": "Close panel",
-  "botPanel.backTo": "Back to {place}",
   "botPanel.page.backups": "Backup AIs",
   "botPanel.section.bot": "Bot",
   "botPanel.backups.count": "{count} set up",

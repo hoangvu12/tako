@@ -21,7 +21,7 @@ vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOri
 }));
 vi.mock("@/components/atoms/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
 const stub = (name: string) => () => createElement("div", { [`data-stub-${name}`]: true });
-vi.mock("./DetailsTab", () => ({ DetailsTab: stub("details") }));
+vi.mock("./DetailsTab", () => ({ DetailsTab: () => createElement("div", { "data-stub-details": true }, createElement("section", { "data-panel-card": "routines" })) }));
 vi.mock("@/components/organisms/library/LibraryTab", () => ({ LibraryTab: stub("library") }));
 vi.mock("@/components/organisms/computers/ComputerTab", () => ({ ComputerTab: stub("computer") }));
 vi.mock("@/components/organisms/designs/DesignsTab", () => ({ DesignsTab: stub("designs") }));
@@ -38,13 +38,10 @@ vi.mock("./AdvancedTab", async () => {
     },
   };
 });
-vi.mock("./pages", () => ({
-  PageBody: ({ page }: { page: string }) => createElement("div", { "data-stub-page": page }),
-}));
 
 const { BotPanel } = await import("./PanelShell");
-const { PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelLibraryTab, PanelAvatarEditor } = await import("./panel-screens");
-await Promise.all([PanelPageBody.preload(), PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelDesignsTab.preload(), PanelLibraryTab.preload(), PanelAvatarEditor.preload()]);
+const { PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelLibraryTab, PanelAvatarEditor } = await import("./panel-screens");
+await Promise.all([PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelDesignsTab.preload(), PanelLibraryTab.preload(), PanelAvatarEditor.preload()]);
 const { openBotSettings } = await import("./panel-link");
 const { pendingPanelModal, takePanelModalRequest } = await import("@/components/organisms/bot-panel/modals/panel-modal");
 const asked = () => {
@@ -76,7 +73,6 @@ const settle = async () => {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
 const tab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("data-tab") ?? null;
-const page = () => host.querySelector("[data-panel-page-view]")?.getAttribute("data-panel-page-view") ?? null;
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
@@ -141,26 +137,39 @@ describe("what the panel asks for before its tabs are opened", () => {
 });
 
 describe("named links into the bot panel", () => {
-  it("opens on the tab or page a link names, or over the Advanced tab with the dialog it names, and moves when a link arrives", async () => {
+  it("opens on the tab a link names, or over the Advanced tab with the dialog it names, and moves when a link arrives", async () => {
     asked();
     openBotSettings(fixture.dispatch, "access", { page: "library" });
     render("access");
     await settle();
-    expect([tab(), page()]).toEqual(["library", null]);
+    expect(tab()).toBe("library");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access", { page: "folder" }));
     await settle();
-    expect([tab(), page()]).toEqual(["advanced", null]);
+    expect(tab()).toBe("advanced");
     expect(asked()).toBe("folder");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access", { page: "mcp" }));
     await settle();
-    expect([tab(), page()]).toEqual(["advanced", null]);
+    expect(tab()).toBe("advanced");
     expect(asked()).toBe("tools");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
     await settle();
     expect(scrolledTo()).toBe("access");
+  });
+
+  it("lands a routines link, search's and a card's, on the Details tab at the routines, from any other tab", async () => {
+    for (const [section, options] of [["routines", {}], ["overview", { page: "routines" }]] as const) {
+      openBotSettings(fixture.dispatch, "access");
+      render("access");
+      await settle();
+      expect([tab(), scrolledTo()]).toEqual(["advanced", "access"]);
+      openBotSettings(fixture.dispatch, section, options);
+      render(section);
+      await settle();
+      expect([tab(), scrolledTo()]).toEqual(["details", "routines"]);
+    }
   });
 
   it("on the phone, lands on the Computer tab each time the bot's computer is asked for, even when already open", async () => {
@@ -196,13 +205,12 @@ describe("named links into the bot panel", () => {
     expect(scrolledTo()).toBe("access");
   });
 
-  it("opens the Instructions dialog over the Advanced tab for a soul link, with no page to go back from", async () => {
+  it("opens the Instructions dialog over the Advanced tab for a soul link, and nothing else", async () => {
     asked();
     openBotSettings(fixture.dispatch, "soul");
     render("soul");
     await settle();
-    expect([tab(), page()]).toEqual(["advanced", null]);
-    expect(host.querySelector("[data-panel-back]")).toBeNull();
+    expect(tab()).toBe("advanced");
     expect(asked()).toBe("instructions");
   });
 
@@ -211,7 +219,7 @@ describe("named links into the bot panel", () => {
       openBotSettings(fixture.dispatch, section);
       render(section);
       await settle();
-      expect([tab(), page()], section).toEqual([home, null]);
+      expect(tab(), section).toBe(home);
     }
   });
 
@@ -219,7 +227,7 @@ describe("named links into the bot panel", () => {
     openBotSettings(fixture.dispatch, "overview", { page: "settings" });
     render("overview");
     await settle();
-    expect([tab(), page()]).toEqual(["advanced", null]);
+    expect(tab()).toBe("advanced");
     expect(host.querySelector("[data-stub-advanced]")).not.toBeNull();
   });
 
@@ -228,7 +236,7 @@ describe("named links into the bot panel", () => {
       openBotSettings(fixture.dispatch, section);
       render(section);
       await settle();
-      expect([tab(), page()], section).toEqual(["details", null]);
+      expect(tab(), section).toBe("details");
     }
   });
 });
@@ -246,16 +254,6 @@ describe("the panel's tabs", () => {
       expect(host.querySelector(`[data-stub-${id}]`), id).not.toBeNull();
       expect(host.querySelector("[role=tabpanel]:not([hidden])")!.getAttribute("aria-label")).toBe(name);
     }
-  });
-
-  it("names a page and where its Back button goes", async () => {
-    openBotSettings(fixture.dispatch, "routines");
-    render("routines");
-    await settle();
-    const top = () => [host.querySelector("[data-panel-back]")?.getAttribute("title"), host.querySelector("[data-panel-page-title]")?.textContent];
-    expect(top()).toEqual(["Details", "Routines"]);
-    click(host.querySelector("[data-panel-back]"));
-    expect([tab(), page()]).toEqual(["details", null]);
   });
 });
 
@@ -356,25 +354,6 @@ describe("the chat header's pill", () => {
 });
 
 describe("Escape in the bot panel", () => {
-  const onPage = async () => {
-    openBotSettings(fixture.dispatch, "routines");
-    render("routines");
-    await settle();
-    expect(page()).toBe("routines");
-  };
-
-  it("goes back from a drill-in page instead of closing the panel, though the panel sits in a dialog", async () => {
-    await onPage();
-    const back = host.querySelector<HTMLElement>("[data-panel-back]");
-    back?.focus();
-    const event = press(back, "Escape");
-    expect(event.defaultPrevented).toBe(true);
-    expect([tab(), page()]).toEqual(["details", null]);
-    expect(dialogCloses).not.toHaveBeenCalled();
-    press(host.querySelector('[data-tab="details"]'), "Escape");
-    expect(dialogCloses).toHaveBeenCalledTimes(1);
-  });
-
   it("closes the Share menu first, before anything reaches the panel", async () => {
     document.documentElement.dataset.mobileApp = "ios";
     render(null);

@@ -20,7 +20,7 @@ const PANEL: Record<string, string> = {
   overview: "[data-panel-tabpanel=details]", model: "[data-panel-tabpanel=details]", history: "[data-panel-tabpanel=details]", usage: "[data-panel-tabpanel=details]",
   library: "[data-panel-tabpanel=library]", access: "[data-panel-tabpanel=advanced]", voice: "[data-panel-tabpanel=advanced]",
   identity: "#settings-panel-bots", soul: "#settings-panel-bots", skills: "#settings-panel-bots", memory: "#settings-panel-bots",
-  permissions: "#settings-panel-bots", routines: "[data-panel-page-view=routines]",
+  permissions: "#settings-panel-bots", routines: "[data-panel-tabpanel=details]",
 };
 const DIALOGS: Record<string, string> = {
   shortcuts: `{ type: "toggleShortcuts", open: true }`,

@@ -178,7 +178,7 @@ describe("preloadScreens", () => {
     vi.useFakeTimers();
     vi.stubGlobal("requestIdleCallback", undefined);
     const panel = await import("@/components/organisms/bot-panel/panel-screens");
-    const panelPreloads = [panel.PanelDetailsTab, panel.PanelAdvancedTab, panel.PanelPageBody, panel.PanelAvatarEditor]
+    const panelPreloads = [panel.PanelDetailsTab, panel.PanelAdvancedTab, panel.PanelAvatarEditor]
       .map((screen) => vi.spyOn(screen, "preload").mockResolvedValue(() => null));
     const preloads = stubPreloads();
     preloadScreens("127.0.0.1", true);

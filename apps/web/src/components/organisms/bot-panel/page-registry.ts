@@ -14,18 +14,10 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
   advanced: "botPanel.tab.advanced",
 };
 
-export const PAGES = {
-  routines: { title: "botPanel.ui.botSettingsSimpleRoutines", home: "details" },
-} as const satisfies Record<string, { title: LocaleKey; home: PanelTab }>;
-
-export type PanelPage = keyof typeof PAGES;
-export type LinkedPage = "settings" | "mcp" | "library" | PanelPage | SheetPage;
-
-const isPanelPage = (page: LinkedPage): page is PanelPage => page in PAGES;
+export type LinkedPage = "settings" | "mcp" | "library" | "routines" | SheetPage;
 
 export interface PanelTarget {
   tab: PanelTab;
-  page?: PanelPage;
   anchor?: string;
   sheet?: SheetPage;
   job?: JobRef;
@@ -38,7 +30,7 @@ const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   skills: { tab: "advanced", sheet: "skills" },
   memory: { tab: "advanced", sheet: "memory" },
   library: { tab: "library" },
-  routines: { tab: "details", page: "routines" },
+  routines: { tab: "details", anchor: "routines" },
   access: { tab: "advanced", anchor: "access" },
   model: { tab: "details", anchor: "model" },
   permissions: { tab: "advanced", sheet: "permissions" },
@@ -56,7 +48,8 @@ export function pageTarget(page: LinkedPage): PanelTarget {
   if (page === "settings") return { tab: "advanced" };
   if (page === "library") return { tab: "library" };
   if (page === "mcp") return { tab: "advanced", sheet: "tools" };
-  return isPanelPage(page) ? { tab: PAGES[page].home, page } : { tab: "advanced", sheet: page };
+  if (page === "routines") return sectionTarget(page);
+  return { tab: "advanced", sheet: page };
 }
 
 export function openSheetOf(target: PanelTarget): void {

@@ -20,7 +20,7 @@ const BASELINE = join(import.meta.dirname, "visual-baseline");
 
 const KEY_SURFACES = [
   "settings:general", "settings:appearance", "settings:engines", "settings:import", "settings:apps", "settings:usage",
-  "panel:overview", "panel:routines", "panel:voice", "panel:model", "picker:model",
+  "panel:overview", "panel:voice", "panel:model", "picker:model",
   "dialog:connect-apps", "dialog:shortcuts", "dialog:connect-ai-from-chat",
   "onboarding:welcome", "onboarding:ai", "onboarding:voice",
   "chat:empty", "chat:typing", "chat:error", "chat:notice",

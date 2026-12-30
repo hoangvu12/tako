@@ -23,8 +23,6 @@ export const EASE = {
 
 export const WIPE = { duration: 0.2, ease: EASE.out, pushFrom: "100%", popFrom: "-30%" } as const;
 
-export const PANEL_PUSH = { duration: 0.25, ease: EASE_OUT, pushFrom: "100%", under: "-25%" } as const;
-
 export const TOOLTIP = { openDelay: 400, closeDelay: 140, warm: 300 } as const;
 
 export const BENCHO = {

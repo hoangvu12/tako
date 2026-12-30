@@ -2704,7 +2704,6 @@
   "otherDevice.offline.chat": "{device} ist offline. Du kannst {name} schreiben, sobald es wieder da ist.",
   "otherDevice.offline.row": "{device} ist offline",
   "botPanel.closePanel": "Bereich schließen",
-  "botPanel.backTo": "Zurück zu {place}",
   "botPanel.page.backups": "Backup-AIs",
   "botPanel.section.bot": "Bot",
   "botPanel.backups.count": "{count} eingerichtet",

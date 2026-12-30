@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { panelTabs, phoneApp } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
 import type { Bot, BotSettingsSection } from "@/state/store";
-import { openSheetOf, type PanelPage, type PanelTab, type PanelTarget } from "./page-registry";
+import { openSheetOf, type PanelTab, type PanelTarget } from "./page-registry";
 import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
 
-interface LeftAt { tab: PanelTab; page: PanelPage | null; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
+interface LeftAt { tab: PanelTab; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
 const panelLeftAt = new Map<string, LeftAt>();
 const scrolledTo = new Map<string, number>();
 
@@ -22,7 +22,6 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
   });
   const [first] = useState<PanelTarget>(() => (left || !linkedSection ? { tab: "details" } : linkTarget(linkedSection, link)));
   const [tab, setTab] = useState<PanelTab>(() => left?.tab ?? (panelTabs().includes(first.tab) ? first.tab : "details"));
-  const [page, setPage] = useState<PanelPage | null>(() => (left ? left.page : first.page ?? null));
   const [anchor, setAnchor] = useState(first.anchor ?? null);
   const [isTabPicked, setTabPicked] = useState(false);
   const [visit, setVisit] = useState(0);
@@ -36,7 +35,6 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     if (!panelTabs().includes(target.tab)) return;
     openSheetOf(target);
     setTab(target.tab);
-    setPage(target.page ?? null);
     setAnchor(target.anchor ?? null);
     arrive();
   };
@@ -45,12 +43,6 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     go({ tab: next });
     setTabPicked(true);
   };
-  const back = useCallback(() => {
-    wakeSystemControls();
-    setTabPicked(false);
-    setPage(null);
-    if (!phoneApp()) body.current?.scrollTo({ top: 0 });
-  }, []);
 
   const followed = useRef(left);
   useEffect(() => {
@@ -66,8 +58,8 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
   }, [computerRequest]);
 
   useEffect(() => {
-    panelLeftAt.set(bot.id, { tab, page, section: linkedSection, link, computerRequest });
-  }, [bot.id, tab, page, linkedSection, link, computerRequest]);
+    panelLeftAt.set(bot.id, { tab, section: linkedSection, link, computerRequest });
+  }, [bot.id, tab, linkedSection, link, computerRequest]);
 
   useLayoutEffect(() => {
     const onceTheColumnIsSized = requestAnimationFrame(() => { if (left) body.current?.scrollTo({ top: scrolledTo.get(bot.id) ?? 0 }); });
@@ -90,7 +82,7 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     whileItsTabLoads.observe(area, { childList: true, subtree: true });
     land();
     return () => whileItsTabLoads.disconnect();
-  }, [anchor, page, tab]);
+  }, [anchor, tab]);
 
-  return { tab, page, body, visit, isTabPicked, openTab, back };
+  return { tab, body, visit, isTabPicked, openTab };
 }

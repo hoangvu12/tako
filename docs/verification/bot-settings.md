@@ -159,7 +159,7 @@ Check these user paths:
 4. Create a routine for the bot (`POST /api/routines`), then click its
    `Run … on its schedule` switch on Details. `GET /api/routines` reports
    `enabled: false`, the row reads Paused, and a second click resumes it. The
-   Routines tab and the Routines page list carry the same switch.
+   Routines tab carries the same switch.
 5. `ui click --name "Open: Vault"`. With no apps connected it offers
    `Let Pepper use apps`, Add app and Add login, and says no app is connected.
    With apps connected, switching one off writes the bot's `connectorScopes`

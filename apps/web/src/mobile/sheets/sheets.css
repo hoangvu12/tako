@@ -24,7 +24,6 @@
 
 .tako-mobile :is(.mobile-panel-sheet, [data-phone-bot-page]) [data-panel-empty] > p,
 .tako-mobile .mobile-panel-sheet [data-panel-tabpanel] > p,
-.tako-mobile :is(.mobile-panel-sheet, [data-phone-bot-page]) [data-panel-page-view] > p,
 .tako-mobile .mobile-panel-sheet [data-settings-footnote] { font-size: 14px; line-height: 20px; color: color-mix(in srgb, var(--color-ink) 64%, transparent); }
 
 :root:not([data-scheme="dark"])

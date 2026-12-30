@@ -2362,7 +2362,6 @@
   "botPanel.avatar.edit": "Editar avatar del bot",
   "botPanel.avatar.tip": "Editar avatar",
   "botPanel.closePanel": "Cerrar panel",
-  "botPanel.backTo": "Volver a {place}",
   "botPanel.page.backups": "AI de respaldo",
   "botPanel.section.bot": "Bot",
   "botPanel.backups.count": "{count} configuradas",
