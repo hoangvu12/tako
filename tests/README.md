@@ -77,7 +77,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   starts, because its first start on a machine takes up to 17 seconds: no test shows how a bot copes with that first one.
 - **Save a password or a key.** `person.savesLogin("bank.localhost", "ada", password, [mia])` saves a login for these bots,
   and the bot fills it in with `turn.uses("fill_login", {})`. When a bot has asked with `request_credential`,
-  `person.typesTheSecretOnTheCard(mia, key)` answers and keeps the key in the Vault.
+  `person.typesTheSecretOnTheCard(mia, key)` answers and keeps the key in the Vault. When it asked for a login
+  (`credential_id: "login"`), `person.typesTheLoginOnTheCard(mia, "ada", password, { remember: false })` answers without keeping it.
 - **Show that a word stands nowhere.** `await tako.placesWith(password)` names each place that holds it: the server's log and
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.

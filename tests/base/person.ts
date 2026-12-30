@@ -200,10 +200,18 @@ export class Person {
   }
 
   async typesTheSecretOnTheCard(bot: WireBot, secret: string): Promise<void> {
+    await this.#answersTheSecretCard(bot, secret, { remember: true });
+  }
+
+  async typesTheLoginOnTheCard(bot: WireBot, username: string, password: string, { remember }: { remember: boolean }): Promise<void> {
+    await this.#answersTheSecretCard(bot, JSON.stringify({ password }), { username, remember });
+  }
+
+  async #answersTheSecretCard(bot: WireBot, secret: string, fields: { username?: string; remember: boolean }): Promise<void> {
     const { id: messageId, secret: card } = await this.#live.until(`${bot.name} asks for a secret`, async () => (await this.chatWith(bot)).find((message) => message.secret && !message.secret.savedAt));
     const { id: botId, threadId } = bot;
-    const sealed = await sealsForCard(await this.#sealKey(), { botId, threadId, messageId, requestKey: card!.requestKey!, remember: true }, secret);
-    await this.asks("POST", `/api/bots/${botId}/secret-cards/${messageId}/save`, { threadId, sealed, remember: true });
+    const sealed = await sealsForCard(await this.#sealKey(), { botId, threadId, messageId, requestKey: card!.requestKey!, remember: fields.remember }, secret);
+    await this.asks("POST", `/api/bots/${botId}/secret-cards/${messageId}/save`, { threadId, sealed, ...fields });
   }
 
   async #sealKey(): Promise<SealKey> {
