@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { waitForExit } from "./cleanup.ts";
 
 export type RpcRequest = { method: string; params?: unknown };
@@ -11,7 +10,7 @@ export type WireTool = { name: string; description: string; inputSchema: Record<
 export async function proxyLines(entry: string, env: Record<string, string>, requests: RpcRequest[]): Promise<string[]> {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
   const child = spawn(process.execPath, [entry], {
-    env: { ...inherited, NODE_COMPILE_CACHE: join(homedir(), "compiled"), TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", ...env },
+    env: { ...inherited, TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", ...env },
     stdio: ["pipe", "pipe", "inherit"],
   });
   try {
