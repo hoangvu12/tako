@@ -118,3 +118,52 @@ mappedTest("T-I1", ["A7.1", "A9.2"], async (step) => {
     expect(await tako.placesWith(COMPANY_KEY)).toEqual([]);
   });
 });
+
+mappedTest("T-I3", ["I1.3"], async (step) => {
+  const { person } = tako;
+  const typed = "lighthouse-Marmot-64-fern";
+  const library = new PretendWebsite("library", {
+    "/": () => `<title>Library</title><form method="post" action="/enter"><label>Name <input name="name" autocomplete="username"></label><label>Password <input name="password" type="password"></label><button>Sign in</button></form>`,
+    "/enter": ({ form }) => form.password === typed ? { goesTo: "/loans", signsIn: "Ada" } : "Wrong password",
+    "/loans": ({ signedInAs }) => `<title>Loans</title><p>${signedInAs} has two books</p>`,
+  });
+  await library.opens();
+  let secondTime = "";
+  const zoe = await person.makesBot("Zoe", {
+    "What did I borrow": async (turn) => {
+      await turn.uses("control", { steps: [{ do: "open", url: library.address("/") }] });
+      await turn.uses("request_credential", { credential_id: "login", site: library.address("/"), reason: "Your loans are behind a login." });
+      return "Type your login on the card.";
+    },
+    "the person typed their login": async (turn) => {
+      await turn.uses("fill_login", {});
+      const loans = await turn.uses("control", { steps: [{ do: "read" }] });
+      return loans.includes("Ada has two books") ? "You have two books." : "I can't see your loans.";
+    },
+    "Sign in once more": async (turn) => {
+      await turn.uses("control", { steps: [{ do: "open", url: library.address("/") }] });
+      secondTime = await turn.uses("fill_login", {});
+      return "I can't sign in again.";
+    },
+  });
+
+  await step("The bot goes on by itself and signs in with what the person typed", async () => {
+    await person.writes(zoe, "What did I borrow");
+    await person.typesTheLoginOnTheCard(zoe, "ada", typed, { remember: false });
+    await person.sees(zoe, "You have two books.");
+    expect(library.got).toEqual([{ site: "library", page: "/enter", form: { name: "ada", password: typed } }]);
+  });
+
+  await step("The password stands neither in the chat, an export, a notification, the log, an answer of the server, a file nor what the AI was given", async () => {
+    await isLookedForWhereAnswersStand("You have two books.", zoe);
+    expect(await tako.placesWith(typed)).toEqual([]);
+  });
+
+  await step("With \"Save to Vault\" off nothing is in the Vault, and the bot cannot sign in with it again", async () => {
+    expect(JSON.stringify(await person.asks("GET", "/api/logins"))).not.toContain("library.localhost");
+    await person.writes(zoe, "Sign in once more");
+    await person.sees(zoe, "I can't sign in again.");
+    expect(secondTime).toContain("no saved logins");
+    expect(library.got).toHaveLength(1);
+  });
+});

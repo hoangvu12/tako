@@ -294,6 +294,17 @@ export const MAP = {
       "N1.4": ["A browser linked with a code chats and sees the answer live", "Signed out from another device, its live view ends at once and everything it asks for is refused"],
     },
   },
+  "T-I3": {
+    says: "A secret typed on a card lets the bot go on, and is kept only when the person wants it",
+    code: ["apps/server/host/secret-cards.ts", "apps/server/routes/secret-cards.ts", "apps/server/card-seal.ts", "apps/server/bot-logins.ts", "apps/server/host/fill-login-turn.ts", "apps/server/login-fill.ts", "packages/shared/secret"],
+    cases: {
+      "I1.3": [
+        "The bot goes on by itself and signs in with what the person typed",
+        "The password stands neither in the chat, an export, a notification, the log, an answer of the server, a file nor what the AI was given",
+        "With \"Save to Vault\" off nothing is in the Vault, and the bot cannot sign in with it again",
+      ],
+    },
+  },
   "T-I4": {
     says: "The person takes over a bot's browser, signs in and gives it back",
     code: [
