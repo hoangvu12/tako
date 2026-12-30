@@ -6535,6 +6535,7 @@
   "voice.bot.deviceVoiceHint": "A voice on {device}. Press play to hear it.",
   "voice.bot.deviceVoice": "A voice on {device}.",
   "voice.bot.hear": "Hear it",
+  "voice.sampleAway": "Turn on the computer this voice was made on to hear it.",
   "voice.sampleFailed": "Didn't play. Try again.",
   "voice.sampleFailedShort": "Didn't play",
   "voice.bot.speed": "Speed",

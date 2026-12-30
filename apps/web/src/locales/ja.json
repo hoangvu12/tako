@@ -3107,6 +3107,7 @@
   "voice.bot.deviceVoiceHint": "{device} にある声です。「聞いてみる」を押すと聞けます。",
   "voice.bot.deviceVoice": "{device} にある声です。",
   "voice.bot.hear": "聞いてみる",
+  "voice.sampleAway": "この声を聞くには、作成したコンピューターの電源を入れてください。",
   "voice.sampleFailed": "再生できませんでした。もう一度お試しください。",
   "voice.sampleFailedShort": "再生できません",
   "voice.bot.speed": "速さ",

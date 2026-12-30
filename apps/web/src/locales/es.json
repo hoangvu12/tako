@@ -5331,6 +5331,7 @@
   "voice.bot.deviceVoiceHint": "Una voz en {device}. Pulsa «Escuchar» para oírla.",
   "voice.bot.deviceVoice": "Una voz en {device}.",
   "voice.bot.hear": "Escuchar",
+  "voice.sampleAway": "Enciende el ordenador donde se creó esta voz para escucharla.",
   "voice.sampleFailed": "No se reprodujo. Inténtalo de nuevo.",
   "voice.sampleFailedShort": "No se reprodujo",
   "voice.bot.speed": "Velocidad",

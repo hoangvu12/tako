@@ -2597,6 +2597,7 @@
   "voice.bot.deviceVoiceHint": "Une voix sur {device}. Appuie sur « Écouter » pour l'entendre.",
   "voice.bot.deviceVoice": "Une voix sur {device}.",
   "voice.bot.hear": "Écouter",
+  "voice.sampleAway": "Allume l’ordinateur sur lequel cette voix a été créée pour l’écouter.",
   "voice.sampleFailed": "Lecture impossible. Réessaie.",
   "voice.sampleFailedShort": "Lecture impossible",
   "voice.bot.speed": "Vitesse",

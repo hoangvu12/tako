@@ -2596,6 +2596,7 @@
   "voice.bot.deviceVoiceHint": "{device} पर मौजूद एक आवाज़. सुनने के लिए “सुनें” दबाएँ.",
   "voice.bot.deviceVoice": "{device} पर मौजूद एक आवाज़.",
   "voice.bot.hear": "सुनें",
+  "voice.sampleAway": "यह आवाज़ सुनने के लिए वह कंप्यूटर चालू करें जिस पर यह बनी थी.",
   "voice.sampleFailed": "नहीं चला. फिर कोशिश करें.",
   "voice.sampleFailedShort": "नहीं चला",
   "voice.bot.speed": "गति",

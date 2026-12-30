@@ -5776,6 +5776,7 @@
   "voice.bot.deviceVoiceHint": "Eine Stimme auf {device}. Drück auf „Anhören“, um sie zu hören.",
   "voice.bot.deviceVoice": "Eine Stimme auf {device}.",
   "voice.bot.hear": "Anhören",
+  "voice.sampleAway": "Schalte den Computer ein, auf dem diese Stimme erstellt wurde, um sie zu hören.",
   "voice.sampleFailed": "Nicht abgespielt. Versuch es noch einmal.",
   "voice.sampleFailedShort": "Nicht abgespielt",
   "voice.bot.speed": "Tempo",

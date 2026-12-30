@@ -2785,6 +2785,7 @@
   "voice.bot.deviceVoiceHint": "{device} üzerindeki bir ses. Duymak için Dinle'ye bas.",
   "voice.bot.deviceVoice": "{device} üzerindeki bir ses.",
   "voice.bot.hear": "Dinle",
+  "voice.sampleAway": "Bu sesi duymak için oluşturulduğu bilgisayarı aç.",
   "voice.sampleFailed": "Çalınamadı. Tekrar dene.",
   "voice.sampleFailedShort": "Çalınamadı",
   "voice.bot.speed": "Hız",

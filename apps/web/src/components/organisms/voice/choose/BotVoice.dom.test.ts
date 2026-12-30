@@ -440,5 +440,10 @@ describe("hearing a voice before it is picked", () => {
     await answerLast(Response.json({ error: "no" }, { status: 502 }));
     expect(text()).toContain("Didn't play. Try again.");
     expect(text()).not.toContain("One of OpenAI's voices. Press play to hear it.");
+    for (const [code, says] of [["own-voice-away", "Turn on the computer this voice was made on to hear it."], ["own-voice-gone", "This voice was deleted"]]) {
+      await press(hearIt()!);
+      await answerLast(Response.json({ error: "no", code }, { status: 409 }));
+      expect(text()).toContain(says);
+    }
   });
 });

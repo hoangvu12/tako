@@ -3920,6 +3920,7 @@
   "voice.bot.deviceVoiceHint": "{device} 上的声音。按“试听”即可听到。",
   "voice.bot.deviceVoice": "{device} 上的声音。",
   "voice.bot.hear": "试听",
+  "voice.sampleAway": "请打开制作这个声音的电脑，才能收听。",
   "voice.sampleFailed": "未能播放。请重试。",
   "voice.sampleFailedShort": "未能播放",
   "voice.bot.speed": "语速",

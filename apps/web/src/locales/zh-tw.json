@@ -3248,6 +3248,7 @@
   "voice.bot.deviceVoiceHint": "{device} 上的聲音。按「試聽」即可聽到。",
   "voice.bot.deviceVoice": "{device} 上的聲音。",
   "voice.bot.hear": "試聽",
+  "voice.sampleAway": "請開啟製作這個聲音的電腦，才能聆聽。",
   "voice.sampleFailed": "無法播放。請再試一次。",
   "voice.sampleFailedShort": "無法播放",
   "voice.bot.speed": "語速",

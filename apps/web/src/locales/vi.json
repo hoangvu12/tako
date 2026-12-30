@@ -2785,6 +2785,7 @@
   "voice.bot.deviceVoiceHint": "Một giọng trên {device}. Nhấn Nghe thử để nghe.",
   "voice.bot.deviceVoice": "Một giọng trên {device}.",
   "voice.bot.hear": "Nghe thử",
+  "voice.sampleAway": "Bật máy tính đã tạo giọng này để nghe.",
   "voice.sampleFailed": "Không phát được. Thử lại.",
   "voice.sampleFailedShort": "Không phát được",
   "voice.bot.speed": "Tốc độ",

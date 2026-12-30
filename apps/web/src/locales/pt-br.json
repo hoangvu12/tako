@@ -3054,6 +3054,7 @@
   "voice.bot.deviceVoiceHint": "Uma voz em {device}. Toque em Ouvir para escutar.",
   "voice.bot.deviceVoice": "Uma voz em {device}.",
   "voice.bot.hear": "Ouvir",
+  "voice.sampleAway": "Ligue o computador em que esta voz foi criada para ouvi-la.",
   "voice.sampleFailed": "Não tocou. Tente de novo.",
   "voice.sampleFailedShort": "Não tocou",
   "voice.bot.speed": "Velocidade",

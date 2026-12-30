@@ -3095,6 +3095,7 @@
   "voice.bot.deviceVoiceHint": "Голос на {device}. Нажмите «Послушать», чтобы услышать его.",
   "voice.bot.deviceVoice": "Голос на {device}.",
   "voice.bot.hear": "Послушать",
+  "voice.sampleAway": "Чтобы услышать этот голос, включите компьютер, на котором он создан.",
   "voice.sampleFailed": "Не воспроизвелось. Повторите попытку.",
   "voice.sampleFailedShort": "Не проиграно",
   "voice.bot.speed": "Скорость",

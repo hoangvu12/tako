@@ -3337,6 +3337,7 @@
   "voice.bot.deviceVoiceHint": "{device}에 있는 음성이에요. 들어보기를 누르면 들을 수 있어요.",
   "voice.bot.deviceVoice": "{device}에 있는 음성이에요.",
   "voice.bot.hear": "들어보기",
+  "voice.sampleAway": "이 목소리를 들으려면 목소리를 만든 컴퓨터를 켜세요.",
   "voice.sampleFailed": "재생하지 못했어요. 다시 시도하세요.",
   "voice.sampleFailedShort": "재생 안 됨",
   "voice.bot.speed": "속도",

@@ -84,9 +84,9 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   const voice = useBotVoice(bot);
   const own = voice?.own;
   const [isAddingAVoice, setAddingAVoice] = useState(false);
-  const { phaseOf } = useVoiceSample();
-  const didNotPlay = own && typeof own === "object" && own.inUse && phaseOf(own.inUse) === "failed";
-  const hint = voice && (didNotPlay ? t("voice.sampleFailed") : voiceHint(voice));
+  const { failureOf } = useVoiceSample();
+  const didNotPlay = own && typeof own === "object" && own.inUse ? failureOf(own.inUse) : undefined;
+  const hint = voice && (didNotPlay ?? voiceHint(voice));
   const rowHidesTheHint = phoneApp();
   const mustBeSaid = own && (typeof own === "string" || anotherVoiceSpeaks(own));
   return (

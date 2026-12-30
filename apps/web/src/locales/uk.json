@@ -2692,6 +2692,7 @@
   "voice.bot.deviceVoiceHint": "Голос на {device}. Натисніть «Послухати», щоб почути його.",
   "voice.bot.deviceVoice": "Голос на {device}.",
   "voice.bot.hear": "Послухати",
+  "voice.sampleAway": "Щоб почути цей голос, увімкніть комп’ютер, на якому його створено.",
   "voice.sampleFailed": "Не відтворилося. Спробуйте ще раз.",
   "voice.sampleFailedShort": "Не відтворено",
   "voice.bot.speed": "Швидкість",
