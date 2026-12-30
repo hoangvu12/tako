@@ -242,15 +242,14 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   const token = await f.tokenOf(job);
 
   const askedAt = f.clock.now();
-  let hasAnswer = false;
+  let answeredAt: number | undefined;
   const answer = f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token)
-    .finally(() => { hasAnswer = true; });
+    .finally(() => { answeredAt = f.clock.now(); });
   await f.awaitReady("r3t-peer");
   const peerRunsBy = f.clock.now();
   await f.clock.moveTo(askedAt + TEAMMATE_WAIT_MS - 1_000);
   await f.api("GET", "/api/health");
-  expect(hasAnswer, "a second before the wait ends").toBe(false);
-  await f.clock.happensBy(peerRunsBy + TEAMMATE_WAIT_MS, 6_000, () => expect(hasAnswer).toBe(true));
+  await f.clock.happensBy(peerRunsBy + TEAMMATE_WAIT_MS, 6_000, () => expect(answeredAt, "not before the wait ends").toBeGreaterThanOrEqual(askedAt + TEAMMATE_WAIT_MS));
   const asked = await answer;
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: true, results: [{ botId: f.peer.id, status: expect.stringMatching(/^(queued|running)$/) }] });

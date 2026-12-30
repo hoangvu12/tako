@@ -103,8 +103,9 @@ it("looks once into what a chat left open, when the chat is quiet and the main b
   await world.write(world.main, "Remind me: Shed permit.");
   const looksBy = world.clock.now() + QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS;
   await world.clock.moveTo(askedAt + QUIET_CHAT_MS - 1_000);
-  expect([await followUps(), world.saved().running], "a second before the chat is quiet long enough").toEqual([[], undefined]);
-  await world.clock.happensBy(await startOfLook(1, looksBy), ENDS_LATE_AT_MOST_MS, async () => expect(await followUps()).toMatchObject([{ about: "Shed permit", outcome: { kind: "quiet" }, wokeBy: [{ kind: "chat", botId: world.main.id }] }]));
+  const startedAt = await startOfLook(1, looksBy);
+  expect(startedAt, "not before the chat is quiet long enough").toBeGreaterThanOrEqual(askedAt + QUIET_CHAT_MS);
+  await world.clock.happensBy(startedAt, ENDS_LATE_AT_MOST_MS, async () => expect(await followUps()).toMatchObject([{ about: "Shed permit", outcome: { kind: "quiet" }, wokeBy: [{ kind: "chat", botId: world.main.id }] }]));
   expect(world.promptsTo("the helper's part").at(-1)).toContain("Whether a shed of 12 square metres needs a permit");
   await world.write(world.main, "Once more: Shed permit.");
   await world.clock.moveOn(QUIET_CHAT_MS + 2 * LOOKS_AT_THE_CLOCK_EVERY_MS);
@@ -132,7 +133,7 @@ it("tries a look into one matter once more when it failed", async () => {
   const failedBy = world.clock.now(), before = await followUps();
   expect(world.saved().passes).toEqual([expect.objectContaining({ retryAt: expect.toSatisfy((at: number) => at >= failsAfter + QUIET_CHAT_MS + HOUR && at <= failedBy + HOUR) })]);
   await world.clock.moveTo(failsAfter + QUIET_CHAT_MS + HOUR - 1_000);
-  expect([await followUps(), world.saved().running], "a second before the hour is over").toEqual([before, undefined]);
   const secondTry = await startOfLook(before.length + 1, failedBy + HOUR + LOOKS_AT_THE_CLOCK_EVERY_MS);
+  expect(secondTry, "not before the hour is over").toBeGreaterThanOrEqual(failsAfter + QUIET_CHAT_MS + HOUR);
   await world.clock.happensBy(secondTry, ENDS_LATE_AT_MOST_MS, async () => expect((await followUps())[0]).toMatchObject({ about: "Old boiler", outcome: { kind: "quiet" } }));
 }, 150_000);

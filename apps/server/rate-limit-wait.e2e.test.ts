@@ -8,10 +8,10 @@ import { MOVED_CLOCK, movedClock, type MovedClock } from "./testing/moved-clock.
 
 type Answer = { status: 429; retryAfter?: string } | { status: 402 } | { status: 200 };
 
-interface Provider { server: Server; port: number; requests: string[]; answer: Answer }
+interface Provider { server: Server; port: number; requests: string[]; askedAt: number[]; now: () => number; answer: Answer }
 
 async function startProvider(): Promise<Provider> {
-  const provider = { requests: [] as string[], answer: { status: 200 } as Answer } as Provider;
+  const provider = { requests: [] as string[], askedAt: [] as number[], now: Date.now, answer: { status: 200 } as Answer } as Provider;
   provider.server = createServer((req, res) => {
     let raw = "";
     req.on("data", (chunk) => { raw += chunk; });
@@ -22,6 +22,7 @@ async function startProvider(): Promise<Provider> {
       }
       if (req.url !== "/v1/chat/completions") { res.writeHead(404).end(); return; }
       provider.requests.push(raw);
+      provider.askedAt.push(provider.now());
       const { answer } = provider;
       if (answer.status === 429) {
         res.writeHead(429, { "content-type": "application/json", ...(answer.retryAfter ? { "retry-after": answer.retryAfter } : {}) })
@@ -56,7 +57,8 @@ interface Fixture {
 async function withRateLimitFixture(env: NodeJS.ProcessEnv, check: (fixture: Fixture) => Promise<void>) {
   const provider = await startProvider();
   const fixture = await launchVerificationServer({ ...env, FAKE_CHAT_RETRY_SCALE: "0.01", TAKO_QUOTA_SWITCH: "0" });
-  const { dataDir, url, logPath } = fixture.info;
+  const { dataDir, url, logPath } = fixture.info, clock = movedClock(dataDir);
+  provider.now = clock.now;
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(url + path, {
       method, headers: { "content-type": "application/json", origin: url },
@@ -75,7 +77,7 @@ async function withRateLimitFixture(env: NodeJS.ProcessEnv, check: (fixture: Fix
     const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; chiefOfStaff?: boolean }> };
     const starter = bots.find((bot) => bot.chiefOfStaff);
     if (starter) await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
-    await check({ api, control, provider, dataDir, clock: movedClock(dataDir) });
+    await check({ api, control, provider, dataDir, clock });
   } finally {
     await fixture.close();
     await new Promise<void>((resolve) => provider.server.close(() => resolve()));
@@ -133,21 +135,17 @@ it("a key answering 429 with no Retry-After: the turn and the next message wait 
     const secondRefusedBy = clock.now(), secondTurn = provider.requests.length;
 
     const secondStart = savedStart(dataDir, { refusedAfter: sentAgainAt, refusedBy: secondRefusedBy, waitMs: SECOND_REFUSAL_MS + AFTER_RESET_MS });
-    await clock.moveTo(secondStart - 1_000);
-    expect(heldTurns(dataDir)[0]).toMatchObject({ resumes: 0 });
-    expect(provider.requests.length, "a second before the second refusal's wait can end, twice the first").toBe(secondTurn);
-    const thirdRefusedAfter = clock.now();
     await clock.happensBy(secondStart, TRIES_LATE_AT_MOST_MS, () => expect(provider.requests.length, "the wait is over").toBeGreaterThan(secondTurn));
+    const thirdRefusedAfter = provider.askedAt[secondTurn]!;
+    expect(thirdRefusedAfter, "not before the second refusal's wait ends, twice the first").toBeGreaterThanOrEqual(secondStart);
     await clock.happensBy(secondStart, TRIES_LATE_AT_MOST_MS, () => expect(heldTurns(dataDir)[0]).toMatchObject({ resumes: 1, wakeAt: expect.toSatisfy((at: number) => at > clock.now()) }));
     await clock.happensBy(secondStart, TRIES_LATE_AT_MOST_MS, async () => expect(errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold).toBeDefined());
     const thirdRefusedBy = clock.now(), afterResume = provider.requests.length;
     const thirdStart = savedStart(dataDir, { refusedAfter: thirdRefusedAfter, refusedBy: thirdRefusedBy, waitMs: THIRD_REFUSAL_MS + AFTER_RESET_MS });
-    await clock.moveTo(thirdStart - 1_000);
-    expect(heldTurns(dataDir)[0]).toMatchObject({ resumes: 1 });
-    expect(provider.requests.length, "a second before the third one's can end, twice as long again").toBe(afterResume);
 
     provider.answer = { status: 200 };
     await clock.happensBy(thirdStart, TRIES_LATE_AT_MOST_MS, () => expect(provider.requests.length, "the wait is over").toBeGreaterThan(afterResume));
+    expect(provider.askedAt[afterResume], "not before the third one's ends, twice as long again").toBeGreaterThanOrEqual(thirdStart);
     await clock.happensBy(thirdStart, TRIES_LATE_AT_MOST_MS, async () => expect(lastReply(await messagesOf(api, threadId))).toBe("fixture reply"));
     const resumed = provider.requests.at(-1)!;
     expect(resumed).toContain("Also cc Dana");
@@ -194,27 +192,21 @@ it("a key asking for Retry-After 20 three times in a row: the turn keeps waiting
     await expect.poll(() => heldTurns(dataDir), { timeout: 10_000 }).toEqual([expect.objectContaining({ threadId, rate: true, resumes: 0 })]);
     const turnRequests = () => provider.requests.filter((body) => !body.includes(SIDE_JOB)).length;
     let refusedAfter = sentAt, refusedBy = clock.now(), waitMs = RETRY_AFTER_MS + AFTER_RESET_MS;
-    const startAfterNothingEarly = async () => {
-      const waiting = provider.requests.length, held = heldTurns(dataDir);
-      const start = savedStart(dataDir, { refusedAfter, refusedBy, waitMs });
-      await clock.moveTo(start - 1_000);
-      expect(heldTurns(dataDir)).toEqual(held);
-      expect(provider.requests.length, "a second before the wait ends").toBe(waiting);
-      return start;
-    };
     for (const resumes of [1, 2]) {
-      const before = turnRequests(), start = await startAfterNothingEarly();
-      refusedAfter = clock.now();
+      const before = turnRequests(), waiting = provider.requests.length, start = savedStart(dataDir, { refusedAfter, refusedBy, waitMs });
       await clock.happensBy(start, TRIES_LATE_AT_MOST_MS, () => expect(turnRequests(), "the wait is over").toBeGreaterThan(before));
+      refusedAfter = provider.askedAt[waiting]!;
+      expect(refusedAfter, "not before the wait ends").toBeGreaterThanOrEqual(start);
       await clock.happensBy(start, TRIES_LATE_AT_MOST_MS, () => expect(heldTurns(dataDir)[0]).toMatchObject({ rate: true, resumes, wakeAt: expect.toSatisfy((at: number) => at > clock.now()) }));
       await clock.happensBy(start, TRIES_LATE_AT_MOST_MS, async () => expect(errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold?.resetsAt).toBeGreaterThanOrEqual(refusedAfter + RETRY_AFTER_MS));
       expect(turnRequests() - before, "one resumed turn's own tries, not a storm").toBeLessThanOrEqual(4);
       refusedBy = clock.now();
       waitMs = WAIT_AFTER_A_RESUME_MS;
     }
-    const lastStart = await startAfterNothingEarly();
+    const waiting = provider.requests.length, lastStart = savedStart(dataDir, { refusedAfter, refusedBy, waitMs });
     provider.answer = { status: 200 };
     await clock.happensBy(lastStart, TRIES_LATE_AT_MOST_MS, async () => expect(lastReply(await messagesOf(api, threadId))).toBe("fixture reply"));
+    expect(provider.askedAt[waiting], "not before the wait ends").toBeGreaterThanOrEqual(lastStart);
     expect(provider.requests.at(-1)).toContain("Book the venue");
     await clock.happensBy(lastStart, TRIES_LATE_AT_MOST_MS, () => expect(heldTurns(dataDir)).toEqual([]));
     const lines = (await messagesOf(api, threadId)).filter((message) => message.tool?.name?.startsWith("notice:") || message.tool?.name?.startsWith("Claude") || /stopped waiting/.test(message.tool?.name ?? ""));
@@ -239,13 +231,12 @@ it("a turn the person did not start while the key waits (a webhook's run) waits 
     expect(delivered.status).toBe(202);
     const webhookThreads = async () => ((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[]).map((task) => task.threadId as string);
     await expect.poll(async () => (await webhookThreads()).length, { timeout: 5_000 }).toBe(2);
-    await clock.moveTo(sentAt + RETRY_AFTER_MS - 1_000);
-    expect(provider.requests.length, "nothing asks the key while it waits").toBe(waiting);
 
     provider.answer = { status: 200 };
     const replies = async (id: string) => (await messagesOf(api, id)).filter((message) => message.role === "bot" && message.kind === "text").map((message) => message.text);
     const answered = async (threads: string[]) => (await Promise.all(threads.map(replies))).flat().filter((text) => text === "fixture reply").length;
     await clock.happensBy(refusedBy + RETRY_AFTER_MS, TRIES_LATE_AT_MOST_MS, async () => expect(answered((await webhookThreads()).filter((id) => id !== threadId))).resolves.toBe(1));
+    expect(provider.askedAt[waiting], "nothing asks the key while it waits").toBeGreaterThanOrEqual(sentAt + RETRY_AFTER_MS);
     await clock.happensBy(start, TRIES_LATE_AT_MOST_MS, async () => expect(answered(await webhookThreads())).resolves.toBe(2));
     const tasks = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[];
     const run = tasks.find((task) => task.threadId !== threadId && task.title.startsWith("Deploys"));

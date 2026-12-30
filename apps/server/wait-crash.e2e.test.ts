@@ -21,7 +21,7 @@ fs.renameSync = (from, to) => {
   rename(from, to);
   if (basename(String(to)) !== ${JSON.stringify(file)} || fs.existsSync(${JSON.stringify(killed)})) return;
   if (!new RegExp(${JSON.stringify(saved)}).test(fs.readFileSync(to, "utf8"))) return;
-  fs.writeFileSync(${JSON.stringify(killed)}, "");
+  fs.writeFileSync(${JSON.stringify(killed)}, String(Date.now()));
   process.kill(process.pid, "SIGKILL");
 };
 syncBuiltinESMExports();
@@ -63,10 +63,8 @@ it.skipIf(process.platform === "win32").each([
     expect(looksAgainAt).toBeGreaterThanOrEqual(looksAt + CHECK_MS);
     expect(looksAgainAt).toBeLessThanOrEqual(clock.now() + CHECK_MS);
     writeFileSync(report, "done");
-    await clock.moveTo(looksAt + CHECK_MS - 1_000);
-    expect(existsSync(killed), "a second before the reminder looks again").toBe(false);
     await clock.moveUntilItDies(looksAgainAt + 1_000);
-    expect(existsSync(killed)).toBe(true);
+    expect(Number(readFileSync(killed, "utf8")), "not before the reminder looks again").toBeGreaterThanOrEqual(looksAgainAt);
     await server.stop();
     await server.start();
     const startedAt = clock.now();
@@ -172,10 +170,8 @@ it("a follow-up cut off half-way goes on once, told what it had already done, an
     const startsAgainAt = JSON.parse(readFileSync(join(server.dataDir, "routines.json"), "utf8")).runs.find((run: any) => run.botId === looker.id).retryAt;
     expect(startsAgainAt).toBeGreaterThanOrEqual(startsAfter + RETRY_AFTER_A_RESTART_MS);
     expect(startsAgainAt).toBeLessThanOrEqual(startedBy + RETRY_AFTER_A_RESTART_MS);
-    await clock.moveTo(startsAfter + RETRY_AFTER_A_RESTART_MS - 1_000);
-    expect(await runOf(looker), "a second before the second try").toMatchObject([{ status: "queued" }]);
-    expect(turns(looker).map((turn) => turn.planKey), "a second before the second try").not.toContain("again");
     await clock.happensBy(startsAgainAt, 11_000, async () => expect((await runOf(looker))[0].status, "right after it is due").not.toBe("queued"));
+    expect((await runOf(looker))[0].startedAt, "not before it is due").toBeGreaterThanOrEqual(startsAgainAt);
     await clock.happensBy(startsAgainAt, ANSWERS_LATE_AT_MOST_MS, () => expect(turns(looker).map((turn) => turn.planKey)).toContain("again"));
     expect(JSON.stringify(turns(looker).find((turn) => turn.planKey === "again").prompt)).toMatch(/had already done this: 1\. .*list_bots.*Never repeat a step that changed something/);
     await clock.happensBy(startsAgainAt, ANSWERS_LATE_AT_MOST_MS, async () => expect(await runOf(looker)).toMatchObject([{ status: "completed" }]));
