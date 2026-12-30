@@ -26,7 +26,7 @@ export interface OwnVoicesDeps {
   shelf: Pick<LocalShelf, "file" | "bytesLeft" | "download" | "cancel" | "list" | "runsHere" | "isReady">;
   dictation: Omit<DictationDeps, "shelf">;
   onComputer(): readonly PipedVoice[];
-  presets(): Pick<VoicePresetsHere, "speaksWith" | "speakOnThisComputerWith" | "voicesInUse">;
+  presets(): Pick<VoicePresetsHere, "speaksWith" | "hearingToDownloadForFirstCalls" | "speakOnThisComputerWith" | "voicesInUse">;
   link: OtherComputersParts["link"];
   bots(): readonly BotThatSpeaks[];
   saveVoices(botId: string, voices: BotVoices): void;
@@ -112,6 +112,7 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
         const speaks = presets().speaksWith();
         return voices.worksWith(voice).some((model) => model === speaks?.list);
       },
+      hearingToDownload: () => presets().hearingToDownloadForFirstCalls(),
       speakWith: (model) => presets().speakOnThisComputerWith(model),
     },
   });

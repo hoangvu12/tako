@@ -23,16 +23,16 @@ import { MiniPlayer } from "../MiniPlayer";
 import { NeedRow } from "../NeedRow";
 import { usePlayer } from "../player";
 
-const bytesOfTheModel = ({ missing }: ModelForWork): number => missing.parts.reduce((sum, { what, bytes }) => (what === "dictation" ? sum : sum + bytes), 0);
+const bytesWithoutDictation = ({ missing }: ModelForWork): number => missing.bytes - (missing.parts.find(({ what }) => what === "dictation")?.bytes ?? 0);
 
 function hintFor(picked: ModelForWork): string {
-  const { insteadOf } = picked, bytes = bytesOfTheModel(picked), size = bytes > 0 ? downloadSize(bytes) : null;
+  const { insteadOf } = picked, bytes = bytesWithoutDictation(picked), size = bytes > 0 ? downloadSize(bytes) : null;
   if (insteadOf) return size ? t("voice.own.insteadOfDownload", { model: insteadOf, size }) : t("voice.own.insteadOf", { model: insteadOf });
   return size ? t("voice.own.downloadsFirst", { size }) : t("voice.own.callsFollow");
 }
 
 function lineOf(model: ModelForWork, offer: OfferedModel | undefined): string {
-  const bytes = bytesOfTheModel(model), { notForCommercialUse, slowWithoutGpu } = offer?.onComputer ?? {};
+  const bytes = bytesWithoutDictation(model), { notForCommercialUse, slowWithoutGpu } = offer?.onComputer ?? {};
   const facts = [offer?.languages && t("voice.own.languages", { count: String(offer.languages.length) }), bytes > 0 && downloadSize(bytes)].filter((one) => typeof one === "string");
   return [new Intl.ListFormat(activeLocale(), { type: "unit" }).format(facts), notForCommercialUse && t("voice.models.notCommercial"), slowWithoutGpu && t("voice.models.slowWithoutGpu")].filter(Boolean).join("\n");
 }
@@ -61,7 +61,7 @@ export function MakeCard({ work, soundOf, recording, name, onName, keeps, onKeep
   onSetUp(service: KeyedServiceId): void;
 }) {
   const player = usePlayer(), { usable, ofPicked, mustPickAModel, dictation, cannotWriteDown, pickDictation, yes } = choices.toMake(work);
-  const isForAnother = work.forBot && work.forBot.botId !== work.askedBy?.botId, asksForAModel = ofPicked && (mustPickAModel || bytesOfTheModel(ofPicked) > 0);
+  const isForAnother = work.forBot && work.forBot.botId !== work.askedBy?.botId, asksForAModel = ofPicked && (mustPickAModel || bytesWithoutDictation(ofPicked) > 0);
   const title = isForAnother ? t("voice.own.makeOneFor", { bot: work.forBot!.name }) : t("voice.own.makeOne");
   return (
     <AskCard ariaLabel={title} title={title}

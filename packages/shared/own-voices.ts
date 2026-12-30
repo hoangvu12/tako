@@ -59,7 +59,7 @@ export type WorkStep = "finding-the-best-part" | "writing-down" | "making" | "co
 
 export interface Missing {
   bytes: number;
-  parts: readonly { what: "model" | "voice-maker" | "voice-copying" | "best-copy-finder" | "dictation"; name: string; bytes: number }[];
+  parts: readonly { what: "model" | "voice-maker" | "voice-copying" | "best-copy-finder" | "dictation" | "hearing-on-calls"; name: string; bytes: number }[];
 }
 
 export interface ModelForWork {

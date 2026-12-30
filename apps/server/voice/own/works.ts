@@ -86,7 +86,7 @@ export interface WorksParts {
   copy(model: CopyingModelId, fields: readonly string[], signal: AbortSignal): Promise<void>;
   bestFirst(model: CopyingModelId, copies: readonly MadeCopy[], hears: (copy: number) => void, signal: AbortSignal): Promise<readonly number[]>;
   dictation: DictationForCopying;
-  calls: { speakWithInstead(): string | undefined; canSpeakWith(voice: SavedVoice): boolean; speakWith(model: CopyingModelId): Promise<void> };
+  calls: { speakWithInstead(): string | undefined; canSpeakWith(voice: SavedVoice): boolean; hearingToDownload(): string | undefined; speakWith(model: CopyingModelId): Promise<void> };
   onTheWire(voice: SavedVoice): OwnVoice;
   bots: AskedByBots;
   changed(): void;
@@ -170,9 +170,11 @@ export function createOwnVoiceWorks({ dir, voices, shelf, copy, bestFirst, dicta
 
   function missingFor(work: SavedWork, model: CopyingModelId): { missing: Missing; downloads: string[] } {
     const hears = needsWords(model) && !wordsKnown(work) ? hearsFor(work) : null, writes = hears && dictation.download(hears, work.language);
+    const hearsCalls = work.callsFollow || work.agreedAt === null ? calls.hearingToDownload() : undefined;
     const wanted = [
       { what: "model" as const, id: model }, ...(model === "neutts" ? [{ what: "voice-maker" as const, id: NEUTTS_VOICE_MAKER.id }] : []),
       { what: "voice-copying" as const, id: VOICE_COPYING.id }, ...(comparesParts(work) ? [{ what: "best-copy-finder" as const, id: BEST_COPY_FINDER.id }] : []), ...(writes ? [{ what: "dictation" as const, id: writes }] : []),
+      ...(hearsCalls && hearsCalls !== writes ? [{ what: "hearing-on-calls" as const, id: hearsCalls }] : []),
     ];
     const parts = wanted.map(({ what, id }) => ({ what, name: LOCAL_MODELS.find((one) => one.id === id)!.name, bytes: shelf.bytesLeft([id]) })).filter(({ bytes }) => bytes > 0);
     const downloads = wanted.map(({ id }) => id);

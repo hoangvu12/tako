@@ -47,6 +47,11 @@ describe("a voice that a bot is asked to copy", { timeout: 90_000 }, () => {
     const { body: work } = await ask<OwnVoiceWork>("GET", `voice/own/works/${id}`);
     expect(work).toMatchObject({ name: "Ada", model: "pokka-mini", askedBy: { botId: bot.id, threadId: bot.threadId }, forBot: { botId: bot.id, name: "Nova" }, state: { phase: "waiting-for-recording", language: "en" } });
     expect(work.models.find(({ id: model }) => model === "neutts")!.dictation, "its words are the sentence").toEqual({ state: "not-needed" });
+    const hearing = async () => (await ask<OwnVoiceWork>("GET", `voice/own/works/${id}`)).body.models.map(({ missing }) => missing.parts.some(({ what }) => what === "hearing-on-calls"));
+    expect(await hearing(), "calls aren't set up, so what they hear with comes along").toEqual(work.models.map(() => true));
+    await ask("PUT", "voice/presets/in-use", { id: "computer" });
+    expect(await hearing(), "calls are set up already").toEqual(work.models.map(() => false));
+    await ask("PUT", "voice/presets/in-use", { id: null });
     await server.stop();
     await server.start();
     expect((await ask<OwnVoiceWork>("GET", `voice/own/works/${id}`)).body.state).toEqual(work.state);

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
-import { BUILT_IN_PRESET_IDS, type BuiltInPresetId, type ChangedPreset, type Hears, type KeyedService, type NoThinking, type OwnPreset, type PartsChange, type PresetNeed, type PresetParts, type Speaks, type Thinks, type ThinksOffer, type ThinksPick, type VoiceParts, type VoicePresets, type WirePreset } from "../../../../packages/shared/voice-presets.ts";
+import { BUILT_IN_PRESET_IDS, type BuiltInPresetId, type ChangedPreset, type Hears, type KeyedService, type Mix, type NoThinking, type OwnPreset, type PartsChange, type PresetNeed, type PresetParts, type Speaks, type Thinks, type ThinksOffer, type ThinksPick, type VoiceParts, type VoicePresets, type WirePreset } from "../../../../packages/shared/voice-presets.ts";
 import { VOICE_COMPANIES, type Voice, type VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
 import type { VoiceListId, VoicesInUse } from "../../../../packages/shared/wire.ts";
 import type { AppConfig } from "../../config.ts";
@@ -21,7 +21,7 @@ import type { Thinkers } from "../thinking/thinkers.ts";
 import { labelOn, takoThinksWith, whoThinks, whyNothingThinks, type TakoThinks } from "../thinking/who-thinks.ts";
 import { BUILT_IN_PARTS, callPicksOf, IN_ITS_OWN_CALL, serviceHolding, serviceThinkingIn } from "./built-in.ts";
 import { keysMissing, needsToHearAndSpeak } from "./needs.ts";
-import { idOnComputer, modelOnComputer, type VoiceHere } from "./models-here.ts";
+import { idOnComputer, modelOnComputer, modelUsedHere, type VoiceHere } from "./models-here.ts";
 import { hearingShelf, voiceParts, type Offering } from "./offers.ts";
 
 const VOICES_ANSWER_MS = 10_000;
@@ -94,6 +94,12 @@ export function createVoicePresets(deps: VoicePresetDeps) {
 
   const agentDecides = (service: VoiceServiceId) => ownAgent(deps.config(), service);
   const inUse = () => callPresetOf(deps.config(), deps.services.map(({ id }) => id));
+
+  function mixInUse(): Mix | undefined {
+    const id = inUse(), parts = id && isBuiltIn(id) ? BUILT_IN_PARTS[id] : own().find((one) => one.id === id)?.parts;
+    return parts && !("live" in parts) ? parts : undefined;
+  }
+  const hearsWithoutAMix = (): Hears => dictationHearsOf(deps.config(), deps.services.map(({ id }) => id)) ?? { from: "local" };
 
   const offering = (): Offering => {
     const cfg = deps.config();
@@ -293,11 +299,15 @@ export function createVoicePresets(deps: VoicePresetDeps) {
       return { ...await wired(id), thinksWas: { service, ...(model ? { model } : {}), ...(was ? { name: was } : {}) } };
     },
 
+    hearingToDownloadForFirstCalls(): string | undefined {
+      const hears = mixInUse() ? undefined : hearsWithoutAMix();
+      return hears?.from === "local" ? modelUsedHere("hear", hears.model, deps.bundle())?.downloadedAs : undefined;
+    },
+
     async speakOnThisComputerWith(model: string): Promise<void> {
       const id = inUse(), mine = own().find((one) => one.id === id), speaks = { from: "local", model } as const;
       if (mine && !("live" in mine.parts)) return void await this.change(mine.id, { parts: { speaks } });
-      const before = id && isBuiltIn(id) ? BUILT_IN_PARTS[id] : mine?.parts, heard = dictationHearsOf(deps.config(), deps.services.map((service) => service.id));
-      const hears = before && !("live" in before) ? before.hears : heard ?? { from: "local" as const };
+      const hears = mixInUse()?.hears ?? hearsWithoutAMix();
       const { id: added } = await this.add({ name: nameOnComputer("speak", model)!, parts: { hears, thinks: { by: "tako" }, speaks } });
       try {
         await this.use(added);
