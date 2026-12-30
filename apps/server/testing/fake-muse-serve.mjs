@@ -1,6 +1,12 @@
 #!/usr/bin/env node
-import { appendFileSync, existsSync } from "node:fs";
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+
+const museAsks = (sourceIndex) => ({
+  approvalId: "p1", currentRequirementId: { approvalId: "p1", sourceIndex }, subject: { command: "git push" },
+  availableChoices: [{ choiceId: "yes", label: "Yes", decision: "approved", scope: "once" }, { choiceId: "no", label: "No", decision: "denied", scope: "once" }],
+});
+
 if (process.argv.includes("--version")) {
   console.log("1.4.9");
   process.exit(0);
@@ -12,6 +18,8 @@ const savedNames = process.env.FAKE_MUSE_SAVED_NAMES;
 const resumeNames = process.env.FAKE_MUSE_RESUME_NAMES;
 const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n");
 let asking;
+const askToPush = () => send({ method: "approval/requested", params: { ...asking, ...museAsks(0), toolName: "bash" } });
+const failsOnSteer = () => process.env.FAKE_MUSE_FAILS_ON_STEER && !existsSync(process.env.FAKE_MUSE_FAILS_ON_STEER);
 const input = createInterface({ input: process.stdin });
 if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.exit(0), Number(FAKE_MUSE_EXIT_DELAY_MS)));
 input.on("line", (line) => {
@@ -65,11 +73,31 @@ input.on("line", (line) => {
     log({ method, params });
     if (method === "turn/start") {
       asking = { sessionId: params.sessionId, turnId: params.commandId };
-      send({ method: "approval/requested", params: { ...asking, approvalId: "p1", currentRequirementId: "r1", toolName: "bash", subject: { command: "git push" },
-        availableChoices: [{ choiceId: "yes", label: "Yes", decision: "approved", scope: "once" }, { choiceId: "no", label: "No", decision: "denied", scope: "once" }] } });
+      if (!process.env.FAKE_MUSE_ASKS_ON_STEER) askToPush();
+    }
+    if (method === "turn/steer" && process.env.FAKE_MUSE_ASKS_ON_STEER) setTimeout(askToPush, 50);
+    if (method === "approval/decide" && process.env.FAKE_MUSE_ASKS_TWICE) {
+      if (params.requirementId.sourceIndex === 0 && params.choiceId === "yes") {
+        send({ method: "approval/updated", params: { ...asking, ...museAsks(0), change: "choices" } });
+        send({ method: "approval/updated", params: { ...asking, ...museAsks(1), change: "requirement" } });
+      } else {
+        send({ method: "approval/resolved", params: { ...asking, approvalId: "p1", decision: params.choiceId === "yes" ? "approved" : "denied" } });
+        send({ method: "turn/completed", params: { ...asking, terminal: "completed" } });
+      }
     }
     return;
   }
+  if (method === "turn/steer" && failsOnSteer()) {
+    writeFileSync(process.env.FAKE_MUSE_FAILS_ON_STEER, "failed");
+    setTimeout(() => {
+      const turn = { sessionId: params.sessionId, turnId: params.expectedTurnId };
+      send({ method: "item/completed", params: { sessionId: params.sessionId, item: { itemId: "u2", kind: "userMessage", status: "completed", turnId: turn.turnId, text: params.input[0].text } } });
+      send({ method: "item/completed", params: { sessionId: params.sessionId, item: { itemId: "r2", kind: "reasoning", status: "completed", turnId: turn.turnId, text: "Reading it." } } });
+      send({ method: "turn/completed", params: { ...turn, terminal: "failed", error: { message: "The model is overloaded." } } });
+    }, 50);
+    return;
+  }
+  if (method === "turn/start" && failsOnSteer()) return writeFileSync(`${process.env.FAKE_MUSE_FAILS_ON_STEER}.waits`, "");
   if (method !== "turn/start" || FAKE_MUSE_TURN === "hang") return;
   const { sessionId, commandId: turnId } = params;
   if (FAKE_MUSE_TURN === "subagent") {

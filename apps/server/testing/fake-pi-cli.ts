@@ -18,7 +18,7 @@
 //   FAKE_PI_SET_MODEL_REPORTS  provider/model set_model answers with, whatever was asked
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -151,9 +151,15 @@ const streamChunkedTurn = () => {
   setTimeout(() => process.exit(0), 50);
 };
 
+const failsOnSteer = () => Boolean(process.env.FAKE_PI_FAILS_ON_STEER && !existsSync(process.env.FAKE_PI_FAILS_ON_STEER));
+
 const streamErrorTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
+  endWithError();
+};
+
+const endWithError = () => {
   send({
     type: "turn_end",
     message: {
@@ -458,6 +464,11 @@ function handle(cmd: any) {
       }
       send({ type: "response", command: "prompt", success: true });
       if (call) call.prompt(cmd.message);
+      else if (failsOnSteer()) {
+        send({ type: "agent_start" });
+        send({ type: "turn_start" });
+        writeFileSync(`${process.env.FAKE_PI_FAILS_ON_STEER}.waits`, "");
+      }
       else if (mode === "tooluse") streamToolTurn();
       else if (mode === "command") streamCommandTurn();
       else if (mode === "priced") streamPricedTurn();
@@ -499,6 +510,14 @@ function handle(cmd: any) {
         return;
       }
       steerAck(cmd, !process.env.FAKE_PI_STEER_REFUSE);
+      if (failsOnSteer()) {
+        writeFileSync(process.env.FAKE_PI_FAILS_ON_STEER!, "failed");
+        setTimeout(() => {
+          send({ type: "message_end", message: { role: "user", content: [{ type: "text", text: cmd.message }] } });
+          send({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", delta: "Reading it." } });
+          endWithError();
+        }, 50);
+      }
       return;
     }
     case "extension_ui_response":

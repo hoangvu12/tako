@@ -475,7 +475,7 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
     expect(JSON.parse(bodies[1]!).messages.at(-1)).toEqual({ role: "user", content: "book the 9am bus" });
   }, 20_000);
 
-  it("tells the person when the turn fails before it reads an accepted aside", async () => {
+  it("hands an accepted aside back when the turn fails before it reads it", async () => {
     let release!: (response: Response) => void;
     const gate = new Promise<Response>((resolve) => { release = resolve; });
     let requests = 0;
@@ -487,15 +487,16 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
     const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
     await vi.waitFor(() => expect(requests).toBe(1), { timeout: 10_000 });
-    await expect(instance.adapter.steer!("t", "one more thing")).resolves.toBe("steered");
+    const unread = vi.fn();
+    await expect(instance.adapter.steer!("t", "one more thing", undefined, undefined, unread)).resolves.toBe("steered");
     release(new Response(JSON.stringify({ error: { message: "bad request" } }), { status: 400 }));
     await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 10_000 });
     await instance.dispose();
     expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: false });
-    expect(events).toContainEqual(expect.objectContaining({ type: "runtime.notice", message: expect.stringMatching(/before .* read/) }));
+    expect(unread).toHaveBeenCalledTimes(1);
   }, 20_000);
 
-  it("tells the person when the provider rejects the request that carries an aside", async () => {
+  it("hands an aside back when the provider rejects the request that carries it", async () => {
     let release!: (response: Response) => void;
     const gate = new Promise<Response>((resolve) => { release = resolve; });
     const bodies: string[] = [];
@@ -507,14 +508,15 @@ describe("createOpenAIChatRuntime mid-turn steer", () => {
     const { instance, events } = await recordedCompat();
     await instance.adapter.sendTurn({ threadId: "t", text: "hi", approvalMode: "full" });
     await vi.waitFor(() => expect(bodies).toHaveLength(1), { timeout: 10_000 });
-    await expect(instance.adapter.steer!("t", "one more thing")).resolves.toBe("steered");
+    const unread = vi.fn();
+    await expect(instance.adapter.steer!("t", "one more thing", undefined, undefined, unread)).resolves.toBe("steered");
     release(new Response('data: {"choices":[{"index":0,"delta":{"content":"first answer."}}]}\n\n'
       + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } }));
     await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 10_000 });
     await instance.dispose();
     expect(bodies).toHaveLength(2);
     expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: false });
-    expect(events).toContainEqual(expect.objectContaining({ type: "runtime.notice", message: expect.stringMatching(/before .* read/) }));
+    expect(unread).toHaveBeenCalledTimes(1);
   }, 20_000);
 
   it("delivers mid-turn asides into the next completion request after the tool round", async () => {

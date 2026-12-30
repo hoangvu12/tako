@@ -99,6 +99,8 @@ const MAX_CHAT_ROUNDS = 64;
 const MAX_TURN_TOOL_CALLS = 200;
 const STEP_LIMIT_ANSWER_MS = 90_000;
 
+interface ChatSteer { text: string; aside?: SteerAside; unread?: () => void }
+
 const UNREADABLE_CALL = "[Tako app: your last tool call could not be read, so nothing ran. Call the tool again using only the tools you were given, with valid JSON arguments.]";
 
 export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>): ProviderInstance {
@@ -106,7 +108,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
   const listeners = new Set<RuntimeEventListener>();
   const active = new Map<string, ActiveChatTurn & {
     approval: ReturnType<typeof createChatToolApproval>;
-    asides: Array<{ text: string; aside?: SteerAside }>;
+    asides: ChatSteer[];
   }>();
   const reasoningReplayRejected = new Set<string>(), routes = createModelRoutes(options.apiUrl);
   const wireOf = toolWiresFor(options.apiUrl);
@@ -493,7 +495,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     });
     let resolveDone!: () => void;
     const done = new Promise<void>((resolve) => { resolveDone = resolve; });
-    const turnEntry = { abort, turnId, done, approval, asides: [] as Array<{ text: string; aside?: SteerAside }>, ending: false, toolAborts: new Map<string, AbortController>() };
+    const turnEntry = { abort, turnId, done, approval, asides: [] as ChatSteer[], ending: false, toolAborts: new Map<string, AbortController>() };
     active.set(turn.threadId, turnEntry);
     emit({ ...base(turn.threadId, turnId), type: "turn.started" });
     emit({ ...base(turn.threadId, turnId), type: "session.started", sessionId: null, model });
@@ -526,7 +528,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         if (handoffPath) emit({ ...base(turn.threadId, turnId), type: "cap.exhausted", handoffPath, reason });
       };
       let effectful = 0, toolsRan = 0, toolFailedEver = false, lastReply = "", cutContinues = 0;
-      const said: string[] = []; let unread: string[] = [];
+      const said: string[] = []; let unread: ChatSteer[] = [];
       const steps: { title: string; ok: boolean }[] = []; let spent = `${MAX_CHAT_ROUNDS} steps`;
       const repeats = new ChatRepeatGuard({ stops: Boolean(options.localModel) });
       let unreadable: false | "call" | "reasoning" = false, askedAgain = false, nudged = false;
@@ -548,10 +550,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         }
         for (let round = 0; round < MAX_CHAT_ROUNDS; round++) {
           abort.signal.throwIfAborted();
-          const taken = turnEntry.asides.splice(0);
-          for (const { aside } of taken) aside?.cancel();
-          unread = taken.map(({ text }) => text);
-          if (unread.length) messages.push({ role: "user", content: unread.join("\n\n") });
+          unread = turnEntry.asides.splice(0);
+          for (const { aside } of unread) aside?.cancel();
+          if (unread.length) messages.push({ role: "user", content: unread.map(({ text }) => text).join("\n\n") });
           turnEntry.ending = round === MAX_CHAT_ROUNDS - 1;
           if (round > 0) { retainImages.release(trimBrowserContext(messages)); boundTurnResults(messages, messages.indexOf(request)); }
           native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
@@ -874,7 +875,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           failure = "Tool processes could not be stopped; their execution state is uncertain."; failureCode = "tool_cleanup";
         }
         if (abort.signal.aborted) { ok = false; stopReason = "interrupted"; }
-        if (!ok && (unread.length || turnEntry.asides.length)) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: "The reply ended before your last message was read. Send it again." });
+        const unanswered = ok ? [] : [...unread, ...turnEntry.asides];
+        if (!abort.signal.aborted) for (const message of unanswered) message.unread?.();
+        else if (unanswered.length) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: "The reply ended before your last message was read. Send it again." });
         if (failure && (!abort.signal.aborted || cleanupFailed)) {
           // "upstream" (an OpenAI-compatible URL) names no provider, so its raw line is kept.
           const message = options.httpErrorLabel === "upstream" ? failure : plainFailureMessage(options.httpErrorLabel, failure);
@@ -929,10 +932,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       cancelTool: async (threadId, itemId, turnId) => cancelChatTool(active, threadId, itemId, turnId),
       respondToRequest: async (threadId, requestId, decision) =>
         active.get(threadId)?.approval.answer(requestId, decision.behavior, decision.behavior === "deny" && !decision.byTako ? undefined : decision.message, decision.always) ?? "unavailable",
-      steer: async (threadId, text, _images, aside) => {
+      steer: async (threadId, text, _images, aside, unread) => {
         const running = active.get(threadId);
         if (!running || running.ending) return "refused";
-        running.asides.push({ text, ...(aside ? { aside } : {}) });
+        running.asides.push({ text, aside, unread });
         return "steered";
       },
       hasSession: (threadId) => active.has(threadId),

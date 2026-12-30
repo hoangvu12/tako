@@ -130,10 +130,10 @@ describe("My Cloud takes a webhook", () => {
 describe("My Cloud sets a bot's move-only fields", () => {
   it("as this computer has them: an engine it lacks left out, and absent ones cleared", async () => {
     const d = deps("/data");
-    const fields = { hidden: null, pinned: true, chiefOfStaff: true, fallback: [{ instanceId: "claude", model: "h" }, { instanceId: "gone", model: "x" }],
+    const fields = { hidden: null, pinned: true, chiefOfStaff: true, fallback: [{ instanceId: "claude", model: "h", effort: "high" }, { instanceId: "claude", model: "v", variant: "fast" }, { instanceId: "gone", model: "x" }],
       playbooks: [{ key: "k", name: "Close", summary: "s", triggers: ["t"], instructions: "i" }], installedPackage: null };
     expect((await take(d, "bot:b1", fields)).status).toBe(200);
-    expect(d.patched[0]![1]).toEqual({ pinned: true, fallback: [{ instanceId: "claude", model: "h" }],
+    expect(d.patched[0]![1]).toEqual({ pinned: true, fallback: [{ instanceId: "claude", model: "h", effort: "high" }, { instanceId: "claude", model: "v", variant: "fast" }],
       playbooks: fields.playbooks, installedPackage: undefined });
     expect(d.chief).toEqual(["b1"]);
     expect((await take(d, "bot:b1", { hidden: true, chiefOfStaff: false })).status).toBe(200);

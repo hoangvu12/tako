@@ -2500,12 +2500,14 @@ function runRootTurn(node: HandoffView, bot: BotRecord, signal: AbortSignal, com
   });
 }
 
+const alreadyInChat = ({ threadId, payload: { rowId } }: ReturnType<typeof chatFollowups>[number]) => rowId !== undefined && store.messagesFor(threadId).some(({ id }) => id === rowId);
 /** Read once, before boot recovery settles its rows: a `dispatched` follow-up's words never go to a model again. */
 let bootFollowups: Map<string, "dispatched" | "pending"> | undefined;
 function followupAtBoot(threadId: string): "dispatched" | "pending" | undefined {
   if (!bootFollowups) {
     bootFollowups = new Map();
     for (const row of chatFollowups("bot")) {
+      if (row.status !== "pending" && alreadyInChat(row)) continue;
       if (row.status === "dispatching" || row.status === "interrupted") bootFollowups.set(row.threadId, "dispatched");
       else if (row.status === "pending" && !row.payload.peerAsk && !bootFollowups.has(row.threadId)) bootFollowups.set(row.threadId, "pending");
     }
@@ -5477,7 +5479,7 @@ const quickReplies = createQuickReplies<QuickSend>({
   canSteer: (threadId) => !automationTurnIn(threadId) && canSteerThread(threadId),
   steer: async (send, aside) => {
     const target = handoffs.current(send.threadId), instanceId = runningTurnEngines.get(send.threadId)?.instanceId;
-    const outcome = (await loopingEngine(send.threadId)?.steer?.(send.threadId, send.prompt, undefined, aside, () => queueForNextTurn(send))) ?? "refused";
+    const outcome = (await loopingEngine(send.threadId)?.steer?.(send.threadId, designs.picks.note(send.botId, store.messagesFor(send.threadId).filter(({ id }) => id === send.messageId)) + send.prompt, undefined, aside, () => queueForNextTurn(send))) ?? "refused";
     if (outcome !== "refused") handoffs.steered(send.threadId, target, instanceId, send.messageId);
     return outcome;
   },
@@ -7178,7 +7180,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
     return task;
   },
   routineChat: (routine, threadId) => readableRoutineChat(routineChatGate, routine, threadId) ? store.messagesFor(threadId) : null, joinConversation: (run) => {
-    if (limitResetRoutineOf(routines, run.routineId)) { const source = run.target === "bot" ? routineSourceOwner(run) : null; return source && source.bot.id === run.botId ? source.threadId : null; }
+    if (limitResetRoutineOf(routines, run.routineId)) { const source = run.target === "bot" ? routineSourceOwner({ botId: run.botId, sourceThreadId: run.sourceThreadId }) : null; return source && source.bot.id === run.botId ? source.threadId : null; }
     return automationDestinations.runChat(run) ?? null;
   }, chatBusy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId),
   isResultsThread: (botId, threadId) => {
@@ -11054,6 +11056,7 @@ followupAtBoot("");
 for (const row of chatFollowups()) {
   if (row.status !== "dispatching" && row.status !== "interrupted") continue;
   if (!store.taskByThread(row.ownerId, row.threadId)) { settleChatFollowups([row.id], "cancelled"); continue; }
+  if (alreadyInChat(row)) { settleChatFollowups([row.id], null); continue; }
   settleChatFollowups([row.id], "interrupted");
   const messages = store.messagesFor(row.threadId);
   const recovered = messages.find((message) => message.queueId === row.id && message.role === "user") ?? store.appendMessage(row.threadId, {

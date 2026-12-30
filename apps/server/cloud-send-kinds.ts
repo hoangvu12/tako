@@ -4,9 +4,10 @@ import { z } from "zod";
 import { MOVE_BOT_PARTS, itemKey } from "../desktop/cloud-send-parts.mjs";
 import type { MoveKind } from "../desktop/cloud-send-parts.mjs";
 import { canonicalJson } from "../../packages/shared/package-format.ts";
-import type { InstalledPlaybook, InstalledPackageMetadata } from "../../packages/shared/wire.ts";
+import { isEffortLevel, type EffortLevel, type InstalledPlaybook, type InstalledPackageMetadata } from "../../packages/shared/wire.ts";
 import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
 import type { CloudSendItem } from "./cloud-send.ts";
+import { isModelVariant } from "./contracts.ts";
 import { retireUnusedStarter, takeArrivingDefaultBot } from "./default-bot.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import { withCheckFields } from "./routine-load.ts";
@@ -124,7 +125,8 @@ const botFieldsSchema = z.object({
   hidden: z.boolean().nullable().optional(),
   pinned: z.boolean().nullable().optional(),
   chiefOfStaff: z.boolean().nullable().optional(),
-  fallback: z.array(z.object({ instanceId: z.string().regex(/^[\w.-]{1,128}$/u), model: z.string().min(1).max(500) })).max(5).nullable().optional(),
+  fallback: z.array(z.object({ instanceId: z.string().regex(/^[\w.-]{1,128}$/u), model: z.string().min(1).max(500),
+    effort: z.custom<EffortLevel>(isEffortLevel).optional(), variant: z.custom<string>(isModelVariant).optional() })).max(5).nullable().optional(),
   playbooks: z.array(playbookSchema).max(50).nullable().optional(),
   installedPackage: z.record(z.string(), z.unknown()).nullable().optional(),
   defaultBot: z.object({}).nullable().optional(),

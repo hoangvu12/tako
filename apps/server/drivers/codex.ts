@@ -73,6 +73,7 @@ import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-qu
 import { AllowedSteps, answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
+import { createSteeredMessages, userMessageText } from "./steered-messages.ts";
 import { additionalPermissionSummary, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
@@ -160,6 +161,8 @@ function permissionProfileUnsupported(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /(?:experimental api|invalid params|unknown field|unknown.*permissions|permissions.*(?:unsupported|sandbox)|cannot.*permissions)/i.test(message);
 }
+
+const UNSEEN_ITEMS = new Set(["reasoning", "contextCompaction", "hookPrompt"]);
 
 export const CodexDriver: ProviderDriver<CodexConfig> = {
   driverKind: DRIVER_KIND,
@@ -296,7 +299,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     const listeners = new Set<RuntimeEventListener>();
     interface Turn {
       stop: (replySent?: boolean) => Promise<boolean>;
-      steer?: (text: string) => Promise<SteerOutcome>;
+      steer?: (text: string, unread?: () => void) => Promise<SteerOutcome>;
       sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
       turnId: string;
       asks: Map<string, CodexAsk>;
@@ -692,9 +695,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         return stopped;
       };
 
+      const steered = createSteeredMessages();
       const settle = async (ok: boolean, stopReason: string | null, keep = false) => {
         if (state.settled) return;
         state.settled = true;
+        if (!ok && !stopRequested) steered.turnFailed();
         stopAskingSteps();
         for (const finish of Array.from(asks.values())) finish("deny", "Tako: the turn ended", "system");
         for (const p of rpcPending.values()) p.reject(new Error("turn settled"));
@@ -743,6 +748,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         attempt++;
         if (!quiet) emit({ ...base(threadId, turnId), type: "turn.retrying", attempt, delayMs, reason });
         abandoned = true;
+        steered.turnFailed();
         releaseSlot();
         const exited = child.exitCode !== null || child.signalCode !== null;
         if (!exited && !(await terminate()) && !(await waitForExit(child, RELAUNCH_EXIT_WAIT_MS))) {
@@ -754,22 +760,24 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         else await settle(false, "interrupted");
       };
 
-      const steerActiveTurn = async (text: string): Promise<SteerOutcome> => {
+      const steerActiveTurn = async (text: string, unread?: () => void): Promise<SteerOutcome> => {
         if (state.settled || abandoned || stopRequested || !codexThreadId || !codexTurnId) return "refused";
         if (child.exitCode !== null || child.signalCode !== null) return "refused";
-        try {
-          const steerTimeoutMs = Math.max(1, Number(process.env.FAKE_CODEX_STEER_TIMEOUT_MS ?? 10_000) || 10_000);
-          await request("turn/steer", {
-            threadId: codexThreadId,
-            input: [{ type: "text", text }],
-            expectedTurnId: codexTurnId,
-          }, steerTimeoutMs);
-          return "steered";
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          if (state.settled || message.includes("timed out")) return "indeterminate";
-          return "refused";
-        }
+        return steered.deliver(text, unread, async () => {
+          try {
+            const steerTimeoutMs = Math.max(1, Number(process.env.FAKE_CODEX_STEER_TIMEOUT_MS ?? 10_000) || 10_000);
+            await request("turn/steer", {
+              threadId: codexThreadId,
+              input: [{ type: "text", text }],
+              expectedTurnId: codexTurnId,
+            }, steerTimeoutMs);
+            return "steered";
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            if (state.settled || message.includes("timed out")) return "indeterminate";
+            return "refused";
+          }
+        });
       };
 
       const handleServerRequest = (msg: any) => {
@@ -1076,7 +1084,14 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           // guardianWarning is thread-scoped in Codex 0.147.
           if (eventTurnId !== codexTurnId && !(msg.method === "guardianWarning" && eventTurnId === undefined)) return;
         }
-        if (msg.method.startsWith("item/") && p.item?.type !== "userMessage") state.streamed = true;
+        if (msg.method.startsWith("item/")) {
+          if (p.item?.type === "userMessage") {
+            if (msg.method === "item/completed") steered.read(userMessageText(p.item.content));
+          } else {
+            state.streamed = true;
+            if (!UNSEEN_ITEMS.has(p.item?.type) && !msg.method.startsWith("item/reasoning/")) steered.answered();
+          }
+        }
         switch (msg.method) {
           case "guardianWarning":
             if (typeof p.message === "string" && /automatic approval review.*timed out/i.test(p.message)) reviewWarning = true;
@@ -1707,9 +1722,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       interruptTurn: async (threadId, _turnId, reason) => {
         await active.get(threadId)?.stop(reason === "reply-sent");
       },
-      steer: async (threadId, text) => {
+      steer: async (threadId, text, _images, _aside, unread) => {
         const turn = active.get(threadId);
-        return turn?.steer ? await turn.steer(text) : "refused";
+        return turn?.steer ? await turn.steer(text, unread) : "refused";
       },
       sideQuestion: async (threadId, question, history, signal) => {
         const turn = active.get(threadId);

@@ -13,7 +13,7 @@ import { launchRestartableServer, type RestartableServer } from "./testing/resta
 const heard = mkdtempSync(join(tmpdir(), "design-picks-"));
 const steersFile = join(heard, "steers.jsonl");
 let server: RestartableServer;
-beforeAll(async () => { server = await launchRestartableServer({ scripted: true, env: { FAKE_CLAUDE_STEERS: steersFile } }); }, 90_000);
+beforeAll(async () => { server = await launchRestartableServer({ scripted: true, env: { FAKE_CLAUDE_STEERS: steersFile, FAKE_CLAUDE_VERSION: "2.1.353" } }); }, 90_000);
 afterAll(async () => {
   await server?.close();
   rmSync(heard, { recursive: true, force: true });
@@ -274,6 +274,21 @@ it("takes a pick into the turn that is running", async () => {
   expect(steered).toContain(`Design ${design.id} (now revision 1)`);
   expect(steered).toContain(`frame "Buy button" (${button.node})`);
   writeFileSync(gateFile, "go");
+}, 120_000);
+
+it("takes what was in view into the turn that is running when the message can get a quick reply", async () => {
+  rmSync(steersFile, { force: true });
+  const bot = await newBot("Nia");
+  const { design } = await drawn(bot, "Shop app", HOME);
+  const { code } = await api("POST", "/api/auth/pairing", {});
+  const paired = await (await fetch(`${server.url}/api/auth/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) })).json() as { token: string };
+  await whileWorking(bot, async () => {
+    const response = await fetch(`${server.url}/api/bots/${bot.id}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${paired.token}` },
+      body: JSON.stringify({ text: "Make this darker", threadId: bot.threadId, sendId: randomUUID(), inView: { designId: design.id, revision: 1, screens: design.screens } satisfies DesignInView }) });
+    expect(await response.json()).toMatchObject({ steered: true });
+    await expect.poll(() => existsSync(steersFile) && readFileSync(steersFile, "utf8"), { timeout: 20_000 }).toContain("Make this darker");
+  });
+  expect(JSON.parse(readFileSync(steersFile, "utf8").split("\n")[0]!).split(IN_VIEW)).toHaveLength(2);
 }, 120_000);
 
 it("refuses a pick in a Design that isn't this bot's, and more than five", async () => {

@@ -3664,6 +3664,18 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       expect(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.model).toBe("gpt-fake-default");
     });
 
+    it("hands back a message sent into the attempt whose model was refused", async () => {
+      const failed = join(scratch, "refused-after-steer");
+      await create({ environment: { ...signedIn(), FAKE_CODEX_LUNA: "1", FAKE_CODEX_FAILS_ON_STEER: failed,
+        FAKE_CODEX_FAILS_WITH: "unexpected status 400 Bad Request: invalid_request_error model_not_found: The 'gpt-6-luna' model is not supported when using Codex with a ChatGPT account." } });
+      const turn = runTurn("t-steered-refused", "gpt-6-luna");
+      await vi.waitFor(() => expect(existsSync(`${failed}.waits`)).toBe(true));
+      const unread = vi.fn();
+      await vi.waitFor(async () => expect(await instance.adapter.steer!("t-steered-refused", "and this", undefined, undefined, unread)).toBe("steered"));
+      expect(await turn).toMatchObject({ done: { ok: true }, errors: [] });
+      expect(unread).toHaveBeenCalledTimes(1);
+    });
+
     it("says a refused model once when Codex's default model is refused too, after one unseen try on it", async () => {
       await create({ environment: { ...signedIn(), FAKE_CODEX_LUNA: "1", FAKE_CODEX_REFUSE_MODELS: "gpt-6-luna,gpt-fake-default" } });
       const turns = join(scratch, "own-refused-both.txt");

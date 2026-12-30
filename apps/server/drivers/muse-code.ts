@@ -19,6 +19,7 @@ import { parseProtocolAskQuestions, questionAnswersById, type ProtocolAskQuestio
 import type { EffortLevel } from "../../../packages/shared/wire.ts";
 import { promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt, type PromptSplitReceipt } from "./prompt-split.ts";
 import { turnStdioMcpServers } from "./turn-mcp.ts";
+import { createSteeredMessages } from "./steered-messages.ts";
 import { museMcpConfig, museMcpToolReferences } from "./muse-mcp.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { createHiddenTurns, type HiddenTurnRunner } from "./hidden-turn-text.ts";
@@ -98,7 +99,7 @@ interface MuseApproval {
   sessionId: string;
   turnId?: string;
   toolName?: string;
-  currentRequirementId: unknown;
+  currentRequirementId: { approvalId: string; sourceIndex: number };
   availableChoices: MuseChoice[];
   subject?: { kind?: string; command?: string; path?: string; host?: string; target?: string; toolName?: string; workspaceRoot?: string };
 }
@@ -187,7 +188,9 @@ interface ActiveTurn {
   nativeTurnId?: string;
   items: Map<string, MuseItem>;
   streamed: Map<string, string>;
+  approvals: Map<string, MuseApproval>;
   finished: boolean;
+  steered: ReturnType<typeof createSteeredMessages>;
   stopping?: Promise<void>;
   onFinished?: () => void;
   receipt?: { key: string; receipt: PromptSplitReceipt };
@@ -386,6 +389,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
 
     const finishTurn = (state: ThreadState, active: ActiveTurn, completed: { ok: boolean; stopReason?: string; usage?: { input: number; output: number; cachedInput?: number } }) => {
       if (active.finished) return;
+      if (!completed.ok && !active.stopping && completed.stopReason !== "interrupted") active.steered.turnFailed();
       active.finished = true;
       active.onFinished?.();
       if (state.active === active) state.active = undefined;
@@ -404,6 +408,14 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       finishTurn(state, active, { ok: false, stopReason: "error" });
     };
 
+    const closeApproval = (state: ThreadState, approvalId: string, behavior: "allow" | "deny") => {
+      for (const [requestId, { approval }] of state.pending) {
+        if (approval?.approvalId !== approvalId) continue;
+        state.pending.delete(requestId);
+        emit({ type: "request.resolved", threadId: state.threadId, ...(state.active ? { turnId: state.active.turnId } : {}), requestId, behavior, source: "system" });
+      }
+    };
+
     const onNotification = (state: ThreadState, host: Host, method: string, params: Record<string, unknown>) => {
       if (state.host !== host || params.sessionId !== state.sessionId) return;
       const active = state.active;
@@ -416,6 +428,8 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           if (!active || !item || item.turnId !== active.nativeTurnId) return;
           const seen = active.items.get(item.itemId);
           active.items.set(item.itemId, item);
+          if (item.kind === "userMessage") active.steered.read(item.text ?? "");
+          else if (item.kind === "agentMessage" || TOOL_KINDS.has(item.kind)) active.steered.answered();
           if (item.kind === "agentMessage") {
             if (item.status !== "completed" || item.retracted) return;
             const text = item.text ?? "";
@@ -475,9 +489,14 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           else failTurn(state, active, String(asRecord(params.error).message ?? params.reason ?? `Muse turn ${terminal}.`));
           return;
         }
-        case "approval/requested": {
-          const approval = params as unknown as MuseApproval;
+        case "approval/requested":
+        case "approval/updated": {
+          const approval = { ...active?.approvals.get(String(params.approvalId)), ...params } as unknown as MuseApproval;
           if (!active || !Array.isArray(approval.availableChoices)) return;
+          const { sourceIndex } = approval.currentRequirementId;
+          const asked = active.approvals.get(approval.approvalId);
+          active.approvals.set(approval.approvalId, approval);
+          if (asked && asked.currentRequirementId.sourceIndex === sourceIndex) return;
           if (state.approvalMode === "allowAll") {
             const choice = museChoice(approval.availableChoices, "allow");
             if (choice) void decide(state, approval, choice).catch((error: unknown) => {
@@ -485,11 +504,13 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
             });
             return;
           }
+          closeApproval(state, approval.approvalId, "allow");
           const subject = approval.subject ?? {};
           const command = subject.command;
-          state.pending.set(approval.approvalId, { kind: "approval", sessionId: approval.sessionId, approval });
+          const requestId = asked ? `${approval.approvalId}:${sourceIndex}` : approval.approvalId;
+          state.pending.set(requestId, { kind: "approval", sessionId: approval.sessionId, approval });
           emit({
-            type: "request.opened", threadId, turnId: active.turnId, requestId: approval.approvalId, requestType: "permission",
+            type: "request.opened", threadId, turnId: active.turnId, requestId, requestType: "permission",
             tool: approval.toolName || subject.toolName || subject.kind || "tool",
             summary: redactSecretsInText(command ?? subject.path ?? subject.host ?? subject.target ?? approval.toolName ?? "Muse Code asks to continue"),
             ...(command ? { command: { command, cwd: subject.workspaceRoot ?? "" }, commandLine: command } : {}),
@@ -499,14 +520,9 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           });
           return;
         }
-        case "approval/resolved": {
-          const approvalId = String(params.approvalId ?? "");
-          if (state.pending.delete(approvalId)) {
-            emit({ type: "request.resolved", threadId, ...(active ? { turnId: active.turnId } : {}), requestId: approvalId,
-              behavior: String(params.decision ?? "").startsWith("approved") ? "allow" : "deny", source: "system" });
-          }
+        case "approval/resolved":
+          closeApproval(state, String(params.approvalId ?? ""), String(params.decision ?? "").startsWith("approved") ? "allow" : "deny");
           return;
-        }
         case "userInput/requested": {
           if (!active || typeof params.userInputId !== "string") return;
           const questions = museQuestions(params.questions);
@@ -556,6 +572,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
 
     const endRefused = async (state: ThreadState, active: ActiveTurn, error: unknown): Promise<void> => {
       if (active.finished || active.stopping) return;
+      active.steered.turnFailed();
       await (active.stopping = closeHost(state));
       failTurn(state, active, error instanceof Error ? error.message : String(error));
     };
@@ -714,7 +731,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         const state = threadOf(turn.threadId);
         if (state.active && !state.active.finished) throw new Error("Muse Code is still working on this thread.");
         const turnId = newId();
-        const active: ActiveTurn = { turnId, items: new Map(), streamed: new Map(), finished: false };
+        const active: ActiveTurn = { turnId, items: new Map(), streamed: new Map(), approvals: new Map(), finished: false, steered: createSteeredMessages() };
         state.active = active;
         void runTurn(state, turn, active);
         return { turnId };
@@ -776,17 +793,19 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           return "unavailable";
         }
       },
-      async steer(threadId, text): Promise<SteerOutcome> {
+      async steer(threadId, text, _images, _aside, unread): Promise<SteerOutcome> {
         const state = threads.get(threadId);
         const active = state?.active;
         if (!state?.host || !state.sessionId || !active?.nativeTurnId || active.finished) return "refused";
-        try {
-          await state.host.connection.command("turn/steer", { sessionId: state.sessionId, expectedTurnId: active.nativeTurnId,
-            input: [{ type: "text", text }] });
-          return "steered";
-        } catch (error) {
-          return error instanceof MspError ? "refused" : "indeterminate";
-        }
+        const { connection } = state.host, { sessionId } = state, { nativeTurnId } = active;
+        return active.steered.deliver(text, unread, async () => {
+          try {
+            await connection.command("turn/steer", { sessionId, expectedTurnId: nativeTurnId, input: [{ type: "text", text }] });
+            return "steered";
+          } catch (error) {
+            return error instanceof MspError ? "refused" : "indeterminate";
+          }
+        });
       },
       hasSession: (threadId) => Boolean(threads.get(threadId)?.sessionId),
       async stopAll() {

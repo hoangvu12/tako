@@ -1145,6 +1145,19 @@ const playScript = (steps: ScriptStep[], usage: object, done: () => void) => {
   next(0);
 };
 
+const failsOnSteer = () => Boolean(process.env.FAKE_CLAUDE_FAILS_ON_STEER && !existsSync(process.env.FAKE_CLAUDE_FAILS_ON_STEER));
+
+const failOnSteer = () => {
+  writeFileSync(process.env.FAKE_CLAUDE_FAILS_ON_STEER!, "failed");
+  replaySteered();
+  out({ type: "assistant", message: { model: "claude-fake", content: [{ type: "thinking", thinking: "Reading it.", signature: "fixture" }] } });
+  const text = "API Error: 529 Overloaded. This is a server-side issue, usually temporary.";
+  out({ type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text }] }, error: "unknown", is_api_error_message: true });
+  out({ type: "result", subtype: "success", is_error: true, stop_reason: "stop_sequence", terminal_reason: "api_error", result: text });
+  turnRunning = false;
+  finishIfDone();
+};
+
 const playTurn = (prompt: JsonValue, late = false) => {
   turnRunning = true;
   lateContinuation = late;
@@ -1282,6 +1295,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   const fastRefusal = fastModeRefusal(), answersAnyway = fastRefusal === "off" || fastRefusal === "credits";
   if (fastRefusal === "credits") out({ type: "system", subtype: "notification", key: "fast-mode-overage-rejected", text: "Fast mode disabled \u00b7 Out of usage credits", priority: "immediate" });
   const filedError = apiErrorFile && existsSync(apiErrorFile) ? readFileSync(apiErrorFile, "utf8") : answersAnyway ? null : fastRefusal;
+  if (failsOnSteer()) return writeFileSync(`${process.env.FAKE_CLAUDE_FAILS_ON_STEER}.waits`, "");
   if (mode === "api-error" || resumedError || filedError !== null) {
     const text = filedError ?? process.env.FAKE_CLAUDE_API_ERROR ??"API Error: 529 Overloaded. This is a server-side issue, usually temporary.";
     out({ type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text }] }, error: process.env.FAKE_CLAUDE_API_ERROR_KIND ?? "unknown", is_api_error_message: true });
@@ -1709,6 +1723,7 @@ process.stdin.on("data", (c) => {
       }
       if (process.env.FAKE_CLAUDE_STEERS) appendFileSync(process.env.FAKE_CLAUDE_STEERS, `${JSON.stringify(steeredText(prompt))}\n`);
       if (process.env.FAKE_CLAUDE_STEER_RECEIVED) writeFileSync(process.env.FAKE_CLAUDE_STEER_RECEIVED, "received");
+      if (failsOnSteer()) setTimeout(failOnSteer, 50);
     } else {
       const begin = () => {
         playTurn(prompt);

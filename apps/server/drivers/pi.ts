@@ -57,6 +57,7 @@ import { permissionLaunchCwd } from "./permission-command.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { piStepRequest, type PiStepRequest } from "./pi-step-request.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
+import { createSteeredMessages, userMessageText } from "./steered-messages.ts";
 import { piIsIdle, reopenOrRebuildPiSession, PiRpcRefusalError, type PiSession } from "./pi-session.ts";
 import { startPi, type PiProcess } from "./pi-process.ts";
 
@@ -271,7 +272,7 @@ interface PiEvent {
   args?: unknown;
   result?: unknown;
   isError?: boolean;
-  message?: { role?: string; stopReason?: string; errorMessage?: string; usage?: PiUsage };
+  message?: { role?: string; content?: unknown; stopReason?: string; errorMessage?: string; usage?: PiUsage };
   usage?: PiUsage;
   isTerminal?: boolean;
   willRetry?: boolean;
@@ -344,7 +345,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       end: () => Promise<void>;
       turnId: string;
       pending: Map<string, (decision: { behavior: PiAnswer; message?: string }) => PiAnswer>;
-      steer?: (text: string) => Promise<SteerOutcome>;
+      steer?: (text: string, unread?: () => void) => Promise<SteerOutcome>;
     }>();
 
     const resting = new Map<string, { pi: PiProcess; session: PiSession; model: string | null }>();
@@ -419,6 +420,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       let compactionEnded = false;
       const responseWaiters = new Map<string, { resolve: (data: unknown) => void; reject: (err: Error) => void; timer?: NodeJS.Timeout }>();
       let steerSeq = 0;
+      const steered = createSteeredMessages();
       const rejectWaiters = (err: Error) => {
         for (const waiter of responseWaiters.values()) {
           clearTimeout(waiter.timer);
@@ -469,6 +471,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           ...(runUsage.cost === undefined ? {} : { cost: runUsage.cost }),
         };
         settled = true;
+        if (!outcome.ok) steered.turnFailed();
         cancelGrace();
         clearTimeout(abortTimer);
         for (const timer of askTimers) clearTimeout(timer);
@@ -537,22 +540,24 @@ export const PiDriver: ProviderDriver<PiConfig> = {
 
       // pi queues a steer into the running agent without aborting the step, answers success only after
       // session.steer() accepted it, and echoes each frame's id.
-      const steerActiveTurn = async (text: string): Promise<SteerOutcome> => {
+      const steerActiveTurn = async (text: string, unread?: () => void): Promise<SteerOutcome> => {
         if (settled || child.exitCode !== null || child.signalCode !== null) return "refused";
-        let ack: Promise<unknown>;
-        try {
-          const id = `steer:${++steerSeq}`;
-          ack = awaitResponse("steer", 20_000, id);
-          send({ type: "steer", id, message: text });
-        } catch {
-          return "refused";
-        }
-        try {
-          await ack;
-          return "steered";
-        } catch (error) {
-          return error instanceof PiRpcRefusalError ? "refused" : "indeterminate";
-        }
+        return steered.deliver(text, text.startsWith("/") ? undefined : unread, async () => {
+          let ack: Promise<unknown>;
+          try {
+            const id = `steer:${++steerSeq}`;
+            ack = awaitResponse("steer", 20_000, id);
+            send({ type: "steer", id, message: text });
+          } catch {
+            return "refused";
+          }
+          try {
+            await ack;
+            return "steered";
+          } catch (error) {
+            return error instanceof PiRpcRefusalError ? "refused" : "indeterminate";
+          }
+        });
       };
       active.set(threadId, { stop, end, turnId, pending, steer: steerActiveTurn });
 
@@ -574,6 +579,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           case "message_update": {
             const e = evt.assistantMessageEvent;
             if (!e) return;
+            if (e.type === "text_delta") steered.answered();
             if (e.type === "text_delta" && typeof e.delta === "string") {
               assistantText += e.delta;
               emit({ ...base(threadId, turnId), type: "content.delta", streamKind: "assistant_text", delta: e.delta });
@@ -583,6 +589,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             return;
           }
           case "tool_execution_start": {
+            steered.answered();
             flushAssistantText();
             emit({
               ...base(threadId, turnId),
@@ -683,6 +690,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             return;
           }
           case "message_end": {
+            if (evt.message?.role === "user") steered.read(userMessageText(evt.message.content));
             if (evt.message?.role !== "assistant") return;
             runUsage.add(evt.message.usage);
             const contextTokens = piPromptTokens(evt.message.usage);
@@ -953,9 +961,9 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           });
           return behavior === "allow" ? "allowed-once" : behavior === "answer" ? "answered" : "rejected";
         },
-        steer: async (threadId, text) => {
+        steer: async (threadId, text, _images, _aside, unread) => {
           const entry = active.get(threadId);
-          return entry?.steer ? await entry.steer(text) : "refused";
+          return entry?.steer ? await entry.steer(text, unread) : "refused";
         },
         hasSession: (threadId) => active.has(threadId),
         stopAll,

@@ -38,6 +38,23 @@ it("with no other AI to carry on, the stopped turn's Continue sets up a run that
   });
 }, 120_000);
 
+it("continues the conversation Continue was pressed in, also when the person has started a new one since", async () => {
+  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift }) => {
+    const resetsAt = Math.floor(Date.now() / 1000) + 10;
+    limit(resetsAt);
+    const { bot } = await control("new-bot", "--name", "Scout");
+    const threadId = bot.activeTaskId;
+    await control("send", "--bot", bot.id, "--task", threadId, "--text", "Write the quarterly report");
+    expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("failed");
+    const { routine } = await api("POST", "/api/limit-resets/continue", { botId: bot.id, threadId }, 201);
+    await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Something else meanwhile" });
+    lift();
+    await expect.poll(async () => (await api("GET", "/api/routines")).runs.find((run: any) => run.routineId === routine.id)?.status, { timeout: 40_000 }).toBe("completed");
+    expect((await api("GET", "/api/routines")).runs.find((run: any) => run.routineId === routine.id).threadId).toBe(threadId);
+    expect((await messagesOf(api, threadId)).findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "hello from fake claude" });
+  });
+}, 120_000);
+
 it("continues on the backup engine with one line, and goes back to its own engine after the reset", async () => {
   await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 25;

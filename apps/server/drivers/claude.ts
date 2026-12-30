@@ -1224,7 +1224,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         const t = session.turn;
         if (!t || t.settled) return;
         t.settled = true;
-        if (t.stopRequested !== true) queueUnread(retryState.get(threadId));
+        if (t.stopRequested !== true) queueUnread(retryState.get(threadId), ok ? null : t, session);
         if (t.continuationGrace) {
           clearTimeout(t.continuationGrace);
           t.continuationGrace = null;
@@ -1669,7 +1669,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           const endedBeforeTurn = session.turn.awaitingInit === true;
           const relaunchFailed = (error: unknown) => {
             if (active.get(threadId)?.turnId === turnId) active.delete(threadId);
-            if (!retry.cancelled) queueUnread(retry);
+            if (!retry.cancelled) queueUnread(retry, null, session);
             retryState.delete(threadId);
             emit({ ...base(threadId, turnId), type: "runtime.error", message: error instanceof Error ? error.message : String(error) });
             emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "exit_before_result", cost: null });

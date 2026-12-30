@@ -448,6 +448,7 @@ const dump = () => {
 };
 
 let stepConfirmed = (_yes: boolean) => {};
+const failsOnSteer = () => Boolean(process.env.FAKE_CODEX_FAILS_ON_STEER && !existsSync(process.env.FAKE_CODEX_FAILS_ON_STEER));
 let turnsFinished = 0;
 let turnsStopped = 0;
 const finishTurn = () => {
@@ -761,6 +762,16 @@ process.stdin.on("data", (chunk) => {
           break;
         }
         out({ jsonrpc: "2.0", id: msg.id, result: { turnId: nativeTurnId } });
+        if (failsOnSteer()) {
+          writeFileSync(process.env.FAKE_CODEX_FAILS_ON_STEER!, "failed");
+          setTimeout(() => {
+            notify("item/completed", { item: { type: "userMessage", id: "u2", content: msg.params?.input ?? [] } });
+            if (!process.env.FAKE_CODEX_FAILS_WITH) notify("item/completed", { item: { type: "reasoning", id: "r2", summary: ["Reading it."], content: [] } });
+            const error = { message: process.env.FAKE_CODEX_FAILS_WITH ?? "stream disconnected before completion", codexErrorInfo: null, additionalDetails: null };
+            notify("error", { willRetry: false, error });
+            notify("turn/completed", { turn: { status: "failed", error } });
+          }, 50);
+        }
         break;
       }
       case "thread/fork":
@@ -1065,7 +1076,8 @@ process.stdin.on("data", (chunk) => {
         }
         if (mode === "early-turn-events") finishTurn();
         out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
-        if (mode === "early-turn-events") break;
+        if (failsOnSteer()) writeFileSync(`${process.env.FAKE_CODEX_FAILS_ON_STEER}.waits`, "");
+        if (mode === "early-turn-events" || failsOnSteer()) break;
         if (process.env.FAKE_CODEX_ECHO_INPUT === "1") {
           const prompt = { type: "userMessage", id: "u1", content: msg.params?.input ?? [] };
           notify("item/started", { item: prompt });
