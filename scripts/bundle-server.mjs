@@ -65,6 +65,7 @@ const ENTRY_POINTS = [
   "drivers/acp/opencode-steps/index.ts",
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
+  "local-voice/likeness-worker.ts",
   // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own
   "jobs/tako-notify.ts",
   "jobs/telegram-watch.ts",

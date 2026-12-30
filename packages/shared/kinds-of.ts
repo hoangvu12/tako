@@ -321,6 +321,7 @@ export const MESSAGE_KINDS: Readonly<Record<Exclude<WireMessage["kind"], "option
   "app": "bot-card",
   "ui": "bot-card",
   "design": "design",
+  "own-voice": "bot-card",
 };
 
 export const EVENT_KINDS: Readonly<Record<WireEvent["kind"], ActionKind>> = {

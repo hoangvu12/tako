@@ -105,7 +105,7 @@ describe("a bot's voice on its page", () => {
     expect(shownBot()!.voices).toEqual({ elevenlabs: "adam", "openai-speaking": "cedar" });
   });
 
-  const MINE = { id: "own-1", name: "My voice", madeWith: "pokka-mini", worksWith: ["pokka-mini"], recording: null, usedBy: [] } as const;
+  const MINE = { id: "own-1", name: "My voice", madeWith: "pokka-mini", madeAt: 1, worksWith: ["pokka-mini"], recording: null, usedBy: [] } as const;
   const POKKA: VoicesInUse = { list: "pokka-mini", speeds: NORMAL_ONLY, voices: voices("Maya", "Noah"), usual: "maya", own: { voices: [MINE], canSpeak: true } };
   it("can be one the person made, and a ready-made one takes its place again", async () => {
     bot.voices = { "pokka-mini": "noah" };

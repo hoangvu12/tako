@@ -465,7 +465,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   peerResume?: true; /** The bot's first line in a chat the person opened (/new, New chat): never read back by a later greeting. */ newChatGreeting?: true;
   id: string;
   role: "bot" | "user";
-  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
+  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design" | "own-voice";
   text?: string;
   digest?: TurnDigest;
   compaction?: {
@@ -493,6 +493,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   card?: OptionCardData;
   /** UI card rows (kind "ui"): an A2UI v1.0 card a bot showed with show_ui. `text` is its readable fallback. */
   ui?: UiCardPayload; /** Design card rows (kind "design"). */ design?: import("./design/card.ts").DesignCardPayload;
+  ownVoice?: import("./own-voices.ts").OwnVoiceCard;
   /** widget rows the server built from records (mail, calendar, other
    * bots' work) rather than the bot: replayed to the bot only as labelled
    * data, never as its own words, and never edited by a bot. */

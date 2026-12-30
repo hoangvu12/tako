@@ -10,7 +10,8 @@ import { encodeWav } from "../local-voice/wav.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { hearsSchema } from "../voice/config.ts";
 import { SpeakerAgreed } from "../voice/own/agreed.ts";
-import type { OwnVoices } from "../voice/own/own-voices.ts";
+import type { BotInChat } from "../voice/own/asked-by-bots.ts";
+import { ChangedSince, type OwnVoices } from "../voice/own/own-voices.ts";
 import { partSchema } from "../voice/own/part.ts";
 import { partOf } from "../voice/own/recording.ts";
 import { WorkRefused, type Read } from "../voice/own/works.ts";
@@ -19,6 +20,10 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 const MOST_BYTES = 500 * 1024 * 1024;
 const VOICE = /^\/api\/voice\/own\/([\w-]{1,80})$/;
+const SHOW = /^\/api\/voice\/own\/([\w-]{1,80})\/show$/;
+const VOICES_WORK = /^\/api\/voice\/own\/([\w-]{1,80})\/work$/;
+const USE = /^\/api\/threads\/([\w-]+)\/own-voice\/([\w-]+)\/use$/;
+const RECORD_AGAIN = /^\/api\/threads\/([\w-]+)\/own-voice\/([\w-]+)\/record-again$/;
 const VOICE_AGAIN = /^\/api\/voice\/own\/([\w-]{1,80})\/again$/;
 const WORK = /^\/api\/voice\/own\/works\/([\w-]{1,80})$/;
 const RECORDING = /^\/api\/voice\/own\/works\/([\w-]{1,80})\/recording$/;
@@ -36,6 +41,9 @@ const yes = z.strictObject({ name, model, speakerAgreed: z.literal(true), keepRe
 const goesOnWith = z.strictObject({ dictation: hearsSchema });
 const wordsOf = z.strictObject({ part: partSchema });
 const change = z.strictObject({ part: partSchema.optional(), words: z.string().trim().min(1).max(1_000).optional() });
+const copyAsked = z.strictObject({ attachment: z.string().min(1).optional(), name: name.optional(), model: model.optional(), forBot: z.string().optional() });
+const used = z.strictObject({ undo: z.literal(true).optional() });
+const shown = z.strictObject({ forBot: z.string().optional() });
 const renamed = z.strictObject({ name });
 const stretch = z.object({ from: z.coerce.number(), to: z.coerce.number() }).pipe(partSchema);
 
@@ -62,6 +70,11 @@ export interface OwnVoicesRouteDeps {
 export function createOwnVoicesRoutes({ own, isOn, agreed }: OwnVoicesRouteDeps): RouteHandler {
   const { works } = own;
 
+  function askedBy(auth: RequestAuth): BotInChat | undefined {
+    const threadId = auth.kind === "loopback" ? auth.askedInThread : undefined, botId = threadId && own.botIn(threadId);
+    return threadId && botId ? { botId, threadId } : undefined;
+  }
+
   async function answer({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<typeof PASS | void> {
     const query = Object.fromEntries(url.searchParams), invalid = () => json(res, 400, { error: "That is not valid." });
     const sent = async <Body>(schema: z.ZodType<Body>): Promise<Body | undefined> => schema.safeParse(await readBody(req).catch(() => undefined)).data;
@@ -70,6 +83,29 @@ export function createOwnVoicesRoutes({ own, isOn, agreed }: OwnVoicesRouteDeps)
     if (method === "POST" && path === "/api/voice/own/works") {
       const asked = receivedFor.safeParse(query).data;
       return asked ? json(res, 201, await works.add(Readable.from(atMost(MOST_BYTES, req)), { name: asked.name, model: asked.model, read: readAloud(asked) })) : invalid();
+    }
+
+    const uses = method === "POST" && USE.exec(path);
+    if (uses) {
+      const body = await sent(used);
+      return body ? json(res, 200, { card: own.useOnCard(uses[1]!, uses[2]!, body.undo === true) }) : invalid();
+    }
+    const recordsAgain = method === "POST" && RECORD_AGAIN.exec(path);
+    if (recordsAgain) return json(res, 201, { work: await own.recordAgain(recordsAgain[1]!, recordsAgain[2]!) });
+
+    const by = askedBy(auth), notABot = () => json(res, 409, { error: "Only a bot puts this in its chat." });
+    if (method === "POST" && path === "/api/voice/own/works/from-chat") {
+      if (!by) return notABot();
+      const body = await sent(copyAsked);
+      return body ? json(res, 201, await own.askToCopy(body, by)) : invalid();
+    }
+    const shows = method === "POST" && SHOW.exec(path)?.[1];
+    if (shows) {
+      if (!by) return notABot();
+      const body = await sent(shown);
+      if (!body) return invalid();
+      own.show(shows, body.forBot, by);
+      return json(res, 200, { ok: true });
     }
 
     const renames = method === "PATCH" && VOICE.exec(path)?.[1];
@@ -82,11 +118,13 @@ export function createOwnVoicesRoutes({ own, isOn, agreed }: OwnVoicesRouteDeps)
     const makesAnew = method === "POST" && VOICE_AGAIN.exec(path)?.[1];
     if (makesAnew) {
       const body = await sent(change);
-      return body ? json(res, 200, own.again(makesAnew, body)) : invalid();
+      return body ? json(res, 200, own.again(makesAnew, body, by)) : invalid();
     }
 
-    const shows = method === "GET" && WORK.exec(path)?.[1];
-    if (shows) return json(res, 200, works.get(shows));
+    const opens = method === "GET" && VOICES_WORK.exec(path)?.[1];
+    if (opens) return json(res, 200, own.workOf(opens));
+    const reads = method === "GET" && WORK.exec(path)?.[1];
+    if (reads) return json(res, 200, works.get(reads));
     const cancels = method === "DELETE" && WORK.exec(path)?.[1];
     if (cancels) {
       await works.remove(cancels);
@@ -134,12 +172,13 @@ export function createOwnVoicesRoutes({ own, isOn, agreed }: OwnVoicesRouteDeps)
 
   return async (context) => {
     const { res, req, path, json } = context;
-    if (!path.startsWith("/api/voice/own") || !isOn()) return PASS;
+    if (!(path.startsWith("/api/voice/own") || USE.test(path) || RECORD_AGAIN.test(path)) || !isOn()) return PASS;
     try {
       return await answer(context);
     } catch (error) {
       if (req.destroyed && !req.complete) return;
       if (error instanceof TooLarge) return json(res, 413, { error: "The recording is larger than 500 MB." });
+      if (error instanceof ChangedSince) return json(res, 409, { error: error.message, code: "changed-since" });
       if (error instanceof WorkRefused) return json(res, error.status, { error: error.message });
       throw error;
     }

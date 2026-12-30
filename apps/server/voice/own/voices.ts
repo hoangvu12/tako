@@ -11,6 +11,7 @@ import { encodeWav } from "../../local-voice/wav.ts";
 import { baseLanguage } from "../languages.ts";
 import { SPOKEN_RATE } from "../speaking/contract.ts";
 import type { SpeakerAgreed } from "./agreed.ts";
+import type { MadeCopy } from "./best-copy.ts";
 import { partSchema } from "./part.ts";
 import { partOf } from "./recording.ts";
 
@@ -35,7 +36,8 @@ const savedSchema = z.strictObject({
 export type SavedVoice = z.infer<typeof savedSchema>;
 
 export type Copy = (fields: readonly string[]) => Promise<void>;
-export type NewVoice = Omit<SavedVoice, "id" | "agreedAt" | "madeAt">;
+export type NewVoice = Omit<SavedVoice, "id" | "agreedAt" | "madeAt" | "part" | "words">;
+export type TakeToCopy = Pick<SavedVoice, "part" | "words">;
 
 interface CopyAsked { model: CopyingModelId; samples: Float32Array; words: string | null; language: string; to: string }
 
@@ -44,6 +46,14 @@ export interface OwnVoiceFilesParts {
   neuttsVoiceMaker(): string;
   writeDown(samples: Float32Array, language: string, signal: AbortSignal): Promise<string>;
   log(line: string): void;
+}
+
+interface HowToMake {
+  copy(fields: readonly string[], take: number): Promise<void>;
+  bestFirst(copies: readonly MadeCopy[]): Promise<readonly number[]>;
+  plain: string;
+  inPlaceOf?: string;
+  signal: AbortSignal;
 }
 
 export interface VoiceForModel { file: string; words: string; language: string }
@@ -103,13 +113,15 @@ export function createOwnVoiceFiles({ dir, neuttsVoiceMaker, writeDown, log }: O
     get: read,
     afterARestart(): void {
       if (!existsSync(dir)) return;
-      for (const folder of readdirSync(dir)) {
+      for (const folder of readdirSync(dir)) try {
         const id = folder.slice(BEFORE.length);
         if (folder.startsWith(BEFORE) && !existsSync(place(id, SAVED))) {
           rmSync(path.join(dir, id), REMOVED_WHOLE);
           renameWithRetry(path.join(dir, folder), path.join(dir, id));
         }
         else if (!OWN.test(folder) || !existsSync(place(folder, SAVED))) rmSync(path.join(dir, folder), REMOVED_WHOLE);
+      } catch (error) {
+        log(`what was left of a voice could not be put right: ${String(error)}`);
       }
     },
     saidIn: (id: string): string | undefined => {
@@ -122,13 +134,28 @@ export function createOwnVoiceFiles({ dir, neuttsVoiceMaker, writeDown, log }: O
     },
     recordingOf: (id: string): string => place(id, RECORDING),
     /** Security: a voice is written only with the `SpeakerAgreed` that a person's press made. */
-    async make(agreed: SpeakerAgreed, voice: NewVoice, { copy, plain, inPlaceOf, signal }: { copy: Copy; plain: string; inPlaceOf?: string; signal: AbortSignal }): Promise<SavedVoice> {
+    async make(agreed: SpeakerAgreed, voice: NewVoice, takes: readonly TakeToCopy[], { copy, bestFirst, plain, inPlaceOf, signal }: HowToMake): Promise<SavedVoice> {
       const id = inPlaceOf ?? `own-${randomUUID()}`, fresh = path.join(dir, `${COMING}${id}`), model = voice.madeWith;
-      const made: SavedVoice = { ...voice, id, agreedAt: agreed.at, madeAt: Date.now() };
       rmSync(fresh, { recursive: true, force: true });
       await mkdir(fresh, { recursive: true });
       try {
-        await copyWith({ model, samples: await partOf(plain, voice.part), words: voice.words, language: voice.language, to: path.join(fresh, fileOf(model, made)) }, copy);
+        const copies: MadeCopy[] = [];
+        for (const [at, { part, words }] of takes.entries()) {
+          const recorded = await partOf(plain, part), file = path.join(fresh, `take-${at}`);
+          try {
+            await copyWith({ model, samples: recorded, words, language: voice.language, to: file }, (fields) => copy(fields, at));
+            copies.push({ take: { part, words }, recorded, voice: { file, words: words ?? "", language: voice.language } });
+          } catch (error) {
+            signal.throwIfAborted();
+            log(`one part of a recording could not be copied: ${String(error)}`);
+            rmSync(file, { force: true });
+            if (at === takes.length - 1 && !copies.length) throw error;
+          }
+        }
+        const [best = 0, ...others] = copies.length > 1 ? await bestFirst(copies) : [];
+        const made: SavedVoice = { ...voice, ...copies[best]!.take, otherParts: [...others.map((at) => copies[at]!.take.part), ...voice.otherParts], id, agreedAt: agreed.at, madeAt: Date.now() };
+        renameWithRetry(copies[best]!.voice.file, path.join(fresh, fileOf(model, made)));
+        for (const at of others) rmSync(copies[at]!.voice.file);
         if (voice.recording) await copyFile(plain, path.join(fresh, RECORDING));
         const saved = { ...made, name: read(id)?.name ?? made.name };
         writeFileAtomic(path.join(fresh, SAVED), JSON.stringify(saved));

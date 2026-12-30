@@ -377,6 +377,8 @@ export const ACTION_LABELS = {
   "voice.local-prepare": [["voice.local.name", "voice.local.download"]],
   "voice.local-cancel": [["voice.local.name", "voice.key.cancel"]],
   "voice.local-remove": [["voice.local.name", "voice.local.remove"]],
+  "voice.own-copy": ["voice.own.add"],
+  "voice.own-show": { noControl: "a person sees their voices in Settings" },
   "voice.own-cancel": [["voice.own.making", "common.cancel"]],
   "voice.own-again": ["voice.own.makeAgain", "voice.own.anotherTake", "voice.own.fixText"],
   "voice.own-rename": ["voice.own.renameTitle"],

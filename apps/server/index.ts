@@ -11,7 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputBytes, savedOutputText, savePictureOutput, saveToolOutput } from "./tool-output.ts";
 import { FILE_MAX_BYTES } from "./tool-output-file.ts";
 import { scratchRoot, touchScratchFolder, sweepScratchFolders } from "./scratch-folders.ts";
-import { basename, join } from "node:path"; import { isDeepStrictEqual } from "node:util";
+import { basename, dirname, join, resolve } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { aboutYouPrompt } from "./about-you.ts";
 import { authorizeExternalRuntime, externalRuntimeIsActive, type ExternalRuntimeGrant } from "./external-runtime.ts";
 import { z } from "zod";
@@ -226,7 +226,7 @@ import {
 import * as tts from "./tts/index.ts";
 import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createOwnWorkMeant } from "./voice/own-work-meant.ts"; import { createStopAnotherBot, type OtherBot } from "./voice/stop-another-bot.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi, voiceTrace } from "./voice/registry.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callMixOf, callServiceOf, callSettingsFor, dictationHearsOf, isSetUp, lacksAgent, ownAgent, picksWithWhatDictationHears, serviceKey, serviceKeyHint, serviceKeyIsAway, speaksOnCalls, speedFor, voiceSettingsFor, choosing, withoutLocalVoice, withPicks, wordsFor } from "./voice/settings.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
-import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoicePresets } from "./voice/presets/presets.ts"; import { createOwnVoicesRoutes } from "./routes/own-voices.ts"; import { createOwnVoices } from "./voice/own/own-voices.ts"; import { SpeakerAgreed } from "./voice/own/agreed.ts"; import { fourVoices } from "./voice/four-voices.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { APPS_SERVER } from "../../packages/shared/own-apps.ts"; import { EMAIL_MCP_SERVER } from "../../packages/shared/email.ts"; import { createBotReads } from "./voice/look-ups/bot-reads.ts"; import { agentsDoor, servedDoor } from "./voice/look-ups/doors.ts"; import { createLookUps, type CallLookingUp } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { fourVoicesOn } from "./voice/speaking/four-voices.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
+import { createVoicePresetRoutes } from "./routes/voice-presets.ts"; import { createVoicePresets } from "./voice/presets/presets.ts"; import { createOwnVoicesRoutes } from "./routes/own-voices.ts"; import { createOwnVoices } from "./voice/own/own-voices.ts"; import { createBotTurns } from "./voice/own/bot-turns.ts"; import { SpeakerAgreed } from "./voice/own/agreed.ts"; import { fourVoices } from "./voice/four-voices.ts"; import { createVoiceSampleRoute } from "./routes/voice-samples.ts"; import { saysSamplesHere } from "./voice/samples/on-computer.ts"; import { createCallVoiceRoutes } from "./routes/call-voice.ts"; import { createThinkers } from "./voice/thinking/thinkers.ts"; import { thinksWithoutPick } from "./voice/thinking/without-pick.ts"; import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { APPS_SERVER } from "../../packages/shared/own-apps.ts"; import { EMAIL_MCP_SERVER } from "../../packages/shared/email.ts"; import { createBotReads } from "./voice/look-ups/bot-reads.ts"; import { agentsDoor, servedDoor } from "./voice/look-ups/doors.ts"; import { createLookUps, type CallLookingUp } from "./voice/look-ups/look-ups.ts"; import { callUsage } from "./voice/thinking/call-usage.ts"; import { createMixedCalls } from "./voice/mixed/service.ts"; import { createSpeakingServices } from "./voice/speaking/registry.ts"; import { phononOn } from "./voice/speaking/phonon.ts"; import { fourVoicesOn } from "./voice/speaking/four-voices.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { modelUsedHere } from "./voice/presets/models-here.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
@@ -475,7 +475,7 @@ import { clearInternalTurn, isInternalTurn, markInternalTurn, speaksToPerson } f
 import { createReactionRoutes } from "./routes/reactions.ts";
 import { createForwardRoutes } from "./routes/forward.ts";
 import { clip } from "./host/text-clip.ts";
-import { FORWARDED_PAGE_CHARS, forwardedLead } from "./forwarding/note.ts";
+import { FORWARDED_PAGE_CHARS, forwardedLead } from "./forwarding/note.ts"; import { filesOf } from "./forwarding/prepare.ts";
 import { forwardedAndNote } from "../../packages/shared/forwarded.ts";
 import { createReactions, withReactionNotes } from "./reactions.ts"; import { createBotReactionRoutes } from "./bot-reactions.ts";
 import { createPersonReplies } from "./person-replies.ts";
@@ -2825,6 +2825,19 @@ const localVoiceFor = (ofCalls: string, kokoro = localVoice) => voiceHere({ mode
 const ownVoices = createOwnVoices({
   dir: join(DATA_DIR, "own-voices"), shelf: localShelf, onComputer: () => voicesOnComputer.others, presets: () => voicePresets, bots: () => store.bots, saveVoices: (botId, voices) => { store.patchBot(botId, { voices }); },
   dictation: { services: dictationServices, picked: () => dictationHearsOf(cfg, callServices.map(({ id }) => id)), usedHere: () => modelUsedHere("hear", undefined, localVoiceFor(cfg.voice?.language ?? "auto"))?.id, isSetUp: (id) => isSetUp(cfg, id), key: (id) => serviceKey(cfg, id) },
+  chats: {
+    post: ({ botId, threadId }, ownVoice) => { const bot = store.bot(botId); return store.appendMessage(threadId, { role: "bot", kind: "own-voice", ownVoice, ...(bot ? { from: { botId, name: bot.name, color: bot.color } } : {}) }).id; },
+    cardAt: (threadId, messageId) => store.messagesFor(threadId).find(({ id }) => id === messageId)?.ownVoice,
+    change: (threadId, messageId, ownVoice) => { store.patchMessage(threadId, messageId, { ownVoice }); },
+    wake: createBotTurns({
+      isThere: ({ botId, threadId }) => Boolean(store.taskByThread(botId, threadId)), busy: ({ botId, threadId }) => threadBusy(botId, threadId),
+      start: ({ botId, threadId }, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
+    }),
+    hasChat: (threadId) => Boolean(store.botByThread(threadId)),
+    botIn: (threadId) => store.botByThread(threadId)?.id,
+    language: (threadId) => threadLanguage(threadId) ?? Intl.DateTimeFormat().resolvedOptions().locale,
+    files: (threadId) => store.activePath(threadId).flatMap(filesOf).filter(({ path }) => dirname(resolve(path)) === resolve(ATTACHMENTS_DIR)),
+  },
   changed: () => broadcast({ kind: "own-voices" }), log: (line) => console.warn(line),
 });
 const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });

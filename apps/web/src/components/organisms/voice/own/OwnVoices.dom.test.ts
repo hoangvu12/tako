@@ -18,7 +18,7 @@ const MB = 1_000_000;
 const model = (id: string, name: string, more: object = {}): OfferedModel => ({ id, name, languages: ["en", "de"], onComputer: { downloadedAs: id, bytes: 100 * MB, state: { phase: "ready" }, ...more } });
 const READ: Recording = { name: "My voice", seconds: 8, bars: [0.4, 0.8, 0.2], read: true, noisy: false };
 const FROM_A_FILE: Recording = { ...READ, name: "Holiday.m4a", seconds: 42, read: false };
-const voice = (more: Partial<OwnVoice> = {}): OwnVoice => ({ id: "own-1", name: "My voice", madeWith: "pokka-mini", worksWith: ["pokka-mini"], recording: { name: "My voice", seconds: 8 }, usedBy: [], ...more });
+const voice = (more: Partial<OwnVoice> = {}): OwnVoice => ({ id: "own-1", name: "My voice", madeWith: "pokka-mini", madeAt: 1, worksWith: ["pokka-mini"], recording: { name: "My voice", seconds: 8 }, usedBy: [], ...more });
 const NO_WORDS_NEEDED: DictationForWork = { state: "not-needed" };
 
 let root: Root, voices: OwnVoice[], work: OwnVoiceWork | null, sent: { does: string; body?: unknown }[], refusal: string | null, next: WorkState[], dictation: DictationForWork, insteadOf: string | undefined, copies: boolean, unknownToPokka: string | undefined;

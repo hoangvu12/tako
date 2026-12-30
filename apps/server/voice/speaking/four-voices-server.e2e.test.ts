@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoicesAndWorks, type OwnVoiceWork, type WorkState } from "../../../../packages/shared/own-voices.ts";
+import type { WireMessage } from "../../../../packages/shared/wire.ts";
 import type { VoiceParts } from "../../../../packages/shared/voice-presets.ts";
 import type { LocalModelState } from "../../../../packages/shared/voice-services.ts";
 import { NEUTTS_PROGRAM } from "../../local-voice/neutts-files.ts";
@@ -29,7 +30,7 @@ const WRITES_DOWN = "tinyasr-en-es-it-pt", HEARD_RATE = 16_000, WAV_HEADER = 44;
 const ANSWER = "You have two meetings tomorrow, and the first one starts at ten.";
 const PROGRAMS: Readonly<Record<CopyingModelId, string>> = { neutts: NEUTTS_PROGRAM, "pokka-mini": POKKA_PROGRAM, pokka: POKKA_PROGRAM, reverb: LLAMA_SERVER };
 const FAKE_CLAUDE = fileURLToPath(new URL("../../testing/fake-claude-cli.ts", import.meta.url)), SERVER = fileURLToPath(new URL("../../index.ts", import.meta.url));
-const FRAME_MS = 20, TALKS_FOR_MS = 600, DOWNLOADED_WITHIN_MS = 8 * 60_000;
+const NOISE = 0.08, FRAME_MS = 20, TALKS_FOR_MS = 600, DOWNLOADED_WITHIN_MS = 8 * 60_000;
 const LOUD = Buffer.from(Int16Array.from({ length: FRAME_MS * 16 }, (_, at) => Math.sin(at / 8) * 9_000).buffer), QUIET = Buffer.alloc(FRAME_MS * 32);
 
 const floats = (pcm: Buffer): Float32Array => Float32Array.from({ length: Math.floor(pcm.length / 2) }, (_, at) => pcm.readInt16LE(at * 2) / 32_768);
@@ -223,6 +224,22 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     expect(output).not.toMatch(/could not be made/);
   });
 
+  it.each(COPYING_MODEL_IDS)("%s keeps the clearest of the copies it makes from a recording with noise in it", async (model) => {
+    const answer = floats(Buffer.from(said.subarray(WAV_HEADER))).subarray(0, Math.floor((said.length - WAV_HEADER) / 4) - SPOKEN_RATE / 2), quiet = (seconds: number) => new Float32Array(seconds * SPOKEN_RATE);
+    const joined = (...pieces: Float32Array[]) => Float32Array.from(pieces.flatMap((piece) => [...piece])), inNoise = joined(answer, quiet(0.25), answer).map((sample, at) => sample + NOISE * Math.sin(at * at * 0.37));
+    const noisyUntil = inNoise.length / SPOKEN_RATE, id = await bring(encodeWav(joined(inNoise, quiet(3), answer, quiet(1), answer), SPOKEN_RATE), model, "street, then a quiet room.wav");
+    await once(id, "waiting-for-yes");
+    expect((await work(id)).models.find((one) => one.id === model)!.missing.parts.map(({ what }) => what).filter((what) => what === "best-copy-finder")).toHaveLength(model === COPYING_MODEL_IDS[0] ? 1 : 0);
+    const begun = performance.now();
+    await press(id, model);
+    const { voice, part, otherParts, words } = await once(id, "ready");
+    console.log(`${model}: the best of ${otherParts.length + 1} copies after ${Math.round(performance.now() - begun)} ms: ${JSON.stringify({ part, otherParts, noisyUntil, words })}`);
+    expect(part.from).toBeGreaterThan(noisyUntil);
+    expect(otherParts.some(({ from }) => from < noisyUntil)).toBe(true);
+    expect(readdirSync(path.join(home, ".tako", "own-voices", "voices", voice.id)).map((file) => file.replace(/-\d+(?=\.voice$)/, "")).toSorted()).toEqual([`${model}.voice`, "recording.wav", "voice.json"].toSorted());
+    await ask("DELETE", `voice/own/${voice.id}`);
+  });
+
   it("speaks with a voice that another model made, and with a part and words the person chose", async () => {
     const id = copies.get("pokka-mini")!, madeFor = () => readdirSync(path.join(home, ".tako", "own-voices", "voices", id)).filter((file) => file.endsWith(".voice")).map((file) => file.split(/-\d/)[0]);
     await speakWith("");
@@ -236,12 +253,38 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     expect((await ownVoices()).voices).toHaveLength(4);
   });
 
+  it("copies a voice from a file in the chat when a bot is asked, once the person presses, and tells the bot", async () => {
+    const bot = await starterBot(), botCalls = (action: string, input: object) => writeFileSync(functions(), JSON.stringify([{ tool: "tako_action", arguments: { action, input } }]));
+    const messages = async () => (await read<{ messages: WireMessage[] }>("GET", `threads/${bot.threadId}/messages?limit=200`)).messages;
+    const cards = async () => (await messages()).flatMap(({ ownVoice }) => ownVoice ?? []), saidByBot = async () => (await messages()).filter(({ role, kind, text }) => role === "bot" && kind === "text" && text).length;
+    const { path: file } = await (await fetch(`${base}/api/files?name=note.wav`, { method: "POST", headers: { "content-type": "audio/wav" }, body: Buffer.from(said) })).json() as { path: string };
+    const atFirst = await saidByBot();
+    botCalls("voice.own-copy", { attachment: "note.wav", model: "pokka-mini", name: "From the chat" });
+    await ask("POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: `Copy this voice.\n\n<attached-file path="${file}" name="note.wav" />` });
+    await expect.poll(async () => (await cards()).length, { timeout: 60_000, message: output.slice(-2_000) }).toBe(1);
+    const [card] = await cards(), id = card!.show === "work" ? card!.work : "";
+    expect(await work(id)).toMatchObject({ name: "From the chat", state: { phase: "waiting-for-yes" }, askedBy: { threadId: bot.threadId } });
+    rmSync(functions());
+    await expect.poll(saidByBot, { timeout: 30_000 }).toBeGreaterThan(atFirst);
+    const before = await saidByBot();
+    expect((await press(id, "pokka-mini", { name: "From the chat" })).status).toBe(200);
+    const { voice } = await once(id, "ready");
+    await expect.poll(async () => (await cards())[0], { timeout: 30_000 }).toMatchObject({ ended: { as: "made", name: "From the chat", voice: voice.id } });
+    await expect.poll(saidByBot, { timeout: 60_000, message: "the bot has a turn of its own once the voice is made" }).toBeGreaterThan(before);
+    await ask("POST", `voice/own/works/${id}/again`, { part: { from: 0, to: 6 } });
+    await ask("DELETE", `voice/own/works/${id}`);
+    expect((await cards())[0], "a second take that is cancelled leaves the voice").toMatchObject({ ended: { as: "made", voice: voice.id } });
+    await ask("DELETE", `voice/own/${voice.id}`);
+  });
+
   it("makes a voice from one recording at a time", async () => {
     const id = copies.get("neutts")!, { id: first } = (await ownVoices()).works.find(({ state }) => state.phase === "ready" && state.voice.id === id)!;
     const recorded = await fetch(`${base}/api/voice/own/works/${first}/recording?name=newer.wav`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: Buffer.from(said) });
     expect(recorded.status).toBe(200);
     await once(first, "waiting-for-yes");
-    const { id: older } = await read<OwnVoiceWork>("POST", `voice/own/${id}/again`, {});
+    const { id: older } = await read<OwnVoiceWork>("POST", `voice/own/${id}/again`, {}), upload = (work: string) => fetch(`${base}/api/voice/own/works/${work}/recording?name=late.wav`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: Buffer.from(said) });
+    expect((await upload(older)).status).toBe(409);
+    expect((await read<OwnVoiceWork>("GET", `voice/own/${id}/work`)).id).toBe(older);
     expect((await press(first, "neutts")).status).toBe(409);
     await once(older, "ready");
     expect((await press(first, "neutts")).status).toBe(200);
@@ -296,8 +339,8 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     await ended;
     await expect.poll(alive, { timeout: 15_000 }).toBe(0);
     await start({ TAKO_FOUR_VOICES: "1" });
-    for (const model of [...COPYING_MODEL_IDS, "voice-copying", "neutts-voice-maker"]) await ask("DELETE", `voice/local?model=${model}`);
+    for (const model of [...COPYING_MODEL_IDS, "voice-copying", "neutts-voice-maker", "best-copy-finder"]) await ask("DELETE", `voice/local?model=${model}`);
     const left = readdirSync(models, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map(({ parentPath, name }) => path.relative(models, path.join(parentPath, name)));
-    expect(left.filter((file) => /neutts|pokka|reverb|llama|copying/i.test(file) && !file.startsWith("runs-on"))).toEqual([]);
+    expect(left.filter((file) => /neutts|pokka|reverb|llama|copying|likeness|peel/i.test(file) && !file.startsWith("runs-on"))).toEqual([]);
   });
 });

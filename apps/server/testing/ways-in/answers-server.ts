@@ -61,10 +61,13 @@ export const API_ANSWERS = answers(
   [person({ spot: "bot-voice" }, "the person picks or makes the recording, and hears it"), each(String.raw`
     POST /api/voice/own/works
     PUT /api/voice/own/works/([\w-]{1,80})/recording
-    GET /api/voice/own/works/([\w-]{1,80})/sound`)],
+    GET /api/voice/own/works/([\w-]{1,80})/sound
+    GET /api/voice/own/([\w-]{1,80})/work`)],
   [action("voice.own-again"), each(String.raw`
     POST /api/voice/own/works/([\w-]{1,80})/again
     POST /api/voice/own/works/([\w-]{1,80})/words`)],
+  [action("voice.own-copy"), [String.raw`POST /api/threads/([\w-]+)/own-voice/([\w-]+)/record-again`]],
+  [action("bot.set-voice"), [String.raw`POST /api/threads/([\w-]+)/own-voice/([\w-]+)/use`]],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["GET /api/voice/dictation"]],
   [person({ spot: "bot-voice" }, "only the person can hear how a voice sounds"), ["POST /api/voice/samples", String.raw`ANY /api/threads/([\w-]+)/voice-sample`]],
   [person({ place: "voice" }, "a key the person types"), [String.raw`POST /api/voice/services/([\w-]+)/check`]],

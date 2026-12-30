@@ -4,6 +4,7 @@ import type { LocalModelState } from "../../../packages/shared/voice-services.ts
 import { HEARING_FILES, ModelStore, RUNTIME_FILES, SPEAKING_FILES, type ModelFile, type ModelGroup } from "./models.ts";
 import { fourVoices } from "../voice/four-voices.ts";
 import { COPYING_PROGRAM_FILES } from "./copying-files.ts";
+import { LIKENESS_FILES } from "./likeness-files.ts";
 import { NEUTTS_FILES, NEUTTS_PROGRAM_FILES, NEUTTS_VOICE_MAKER_FILES } from "./neutts-files.ts";
 import { PEEL_FILES, PEEL_PROGRAM_FILES } from "./peel-files.ts";
 import { PHONON_FILES, SPEAKING_PROGRAM_FILES } from "./phonon-files.ts";
@@ -45,7 +46,8 @@ export const REVERB: LocalModel = { id: "reverb", pickedAs: "reverb", name: "Rev
 const copying = (id: string, name: string, files: Files, needs: readonly Files[]): LocalModel => ({ id, pickedAs: id, name, part: "copy", languages: [], files, needs });
 export const VOICE_COPYING = copying("voice-copying", "Voice copying", COPYING_PROGRAM_FILES, [SPEECH_DETECTOR, LANGUAGE_DETECTOR]);
 export const NEUTTS_VOICE_MAKER = copying("neutts-voice-maker", "NeuTTS voice maker", NEUTTS_VOICE_MAKER_FILES, []);
-const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB, VOICE_COPYING, NEUTTS_VOICE_MAKER];
+export const BEST_COPY_FINDER = copying("best-copy-finder", "Best copy finder", LIKENESS_FILES, [PEEL_PROGRAM_FILES]);
+const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB, VOICE_COPYING, NEUTTS_VOICE_MAKER, BEST_COPY_FINDER];
 
 export const TINYASR_ID = "tinyasr";
 export const TINYASR: readonly LocalModel[] = LANGUAGE_FILES.map(({ languages, file }) => ({

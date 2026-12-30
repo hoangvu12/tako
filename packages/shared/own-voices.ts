@@ -25,6 +25,8 @@ export interface OwnVoice {
   id: string;
   name: string;
   madeWith: CopyingModelId;
+  /** Another one once the voice is made again under the same id. */
+  madeAt: number;
   /** Only `madeWith` where the recording was not kept. */
   worksWith: readonly CopyingModelId[];
   recording: { name: string; seconds: number } | null;
@@ -92,7 +94,19 @@ export interface OwnVoiceWork {
   models: readonly ModelForWork[];
   askedBy: { botId: string; threadId: string } | null;
   forBot: { botId: string; name: string } | null;
+  /** Made from the kept recording of a voice that was there already. */
+  openedAgain?: true;
   state: WorkState;
 }
+
+export type OwnVoiceEnd =
+  | { as: "made"; name: string; voice: string; madeWith: CopyingModelId }
+  | { as: "failed"; name: string; why: Extract<WorkState, { phase: "failed" }>["why"] }
+  | { as: "cancelled"; name: string };
+
+/** What a bot put in the chat: a recording on its way to a voice, or a voice to hear and use. */
+export type OwnVoiceCard =
+  | { show: "work"; work: string; ended?: OwnVoiceEnd }
+  | { show: "result"; voice: string; name: string; forBot: { botId: string; name: string }; used?: { before?: string; undone?: true } };
 
 export interface OwnVoicesAndWorks { voices: readonly OwnVoice[]; works: readonly OwnVoiceWork[] }

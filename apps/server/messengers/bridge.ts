@@ -119,7 +119,7 @@ export function lastWroteFrom(messages: readonly Message[]): MessengerPlatform |
 }
 
 type Owed = "card" | "text" | "failed";
-const isShownInApp = (row: Message): boolean => row.kind === "widget" || row.kind === "ui" || row.kind === "app";
+const isShownInApp = (row: Message): boolean => row.kind === "widget" || row.kind === "ui" || row.kind === "app" || row.kind === "own-voice";
 const failure = (row: Message): boolean => row.kind === "activity" && Boolean(row.tool && failedTurnCause(row.tool.name) !== null && !row.tool.partial && !row.tool.limitHold);
 function owedAs(row: Message): Owed | null {
   if (row.role !== "bot" || row.via || row.notSent) return null;

@@ -35,7 +35,7 @@ export interface OwnVoicesFor {
   find(voice: string, copy: Copy, signal: AbortSignal): Promise<VoiceForModel | undefined>;
 }
 
-export type PipedVoice = VoiceOnComputer & Pick<KeptProgram<unknown>, "stop"> & Pick<PipedVoiceParts, "runsOn"> & { copy(fields: readonly string[], signal: AbortSignal): Promise<void> };
+export type PipedVoice = VoiceOnComputer & Pick<KeptProgram<unknown>, "stop"> & Pick<PipedVoiceParts, "runsOn"> & { copy(fields: readonly string[], signal: AbortSignal): Promise<void>; sayWith(own: VoiceForModel, said: Pick<Spoken, "language" | "text">, signal: AbortSignal): AsyncGenerator<Uint8Array> };
 
 async function* without(bytes: number, sound: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
   let left = bytes;
@@ -88,8 +88,10 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, own, 
     }
   };
 
-  async function* sayPart(use: ReturnType<typeof program.use>, part: string, sentence: Spoken, signal: AbortSignal): AsyncGenerator<Uint8Array> {
-    const piped = await ready(use, signal), mine = await own.find(sentence.voice, (fields) => ended(piped.ask("copy", fields, signal)), signal), given = await toSay(part, sentence, mine);
+  type FindsOwn = (piped: Piped) => Promise<VoiceForModel | undefined>;
+
+  async function* sayPart(use: ReturnType<typeof program.use>, part: string, sentence: Spoken, findOwn: FindsOwn, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+    const piped = await ready(use, signal), given = await toSay(part, sentence, await findOwn(piped));
     let said = 0;
     try {
       for await (const piece of piped.ask("speak", given, signal)) {
@@ -101,6 +103,17 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, own, 
       log(`${model.name} goes on with the CPU, because the GPU stopped: ${String(error)}`);
       runsOn.gpuFailed("stopped-while-speaking");
       yield* without(said, (await ready(use, signal)).ask("speak", given, signal));
+    }
+  }
+
+  async function* say(sentence: Spoken, findOwn: FindsOwn, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+    const use = program.use();
+    try {
+      refuseWithoutFiles();
+      const language = languageToSpeak(sentence, model.languages, await languageOf(sentence.voice)), most = WRITTEN_IN_SYLLABLES.includes(baseLanguage(language)) ? MOST_SYLLABLE_SIGNS : MOST_CHARACTERS;
+      for (const part of partsOf(sentence.text, most)) yield* sayPart(use, part, { ...sentence, language }, findOwn, signal);
+    } finally {
+      use.done();
     }
   }
 
@@ -141,14 +154,13 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, own, 
       }
     },
     languageOf,
-    async *speak(asked, signal) {
-      const use = program.use();
+    speak: (sentence, signal) => say(sentence, (piped) => own.find(sentence.voice, (fields) => ended(piped.ask("copy", fields, signal)), signal), signal),
+    async *sayWith(mine, said, signal) {
+      const leave = await program.waitForPlace(signal);
       try {
-        refuseWithoutFiles();
-        const language = languageToSpeak(asked, model.languages, await languageOf(asked.voice)), sentence = { ...asked, language };
-        for (const part of partsOf(sentence.text, WRITTEN_IN_SYLLABLES.includes(baseLanguage(language)) ? MOST_SYLLABLE_SIGNS : MOST_CHARACTERS)) yield* sayPart(use, part, sentence, signal);
+        yield* say({ key: "", voice: "", speed: 1, before: "", ...said }, async () => mine, signal);
       } finally {
-        use.done();
+        leave();
       }
     },
     stop: program.stop,

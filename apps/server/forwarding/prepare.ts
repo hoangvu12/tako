@@ -55,6 +55,8 @@ function attachedFiles({ attachments = [] }: Message): Shared[] {
     : { kind: attachment.kind, path: attachment.path, name: attachment.name ?? "picture" });
 }
 
+export const filesOf = (message: Message): Shared[] => message.role === "user" ? filesOfPersonsLine(message.text ?? "").files : attachedFiles(message);
+
 async function filesOfBotsLine(source: ForwardSource): Promise<{ words: string; files: Shared[] }> {
   const text = source.message.text ?? "";
   const files = attachedFiles(source.message);
@@ -92,7 +94,7 @@ async function onePart(source: ForwardSource, part: ForwardedPart, forwarded: Fo
     return { forwarded: { ...forwarded, text: part.url }, attachments: [] };
   }
   const path = "path" in part ? part.path : messageImageTargetAt(message.text ?? "", part.offset);
-  const stored = message.role === "user" ? filesOfPersonsLine(message.text ?? "").files : attachedFiles(message);
+  const stored = filesOf(message);
   const linked = path !== null && message.role === "bot" && messageFileTargets(message.text ?? "").includes(path);
   const file = stored.find((one) => one.path === path) ?? pictureInReply(message, path) ?? (linked ? await linkedFile(source, path) : null);
   if (!file) throw fail(404, "This file is no longer there.");

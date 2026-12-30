@@ -13,8 +13,8 @@ const PRESSED = { "sec-fetch-site": "same-origin" };
 const SOUND = Buffer.from(encodeWav(Float32Array.from({ length: 8 * SPOKEN_RATE }, (_, at) => Math.sin(at / 20) / 2), SPOKEN_RATE));
 const RECORDING = { name: "voice note.m4a", seconds: 8, bars: [0.5], read: false, noisy: false }, PART = { from: 0, to: 6 };
 const FAILED: SavedWork = {
-  id: "work-failed", name: "Ada", model: "pokka-mini", at: "failed", failed: "offline", recording: RECORDING, sentence: null, language: "en", parts: [PART], part: PART, words: null,
-  agreedAt: 1, callsFollow: true, keepRecording: true, dictation: null, voiceId: null,
+  id: "work-failed", name: "Ada", model: "pokka-mini", at: "failed", failed: "offline", recording: RECORDING, sentence: null, language: "en", parts: [PART], part: PART, isPartPicked: false, words: null,
+  agreedAt: 1, callsFollow: true, keepRecording: true, dictation: null, voiceId: null, askedBy: null, forBot: null, newsOwedSince: null,
 };
 const ARABIC: SavedVoice = { id: "own-arabic", name: "Omar", madeWith: "pokka-mini", madeAt: 4, agreedAt: 3, language: "ar", part: PART, otherParts: [], words: null, recording: RECORDING };
 const NOBODY_SAID_YES: SavedWork = { ...FAILED, id: "work-waits", at: "waiting-for-yes", failed: undefined, agreedAt: null, callsFollow: false };
@@ -50,7 +50,7 @@ describe("the voices a person makes", { timeout: 60_000 }, () => {
 
   it("are there after a restart, with what each model still has to download", async () => {
     const { voices: [voice], works: [work, ...others] } = await all();
-    expect(voice).toEqual({ id: MADE.id, name: "Ada", madeWith: "pokka-mini", worksWith: ["neutts", "pokka-mini", "pokka", "reverb"], recording: { name: RECORDING.name, seconds: 8 }, usedBy: [] });
+    expect(voice).toEqual({ id: MADE.id, name: "Ada", madeWith: "pokka-mini", madeAt: MADE.madeAt, worksWith: ["neutts", "pokka-mini", "pokka", "reverb"], recording: { name: RECORDING.name, seconds: 8 }, usedBy: [] });
     expect(work).toMatchObject({ id: FAILED.id, state: { phase: "failed", why: "offline" }, recording: RECORDING });
     expect(others).toEqual([]);
     expect(readdirSync(inside("works")), "a recording nobody said yes to does not outlive a restart").toEqual([FAILED.id, "work-torn"]);
