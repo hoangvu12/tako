@@ -5,6 +5,7 @@ const THIS_REPOSITORY = fileURLToPath(new URL("../..", import.meta.url));
 
 export const serverCommandIn = (repository: string): string[] => [
   process.execPath, "--experimental-strip-types",
+  "--import", join(THIS_REPOSITORY, "tests/base/keeps-compiled-code.mjs"),
   "--import", join(repository, "apps/server/testing/moved-clock-hooks.mjs"),
   join(repository, "apps/server/index.ts"),
 ];
