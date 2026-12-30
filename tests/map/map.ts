@@ -34,6 +34,14 @@ export const MAP = {
       ],
     },
   },
+  "T-F3": {
+    says: "A routine that fails tells the person, and stops by itself when it keeps failing",
+    code: [...ROUTINES, "apps/server/host/routine-guard.ts", "apps/server/routine-outcomes.ts", "apps/server/notify.ts"],
+    cases: {
+      "F1.4": ["A run that fails is told to the person in one notification, and shows as failed"],
+      "F1.8": ["After three failures of the same kind the routine pauses, says so in the chat, and asks the AI no more"],
+    },
+  },
   "T-F2": {
     says: "A routine's time came while Tako was off, or Tako was killed in the middle of a run",
     code: ROUTINES,

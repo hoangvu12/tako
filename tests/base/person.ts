@@ -20,6 +20,7 @@ export interface Form { messageId: string; version: number; holds: unknown }
 export interface AiAccount { id: string }
 type ChosenAi = "web" | "program" | AiAccount;
 interface Wait { id: string; label: string }
+interface Notified { botId: string; kind: string; body: string }
 interface Remembered { id: string; text: string }
 interface Memory { facts: Remembered[]; shared: Remembered[]; review: Remembered[] }
 export interface Backup { file: Buffer; password: string }
@@ -342,6 +343,14 @@ export class Person {
   async makesRoutine(bot: WireBot, name: string, prompt: string, { day, timeZone }: Every): Promise<void> {
     const [hour, minute] = day.split(":").map(Number);
     await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, schedule: { type: "cron", expression: `${minute} ${hour} * * *`, timeZone } });
+  }
+
+  async makesRoutineEvery(minutes: number, bot: WireBot, name: string, prompt: string): Promise<void> {
+    await this.asks("POST", "/api/routines", { botId: bot.id, name, prompt, schedule: { type: "interval", everyMinutes: minutes } });
+  }
+
+  async notificationsOf(bot: WireBot): Promise<Notified[]> {
+    return (await this.asks<{ notifications: Notified[] }>("GET", "/api/notifications")).notifications.filter(({ botId }) => botId === bot.id);
   }
 
   async pausesRoutine(name: string): Promise<void> {

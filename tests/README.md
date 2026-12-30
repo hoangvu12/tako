@@ -141,7 +141,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `person.makesBot("Ann", answers, work)`. In a bot's answer `turn.signedInAs` is the account it works with.
   `tako.claudeAccounts.signInRunsOutSoon("work")` lets the pretend Claude program renew that sign-in at its next start, with a
   key that works once, as the real one does.
-- **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer.
+- **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer. A routine's run asks the AI a second time before it
+  counts as failed. `person.makesRoutineEvery(5, mia, name, prompt)` comes every five minutes, and `person.notificationsOf(mia)` is what
+  the person was told.
 - **Connect an app.** `const notes = new PretendApp("notes", { read_notes: "reads", add_note: "changes" })` beside
   `takoForThisFile({ permissionMode, offers: notes })`. `person.signsInTo(notes, "ada")` connects her account, and a bot uses it
   with `turn.uses("run_app_action", { app: "notes", action: "add_note", input: { text } })`. `notes.got` says which account did
