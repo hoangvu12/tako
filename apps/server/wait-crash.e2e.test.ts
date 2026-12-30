@@ -8,7 +8,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { MOVED_CLOCK, movedClock } from "./testing/moved-clock.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 
-const POLL = { timeout: 45_000, interval: 200 }, ANSWERS_LATE_AT_MOST_MS = 30_000;
+const POLL = { timeout: 30_000, interval: 200 }, ANSWERS_LATE_AT_MOST_MS = 30_000;
 const CHECK_MS = 5_000, BACKGROUND_WORK_STARTS_WITHIN_MS = 3_000, RETRY_AFTER_A_RESTART_MS = 15_000;
 const FOLLOW_UP = "Stretch along.";
 

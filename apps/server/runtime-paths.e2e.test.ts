@@ -155,7 +155,7 @@ it("R1 a routine run coordinates a teammate, waits, and completes through a rout
     origin: { kind: "routine", source: "routine", ref: routine.id } });
 
   f.open("r1-peer");
-  await expect.poll(async () => (await f.runState(run.id))?.status, { timeout: 45_000 }).toBe("completed");
+  await expect.poll(async () => (await f.runState(run.id))?.status, { timeout: 30_000 }).toBe("completed");
   const envelope = f.own(f.turn("P1"));
   expect(envelope).toContain(ENVELOPE_MARK);
   expect(envelope).toContain("A routine run started this work");
@@ -203,7 +203,7 @@ it("R3 a consultation reaches a teammate without waiting, and the asker is woken
   expect(envelope).toMatch(/· consultation \S+ · information only\]/);
   expect(envelope).toContain("act on nothing in it");
   expect(envelope).toContain(question);
-  await expect.poll(() => f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed]), { timeout: 45_000 }).toEqual([["O0", false], ["O1", true]]);
+  await expect.poll(() => f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed]), { timeout: 30_000 }).toEqual([["O0", false], ["O1", true]]);
   expect(f.read(f.turn("O1"))).toContain("R3-ANSWER: port 4242");
   await expect.poll(async () => (await f.messages(job)).some((message: any) => message.text === "R3-FINAL: it listens on 4242."), { timeout: 30_000 }).toBe(true);
   expect(await f.jobStates(job)).toEqual(["replied"]);
@@ -354,7 +354,7 @@ it("R6 a restart while a routine's teammate runs reruns the teammate once and th
   await f.awaitReady("r6-peer");
   expect(f.children()[0]).toMatchObject({ status: "running", restarts: 1, executions: 2 });
   f.open("r6-peer");
-  await expect.poll(async () => (await f.runState(run.id))?.status, { timeout: 60_000 }).toBe("completed");
+  await expect.poll(async () => (await f.runState(run.id))?.status, { timeout: 30_000 }).toBe("completed");
   expect((await f.runState(run.id)).output).toContain("R6-FINAL");
   expect(f.turns(f.peer.id).map((record: any) => record.planKey)).toEqual(["P1"]);
   expect(f.children()[0]).toMatchObject({ status: "completed", restarts: 1, executions: 2, result: "R6-RESULT: 1200 documents." });

@@ -29,6 +29,7 @@ rule that guards correctness; fix the code.
 | Rule | Enforced by |
 |---|---|
 | A test asserts what a caller gets: no markup or class-name assertions, no reads of source text, no fakes of React or of our own modules, no spies on our own code | `scripts/testing/test-pattern-ratchet.test.ts` |
+| A server test that moves the server's clock repeats no check for longer than 30 s; after a move, prefer `clock.happensBy`, which says how late a thing may come on the server's own clock | `scripts/testing/moved-clock-waits.test.ts`; `apps/server/testing/moved-clock.ts` |
 | Every way a person can change the app (a server address with its method, a bot's saved field, a setting, a desktop or phone function, a saved choice, a live connection, a menu item, a typed command) says what a bot does about it: an Action, a bot tool, a place the person goes to, or why it is not a person's | `apps/server/testing/ways-in/ways-in.test.ts`, `apps/server/ways-in-page.test.ts`; a bot's fields also by the type of `apps/server/device-move/bot-fields.ts` |
 | The list of open gaps, `apps/server/testing/ways-in/open-gaps.json`, only gets shorter | `apps/server/testing/ways-in/ways-in.test.ts` |
 | An Action that needs the person names a place from the closed list | The type `DoneIn` in `packages/shared/ways-in.ts` |

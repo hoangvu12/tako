@@ -42,6 +42,7 @@ export const RULE_TESTS = [
   "scripts/testing/hand-written-controls.test.ts",
   "scripts/testing/index-route-ratchet.test.ts",
   "scripts/testing/lazy-server-modules.test.ts",
+  "scripts/testing/moved-clock-waits.test.ts",
   "scripts/testing/old-names.test.ts",
   "scripts/testing/open-twice/",
   "scripts/testing/test-pattern-ratchet.test.ts",

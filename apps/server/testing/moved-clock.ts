@@ -5,7 +5,8 @@ import { text } from "node:stream/consumers";
 import { setTimeout as wait } from "node:timers/promises";
 
 export const MOVED_CLOCK = { TAKO_TEST_MOVED_CLOCK: "1" };
-const MOVE_ENDS_WITHIN_MS = 60_000, PAST_DUE_MS = 1_000, NO_LATER_THAN_ON_THE_REAL_CLOCK_MS = 30_000, ASKS_AGAIN_AFTER_MS = 100;
+export const NO_LATER_THAN_ON_THE_REAL_CLOCK_MS = 30_000;
+const MOVE_ENDS_WITHIN_MS = 60_000, PAST_DUE_MS = 1_000, ASKS_AGAIN_AFTER_MS = 100;
 
 interface MoveOptions { mayCallsStayOpen?: boolean }
 
