@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { withLimitFixture, messagesOf, recoveryLines, noticeLines } from "./testing/limit-reset-fixture.ts";
 
+const RESETS_AFTER_S = 60, CARRIES_ON_AFTER_RESET_MS = 1_000, ANSWERS_LATE_AT_MOST_MS = 20_000, ASKED_LATE_AT_MOST_MS = 30_000;
+
 it.each([
   ["as its turns end", false],
   ["as Automatic recovery stops its turns before they start, with no other AI to take them", true],
@@ -35,8 +37,8 @@ it.each([
 }, 180_000);
 
 it("with no other AI and the default wait, holds the turn with one calm line, keeps it across a restart and carries on after the reset", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts, restart, evidence, dataDir }) => {
-    const resetsAt = Math.floor(Date.now() / 1000) + 20;
+  await withLimitFixture({ codex: false, isClockMoved: true }, async ({ api, control, limit, lift, claudePrompts, restart, evidence, dataDir, clock }) => {
+    const resetsAt = Math.floor(clock.now() / 1000) + RESETS_AFTER_S, carriesOnAt = resetsAt * 1000 + CARRIES_ON_AFTER_RESET_MS;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
     const threadId = bot.activeTaskId;
@@ -47,29 +49,36 @@ it("with no other AI and the default wait, holds the turn with one calm line, ke
     expect(noticeLines(held)).toEqual([]);
     expect(recoveryLines(held)).toEqual([]);
     expect(held.find((message) => message.tool?.name?.startsWith("error:")).tool.limitHold).toEqual({ resetsAt: resetsAt * 1000 });
-    const saved = JSON.parse(readFileSync(join(dataDir, "limit-held-turns.json"), "utf8"));
+    const heldTurns = () => JSON.parse(readFileSync(join(dataDir, "limit-held-turns.json"), "utf8"));
+    const saved = heldTurns();
     expect(saved).toEqual([expect.objectContaining({ botId: bot.id, threadId, engine: "claude", engineName: "Claude", resetsAt: resetsAt * 1000, resumes: 0, request: "Write the quarterly report" })]);
 
     await restart();
+    expect((await api("GET", "/api/instances")).instances, "the app takes held turns up again once its AI programs have answered").not.toEqual([]);
     lift();
-    await expect.poll(() => claudePrompts().length, { timeout: 60_000, interval: 500 }).toBe(2);
+    await clock.moveTo(carriesOnAt - 1_000);
+    expect(heldTurns(), "a second before it carries on, the turn is still held").toEqual(saved);
+    await clock.happensBy(carriesOnAt, ASKED_LATE_AT_MOST_MS, () => expect(claudePrompts()).toHaveLength(2));
     const resumedPrompt = JSON.stringify(claudePrompts()[1]);
     expect(resumedPrompt).toContain("cut off because Claude's usage limit was reached");
     expect(resumedPrompt).toContain("Write the quarterly report");
     await expect.poll(async () => (await messagesOf(api, threadId)).findLast((message) => message.role === "bot" && message.kind === "text")?.text, { timeout: 30_000 })
       .toBe("hello from fake claude");
     const after = await messagesOf(api, threadId);
+    const answeredAt = after.findLast((message) => message.role === "bot" && message.kind === "text").at;
+    expect(answeredAt).toBeGreaterThanOrEqual(carriesOnAt);
+    expect(answeredAt).toBeLessThanOrEqual(carriesOnAt + ANSWERS_LATE_AT_MOST_MS);
     expect(recoveryLines(after)).toEqual([]);
     expect(noticeLines(after)).toEqual([]);
     expect(after.find((message) => message.tool?.name?.startsWith("error:")).tool.limitHold).toBeUndefined();
-    await expect.poll(() => JSON.parse(readFileSync(join(dataDir, "limit-held-turns.json"), "utf8")), { timeout: 10_000 }).toEqual([]);
+    await expect.poll(heldTurns, { timeout: 10_000 }).toEqual([]);
     evidence.push({ held, after });
   });
 }, 180_000);
 
 it("Stop ends a held turn: nothing runs after the reset", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts }) => {
-    const resetsAt = Math.floor(Date.now() / 1000) + 8;
+  await withLimitFixture({ codex: false, isClockMoved: true }, async ({ api, control, limit, lift, claudePrompts, clock }) => {
+    const resetsAt = Math.floor(clock.now() / 1000) + RESETS_AFTER_S;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
     const threadId = bot.activeTaskId;
@@ -81,7 +90,8 @@ it("Stop ends a held turn: nothing runs after the reset", async () => {
     expect(stopped.find((message) => message.tool?.name?.startsWith("error:")).tool.limitHold).toBeUndefined();
     expect(noticeLines(stopped)).toEqual([]);
     lift();
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, resetsAt * 1000 - Date.now()) + 4_000));
+    await clock.moveTo(resetsAt * 1000 + 4_000);
+    await expect.poll(async () => (await api("GET", "/api/bots")).bots.some((entry: any) => entry.busy), { timeout: 30_000 }).toBe(false);
     expect(claudePrompts()).toHaveLength(1);
   });
 }, 120_000);

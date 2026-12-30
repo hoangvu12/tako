@@ -261,7 +261,7 @@
   "apps/server/late-question-today.e2e.test.ts": 4,
   "apps/server/lead-repeated-reply.e2e.test.ts": 5,
   "apps/server/limit-reset-automatic.e2e.test.ts": 59,
-  "apps/server/limit-reset-wait.e2e.test.ts": 59,
+  "apps/server/limit-reset-wait.e2e.test.ts": 27,
   "apps/server/limit-reset.e2e.test.ts": 70,
   "apps/server/link-trouble.e2e.test.ts": 33,
   "apps/server/list-devices.e2e.test.ts": 12,
