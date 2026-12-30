@@ -528,6 +528,18 @@ export const MAP = {
       ],
     },
   },
+  "T-S5": {
+    says: "The server updates itself and takes a bad version back",
+    code: ["apps/server/self-update", "apps/server/cli-update.ts", "apps/server/update-check.ts", "apps/server/routes/update-check.ts", "apps/server/release-signing.ts", "apps/server/restart.ts", "apps/server/cli.ts", "scripts/bundle-server.mjs"],
+    cases: {
+      "S3.1-not-signed": ["A package the release key did not sign is not installed"],
+      "S3.1": [
+        "A new version that does not start is taken back, and the old one runs again with all data",
+        "The bad version is not tried again",
+      ],
+      "S3.2": ["While a bot works the server does not update itself; it waits until the bot is done"],
+    },
+  },
   "T-S3": {
     says: "A full backup is brought back over a Tako that already has something in it",
     code: ["apps/server/workspace-backup", "apps/server/host/chat-backup.ts", "packages/shared/workspace-backup-client.ts"],
