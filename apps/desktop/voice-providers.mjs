@@ -47,6 +47,7 @@ async function send(doFetch, url, init, service) {
     throw new VoiceProviderError("network", `Could not reach ${service}.`);
   }
   if (response.ok) return response;
+  await response.text().catch(() => {});
   const status = response.status;
   throw status === 401 || status === 403 ? new VoiceProviderError("bad-key", `${service} did not accept the key.`, status)
     : status === 429 ? new VoiceProviderError("rate-limited", `${service} is busy or out of credit right now.`, status)
