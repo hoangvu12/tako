@@ -16,7 +16,7 @@ const filters = confirm("shop.example.com", "Blue filter", "29.40 EUR"), tea = c
 let world: CheckInWorld, browser: Awaited<ReturnType<typeof fakeAgentBrowser>>;
 beforeAll(async () => {
   browser = await fakeAgentBrowser("https://shop.example.com/checkout", CHECKOUT);
-  world = await startCheckInWorld({ env: browser.env });
+  world = await startCheckInWorld({ env: browser.env, isClockMoved: true });
   await world.api("PATCH", `/api/bots/${world.planner.id}`, { browser: false });
   await world.api("PATCH", `/api/bots/${world.main.id}`, { browserProfile: "guest" });
   await world.api("POST", "/api/connectors/apps/shop/key", { values: world.apps.key }, 201);
