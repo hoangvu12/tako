@@ -144,7 +144,7 @@ export interface HostedThreads {
 }
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
-const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep", "approvalMode", "autoApprove", "approvalGrant", "alwaysAllow", "approvePeerComms", "outbound", "emailReview", "computer"] as const;
+const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep", "approvalMode", "autoApprove", "approvalGrant", "alwaysAllow", "approvePeerComms", "outbound", "emailReview", "computer", "mascotBody"] as const;
 const RETIRED_TASK_FIELDS = ["approvalMode", "autoApprove", "alwaysAllow"] as const;
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 
@@ -827,7 +827,7 @@ export class Store {
     profile: Partial<
       Pick<
         BotRecord,
-        "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "look" | "takoBody" | "mascotFaceColor" | "modelSelection" | "section" | "cwd" | "toolScope"
+        "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "look" | "takoBody" | "mascotFaceColor" | "modelSelection" | "section" | "cwd" | "toolScope"
       >
     > = {},
     opts: {
@@ -850,7 +850,6 @@ export class Store {
       notifications: true,
       color: profile.color ?? rotationColor(this.bots.length), mascotFaceColor: profile.mascotFaceColor ?? undefined,
       ...(profile.mascotExpression ? { mascotExpression: profile.mascotExpression } : {}),
-      ...(profile.mascotBody ? { mascotBody: profile.mascotBody } : {}),
       ...(profile.look ? { look: profile.look } : {}),
       ...(profile.takoBody ? { takoBody: profile.takoBody } : {}),
       ...(toolScope.scope ? { toolScope: toolScope.scope } : {}),

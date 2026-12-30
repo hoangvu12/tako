@@ -54,7 +54,7 @@ export function teamBackup(now, bots = BOTS) {
     const memory = MEMORY[bot.key];
     return {
       key: bot.key, name: bot.name, title: bot.title, description: bot.description, soul: bot.soul,
-      section: SECTION, color: bot.color, mascotBody: bot.mascotBody,
+      section: SECTION, color: bot.color,
       chiefOfStaff: false, hidden: false, playbooks: [],
       activeTask: tasks[0].key, tasks,
       ...(memory ? { memory: { file: memory.file, topics: memory.topics, logs: memory.logs.map((log) => ({ name: `${day(now, log.day)}.md`, text: log.text })) } } : {}),

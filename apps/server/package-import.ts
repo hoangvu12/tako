@@ -89,7 +89,6 @@ export function memberFromAgent(agent: PackageAgent): TeamManifestMember {
     appearance: {
       color: agent.appearance.color,
       ...(agent.appearance.mascotExpression ? { mascotExpression: agent.appearance.mascotExpression } : {}),
-      ...(agent.appearance.mascotBody ? { mascotBody: agent.appearance.mascotBody } : {}),
       ...(agent.appearance.look ? { look: agent.appearance.look } : {}),
       ...(agent.appearance.takoBody ? { takoBody: agent.appearance.takoBody } : {}),
     },

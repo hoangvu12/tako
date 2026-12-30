@@ -59,7 +59,7 @@ export function ReadyBotGallery({ search, onAdded }: {
     </div>
     <div className="-mx-3 grid grid-cols-1 md:grid-cols-2">
       {visible.map((bot) => <article key={bot.id} data-ready-bot={bot.id} title={bot.description} className="flex min-w-0 items-center gap-3 rounded-[16px] p-3 hover:bg-ink/[0.035]">
-        <TakoAvatar color={bot.look.color} size={32} animated={false} label={bot.name} />
+        <TakoAvatar color={bot.color} size={32} animated={false} label={bot.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <h4 className="m-0 truncate text-label font-medium text-ink">{bot.name}</h4>
           {failure?.id === bot.id

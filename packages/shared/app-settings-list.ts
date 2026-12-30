@@ -86,7 +86,6 @@ export const BOT_SETTINGS = {
   avatarFocusX: { notOnCard: "a picture, not a value" },
   avatarFocusY: { notOnCard: "a picture, not a value" },
   mascotFaceColor: { label: "botIdentity.faceColor", shows: { white: "botIdentity.faceColor.white", black: "botIdentity.faceColor.black" }, whenUnset: null, emptyLabel: "botIdentity.faceColor.default" },
-  mascotBody: { notOnCard: "read from older versions only" },
   cloudBackend: { notOnCard: "there is one cloud backend" },
   vpsAlias: { notOnCard: "moves the bot's desktop to another server, with its own card" },
   browserProfile: { notOnCard: "whose sign-ins the bot uses, with its own card" },

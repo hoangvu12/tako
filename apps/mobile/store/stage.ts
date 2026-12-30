@@ -83,7 +83,7 @@ async function seed(base: string): Promise<Seeded> {
   const starter = existing.find((bot: { chiefOfStaff?: boolean }) => bot.chiefOfStaff) ?? existing[0];
   for (const one of TEAM) {
     const created = one.chief && starter ? starter : (await api(base, "POST", "/api/bots", { name: one.name })).bot;
-    const { bot } = await api(base, "PATCH", `/api/bots/${encodeURIComponent(created.id)}`, { name: one.name, color: one.color, mascotBody: one.body, ...(one.pinned ? { pinned: true } : {}) });
+    const { bot } = await api(base, "PATCH", `/api/bots/${encodeURIComponent(created.id)}`, { name: one.name, color: one.color, ...(one.pinned ? { pinned: true } : {}) });
     bots.set(one.name, bot);
   }
   for (const routine of ROUTINES) {

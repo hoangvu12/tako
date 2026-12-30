@@ -142,7 +142,7 @@ it("carries a bot with something in every field of its record, its chats and its
   const { changes } = await ok(laptopC, "GET", `bots/${bot.id}/skills/digging/changes`);
   expect(changes).toMatchObject([{ did: "edited", canRollBack: true, files: [{ path: "SKILL.md" }] }]);
   const record: EveryBotField = {
-    name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy", mascotBody: null,
+    name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy",
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
     cloudBackend: "vps", autoStartVps: false, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voices: { deepgram: "aura-2-apollo-en" }, voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,

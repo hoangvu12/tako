@@ -1,5 +1,4 @@
 import { newId, type ModelSelection } from "./contracts.ts";
-import { botBodyId } from "../../packages/shared/bot-body.ts";
 import { takoBodyId, takoLookId } from "../../packages/shared/tako-looks.ts";
 import { chiefTaken } from "../../packages/shared/one-chief.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
@@ -57,7 +56,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
       const bot = store.createBot({
         name: takeImportName(source.name, takenNames), title: source.title, description: source.description, soul: source.soul,
         color: source.color, mascotExpression: source.mascotExpression,
-        mascotBody: botBodyId(source.mascotBody), ...(source.look ? { look: takoLookId(source.look) } : {}),
+        ...(source.look ? { look: takoLookId(source.look) } : {}),
         ...(source.takoBody ? { takoBody: takoBodyId(source.takoBody) } : {}),
         mascotFaceColor: source.mascotFaceColor,
         modelSelection: selection, section: sectionFor(source.section),

@@ -9,7 +9,6 @@ import type { CardRuleField } from "./permission-rules.ts";
 import type { TurnDigest } from "./digest.ts";
 import type { CompactedField, TaskCompactionFields } from "./compaction.ts"; import type { WireBotJob, WireCommand, WireEvent, WireJobPart, WireOpenBotJob, WireOpenedThread } from "./bot-work.ts";
 import type { BotAvatarCrop, MascotFaceColor } from "./bot-avatar.ts";
-import type { StoredBodyId } from "./bot-body.ts";
 import type { ReplyStyle } from "./reply-style.ts";
 import type { SharedListGap } from "./home.ts";
 import type { CredentialTargetId, CUSTOM_SECRET_TARGET, SecretDelivery } from "./credential-request.ts";
@@ -307,8 +306,7 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   notifications: boolean;
   color: TakoColor;
   mascotExpression?: TakoExpression | null;
-  mascotBody?: StoredBodyId | null;
-  /** The tako's accessory. Kept apart from mascotBody, which older versions validate strictly. Any value reads through takoLookId; absent draws plain. */
+  /** The tako's accessory. Any value reads through takoLookId; absent draws plain. */
   look?: string | null;
   /** The tako's body shape. Any value reads through takoBodyId; absent stands as the regular body. */
   takoBody?: string | null;

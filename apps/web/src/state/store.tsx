@@ -50,7 +50,7 @@ import type { ModelVariantOption, RuntimeEvent } from "../../../../packages/shar
 import type { TakoColor, TakoMotion } from "@/lib/mascot";
 import type { BotAvatarCrop } from "../../../../packages/shared/bot-avatar";
 import { sameModelSelection } from "../../../../packages/shared/thread-model";
-import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
+import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { publishBotPointer } from "@/lib/bot-pointer";
 import { StoreRefContext, type LiveStore } from "./store-ref-context"; import { useLiveStore } from "./live-store"; import { usePublishChatToCall } from "@/lib/call/chat";
@@ -255,7 +255,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "paus
   notifications: boolean;
   color: TakoColor;
   mascotExpression?: string | null;
-  mascotBody?: StoredBodyId | null;
   avatarUrl?: string | null;
   avatarCrop?: BotAvatarCrop;
   avatarZoom?: number;

@@ -75,8 +75,8 @@ describe("turn activities", () => {
 
   it("starts an activity by push for an ask nobody's phone shows, once per ask", () => {
     const { activities, sent } = setup([{ deviceId: "d1", token: "cd".repeat(16) }]);
-    const attributes = turnActivityAttributes({ id: "b1", name: "Nova", color: "blue", mascotBody: "pixel" }, "t1");
-    expect(attributes).toEqual({ botId: "b1", botName: "Nova", threadId: "t1", color: "blue", body: "tofu" });
+    const attributes = turnActivityAttributes({ id: "b1", name: "Nova", color: "blue" }, "t1");
+    expect(attributes).toEqual({ botId: "b1", botName: "Nova", threadId: "t1", color: "blue", body: "kit" });
     activities.event("t1", { type: "ask", kind: "answer", requestId: "r1" }, { attributes });
     activities.event("t1", { type: "ask", kind: "answer", requestId: "r1" }, { attributes });
     expect(sent).toHaveLength(1);

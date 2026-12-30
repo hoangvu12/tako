@@ -443,7 +443,7 @@ export function requiredScope(method: string, path: string): Scope {
 
 /** A client may change how a bot looks, never what it may do. */
 const CLIENT_BOT_PATCH_FIELDS = new Set([
-  "unread", "pinned", "pinnedMessageId", "color", "mascotExpression", "mascotBody", "look", "takoBody", "mascotFaceColor",
+  "unread", "pinned", "pinnedMessageId", "color", "mascotExpression", "look", "takoBody", "mascotFaceColor",
   "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY", "sidebarHidden", "welcomed",
 ]);
 export function clientBotPatchViolation(body: unknown): string | null {

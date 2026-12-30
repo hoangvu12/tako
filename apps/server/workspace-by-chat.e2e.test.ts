@@ -41,7 +41,6 @@ it("a bot makes a bot from a template, gives it an automation, the new bot says 
     const scout = ((await get("/api/bots")).bots as any[]).find((bot) => bot.name === "Scout");
     // the template's look and instructions, with the name and role the bot chose
     expect(scout).toMatchObject({ title: "Competitor watcher", color: "purple" });
-    expect(scout.mascotBody).toEqual(expect.any(String));
     await expect.poll(async () => ((await get(`/api/bots/${scout.id}/library`)).facts as any[]).map((fact) => fact.text), { timeout: 10_000 }).toContain("Words and phrases I avoid:");
 
     // it greets in its own chat at once, with no line from the person

@@ -9,7 +9,7 @@ const tako = { catalogId: UI_TAKO_CATALOG };
 
 export const CARD_BOTS = [
   {
-    name: "Nova", color: "purple", body: "kit", chief: true, pinned: true,
+    name: "Nova", color: "purple", chief: true, pinned: true,
     chat: [
       ["me", "Can you book us a table at Osteria Lume on Friday? Two of us, around half seven.", 30],
       ["Nova", "19:30 was gone, so I moved it to 20:00. Tap Book table if that works.", 29],
@@ -25,7 +25,7 @@ export const CARD_BOTS = [
     ],
   },
   {
-    name: "Pip", color: "blue", body: "pip", pinned: true,
+    name: "Pip", color: "blue", pinned: true,
     chat: [
       ["me", "Can you book us a table at Osteria Lume on Friday? Two of us, around half seven.", 40],
       ["Pip", "Sure. I picked 19:30, change anything you like and tap Book table.", 39],
@@ -38,7 +38,7 @@ export const CARD_BOTS = [
     ],
   },
   {
-    name: "Echo", color: "pink", body: "mochi", pinned: true,
+    name: "Echo", color: "pink", pinned: true,
     chat: [
       ["me", "Tell me about Osteria Lume before I book.", 50],
       ["Echo", "Here it is. The menu is in its own tab, and you can flip through the rooms.", 49],
@@ -49,7 +49,7 @@ export const CARD_BOTS = [
     ],
   },
   {
-    name: "Quill", color: "orange", body: "loaf", pinned: true,
+    name: "Quill", color: "orange", pinned: true,
     chat: [
       ["me", "How much have my bots used this month?", 60],
       ["Quill", "Here is the week so far and where you stand on the monthly limit. Tap an engine to narrow it down.", 59],
@@ -62,7 +62,7 @@ export const CARD_BOTS = [
 ];
 
 const LAST_MADE = {
-  name: "Tally", color: "yellow", body: "cheep",
+  name: "Tally", color: "yellow",
   chat: [["me", "how much did we spend on food this month?", 90], ["Tally", "$612 so far, about $90 under last month.", 89]],
 };
 

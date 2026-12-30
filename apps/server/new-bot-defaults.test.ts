@@ -3,8 +3,8 @@ import { newBotDefaultsSchema, resolveBotCreationDefaults } from "./new-bot-defa
 import { parseConfigPatch, parseStoredConfig } from "./config.ts";
 
 describe("new-bot templates", () => {
-  it("loads settings saved with a dropped hat as plain and without the old access level, keeping the rest", () => {
-    const saved = { newBotDefaults: { profile: { color: "plum", look: "crown", approvalMode: "full" }, memory: {}, skills: [], routines: [] } };
+  it("loads settings saved with a dropped hat as plain and without the old access level and body shape, keeping the rest", () => {
+    const saved = { newBotDefaults: { profile: { color: "plum", look: "crown", approvalMode: "full", mascotBody: "star" }, memory: {}, skills: [], routines: [] } };
     expect(parseStoredConfig(structuredClone(saved)).newBotDefaults?.profile).toEqual({ color: "plum", look: "plain" });
     expect(resolveBotCreationDefaults(newBotDefaultsSchema.parse(saved.newBotDefaults), {}).profile).toMatchObject({ color: "plum", look: "plain" });
   });

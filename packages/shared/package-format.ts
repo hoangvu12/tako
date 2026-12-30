@@ -193,7 +193,6 @@ const packageDocumentV1Schema = z.object({
       appearance: z.object({
         color: z.enum(TAKO_COLOR_NAMES, { error: "is not supported" }),
         mascotExpression: optionalText(80),
-        mascotBody: optionalText(40),
         look: optionalText(40),
         takoBody: optionalText(40),
       }),
@@ -282,7 +281,6 @@ const avatarSchema = z.object({
 const appearanceSchema = z.object({
   color: z.enum(TAKO_COLOR_NAMES, { error: "is not supported" }),
   mascotExpression: optionalText(80),
-  mascotBody: optionalText(40),
   look: optionalText(40),
   takoBody: optionalText(40),
   avatar: avatarSchema.optional(),

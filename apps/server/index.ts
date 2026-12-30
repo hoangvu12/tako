@@ -10374,7 +10374,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           return json(res, 400, { error: "name, role, and instructions are required (or a template)" });
         }
         if (body.color !== undefined && !isTakoColor(body.color)) return json(res, 400, { error: `color must be one of ${TAKO_COLOR_NAMES.join(", ")}` });
-        const color = (body.color as TakoColor | undefined) ?? template?.look.color;
+        const color = (body.color as TakoColor | undefined) ?? template?.color;
         if (name.length > 80) return json(res, 400, { error: "name must be at most 80 characters" });
         if (role.length > 120) return json(res, 400, { error: "role must be at most 120 characters" });
         // Both fields are quoted into other bots' system prompts, one line each.
@@ -10436,7 +10436,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
                 modelSelection: selection,
                 ...(cwd !== undefined ? { cwd } : {}),
                 ...(color ? { color } : {}), mcpServers: Array.isArray(body.mcpServers) ? body.mcpServers.filter((name: unknown): name is string => typeof name === "string") : [],
-                ...(template ? { mascotBody: template.look.mascotBody } : {}),
               },
             }],
           },

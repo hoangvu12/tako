@@ -1003,11 +1003,11 @@ describe("Store", () => {
     const file = join(DATA_DIR, "bots.json");
     const saved = JSON.parse(readFileSync(file, "utf8"));
     const list = Array.isArray(saved) ? saved : saved.bots;
-    Object.assign(list.find((bot: { id: string }) => bot.id === chief.id), { managedSections: ["Sales", 42], suggestions: false, memoryUpkeep: false });
+    Object.assign(list.find((bot: { id: string }) => bot.id === chief.id), { managedSections: ["Sales", 42], suggestions: false, memoryUpkeep: false, mascotBody: "star" });
     writeFileSync(file, JSON.stringify(saved));
     const reloaded = new Store(selection);
     expect(reloaded.bot(chief.id)).toMatchObject({ chiefOfStaff: true });
-    for (const field of ["managedSections", "suggestions", "memoryUpkeep"]) expect(reloaded.bot(chief.id)).not.toHaveProperty(field);
+    for (const field of ["managedSections", "suggestions", "memoryUpkeep", "mascotBody"]) expect(reloaded.bot(chief.id)).not.toHaveProperty(field);
   });
 
   it("adds and removes members together without replacing unrelated concurrent additions", () => {

@@ -135,10 +135,10 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         return json(res, 409, { error: `this workspace is limited to ${MAX_WORKSPACE_BOTS} bots` });
       }
       if (kept.id && "error" in keptBotIds(kept, store)) return json(res, 409, { error: "a bot with this id already exists here" });
-      const fresh = kept.id || settings.color || settings.mascotBody || profile.patch.look || profile.patch.takoBody ? undefined : freshLook(store.bots);
+      const fresh = kept.id || settings.color || profile.patch.look || profile.patch.takoBody ? undefined : freshLook(store.bots);
       const name = typeof profile.patch.name === "string" && !kept.id ? takeImportName(profile.patch.name, new Set(store.bots.map((other) => other.name.toLowerCase())), 80) : profile.patch.name;
       const bot = store.createBot({ ...profile.patch, ...(name === undefined ? {} : { name }), soul: settings.soul, section, modelSelection: selection,
-        toolScope: settings.toolScope ?? undefined, color: settings.color ?? fresh?.color, mascotBody: settings.mascotBody ?? fresh?.mascotBody,
+        toolScope: settings.toolScope ?? undefined, color: settings.color ?? fresh?.color,
         ...(fresh ? { look: fresh.look, takoBody: fresh.takoBody } : {}) },
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});
       const createdRoutines: Array<{ id: string; enabled: boolean }> = [];

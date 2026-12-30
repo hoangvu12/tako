@@ -16,7 +16,7 @@ import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupRe
 
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
-const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Sidebar section", cwd: "Working folder", mcpServers: "MCP servers", color: "Color", look: "Look", takoBody: "Body", mascotBody: "Body shape", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
+const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Sidebar section", cwd: "Working folder", mcpServers: "MCP servers", color: "Color", look: "Look", takoBody: "Body", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
 const modelSelectionText = (selection: ModelSelection) =>
   `${selection.instanceId}/${selection.model}${selection.variant ? ` (variant ${selection.variant})` : " (no variant)"}${selection.effort ? ` (effort ${selection.effort})` : ""}`;
 const fieldsSchema = z.object({
@@ -24,7 +24,6 @@ const fieldsSchema = z.object({
   name: z.string().optional(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(),
   cwd: z.string().optional(),
   color: z.enum(TAKO_COLOR_NAMES).optional(),
-  mascotBody: z.string().nullable().optional(),
   look: z.string().nullable().optional(),
   takoBody: z.string().nullable().optional(),
   mcpServers: z.array(z.string().min(1).max(76)).max(100).optional(),
@@ -131,7 +130,7 @@ export class TeamSetupRequestService {
 
   private fields(input: z.infer<typeof fieldsSchema> & Pick<TeamSetupFields, "autoStartVps">, current?: BotRecord): TeamSetupFields {
     const { section: targetSection, modelSelection, chiefOfStaff, cwd: rawCwd, color, mcpServers, autoStartVps, ...profile } = input;
-    if (current && (color !== undefined || profile.mascotBody !== undefined || profile.look !== undefined || profile.takoBody !== undefined)) throw new TeamSetupError("A bot's colour, body and look can only be chosen when creating it; the person changes them in the app");
+    if (current && (color !== undefined || profile.look !== undefined || profile.takoBody !== undefined)) throw new TeamSetupError("A bot's colour, body and look can only be chosen when creating it; the person changes them in the app");
     const safe = Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, redactSecretsInText(value!)]));
     const parsed = parseBotProfilePatch(safe, true);
     if (!parsed.ok) throw new TeamSetupError(parsed.error);

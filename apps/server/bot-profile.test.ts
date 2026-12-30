@@ -92,29 +92,6 @@ describe("parseBotProfilePatch (both modes)", () => {
   });
 });
 
-describe("mascotBody", () => {
-  it("accepts a known body", () => {
-    expect(parseBotProfilePatch({ mascotBody: "mochi" }, true)).toEqual({
-      ok: true,
-      patch: { mascotBody: "mochi" },
-    });
-  });
-
-  it("saves a body id from an older version as the body it draws as now", () => {
-    expect(parseBotProfilePatch({ mascotBody: "blob" } as never, true)).toEqual({ ok: true, patch: { mascotBody: "pip" } });
-    expect(parseBotProfilePatch({ mascotBody: "cursor" } as never, true)).toEqual({ ok: true, patch: { mascotBody: "kit" } });
-  });
-
-  it("maps an unknown body to a readable message", () => {
-    expect(parseBotProfilePatch({ mascotBody: "hexagram" } as never, true)).toEqual({
-      ok: false,
-      error:
-        "mascotBody must be kit, pip, hop, bruin, boo, mochi, loaf, cheep, ribbit, goo, puff, sprout, drip, hearty, starry, hoot, boxo, egg, wisp, tofu, " +
-        "pumpkin, ghost, witch, bat, cat, skull, monster, mummy, vampire, or spider",
-    });
-  });
-});
-
 describe("look", () => {
   it("accepts a known tako look from an owner and from a paired device", () => {
     for (const strict of [true, false]) expect(parseBotProfilePatch({ look: "shark-hood" }, strict)).toEqual({ ok: true, patch: { look: "shark-hood" } });

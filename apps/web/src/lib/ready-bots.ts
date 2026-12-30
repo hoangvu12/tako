@@ -22,8 +22,7 @@ export function readyBotTemplate(defaults: NewBotDefaults, bot: ReadyBot): NewBo
     title: bot.title,
     description: bot.description,
     soul: bot.soul,
-    color: bot.look.color,
-    mascotBody: bot.look.mascotBody,
+    color: bot.color,
   };
   for (const [path, text] of Object.entries(bot.notes ?? {})) {
     const own = template.memory[path]?.trimEnd();

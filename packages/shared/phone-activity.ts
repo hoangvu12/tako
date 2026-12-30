@@ -41,7 +41,7 @@ export interface TurnActivityAttributes {
   threadId: string;
   /** a TakoColor name; the widget holds the palette */
   color: string;
-  /** one of MASCOT_BODY_IDS; the widget holds each body's still frame */
+  /** a key of PIXEL_BODIES; the widget holds each body's still frame */
   body: string;
 }
 

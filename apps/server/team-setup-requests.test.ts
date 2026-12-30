@@ -85,9 +85,9 @@ describe("reviewed Chief team setup", () => {
   it("gives a new bot the colour and body it was made with, and keeps a bot's look out of later changes", async () => {
     const h = harness();
     h.autoApply.mockReturnValue("level");
-    const made = await h.submit([{ ...specialist("Scout", "Work"), fields: { ...specialist("Scout", "Work").fields, color: "purple", mascotBody: "loaf", look: "cape" } }]);
+    const made = await h.submit([{ ...specialist("Scout", "Work"), fields: { ...specialist("Scout", "Work").fields, color: "purple", takoBody: "tall", look: "cape" } }]);
     expect(made).toMatchObject({ state: "applied" });
-    expect(h.store.bots.find((bot) => bot.name === "Scout")).toMatchObject({ color: "purple", mascotBody: "loaf", look: "cape" });
+    expect(h.store.bots.find((bot) => bot.name === "Scout")).toMatchObject({ color: "purple", takoBody: "tall", look: "cape" });
     expect(() => h.propose([{ action: "create", key: "Odd", fields: { ...specialist("Odd", "Work").fields, color: "plaid" } }])).toThrow();
     expect(() => h.propose([{ action: "create", key: "Hatted", fields: { ...specialist("Hatted", "Work").fields, look: "beret" } }])).toThrow(/look must be plain/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { color: "red" } }])).toThrow(/only be chosen when creating/);

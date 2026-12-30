@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { schemaIssue, type JsonValue } from "./schema.ts";
-import { botBodyId, type BotBodyId } from "../../packages/shared/bot-body.ts";
 import { takoBodyId, takoLookId, type TakoBodyId, type TakoLookId } from "../../packages/shared/tako-looks.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
 import { TAKO_COLOR_NAMES, type TakoColor } from "../../packages/shared/wire.ts";
@@ -26,7 +25,6 @@ const memberSchema = z.object({
   appearance: z.object({
     color: z.enum(TAKO_COLOR_NAMES, { error: "is not supported" }),
     mascotExpression: optionalText(80),
-    mascotBody: optionalText(40),
     look: optionalText(40),
     takoBody: optionalText(40),
   }),
@@ -56,7 +54,6 @@ export interface TeamManifestMember {
   appearance: {
     color: TakoColor;
     mascotExpression?: string;
-    mascotBody?: string;
     look?: string;
     takoBody?: string;
   };
@@ -84,7 +81,6 @@ interface ExportableBot {
   soul?: string;
   color: TakoColor;
   mascotExpression?: string | null;
-  mascotBody?: string | null;
   look?: string | null;
   takoBody?: string | null;
 }
@@ -112,7 +108,6 @@ export function parseTeamManifest(value: TeamManifestInput): ParsedTeamManifest 
     seenKeys.add(member.key);
     const appearance: TeamManifestMember["appearance"] = { color: member.appearance.color };
     if (member.appearance.mascotExpression) appearance.mascotExpression = member.appearance.mascotExpression;
-    if (member.appearance.mascotBody) appearance.mascotBody = member.appearance.mascotBody;
     if (member.appearance.look) appearance.look = member.appearance.look;
     if (member.appearance.takoBody) appearance.takoBody = member.appearance.takoBody;
     return {
@@ -145,7 +140,6 @@ export interface ImportedMemberProfile {
   soul?: string;
   color: TakoColor;
   mascotExpression?: string;
-  mascotBody?: BotBodyId;
   look?: TakoLookId;
   takoBody?: TakoBodyId;
 }
@@ -169,7 +163,6 @@ export function importedMemberProfile(
   };
   if (member.appearance.mascotExpression) profile.mascotExpression = member.appearance.mascotExpression;
   // Free text in the manifest: safe-parsed so an untrusted value never reaches a BotRecord unvalidated.
-  if (member.appearance.mascotBody) profile.mascotBody = botBodyId(member.appearance.mascotBody);
   if (member.appearance.look) profile.look = takoLookId(member.appearance.look);
   if (member.appearance.takoBody) profile.takoBody = takoBodyId(member.appearance.takoBody);
   return profile;
@@ -201,7 +194,6 @@ export function createTeamManifest(team: ExportableTeam, bots: ExportableBot[]):
     const key = portableKey(bot.name, `member-${index + 1}`, usedKeys);
     const appearance: TeamManifestMember["appearance"] = { color: bot.color };
     if (bot.mascotExpression) appearance.mascotExpression = bot.mascotExpression;
-    if (bot.mascotBody) appearance.mascotBody = bot.mascotBody;
     if (bot.look) appearance.look = bot.look;
     if (bot.takoBody) appearance.takoBody = bot.takoBody;
     return {

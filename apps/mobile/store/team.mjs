@@ -1,10 +1,10 @@
-// the made-up team the store screenshots show: names, bodies, chats and routines. nothing here reaches a real
+// the made-up team the store screenshots show: names, colors, chats and routines. nothing here reaches a real
 // bot or a real service; capture.ts seeds it into a throwaway fixture workspace with a fake engine.
 
 /** chats are [who, text, minutesAgo]; "me" is the person, any other name is a bot */
 export const TEAM = [
   {
-    name: "Nova", color: "purple", body: "kit", chief: true, pinned: true,
+    name: "Nova", color: "purple", chief: true, pinned: true,
     chat: [
       ["me", "morning! what needs me today?", 48],
       ["Nova", "morning. three things:\n\n1. **sign the lease**, it's in your inbox\n2. two invoices to approve, $1,240 total\n3. Priya asked about thursday, i drafted a reply\n\nwant me to send it?", 47],
@@ -15,7 +15,7 @@ export const TEAM = [
     ],
   },
   {
-    name: "Pip", color: "blue", body: "pip", pinned: true,
+    name: "Pip", color: "blue", pinned: true,
     chat: [
       ["me", "can you book dinner for 4 on friday? thai, near soho, not too loud", 31],
       ["Pip", "checked 12 places nearby. the best three:\n\n- **Saffron House**, 7:45pm, a booth for 4\n- **Ember Room**, 8:00pm, counter seats\n- **Little Lime**, 8:30pm, quieter room\n\nwhich one?", 29],
@@ -25,7 +25,7 @@ export const TEAM = [
     live: { text: "amazing. can you grab 4 movie tickets for after?", tool: "mcp__browser__navigate", input: { url: "https://tickets.example.com" } },
   },
   {
-    name: "Echo", color: "pink", body: "mochi", pinned: true, unread: true,
+    name: "Echo", color: "pink", pinned: true, unread: true,
     chat: [
       ["me", "anything urgent in my inbox?", 64],
       ["Echo", "just one. Maya from Harbour Lets says the flat is yours if you confirm by tonight. the rest i filed or archived.", 63],
@@ -38,14 +38,14 @@ export const TEAM = [
     },
   },
   {
-    name: "Quill", color: "orange", body: "loaf",
+    name: "Quill", color: "orange",
     chat: [
       ["me", "write a short toast for Sam's leaving drinks", 140],
       ["Quill", "here's one: \"to Sam, who fixed every printer, remembered every birthday, and never once replied all. we'll miss you.\"", 138],
     ],
   },
   {
-    name: "Rivet", color: "teal", body: "bruin",
+    name: "Rivet", color: "teal",
     chat: [
       ["me", "the site's down, can you look?", 200],
       ["Rivet", "back up. the certificate expired at 2am; i renewed it and set a reminder for next time.", 196],
@@ -53,14 +53,14 @@ export const TEAM = [
     live: { text: "can you make the blog images load faster too?", tool: "mcp__github__create_pull_request", input: { title: "Smaller blog images" } },
   },
   {
-    name: "Tally", color: "yellow", body: "cheep",
+    name: "Tally", color: "yellow",
     chat: [
       ["me", "how much did we spend on food this month?", 60 * 20],
       ["Tally", "$612 so far, about $90 under last month. most of it is groceries; takeout is down by half.", 60 * 20 - 2],
     ],
   },
   {
-    name: "Basil", color: "coral", body: "ribbit",
+    name: "Basil", color: "coral",
     chat: [
       ["me", "find 2-bed flats under $3k near the park", 60 * 27],
       ["Basil", "found 3 that fit. the second has the balcony you wanted, viewing saturday at 11.", 60 * 27 - 3],

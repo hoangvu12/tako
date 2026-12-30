@@ -1,4 +1,4 @@
-/** The twenty pixel bodies a bot can wear and the electric palette they are painted from. Pure data: the engine in
+/** The twenty pixel bodies and the electric palette they are painted from. Pure data: the engine in
  * apps/web/src/pixel draws them. Each body sits on an N by N grid (16 unless set), floor at N, centre at N / 2. */
 
 /** One colour per bot; the eyes are white. */
@@ -88,6 +88,3 @@ export const PIXEL_BODIES = {
 } as const satisfies Record<string, PixelBodyDef>;
 
 export type PixelBodyId = keyof typeof PIXEL_BODIES;
-
-/** Picker order: kit, the brand's own, first. */
-export const PIXEL_BODY_IDS = Object.keys(PIXEL_BODIES) as [PixelBodyId, ...PixelBodyId[]];

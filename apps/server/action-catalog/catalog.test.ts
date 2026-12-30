@@ -55,7 +55,6 @@ describe("the Action catalog", () => {
     for (const unknown of ["pumpkin", "top-hat"]) expect(look.input.safeParse({ id: "b1", look: unknown }).success, unknown).toBe(false);
     expect(look.input.safeParse({ id: "b1", takoBody: "tall" }).success).toBe(true);
     expect(look.input.safeParse({ id: "b1", takoBody: "melty" }).success).toBe(false);
-    expect(ACTION_CATALOG.filter((action) => "mascotBody" in action.input.shape).map((action) => action.id)).toEqual([]);
     expect(findAction("bot.set-color")!.input.safeParse({ id: "b1", color: "plaid" }).success).toBe(false);
     expect(describeAction(look)).toContain(`look? = ${TAKO_LOOK_IDS.join("|")}`);
     expect(describeAction(look)).toContain("mascotExpression? = idle|happy");

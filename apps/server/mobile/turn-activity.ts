@@ -4,7 +4,6 @@ import {
   nextTurnActivity, replyFirstLine, turnActivityEnded, turnActivityStart, TURN_ACTIVITY_DISMISS_S, TURN_LINE_SEAL,
   type TurnActivityAttributes, type TurnActivityEvent, type TurnActivityRegistration, type TurnActivityState,
 } from "../../../packages/shared/phone-activity.ts";
-import { mascotBodyOf } from "../../../packages/shared/body-migration.ts";
 import type { ActivityPush, PushOutcome } from "./push.ts";
 
 /** ActivityKit ends an activity after eight hours whatever it is told */
@@ -31,8 +30,8 @@ interface Activity extends ActivityTarget {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-export function turnActivityAttributes(bot: { id: string; name: string; color: string; mascotBody?: string | null }, threadId: string): TurnActivityAttributes {
-  return { botId: bot.id, botName: [...bot.name].slice(0, 80).join(""), threadId, color: bot.color, body: mascotBodyOf(bot.mascotBody) };
+export function turnActivityAttributes(bot: { id: string; name: string; color: string }, threadId: string): TurnActivityAttributes {
+  return { botId: bot.id, botName: [...bot.name].slice(0, 80).join(""), threadId, color: bot.color, body: "kit" };
 }
 
 /** `text` readable only with the private half of `key` (X25519, base64url), under `seal`'s salt and info. */

@@ -3,7 +3,7 @@ export const BOT_PARTS = Object.freeze({
   title: ["title"],
   description: ["description"],
   soul: ["soul"],
-  look: ["color", "mascotExpression", "mascotBody", "look", "takoBody", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY"],
+  look: ["color", "mascotExpression", "look", "takoBody", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY"],
   model: ["modelSelection"],
   access: ["approvals"],
   voice: ["speakReplies", "replyStyle", "voice", "voiceNotes"],

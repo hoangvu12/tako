@@ -63,7 +63,7 @@ function file(): TeamBackup {
           ], { activeLeafId: "two" }),
         ],
       }),
-      saved("scout", "Scout", { section: "Engineering", mascotBody: "pip", look: "shark-hood", mascotFaceColor: "black" }),
+      saved("scout", "Scout", { section: "Engineering", look: "shark-hood", mascotFaceColor: "black" }),
       saved("ava", "Ava", { section: "Operations", chiefOfStaff: true }),
       saved("archived", "Archived", { hidden: true }),
     ],
@@ -163,7 +163,7 @@ describe("importing a team backup an older version saved", () => {
     expect(importedChief.tasks?.every((task) => task.activity === "idle" && task.busy === false
       && task.unread === false && task.modelSelection === undefined
       && store.projectBotForTask(importedChief.id, task.threadId)?.modelSelection.instanceId === selection().instanceId)).toBe(true);
-    expect(importedScout).toMatchObject({ mascotBody: "pip", look: "shark-hood", mascotFaceColor: "black" });
+    expect(importedScout).toMatchObject({ look: "shark-hood", mascotFaceColor: "black" });
     expect(result.routines.every((routine) => !routine.enabled && routine.nextRunAt === null)).toBe(true);
     expect(result.routines.find((routine) => routine.target === "room-goal")).toMatchObject({ botId: importedChief.id });
     const task = (title: string) => importedChief.tasks!.find((one) => one.title === title)!;

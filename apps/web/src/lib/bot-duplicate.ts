@@ -25,7 +25,6 @@ export function duplicateCreateRequest(source: Bot) {
     ...restrictedCopyRequest(source),
     name: `${source.name} copy`,
     ...(source.color ? { color: source.color } : {}),
-    ...(source.mascotBody ? { mascotBody: source.mascotBody } : {}),
     look: takoLookId(source.look),
     takoBody: takoBodyId(source.takoBody),
   };
@@ -35,7 +34,6 @@ export function duplicateBotProfile(source: Bot) {
   return {
     name: `${source.name} copy`,
     color: source.color,
-    mascotBody: source.mascotBody,
     ...(source.mascotFaceColor !== undefined ? { mascotFaceColor: source.mascotFaceColor } : {}),
     ...(source.voice !== undefined ? { voice: source.voice } : {}),
     ...(source.fallback !== undefined ? { fallback: source.fallback } : {}),

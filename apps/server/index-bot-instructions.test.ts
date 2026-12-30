@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { openSse } from "./testing/sse.ts";
 import { STARTER_COLORS } from "./bot-look.ts";
-import { DEFAULT_BOT_BODY } from "../../packages/shared/body-migration.ts";
+import { TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";
 import { SIGN_IN_PROMPT } from "./system-prompt.ts";
 import { BASE, home, fakeClaudeDump, setupAnswersFile, setupAnswersDump, api, releaseTurn, delayedJsonBody, startIndexServer, nothingStaysHeldAfterEachTest } from "./testing/index-server.ts";
 
@@ -43,16 +43,15 @@ describe("harness HTTP API", () => {
     let id = "";
     try {
       await stream.until((frame) => frame.kind === "hello");
-      const bot = (await api("POST", "/api/bots", { name: "Sorrel", useDefaults: false, settings: { color: "purple", mascotBody: "star" } })).body.bot;
+      const bot = (await api("POST", "/api/bots", { name: "Sorrel", useDefaults: false, settings: { color: "purple", look: "cape" } })).body.bot;
       id = bot.id;
       expect(bot.messages[0].text).toBe("Hi Milind, I'm Sorrel. What's on your plate?");
       const announced = await stream.until((frame) => frame.kind === "bot" && frame.bot?.id === id);
-      // "star" is the old name of the starry body
-      expect(announced.bot).toMatchObject({ color: "purple", mascotBody: "starry" });
+      expect(announced.bot).toMatchObject({ color: "purple", look: "cape" });
       const plain = (await api("POST", "/api/bots", { name: "Wren", useDefaults: false })).body.bot;
       await api("DELETE", `/api/bots/${plain.id}`);
       const fresh = (await stream.until((frame) => frame.kind === "bot" && frame.bot?.id === plain.id)).bot;
-      expect(fresh.mascotBody).toBe(DEFAULT_BOT_BODY);
+      expect(TAKO_LOOK_IDS).toContain(fresh.look);
       expect(STARTER_COLORS).toContain(fresh.color);
     } finally {
       stream.close();

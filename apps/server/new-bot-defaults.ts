@@ -49,7 +49,7 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
 
 const withoutRetiredTemplateFields = (value: unknown) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const { managedSections: _sections, alwaysAllow: _tools, approvePeerComms: _peers, approvalMode: _level, ...rest } = value as Record<string, unknown>;
+  const { managedSections: _sections, alwaysAllow: _tools, approvePeerComms: _peers, approvalMode: _level, mascotBody: _shape, ...rest } = value as Record<string, unknown>;
   return typeof rest.look === "string" ? { ...rest, look: takoLookId(rest.look) } : rest;
 };
 
@@ -158,7 +158,7 @@ export function resolveBotCreationDefaults(saved: NewBotDefaults | undefined, bo
   if (!checked.success) throw Object.assign(new Error(settingsError(checked.error)), { status: 400 });
   const explicit = checked.data;
   const profile = { ...template.profile, ...explicit };
-  for (const key of ["name", "title", "description", "soul", "modelSelection", "section", "color", "mascotBody", "look", "takoBody"] as const) {
+  for (const key of ["name", "title", "description", "soul", "modelSelection", "section", "color", "look", "takoBody"] as const) {
     if (Object.hasOwn(body, key)) Object.assign(profile, { [key]: key === "section" && body[key] === null ? "" : body[key] });
   }
   const resolved = botDefaultsProfileSchema.safeParse(profile);

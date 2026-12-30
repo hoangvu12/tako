@@ -64,7 +64,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first",
   connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", mcpServersOff: "unset at first", fallback: "unset at first", peers: "unset at first",
   approvals: "unset at first", limitMode: "unset at first", threadsUse: "unset at first", replyStyle: "unset at first", voice: "unset at first", voices: "unset at first", voiceSpeed: "unset at first", voiceLanguage: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
-  look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first",
+  look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotFaceColor: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start",
   createdAt: "there from the start",
   learningsUnseen: "not a setting", learningsWaiting: "not a setting",

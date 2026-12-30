@@ -44,12 +44,12 @@ describe("what a duplicated bot is created with", () => {
   });
 
   it("creates the copy with its name and look, so its first greeting names it and its face matches", () => {
-    const source = { id: "src", threadId: "t", name: "Rio", color: "green", mascotBody: "heart", messages: [] } as unknown as Bot;
-    expect(duplicateCreateRequest(source)).toEqual({ name: "Rio copy", color: "green", mascotBody: "heart", look: "plain", takoBody: "regular" });
+    const source = { id: "src", threadId: "t", name: "Rio", color: "green", messages: [] } as unknown as Bot;
+    expect(duplicateCreateRequest(source)).toEqual({ name: "Rio copy", color: "green", look: "plain", takoBody: "regular" });
     expect(duplicateCreateRequest({ ...source, look: "cape", takoBody: "tall" } as Bot)).toMatchObject({ look: "cape", takoBody: "tall" });
     expect(duplicateCreateRequest({ ...source, look: "crown" } as Bot)).toMatchObject({ look: "plain" });
     expect(duplicateBotProfile({ ...source, fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }], voice: "ash" } as Bot))
-      .toMatchObject({ color: "green", mascotBody: "heart", voice: "ash", fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }] });
+      .toMatchObject({ color: "green", voice: "ash", fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }] });
   });
 });
 

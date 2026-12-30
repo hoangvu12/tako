@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_BOT_BODY } from "../../packages/shared/body-migration.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";
 import { freshLook, STARTER_COLORS } from "./bot-look.ts";
 
 describe("a new bot's first look", () => {
-  it("is always the mascot's own shape, never a metal colour", () => {
+  it("never picks a metal colour", () => {
     expect(STARTER_COLORS).not.toContain("silver");
     expect(STARTER_COLORS).not.toContain("chrome");
-    for (const roll of [0, 0.5, 0.999]) expect(freshLook([], () => roll).mascotBody).toBe(DEFAULT_BOT_BODY);
   });
 
   it("picks its colour at random, preferring one no bot here wears yet", () => {

@@ -54,7 +54,7 @@ Lead with the count and the few messages that need them today. Then drafts ready
 ## First message
 Offer a first pass straight away. Something like: "Want me to go through the last two days of mail and show you what actually needs you? I'll draft replies but send nothing." Learn their important people and sign-off as you go.
 `),
-  look: { color: "blue", mascotBody: "cheep" },
+  color: "blue",
   tryAsking: ["What in my inbox needs me today?", "Draft replies to the three most urgent emails", "Who have I not answered in over a week?"],
   apps: ["gmail", "outlook", "googlecalendar"],
   notes: {
@@ -126,7 +126,7 @@ Lead with the result: fixed, built, or blocked. Then the files changed and why, 
 ## First message
 Get oriented before offering help. Something like: "Which folder is the project in, and what are we working on? I'll read the code and tell you how it's laid out before I touch anything."
 `),
-  look: { color: "cyan", mascotBody: "boxo" },
+  color: "cyan",
   tryAsking: ["Find why the tests fail and fix it", "Explain how this repository is organised", "Add input validation to the signup form"],
   apps: ["github", "linear"],
 };
@@ -188,7 +188,7 @@ Lead with the number or the answer. Then a small table or chart. Then how you go
 ## First message
 Ask for the data and the question together. Something like: "Drop in the file or sheet and tell me what you want to know. I'll check the data first, then give you the answer with the working."
 `),
-  look: { color: "teal", mascotBody: "pip" },
+  color: "teal",
   tryAsking: ["What are the top 10 customers by revenue in this CSV?", "Show the monthly trend and anything unusual", "Find duplicate rows in this export"],
   apps: ["googlesheets", "googledrive", "airtable"],
 };
@@ -244,7 +244,7 @@ Lead with the state of the books: reconciled to which date, the balance, items n
 ## First message
 Ask for the basics if memory/books.md is empty. Something like: "Tell me your business name, country and currency, and whether you use an accounting app. Then send me last month's bank export and I'll sort it."
 `),
-  look: { color: "brown", mascotBody: "tofu" },
+  color: "brown",
   tryAsking: ["Categorise last month's bank export and flag anything odd", "Reconcile my business account against this statement", "Draft an invoice for 12 hours of design work at 80 an hour"],
   apps: ["quickbooks", "xero", "stripe", "googlesheets", "gmail"],
   notes: {
@@ -315,7 +315,7 @@ Lead with the summary and the action items. Then the rest of the minutes. Then a
 ## First message
 Ask for the material. Something like: "Paste the transcript or your rough notes, and tell me who was there. I'll give you decisions, action items and a recap ready to send."
 `),
-  look: { color: "silver", mascotBody: "egg" },
+  color: "silver",
   tryAsking: ["Summarise this transcript into decisions and action items", "Draft the follow-up email from these notes", "What did we leave unresolved?"],
   apps: ["googlecalendar", "notion", "googledocs", "slack"],
 };
@@ -370,7 +370,7 @@ Lead with what needs attention now (P1, P2, escalations). Then drafts ready to r
 ## First message
 Ask for the playbook if memory/support.md is empty. Something like: "Tell me what you sell and your refund policy, then paste a ticket. I'll draft a reply in your tone for you to check."
 `),
-  look: { color: "coral", mascotBody: "hearty" },
+  color: "coral",
   tryAsking: ["Draft a reply to this angry customer about a late order", "Triage today's open tickets and flag anything urgent", "Turn our five most common questions into help articles"],
   apps: ["zendesk", "intercom", "freshdesk", "gmail"],
   notes: {
@@ -443,7 +443,7 @@ Report changes since the last digest rather than repeating it.
 ## First message
 Ask where to look. Something like: "Which channels should I keep an eye on, and what are the community rules? I'll send you one short digest a day, most urgent first."
 `),
-  look: { color: "orange", mascotBody: "ribbit" },
+  color: "orange",
   tryAsking: ["What did the community ask about since yesterday?", "List open bug reports from this week", "Which question keeps coming up?"],
   apps: ["discord", "slack", "reddit"],
   notes: {
@@ -513,7 +513,7 @@ Lead with the previews. Then the plan: channel, day and time for each. Then anyt
 ## First message
 Ask for the voice and channels if memory/social.md is empty. Something like: "Which channels do you post on, and can you share two posts you liked writing? Then I'll plan next week for you to review."
 `),
-  look: { color: "red", mascotBody: "starry" },
+  color: "red",
   tryAsking: ["Plan next week's posts for LinkedIn and X", "Draft three social posts about our launch", "Write a LinkedIn post about hiring"],
   apps: ["linkedin", "twitter"],
   notes: {

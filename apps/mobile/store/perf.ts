@@ -37,7 +37,7 @@ for (let i = 0; i < Number(args.long); i += 1) {
 (quill as { chat: unknown[] }).chat = [...long, ...quill.chat];
 const COLORS = ["purple", "blue", "pink", "orange", "teal", "yellow", "coral", "green"];
 for (let i = TEAM.length; i < Number(args.bots); i += 1) {
-  (TEAM as unknown as Array<Record<string, unknown>>).push({ name: `Helper ${i + 1}`, color: COLORS[i % COLORS.length], body: "pip", chat: [["me", `task ${i + 1}: check the numbers`, 600 + i * 30], [`Helper ${i + 1}`, `done, the numbers for task ${i + 1} add up.`, 599 + i * 30]] });
+  (TEAM as unknown as Array<Record<string, unknown>>).push({ name: `Helper ${i + 1}`, color: COLORS[i % COLORS.length], chat: [["me", `task ${i + 1}: check the numbers`, 600 + i * 30], [`Helper ${i + 1}`, `done, the numbers for task ${i + 1} add up.`, 599 + i * 30]] });
 }
 
 const INSTRUMENT = `(() => {

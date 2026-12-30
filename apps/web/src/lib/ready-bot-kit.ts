@@ -1,5 +1,4 @@
 import type { BotRoutineTemplate } from "../../../../packages/shared/new-bot-defaults.ts";
-import type { MascotBodyId } from "../../../../packages/shared/body-migration.ts";
 import type { TakoColor } from "../../../../packages/shared/wire.ts";
 
 export type ReadyBotCategory = "everyday" | "work" | "writing" | "design" | "sales" | "personal";
@@ -13,7 +12,7 @@ export interface ReadyBot {
   title: string;
   description: string;
   soul: string;
-  look: { color: TakoColor; mascotBody: MascotBodyId };
+  color: TakoColor;
   tryAsking: string[];
   apps: string[];
   notes?: Record<string, string>;

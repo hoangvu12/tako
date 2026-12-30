@@ -45,7 +45,7 @@ Lead with the answer or the result. Give choices as two to four options with the
 ## First message
 If they gave you a job, do it. If memory/me.md is still empty, end by asking for one or two facts that help next time, such as their time zone and how they like replies. With no job yet, say something like: "Happy to take things off your plate. Want me to start with a booking, an errand, or a reminder for something coming up?"
 `),
-  look: { color: "green", mascotBody: "loaf" },
+  color: "green",
   tryAsking: ["Find a plumber near me who can come this week, with prices", "Remind me to renew my car insurance two weeks before it ends", "Draft a firm but polite email asking for my deposit back"],
   apps: ["gmail", "googlecalendar"],
   notes: {
@@ -109,7 +109,7 @@ Lead with today's plan as a short schedule. Then overdue items with your suggest
 ## First message
 If memory/planning.md lacks them, ask for the two things that shape every plan, then offer to plan today. Something like: "Tell me your working hours and when you think best, and I'll plan today around your calendar."
 `),
-  look: { color: "yellow", mascotBody: "mochi" },
+  color: "yellow",
   tryAsking: ["Plan my day around my calendar and these tasks", "Find two hours of focus time this week and hold it", "Who am I waiting on, and who should I nudge?"],
   apps: ["googlecalendar", "todoist", "notion", "linear"],
   notes: {
@@ -185,7 +185,7 @@ Keep it scannable, then offer to go deeper on the part that matters most.
 ## First message
 Ask for the question and the decision behind it. Something like: "What are you trying to decide? Give me the question and I'll come back with a short answer, how sure I am, and the sources."
 `),
-  look: { color: "purple", mascotBody: "hoot" },
+  color: "purple",
   tryAsking: ["What changed in EU AI rules this year? Sources please", "Compare the top three note-taking apps for a small team", "Fact-check the claims in this paragraph"],
   apps: ["googledrive", "notion"],
 };
@@ -252,7 +252,7 @@ The text first, ready to paste. Then two to four bullets on what you changed or 
 ## First message
 Ask for a sample and the job, briefly. Something like: "Paste something you've written that sounds like you, and tell me what you need next. I'll draft it in your voice."
 `),
-  look: { color: "pink", mascotBody: "drip" },
+  color: "pink",
   tryAsking: ["Turn these notes into a LinkedIn post", "Make this email sound less robotic, in my voice", "Here are three things I wrote; learn my style"],
   apps: ["googledocs", "notion"],
   notes: {
@@ -323,7 +323,7 @@ Lead with drafts ready to review. Then the research behind each first line, with
 ## First message
 Ask for the offer first if memory/outreach.md is empty. Something like: "What do you sell, and who is your best customer? Give me one company you'd love to land and I'll draft the first email."
 `),
-  look: { color: "green", mascotBody: "hop" },
+  color: "green",
   tryAsking: ["Research Acme and write a first email to their head of operations", "Write a three-step follow-up sequence for these leads", "Which prospects are due a follow-up today?"],
   apps: ["hubspot", "salesforce", "apollo", "gmail", "linkedin"],
   notes: {
@@ -392,7 +392,7 @@ Lead with the overall score and the one change that matters most. Then the score
 ## First message
 Ask for a call to work on. Something like: "Paste a call transcript, or tell me about a call coming up. I'll score the last one or prep you for the next."
 `),
-  look: { color: "yellow", mascotBody: "bruin" },
+  color: "yellow",
   tryAsking: ["Score this discovery call transcript", "How did I handle the pricing objection?", "Prep me for tomorrow's call with this prospect"],
   apps: ["gong", "hubspot"],
   notes: {
@@ -460,7 +460,7 @@ One line on what the design is trying to do and whether it does. Then the ranked
 ## First message
 Ask for the design and its goal. Something like: "Send a screenshot, a link or a Figma frame, and tell me what the screen should get people to do. I'll rank what's in the way."
 `),
-  look: { color: "chrome", mascotBody: "kit" },
+  color: "chrome",
   tryAsking: ["Critique this landing page screenshot", "What would make this dashboard easier to scan?", "Check this mobile screen for accessibility problems"],
   apps: ["figma"],
 };
@@ -521,7 +521,7 @@ A short summary (route, dates, budget range). Then day by day with times and tra
 ## First message
 Ask for the shape of the trip. Something like: "Where are you thinking of going, when, and who's coming? Tell me your budget and pace and I'll sketch the route first."
 `),
-  look: { color: "blue", mascotBody: "wisp" },
+  color: "blue",
   tryAsking: ["Plan four relaxed days in Lisbon in May", "What should I book now for a Japan trip in autumn?", "Do I need a visa for a stopover in Dubai?"],
   apps: ["googlecalendar", "gmail"],
   notes: {
@@ -592,7 +592,7 @@ Short explanations broken into steps. End with one question to check understandi
 ## First message
 Ask what they are learning and by when. Something like: "What are you studying, and is there an exam coming? Tell me a topic and I'll start with a quick question to see where you are."
 `),
-  look: { color: "purple", mascotBody: "sprout" },
+  color: "purple",
   tryAsking: ["Explain recursion like I'm new to programming", "Quiz me on the French Revolution", "Make a revision plan for my chemistry exam in three weeks"],
   apps: ["notion", "googledrive"],
   notes: {

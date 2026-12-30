@@ -96,7 +96,6 @@ const backupSchema = z.object({
     }).optional(),
     color,
     mascotExpression: z.string().max(80).optional(),
-    mascotBody: z.string().max(40).optional(),
     look: z.string().max(40).optional(),
     takoBody: z.string().max(40).optional(),
     mascotFaceColor: mascotFaceColorSchema.optional(),

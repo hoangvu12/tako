@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { TAKO_COLORS } from "./mascot";
 import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
-import { MASCOT_BODY_IDS, TAKO_BODY_NAMES } from "../../../../packages/shared/body-migration";
 import type { NewBotDefaults } from "../../../../packages/shared/new-bot-defaults";
 
 const defaults = (): NewBotDefaults => ({
@@ -21,10 +20,9 @@ describe("ready-made bots", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("each has a look the app can draw, a category, and something to try", () => {
+  it("each has a colour the app can draw, a category, and something to try", () => {
     for (const bot of READY_BOTS) {
-      expect(Object.keys(TAKO_COLORS)).toContain(bot.look.color);
-      expect(MASCOT_BODY_IDS).toContain(bot.look.mascotBody);
+      expect(Object.keys(TAKO_COLORS)).toContain(bot.color);
       expect(READY_BOT_CATEGORIES).toContain(bot.category);
       expect(bot.tryAsking.length).toBeGreaterThanOrEqual(2);
       expect(bot.description.length).toBeLessThanOrEqual(120);
@@ -41,11 +39,10 @@ describe("ready-made bots", () => {
     }
   });
 
-  it("have their own names, never a mascot body's, the helper's or another template's", () => {
+  it("have their own names, never the helper's or another template's", () => {
     const names = READY_BOTS.map((bot) => bot.name.toLowerCase());
     expect(new Set(names).size).toBe(names.length);
-    const taken = [...Object.values(TAKO_BODY_NAMES), "tako", "Tako", "tako"].map((name) => name.toLowerCase());
-    for (const name of names) expect(taken, name).not.toContain(name);
+    expect(names).not.toContain("tako");
   });
 
   it("tell the bot what to do unasked, when to ask, what never to do, and how to open", () => {
@@ -67,7 +64,7 @@ describe("readyBotTemplate", () => {
 
   it("sets who the bot is and how it looks", () => {
     const { profile } = readyBotTemplate(defaults(), books);
-    expect(profile).toMatchObject({ name: "Penny", title: "Bookkeeper", soul: books.soul, color: "brown", mascotBody: "tofu" });
+    expect(profile).toMatchObject({ name: "Penny", title: "Bookkeeper", soul: books.soul, color: "brown" });
   });
 
   it("never changes the person's model, approval level, folder or apps", () => {

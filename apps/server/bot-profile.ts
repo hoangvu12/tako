@@ -10,7 +10,6 @@ import {
 } from "../../packages/shared/bot-avatar.ts";
 import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../../packages/shared/bot-profile.ts";
 import { REPLY_STYLES } from "../../packages/shared/reply-style.ts";
-import { BOT_BODY_IDS, botBodySchema } from "../../packages/shared/bot-body.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../packages/shared/tako-looks.ts";
 
 import type { BotRecord } from "./store.ts";
@@ -28,7 +27,6 @@ export const BOT_PROFILE_PATCH_FIELDS = [
   "avatarZoom",
   "avatarFocusX",
   "avatarFocusY",
-  "mascotBody",
   "look",
   "takoBody",
   "mascotFaceColor",
@@ -69,7 +67,6 @@ export const profilePatchSchema = z.object({
   avatarZoom: z.number({ error: "avatarZoom must be a number from 1 to 3" }).finite().min(AVATAR_ZOOM_MIN).max(AVATAR_ZOOM_MAX).optional(),
   avatarFocusX: z.number({ error: "avatarFocusX must be a number from 0 to 1" }).finite().min(0).max(1).optional(),
   avatarFocusY: z.number({ error: "avatarFocusY must be a number from 0 to 1" }).finite().min(0).max(1).optional(),
-  mascotBody: botBodySchema.optional(),
   look: z.enum(TAKO_LOOK_IDS).optional(),
   takoBody: z.enum(TAKO_BODY_IDS).optional(),
   mascotFaceColor: mascotFaceColorSchema.nullable().optional(),
@@ -96,7 +93,6 @@ export type BotProfilePatch = Partial<
     | "avatarZoom"
     | "avatarFocusX"
     | "avatarFocusY"
-    | "mascotBody"
     | "look"
     | "takoBody"
     | "mascotFaceColor"
@@ -123,10 +119,6 @@ export function parseBotProfilePatch(input: BotProfilePatchInput, strict = false
     if (issue?.path[0] === "avatarCrop") {
       const options = `${BOT_AVATAR_CROPS.slice(0, -1).join(", ")}, or ${BOT_AVATAR_CROPS.at(-1)}`;
       return { ok: false, error: `avatarCrop must be ${options}` };
-    }
-    if (issue?.path[0] === "mascotBody") {
-      const options = `${BOT_BODY_IDS.slice(0, -1).join(", ")}, or ${BOT_BODY_IDS.at(-1)}`;
-      return { ok: false, error: `mascotBody must be ${options}` };
     }
     if (issue?.path[0] === "look") {
       return { ok: false, error: `look must be ${TAKO_LOOK_IDS.slice(0, -1).join(", ")}, or ${TAKO_LOOK_IDS.at(-1)}` };
