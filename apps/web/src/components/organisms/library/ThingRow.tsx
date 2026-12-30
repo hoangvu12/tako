@@ -16,7 +16,7 @@ export function ThingRow({ thing, shelf }: { thing: SentThing; shelf: Shelf }) {
   const { place, shown, page } = useLinkPage(thing), { bot, words, now } = shelf;
   const used = useThing(shown, shelf);
   return (
-    <div ref={place} className="min-w-0">
+    <div ref={place} className={cn("min-w-0", !used.problem && "[content-visibility:auto] [contain-intrinsic-size:auto_52px] [overflow-clip-margin:4px]")}>
       <ThingMenu
         thing={shown} page={page} used={used} botName={bot.name}
         className="group relative rounded-lg transition-colors duration-100 hover:bg-ink/[0.06] has-aria-expanded:bg-ink/[0.06]"
