@@ -132,6 +132,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
       if (!entry?.isIntersecting) return;
       seen.disconnect();
       const plain = (error: unknown) => {
+        if (gone) return;
         ground.current = undefined;
         console.warn("[cards] the map could not be drawn; its pins stay on a plain ground.", error);
       };
@@ -158,7 +159,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
     else setMoved({ ...next, zoom });
   };
   const leaveFullScreen = () => {
-    flushSync(() => setFull(false));
+    flushSync(() => { setMoved(undefined); setFull(false); });
     fullScreenButton.current?.focus({ preventScroll: true });
   };
   const openId = hovered ?? activeId;
@@ -233,7 +234,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
             )}
           </div>
           <span className={PILL}>
-            <IconButton ref={fullScreenButton} label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { setMoved(undefined); if (full) leaveFullScreen(); else setFull(true); }}>
+            <IconButton ref={fullScreenButton} label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { if (full) return leaveFullScreen(); setMoved(undefined); setFull(true); }}>
               {full ? <Shrink size={16} /> : <Maximize2 size={16} />}
             </IconButton>
           </span>

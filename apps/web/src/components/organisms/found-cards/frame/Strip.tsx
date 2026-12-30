@@ -72,7 +72,7 @@ export function Strip({ label, scrollStep, gap = 12, arrows = "flush", arrowCent
         onPointerMove={dragTo}
         onPointerUp={() => { drag.current.down = false; }}
         onPointerCancel={() => { drag.current.down = false; }}
-        onClickCapture={(event) => { if (drag.current.moved) event.stopPropagation(); }}
+        onClickCapture={(event) => { if (drag.current.moved && event.detail > 0) event.stopPropagation(); }}
         className="-mx-3 -mb-3 -mt-2 flex overflow-x-auto scroll-smooth px-3 pb-3 pt-2 touch:-mb-2 touch:pb-2 [scrollbar-width:none] motion-reduce:scroll-auto">
         {children}
       </ul>

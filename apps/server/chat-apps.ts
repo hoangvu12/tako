@@ -192,7 +192,9 @@ function replacePage(
   store: Pick<AgentCardStore, "patchMessage">, threadId: string, existing: PageRow, page: StoredPage,
   fallbackText?: string,
 ): Message | null {
-  if (page.doc && page.doc === existing.app.doc && page.title === existing.app.title) return existing;
+  if (page.doc && page.doc === existing.app.doc && page.title === existing.app.title) {
+    return fallbackText ? store.patchMessage(threadId, existing.id, { text: fallbackOf(page, fallbackText) }) : existing;
+  }
   const { context: _context, blocked: _blocked, format: _format, history: earlier, ...kept } = existing.app;
   const history = [...(earlier ?? []), ...(existing.app.doc ? [existing.app.doc] : [])].slice(-(APP_PAGE_VERSIONS - 1));
   const payload: AppPayload = {

@@ -209,6 +209,8 @@ describe("update_html", () => {
     expect(row("m1").text).toBe("Q3 and October hours: 273.5 in all.");
     call({ tool: "update_html", app_id: "m1", html: "<p>November too</p>" });
     expect(row("m1").text).toBe("[App] Hours\nNovember too");
+    call({ tool: "update_html", app_id: "m1", html: "<p>November too</p>", fallback_text: "November hours: 280 in all." });
+    expect(row("m1").text).toContain("November hours: 280 in all.");
     expect(call({ tool: "update_html", app_id: "m1", html: "<p>x</p>", fallback_text: 7 })).toEqual({ ok: false, status: 400, error: "fallback_text: must be a string." });
   });
 

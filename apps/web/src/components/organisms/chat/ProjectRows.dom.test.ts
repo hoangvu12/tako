@@ -118,3 +118,12 @@ it("keeps the row of the open thread in place when it ends, and folds it once an
   show(garden("main", false, false));
   expect(names("project:p1")).toEqual(["Water the beds"]);
 });
+
+it("offers no more conversations when the open one is the only one past the fifth", () => {
+  const six = ["main", "one", "two", "three", "four", "five"].map((id, at) => task(id, `Chat ${id}`, 10 - at));
+  show({ ...bot(six), threadId: "five" });
+  expect([...host.querySelectorAll("[data-conversation]")]).toHaveLength(6);
+  expect(host.querySelector("[data-panel-action=conversations-more]")).toBeNull();
+  show(bot(six));
+  expect(host.querySelector("[data-panel-action=conversations-more]")?.textContent).toBe("Show 1 more");
+});

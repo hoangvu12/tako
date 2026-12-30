@@ -34,17 +34,17 @@ export function ConversationsCard({ bot }: { bot: Bot }) {
   const searchable = conversations.length >= CONVERSATION_SEARCH_FROM;
   const needle = searchable ? query.trim() : "";
   const grouped = needle ? undefined : groupByProject(state.bots, bot, conversations, projects), withoutProject = grouped?.withoutProject ?? conversations;
-  const hidden = needle ? 0 : Math.max(0, withoutProject.length - SHOWN);
-  const shown = expanded || !hidden ? withoutProject : withoutProject.filter((entry, index) => index < SHOWN || entry.current);
+  const folded = withoutProject.filter((entry, index) => index < SHOWN || entry.current);
+  const hidden = needle ? 0 : withoutProject.length - folded.length;
+  const shown = expanded ? withoutProject : folded;
   const found = needle ? filterConversations(conversations, needle) : [];
-  const more = withoutProject.length - shown.length;
   return (
     <Card
       label={t("botPanel.conversations.title")}
       anchor="conversations-list"
       action={hidden > 0 ? (
         <LabelAction data-panel-action="conversations-more" onClick={() => setExpanded((value) => !value)}>
-          {expanded ? t("botPanel.conversations.showFewer") : t("botPanel.conversations.showMore", { count: more || hidden })}
+          {expanded ? t("botPanel.conversations.showFewer") : t("botPanel.conversations.showMore", { count: hidden })}
         </LabelAction>
       ) : undefined}
     >
