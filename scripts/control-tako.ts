@@ -405,7 +405,7 @@ export async function launchVerificationServer(
     for (;;) {
       if (signal?.aborted) throw new ControlTakoError("verification launch cancelled");
       if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error(`verification server exited before it was ready; see ${logPath}${logTail()}`);
+        throw new Error(`verification server exited before it was ready (${child.signalCode ?? `code ${child.exitCode}`}); see ${logPath}${logTail()}`);
       }
       try {
         const timeout = AbortSignal.timeout(1_000);
