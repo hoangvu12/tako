@@ -23,7 +23,7 @@ type Scene = { marktype?: string; role?: string; items?: Array<Record<string, un
 async function draw(given: CardChart, width = 400): Promise<Drawn> {
   const spec = { ...cardChartSpec(given)!, width };
   const silent = logger(None);
-  const { spec: runtime } = compile(spec as unknown as TopLevelSpec, { config: vegaConfig("dark") as Config, logger: silent });
+  const { spec: runtime } = compile(spec as unknown as TopLevelSpec, { config: vegaConfig("dark", "sans-serif") as Config, logger: silent });
   const view = new View(parse(runtime), { renderer: "none" }).logger(silent);
   try {
     const svg = await view.toSVG();

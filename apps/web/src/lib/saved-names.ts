@@ -6,7 +6,6 @@ export const SAVED_NAMES = {
   "tako-follow-up-v2": "the person's choice",
   "tako-show-run-card": "the person's choice",
   "tako-color-user-bubbles": "the person's choice",
-  "tako-halloween-dress": "the person's choice",
   "tako-language": "the person's choice",
   "tako-notification-sounds": "the person's choice",
   "tako-finished-notifications": "the person's choice",

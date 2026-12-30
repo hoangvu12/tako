@@ -21,7 +21,7 @@ const SAID = [FERRY, FERN, "Every ferry was full"];
 const juniper: Bot = { id: "juniper", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", modelSelection: { instanceId: "x", model: "x" }, notifications: true, unread: false,
   messages: SAID.map((text, at) => ({ id: `m${at}`, role: "bot", kind: "text", text, at: at + 1 })) };
 
-let root: Root, asked: string[], said: string[], isAway: boolean, held: Promise<void> | null;
+let root: Root, asked: string[], said: string[], isAway: boolean, isOnActivePath: boolean, held: Promise<void> | null;
 
 const withoutWhatFadesOut = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((one) => !one.closest("[data-exit-ghost]"));
 const text = () => withoutWhatFadesOut("body > div").map((one) => one.textContent).join(" ");
@@ -31,7 +31,7 @@ const says = (words: string) => vi.waitFor(async () => { await wait(20); expect(
 const reply = (words: string) => {
   const hits = said.flatMap((snippet) => {
     const matchStart = snippet.toLowerCase().indexOf(words), at = SAID.indexOf(snippet);
-    return matchStart < 0 ? [] : [{ botId: "juniper", name: "Juniper", threadId: "thread", messageId: `m${at}`, role: "bot", kind: "text", at: at + 1, snippet, matchStart, matchLength: words.length, onActivePath: true }];
+    return matchStart < 0 ? [] : [{ botId: "juniper", name: "Juniper", threadId: "thread", messageId: `m${at}`, role: "bot", kind: "text", at: at + 1, snippet, matchStart, matchLength: words.length, onActivePath: isOnActivePath }];
   });
   return Response.json({ hits });
 };
@@ -47,6 +47,7 @@ beforeEach(() => {
   asked = [];
   said = SAID;
   isAway = false;
+  isOnActivePath = true;
   held = null;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = new URL(String(input), "http://app");
@@ -163,4 +164,12 @@ describe("find in a chat", () => {
     await press("Enter");
     await says("1 of 3");
   });
+});
+
+it("the sidebar's search says in the person's language that a hit is from another version of the chat", async () => {
+  isOnActivePath = false;
+  setLocale("de");
+  await show(createElement(SidebarSearch));
+  await type("fer");
+  await says("Andere Version");
 });

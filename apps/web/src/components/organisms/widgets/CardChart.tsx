@@ -43,7 +43,7 @@ export function CardChart({ chart }: { chart: Chart }) {
       if (!alive) return;
       const target = document.createElement("div");
       element.replaceChildren(target);
-      const result = await embed(target, { ...spec, ...size.current } as Parameters<typeof embed>[1], { actions: false, ast: true, config: vegaConfig(theme) });
+      const result = await embed(target, { ...spec, ...size.current } as Parameters<typeof embed>[1], { actions: false, ast: true, config: vegaConfig(theme, getComputedStyle(element).fontFamily) });
       if (!alive) { result.finalize(); return; }
       drawn.current = result;
     })().catch((cause) => {

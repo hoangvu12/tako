@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { VEGA_CATEGORY_RANGE, VEGA_FONT, vegaConfig } from "./vega-config.ts";
+import { VEGA_CATEGORY_RANGE, vegaConfig } from "./vega-config.ts";
+
+const FONT = "\"Geist Variable\", sans-serif";
 
 /** WCAG relative luminance and contrast ratio. */
 function luminance(hex: string): number {
@@ -27,22 +29,21 @@ describe("vegaConfig", () => {
 
   it("is transparent, set in the app's font, and the same palette on both themes", () => {
     for (const theme of ["light", "dark"] as const) {
-      const config = vegaConfig(theme);
+      const config = vegaConfig(theme, FONT);
       expect(config.background).toBe("transparent");
-      expect(config.font).toBe(VEGA_FONT);
-      expect(VEGA_FONT).toContain("Inter");
+      expect([config.font, ...["axis", "legend"].map((part) => (config[part] as { labelFont: string }).labelFont)]).toEqual([FONT, FONT, FONT]);
       expect((config.range as { category: string[] }).category).toEqual([...VEGA_CATEGORY_RANGE]);
       expect((config.axis as { gridWidth: number }).gridWidth).toBe(1);
     }
   });
 
   it("inks text for its theme and the text clears AA on the surface", () => {
-    const dark = vegaConfig("dark");
-    const light = vegaConfig("light");
+    const dark = vegaConfig("dark", FONT);
+    const light = vegaConfig("light", FONT);
     expect((dark.title as { color: string }).color).toBe("#fcfcfc");
     expect((light.title as { color: string }).color).toBe("#1a1a18");
     for (const [theme, surface] of [["light", "#fbf8f2"], ["dark", "#111111"]] as const) {
-      const axis = vegaConfig(theme).axis as { labelColor: string };
+      const axis = vegaConfig(theme, FONT).axis as { labelColor: string };
       expect(contrast(axis.labelColor, surface)).toBeGreaterThanOrEqual(4.5);
     }
   });

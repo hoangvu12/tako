@@ -12,7 +12,7 @@ const THEMES = [
 
 const LOOKS = SKINS.filter((skin) => !THEMES.some((theme) => theme.choice === skin.id));
 
-export function useSkinChoice(): SkinChoice {
+function useSkinChoice(): SkinChoice {
   return useSyncExternalStore(subscribeSkin, readSkinChoice, readSkinChoice);
 }
 

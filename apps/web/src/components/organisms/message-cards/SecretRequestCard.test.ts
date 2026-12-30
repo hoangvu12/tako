@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { setLocale } from "@/lib/i18n";
 import { ApiError, type Message } from "@/state/store";
 
 const dispatch = vi.fn();
@@ -230,11 +231,11 @@ describe("saving a key", () => {
   it("says the bot carries on after a declined request", async () => {
     await show("fishAudioKey", { dismissed: true, resumed: true });
     await act(async () => { document.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
-    expect(document.body.textContent).toContain("You chose not to provide this credential. Your bot is continuing the task.");
+    expect(document.body.textContent).toContain("You chose not to provide this. Your bot is continuing the task.");
   });
 
   it.each([
-    ["declined", { dismissed: true }, "You chose not to provide this credential. Your bot could not continue yet."],
+    ["declined", { dismissed: true }, "You chose not to provide this. Your bot could not continue yet."],
     ["saved", { provided: true }, "Saved securely. Your bot could not continue yet."],
   ])("never promises that the bot will continue after a %s request it could not carry on from", async (_answer, answered, says) => {
     await show("fishAudioKey", { ...answered, error: "The bot could not be resumed." });
@@ -242,6 +243,17 @@ describe("saving a key", () => {
     expect(document.body.textContent).not.toContain("will continue");
     expect(alert()).toContain("The bot could not be resumed.");
     expect([...document.querySelectorAll("button")].map((button) => button.textContent)).toContain("Try again");
+  });
+
+  it("speaks the person's language throughout", async () => {
+    setLocale("de");
+    await show("fishAudioKey", { helpUrl: "https://keys.example/new" });
+    expect([...document.querySelectorAll("a")].map((link) => link.textContent)).toContain("Wo du diesen Schlüssel bekommst");
+    expect(document.querySelector("button[aria-label='Jetzt nicht']")).not.toBeNull();
+    await show("fishAudioKey", { dismissed: true, resumed: true });
+    await act(async () => { document.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
+    expect(document.body.textContent).toContain("Du hast das nicht angegeben. Dein Bot macht mit der Aufgabe weiter.");
+    setLocale("en");
   });
 
   it("does not say a declined secret was saved", async () => {

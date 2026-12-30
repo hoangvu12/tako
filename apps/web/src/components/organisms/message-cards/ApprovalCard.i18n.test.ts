@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { StoreProvider, type Bot, type Message } from "@/state/store";
-import { ApprovalCard } from "./ApprovalCard";
+import type { OptionCardData } from "../../../../../../packages/shared/wire";
+import { ApprovalCard, approvalCardOutcome } from "./ApprovalCard";
 import {
   PendingApprovalActions,
   PendingApprovalPanel,
@@ -88,10 +89,17 @@ describe("German approval cards", () => {
         pending,
         threadId: "thread-1",
         bot: { id: "bot-1", name: "Mochi" } as Bot,
-      }),
+              }),
     ));
 
     expect(markup).toContain("Ablehnen");
     expect(markup).toContain("Einmal erlauben");
   });
+});
+
+it("says in the person's language what an allowed team setup came to", () => {
+  setLocale("de");
+  const { message } = commandApproval("allow");
+  const outcome = (teamSetupRequest: object) => approvalCardOutcome({ ...message.card!, teamSetupRequest } as OptionCardData);
+  expect([outcome({}), outcome({ deletion: {} })]).toEqual(["Team eingerichtet", "Bot gelöscht"]);
 });

@@ -1,7 +1,5 @@
 export type VegaTheme = "light" | "dark";
 
-export const VEGA_FONT = '"Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif';
-
 /** Ten categorical colours of middling luminance, each ≥ 3:1 on both #111111
  * and white. Hue order alternates warm and cool so neighbouring series differ. */
 export const VEGA_CATEGORY_RANGE: readonly string[] = [
@@ -22,15 +20,15 @@ const INK = {
   light: { text: "#1a1a18", muted: "#6b6559", hairline: "#c8bda8", surface: "#fbf8f2" },
 } as const;
 
-export function vegaConfig(theme: VegaTheme): Record<string, unknown> {
+export function vegaConfig(theme: VegaTheme, font: string): Record<string, unknown> {
   const ink = INK[theme];
-  const text = { font: VEGA_FONT, labelFont: VEGA_FONT, titleFont: VEGA_FONT, labelFontSize: 11, titleFontSize: 11, titleFontWeight: 500 };
+  const text = { font, labelFont: font, titleFont: font, labelFontSize: 11, titleFontSize: 11, titleFontWeight: 500 };
   return {
     background: "transparent",
-    font: VEGA_FONT,
+    font,
     padding: 8,
     view: { stroke: null },
-    title: { color: ink.text, subtitleColor: ink.muted, font: VEGA_FONT, fontSize: 13, fontWeight: 600, anchor: "start", offset: 12 },
+    title: { color: ink.text, subtitleColor: ink.muted, font, fontSize: 13, fontWeight: 600, anchor: "start", offset: 12 },
     axis: {
       ...text,
       labelColor: ink.muted,
@@ -75,7 +73,7 @@ export function vegaConfig(theme: VegaTheme): Record<string, unknown> {
     // A hairline in the surface colour separates pie slices and heatmap cells.
     arc: { stroke: ink.surface, strokeWidth: 1 },
     rect: { stroke: ink.surface, strokeWidth: 1 },
-    text: { color: ink.text, font: VEGA_FONT },
+    text: { color: ink.text, font },
     scale: { bandPaddingInner: 0.25 },
   };
 }

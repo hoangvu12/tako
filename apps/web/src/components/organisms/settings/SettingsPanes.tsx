@@ -14,8 +14,6 @@ import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
-import { resolveSkin } from "@/lib/skins";
-import { setDressUp, useDressUp } from "@/lib/halloween-dress";
 import type { LocaleKey } from "@/locales";
 import { productName } from "@/lib/brand";
 import { AboutDialog } from "./AboutDialog";
@@ -56,14 +54,13 @@ import { ProfileDialog } from "./ProfileSettings";
 import { FoldSection } from "@/components/molecules/Fold";
 import { Card as RowsCard, Rows } from "@/components/molecules/RowGroup";
 import { ItemRow, NavRow, NoteRow, rowArrowCls, rowCls, RowText, RowValue } from "@/components/molecules/Row";
-import { SwitchRow } from "@/components/molecules/ControlRows";
 import { useSubPage } from "@/components/molecules/sub-page";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/person-face";
 import { useServerUpdateItem } from "@/components/organisms/sidebar/use-server-update-item";
 import { PointSettingsRows } from "./PointSettingsRows";
 import { TalkShortcutRow } from "./TalkShortcutRow";
-import { ThemeRow, useSkinChoice } from "./ThemeRow";
+import { ThemeRow } from "./ThemeRow";
 import { UsageSection } from "@/components/organisms/usage/UsageSection";
 import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
 import { KeysPage } from "@/components/organisms/keys/KeysPage";
@@ -116,12 +113,6 @@ export function AccentRow() {
   );
 }
 
-function DressUpRow() {
-  const dressed = useDressUp();
-  if (resolveSkin(useSkinChoice()) !== "halloween") return null;
-  return <SwitchRow title={t("settings.skin.dressUp.title")} checked={dressed} onChange={() => setDressUp(!dressed)} />;
-}
-
 export function GeneralPane() {
   const { at } = useSubPage();
   const { state } = useStore();
@@ -139,7 +130,6 @@ export function GeneralPane() {
       </RowsCard>
       <RowsCard label={tPreferred("settings.docs.look", "settings.section.appearance")} data-settings-block="appearance">
         <ThemeRow />
-        <DressUpRow />
         <AccentRow />
         <LanguageRow />
         <BotOrderRow />

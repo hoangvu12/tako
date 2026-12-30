@@ -18,7 +18,6 @@ const UI_SET = {
   "name = tako-follow-up-v2": ["settings.followUp.title"],
   "name = tako-show-run-card": { noControl: "the app keeps an old choice, no screen changes it" },
   "name = tako-color-user-bubbles": ["settings.accent.title"],
-  "name = tako-halloween-dress": ["settings.skin.dressUp.title"],
   "name = tako-language": ["settings.language.title"],
   "name = tako-notification-sounds": ["settings.notificationSound.title"],
   "name = tako-finished-notifications": ["settings.deviceNotifications.title"],

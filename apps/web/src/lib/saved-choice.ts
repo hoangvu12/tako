@@ -3,9 +3,8 @@ import { useSyncExternalStore } from "react";
 import { savedHereIfAllowed } from "./saved";
 import type { SavedName } from "./saved-names";
 
-export function savedChoice<T>(key: SavedName, parse: (saved: string | null | undefined) => T, write: (choice: T) => string, watch?: (changed: () => void) => () => void) {
+export function savedChoice<T>(key: SavedName, parse: (saved: string | null | undefined) => T, write: (choice: T) => string) {
   let unsaved: { choice: T } | undefined;
-  let stopWatching: (() => void) | undefined;
   const listeners = new Set<() => void>();
   const notify = () => { for (const listener of listeners) listener(); };
   const read = (): T => {
@@ -24,15 +23,10 @@ export function savedChoice<T>(key: SavedName, parse: (saved: string | null | un
   };
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener);
-    if (listeners.size === 1) {
-      window.addEventListener("storage", onStorage);
-      stopWatching = watch?.(notify);
-    }
+    if (listeners.size === 1) window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(listener);
-      if (listeners.size > 0) return;
-      window.removeEventListener("storage", onStorage);
-      stopWatching?.();
+      if (listeners.size === 0) window.removeEventListener("storage", onStorage);
     };
   };
   return {

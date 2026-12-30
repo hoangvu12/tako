@@ -117,7 +117,7 @@ function PieChart({ rows, xField, series }: { rows: Row[]; xField: string; serie
       if (!alive) return;
       const target = document.createElement("div");
       element.replaceChildren(target);
-      drawn = await embed(target, JSON.parse(specText) as Parameters<typeof embed>[1], { actions: false, ast: true, config: vegaConfig(theme) });
+      drawn = await embed(target, JSON.parse(specText) as Parameters<typeof embed>[1], { actions: false, ast: true, config: vegaConfig(theme, getComputedStyle(element).fontFamily) });
       if (!alive) drawn.finalize();
     })().catch((cause) => {
       if (alive) setFailed(friendlyError(cause));

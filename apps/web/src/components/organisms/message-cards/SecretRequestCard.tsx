@@ -109,13 +109,13 @@ function SecretRequestCardBody({
   const superseded = secret.superseded === true;
   const stopped = secret.stopped === true;
   const resumeFailed = Boolean(error) && !secret.resumed && !stopped;
-  const carriesOn = resumeFailed ? "Your bot could not continue yet." : secret.resumed ? "Your bot is continuing the task." : "Your bot will continue when its current turn settles.";
+  const carriesOn = t(resumeFailed ? "secretCard.detail.stuck" : secret.resumed ? "secretCard.detail.goesOn" : "secretCard.detail.waits");
   const description = superseded
-    ? "This request was replaced by a newer one for the same key. Use the newest card to provide it."
+    ? t("secretCard.detail.replaced")
     : provided
-    ? `Saved securely.${stopped ? "" : ` ${carriesOn}`}`
+    ? `${t("secretCard.detail.saved")}${stopped ? "" : ` ${carriesOn}`}`
     : declined
-      ? `You chose not to provide this credential. ${carriesOn}`
+      ? `${t("secretCard.detail.declined")} ${carriesOn}`
       : custom && secret.reason ? secret.reason : secret.description;
 
   const notSent = (error: unknown) => answerFailed({ botId, threadId, messageId: message.id }, () => setLocalError(secretErrorLine(error)));
@@ -255,7 +255,7 @@ function SecretRequestCardBody({
       title={secret.label}
       explanation={description}
       onDismiss={dismiss}
-      dismissLabel="Not now"
+      dismissLabel={t("connectors.card.notNow")}
       quiet
     >
       <form onSubmit={(event) => void save(event)}>
@@ -297,7 +297,7 @@ function SecretRequestCardBody({
               </label>
             )}
             {secret.helpUrl && (
-              <TextLink look="accent" size="small" opensOutside href={secret.helpUrl} target="_blank" rel="noopener noreferrer">Where to get this key</TextLink>
+              <TextLink look="accent" size="small" opensOutside href={secret.helpUrl} target="_blank" rel="noopener noreferrer">{t("secretCard.helpLink")}</TextLink>
             )}
           </div>
         )}

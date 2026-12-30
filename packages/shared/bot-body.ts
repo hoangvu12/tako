@@ -5,7 +5,6 @@ import { z } from "zod";
 import {
   DEFAULT_BOT_BODY, MASCOT_BODY_IDS, HALLOWEEN_BODY_IDS, LEGACY_BODY_IDS, mascotBodyOf, migrateBodyId, type MascotBodyId, type HalloweenBodyId, type LegacyBodyId,
 } from "./body-migration.ts";
-import type { TakoColor } from "./wire.ts";
 
 export { DEFAULT_BOT_BODY };
 
@@ -36,16 +35,3 @@ export function botBodyId(value: unknown): BotBodyId {
 
 /** The one of our bodies a stored id draws as; Halloween costumes are drawn on their own. */
 export const bodyShapeFor = mascotBodyOf;
-
-export const COSTUME_FOR_COLOR: Partial<Record<TakoColor, HalloweenBodyId>> = {
-  orange: "pumpkin",
-  purple: "ghost",
-  teal: "witch",
-  red: "bat",
-  blue: "cat",
-  cyan: "skull",
-  green: "monster",
-  yellow: "mummy",
-  coral: "vampire",
-  pink: "spider",
-};

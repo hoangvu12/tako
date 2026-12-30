@@ -242,7 +242,6 @@ export const SCREEN_SETTINGS = {
   }, whenUnset: "chime-b" },
   "tako-show-run-card": NO_ROW,
   "tako-color-user-bubbles": NO_ROW,
-  "tako-halloween-dress": NO_ROW,
   "tako.sidebarDensity": SIDEBAR,
   "tako.sidebarCollapsedSections.v1": SIDEBAR,
   "tako.sidebarSectionOrder.v1": SIDEBAR,

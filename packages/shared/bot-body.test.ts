@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOT_BODY_IDS, COSTUME_FOR_COLOR, DEFAULT_BOT_BODY, bodyShapeFor, botBodyId, botBodySchema, isHalloweenBody } from "./bot-body.ts";
+import { BOT_BODY_IDS, DEFAULT_BOT_BODY, bodyShapeFor, botBodyId, botBodySchema, isHalloweenBody } from "./bot-body.ts";
 import { COSTUME_BODY, MASCOT_BODY_IDS, HALLOWEEN_BODY_IDS, LEGACY_BODY_IDS, mascotBodyOf } from "./body-migration.ts";
 
 describe("bot bodies", () => {
@@ -40,12 +40,5 @@ describe("bot bodies", () => {
     expect(isHalloweenBody("ghost")).toBe(true);
     expect(isHalloweenBody("cursor")).toBe(false);
     expect(isHalloweenBody(null)).toBe(false);
-  });
-
-  it("gives each of the ten first bot colours its own costume", () => {
-    const dressed = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"];
-    expect(Object.keys(COSTUME_FOR_COLOR).sort()).toEqual([...dressed].sort());
-    expect(new Set(Object.values(COSTUME_FOR_COLOR)).size).toBe(dressed.length);
-    for (const body of Object.values(COSTUME_FOR_COLOR)) expect(isHalloweenBody(body)).toBe(true);
   });
 });
