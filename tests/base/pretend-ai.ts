@@ -42,9 +42,10 @@ export class PretendAi {
 
   answerTo(model: string, words: string): Answer {
     this.hears(model, words.slice(-LINE_LENGTH));
-    const fitting = Object.entries(this.#answers.get(model) ?? {}).filter(([about]) => words.includes(about));
-    if (fitting.length !== 1) throw new Error(`${fitting.length} answers of ${model} fit "${words.slice(-LINE_LENGTH)}"`);
-    return fitting[0]![1];
+    const answers = Object.entries(this.#answers.get(model) ?? {}).map(([about, answer]) => ({ saidAt: words.lastIndexOf(about), answer }));
+    const saidLast = answers.sort((one, other) => other.saidAt - one.saidAt)[0];
+    if (!saidLast || saidLast.saidAt < 0) throw new Error(`no answer of ${model} fits "${words.slice(-LINE_LENGTH)}"`);
+    return saidLast.answer;
   }
 
   async answerToSideRequest(prompt: string): Promise<string> {

@@ -44,8 +44,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   The tests of a file share it and run one after the other, so each makes its own bots. A test that kills Tako or cannot
   live with what another left gets a file of its own. A start costs one to three seconds.
 - **Make a bot.** `person.makesBot(name, answers)`. The key is a piece of what the bot hears, the function is what it does:
-  `turn.uses(tool, input)` calls one of its tools and gives back what the tool said, the returned text is its answer. Exactly
-  one key must fit, else the pretend AI refuses and the test goes red at once. A last `"program"` gives the bot the pretend
+  `turn.uses(tool, input)` calls one of its tools and gives back what the tool said, the returned text is its answer. When
+  several keys fit, the one said last counts. When none fits, the pretend AI refuses and the test goes red at once. A last `"program"` gives the bot the pretend
   Claude program instead of the pretend web AI. When a tool failed, let the answer say so ("I can't …", "It was blocked"),
   or Tako asks the bot again.
 - **Wait until something is seen.** `person.sees(bot, text)`, `person.isAskedOnACard(bot)`, `post.getsOne()`, and in a window
@@ -54,8 +54,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Show that something must not happen.** Make a second thing happen behind it and wait for that one: the cancelled reminder
   was due before the tram's, so when the tram's has come and the other has not, it never will.
 - **Stop, start and kill.** `tako.isOffUntil(at)` stops Tako properly and starts it on the same data at that time.
-  `tako.isKilledAndStartsAgain()` is a power cut. To hit the middle of a step, let the service hold its answer
-  (`post.holdsItsNextAnswer()`), wait for `post.getsOne()`, then kill. Each costs two to three seconds.
+  `tako.isSwitchedOffAndOn()` does the same at once, `tako.isKilledAndStartsAgain()` is a power cut. Each costs two to three
+  seconds. To hit the middle of a bot's work, let the work stop there the first time (`new GetsStuck("the letter")`, in
+  `integration/cut-work.integration.test.ts`), or let the service hold its answer (`post.holdsItsNextAnswer()`).
 - **Move the clock.** `clock.goesOnTo(at)`: all that is due on the way happens, in order. Half an hour costs a second, so put
   what is due minutes apart and pass hours and nights with Tako off. That shows what happens after the start, not that a
   server runs through the night, so the sentence says that Tako was off.

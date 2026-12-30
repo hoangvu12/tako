@@ -63,6 +63,17 @@ export const MAP = {
       "K4.1": ["Asked to copy a voice, a bot only puts a card in the chat", "Whatever the bot sends, no voice is made without the person's own press"],
     },
   },
+  "T-B3": {
+    says: "Tako is killed, or switched off and on, in the middle of all kinds of work",
+    code: ["apps/server/runtime", "apps/server/coordinator", "apps/server/turn-outcome.ts", "apps/server/secret-card", "apps/server/host/secret-cards.ts", "apps/server/remote-threads", "apps/server/graceful-shutdown.ts"],
+    cases: {
+      "B2.1": ["Work that had sent nothing yet is done again, and its answer comes once"],
+      "B2.2": ["What was already sent is not sent again, and the chat says what was done"],
+      "B2.3": ["A question for a key still waits, once, and the key goes on with the work", "A step that waited for a yes is asked again, and a yes on the old card does not run it"],
+      "B2.4": ["What another bot was asked for still comes back, once"],
+      "C3.3": ["A thread that was at work goes on, and its result comes back once"],
+    },
+  },
   "T-G6": {
     says: "A mail goes out once, to the people and with the words on its card",
     code: [

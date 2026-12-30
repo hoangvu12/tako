@@ -1,3 +1,4 @@
+import { onTestFinished } from "vite-plus/test";
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { LiveConnection } from "./live-connection.ts";
@@ -69,6 +70,7 @@ export class Person {
   async adds(service: PretendService): Promise<void> {
     await this.asks("POST", "/api/mcp/servers", { name: service.name, type: "http", url: await service.opens() });
     await this.asks("PATCH", `/api/mcp/servers/${service.name}`, { enabled: true });
+    onTestFinished(async () => { await this.asks("DELETE", `/api/mcp/servers/${service.name}`); });
   }
 
   async writes(bot: WireBot, text: string): Promise<void> {
@@ -86,6 +88,14 @@ export class Person {
 
   async sees(bot: WireBot, text: string, times = 1): Promise<WireMessage> {
     return await this.#live.until(`${bot.name} says "${text}", ${times} times`, async () => (await this.hasHeard(bot, text))[times - 1]);
+  }
+
+  async seesTheEndOfTheTurn(bot: WireBot, text: string): Promise<void> {
+    await this.#live.until(`the turn of ${bot.name} ends with "${text}"`, async () => (await this.hasHeard(bot, text)).some(({ turnSucceeded }) => turnSucceeded));
+  }
+
+  async isTold(bot: WireBot, what: string): Promise<void> {
+    await this.#live.until(`the chat with ${bot.name} says "${what}"`, async () => (await this.chatWith(bot)).some(({ tool }) => tool?.name.includes(what)));
   }
 
   async isAskedOnACard(bot: WireBot): Promise<OptionCardData> {

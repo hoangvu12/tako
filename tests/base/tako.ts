@@ -95,6 +95,10 @@ export class Tako {
     await this.#comesUpAgain();
   }
 
+  async isSwitchedOffAndOn(): Promise<void> {
+    await this.isOffUntil(this.clock.now());
+  }
+
   async isKilledAndStartsAgain(): Promise<void> {
     await this.#goesDown("SIGKILL");
     await this.#comesUpAgain();
