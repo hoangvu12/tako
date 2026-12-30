@@ -6,10 +6,12 @@ import { expect, it } from "vite-plus/test";
 import { rebuiltSessionNotice } from "./resume-recovery.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { openSse } from "./testing/sse.ts";
-import { fixture } from "./testing/direct-coordination-fixture.ts";
+import { fixture, oneServerForTheFile } from "./testing/direct-coordination-fixture.ts";
 
-it("sends cross-bot work onward without resuming either sender", () => fixture(async f => {
-  const gate = join(f.session.info.dataDir, "sent-work-ready");
+const onSharedServer = oneServerForTheFile();
+
+it("sends cross-bot work onward without resuming either sender", () => onSharedServer(async f => {
+  const gate = join(f.folder, "sent-work-ready");
   f.plan[f.chief.id] = { steps: [{ arguments: {
     title: "Release", bot_ids: [f.lead.id], message: "Own the release and send final QA to Reviewer.", reply: "none",
   } }], reply: "Release sent" };
@@ -36,7 +38,7 @@ it("sends cross-bot work onward without resuming either sender", () => fixture(a
   expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text?.includes("QA sent") || message.text?.includes("Release QA complete"))).toBe(false);
 }), 60_000);
 
-it("shows the asking bot's chat that a one-way message failed, and sends it once", () => fixture(async f => {
+it("shows the asking bot's chat that a one-way message failed, and sends it once", () => onSharedServer(async f => {
   f.plan[f.chief.id] = { steps: [{ arguments: {
     title: "Task", bot_ids: [f.lead.id], message: "Try the task", reply: "none",
   } }], reply: "Sent", byPrompt: [{ promptIncludes: "[From Tako · incident report", plan: { reply: "Noted the failed send" } }] };
@@ -47,7 +49,7 @@ it("shows the asking bot's chat that a one-way message failed, and sends it once
   expect(f.nodes().filter((node: any) => node.job)).toHaveLength(1);
 }), 45_000);
 
-it("lets a bot ask a bot in another sidebar section directly, with nothing set up first", () => fixture(async f => {
+it("lets a bot ask a bot in another sidebar section directly, with nothing set up first", () => onSharedServer(async f => {
   f.plan[f.lead.id] = {
     steps: [{ arguments: { title: "Work", bot_ids: ["Clive"], message: "Can we upgrade to the latest PHP version?", consult: true } }],
     reply: "Asked Clive", resumeReply: "Clive says yes: the latest PHP is fine for us.",
@@ -68,9 +70,9 @@ it("lets a bot ask a bot in another sidebar section directly, with nothing set u
   expect(said.some((message: any) => message.text === "Clive says yes: the latest PHP is fine for us.")).toBe(true);
 }), 45_000);
 
-it.each([false, true])("starts independent work immediately and frees the Chief while waiting (source fails: %s)", fail => fixture(async f => {
-  const sourceGate = join(f.session.info.dataDir, "source-ready");
-  const childGate = join(f.session.info.dataDir, "child-ready");
+it.each([false, true])("starts independent work immediately and frees the Chief while waiting (source fails: %s)", fail => onSharedServer(async f => {
+  const sourceGate = join(f.folder, "source-ready");
+  const childGate = join(f.folder, "child-ready");
   f.plan[f.chief.id].gateFile = sourceGate;
   f.plan[f.chief.id].fail = fail;
   f.plan[f.lead.id] = { gateFile: childGate, reply: "CSV export implemented and checked" };
@@ -94,7 +96,7 @@ it.each([false, true])("starts independent work immediately and frees the Chief 
   }, { timeout: 15_000 }).toEqual({ busy: false, waitingForTeammates: false });
 }), 60_000);
 
-it("coordinates a lead and its specialist from ordinary chat, each in its chat with the bot that asked, and returns to Clive", () => fixture(async f => {
+it("coordinates a lead and its specialist from ordinary chat, each in its chat with the bot that asked, and returns to Clive", () => onSharedServer(async f => {
   await f.start();
   expect((await f.wait()).status).toBe("settled");
   expect(f.evidence().map((turn: any) => turn.botId)).toEqual([f.chief.id, f.lead.id, f.specialist.id, f.lead.id, f.chief.id]);
@@ -111,7 +113,7 @@ it("coordinates a lead and its specialist from ordinary chat, each in its chat w
   expect(turn.system).toContain("only an actual coordinate_bots result proves it took part");
 }), 45_000);
 
-it("shows an ended job in the chat that asked, and notifies once, with the answer", () => fixture(async f => {
+it("shows an ended job in the chat that asked, and notifies once, with the answer", () => onSharedServer(async f => {
   const stream = await openSse(`${f.session.info.url}/api/events`);
   try {
     await f.start();
@@ -131,11 +133,11 @@ it("shows an ended job in the chat that asked, and notifies once, with the answe
   } finally { stream.close(); }
 }), 45_000);
 
-it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a followed Chief request exact through coordination and %s", action => fixture(async f => {
+it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a followed Chief request exact through coordination and %s", action => onSharedServer(async f => {
   const threadId = f.chief.activeTaskId;
   const sendId = randomUUID();
   const route = `/api/bots/${f.chief.id}/requests/${sendId}`;
-  const gate = join(f.session.info.dataDir, "guarded-coordination.gate");
+  const gate = join(f.folder, "guarded-coordination.gate");
   const evidence: unknown[] = [{ fixture: f.session.info, action }];
   const api = async (method: string, path: string, body?: unknown, expected = 200) => {
     const response = await fetch(f.session.info.url + path, { method,
@@ -243,7 +245,7 @@ it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a fo
   }
 }), 45_000);
 
-it("finishes a self-opened job after its human branch is abandoned", () => fixture(async f => {
+it("finishes a self-opened job after its human branch is abandoned", () => onSharedServer(async f => {
   await f.api("/api/config", { threads: { maxConcurrentPerBot: 1 } }, "PUT");
   const chiefId: string = f.chief.id, home: string = f.chief.activeTaskId;
   f.plan[chiefId] = { script: [
@@ -288,7 +290,7 @@ it("finishes a self-opened job after its human branch is abandoned", () => fixtu
   expect((await f.cli("wait", "--bot", chiefId, "--task", home, "--timeout", "20")).status).toBe("settled");
 }), 45_000);
 
-it("returns a nested coordinated result after Claude retries a transient provider exit", async () => {
+it.concurrent("returns a nested coordinated result after Claude retries a transient provider exit", async ({ expect }) => {
   const scratch = mkdtempSync(join(tmpdir(), "tako-coordination-retry-"));
   try {
     await fixture(async f => {
@@ -304,7 +306,7 @@ it("returns a nested coordinated result after Claude retries a transient provide
 }, 45_000);
 
 // The CLI ends between turns here, so each later turn resumes and is refused.
-it("returns nested results after Claude rejects the source's prior resume cursor", () => fixture(async f => {
+it.concurrent("returns nested results after Claude rejects the source's prior resume cursor", ({ expect }) => fixture(async f => {
   const coordination = f.plan[f.chief.id];
   f.plan[f.chief.id] = { reply: "Earlier conversation" };
   f.save();
@@ -319,4 +321,3 @@ it("returns nested results after Claude rejects the source's prior resume cursor
   const transcript = await f.messages(f.chief.activeTaskId);
   expect(transcript.some((message: any) => message.tool?.name === `notice: ${rebuiltSessionNotice()}`)).toBe(true);
 }, { FAKE_CLAUDE_MODE: "dead-session", FAKE_CLAUDE_EXIT_AFTER_TURN: "1" }), 45_000);
-

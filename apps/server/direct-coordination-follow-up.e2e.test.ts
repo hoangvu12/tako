@@ -1,12 +1,12 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect, it } from "vite-plus/test";
-import { removeTempDir } from "./testing/cleanup.ts";
-import { told, seen, fixture } from "./testing/direct-coordination-fixture.ts";
+import { expect, it } from "vite-plus/test";
+import { told, seen, fixture, oneServerForTheFile } from "./testing/direct-coordination-fixture.ts";
 
-it("queues a recipient at capacity, preserving its existing task and resuming only the pinned parent", () => fixture(async f => {
+const onSharedServer = oneServerForTheFile();
+
+it("queues a recipient at capacity, preserving its existing task and resuming only the pinned parent", () => onSharedServer(async f => {
   await f.api("/api/config", { threads: { maxConcurrentPerBot: 1 } }, "PUT");
   f.plan[f.lead.id] = { turns: [{ delayMs: 2500, reply: "Unrelated work completed" }, { reply: "Coordinated work completed" }] };
   f.save();
@@ -29,8 +29,8 @@ const assigningTurnEnded = (f: any) => expect.poll(async () => {
   return { busy: chief.busy, waitingForTeammates: chief.waitingForTeammates };
 }, { timeout: 15_000 }).toEqual({ busy: false, waitingForTeammates: true });
 
-it("runs a message sent while a teammate works, keeps the assignment, and reads it live with assignment_status, not from the prompt", () => fixture(async f => {
-  const gate = join(f.session.info.dataDir, "steered-assignment-ready");
+it("runs a message sent while a teammate works, keeps the assignment, and reads it live with assignment_status, not from the prompt", () => onSharedServer(async f => {
+  const gate = join(f.folder, "steered-assignment-ready");
   f.plan[f.lead.id] = { gateFile: gate, reply: "CSV export implemented" };
   f.plan[f.chief.id] = { turns: [
     { steps: structuredClone(f.plan[f.chief.id].steps), reply: "Assigned to Engineering" },
@@ -60,8 +60,8 @@ it("runs a message sent while a teammate works, keeps the assignment, and reads 
   expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "The requested CSV export is implemented and verified")).toBe(true);
 }), 60_000);
 
-it("parks a message behind outstanding teammate work when the bot opts in, then runs it after", () => fixture(async f => {
-  const gate = join(f.session.info.dataDir, "parked-assignment-ready");
+it("parks a message behind outstanding teammate work when the bot opts in, then runs it after", () => onSharedServer(async f => {
+  const gate = join(f.folder, "parked-assignment-ready");
   f.plan[f.lead.id] = { gateFile: gate, reply: "CSV export implemented" };
   f.plan[f.chief.id] = { turns: [
     { steps: structuredClone(f.plan[f.chief.id].steps), reply: "Assigned to Engineering" },
@@ -90,8 +90,8 @@ it("parks a message behind outstanding teammate work when the bot opts in, then 
   expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "Noted; the export is UTF-8 too")).toBe(true);
 }), 60_000);
 
-it("stops a waiting source and the teammate already working for it, with no late result and no pill", () => fixture(async f => {
-  const childGate = join(f.session.info.dataDir, "child-ready");
+it("stops a waiting source and the teammate already working for it, with no late result and no pill", () => onSharedServer(async f => {
+  const childGate = join(f.folder, "child-ready");
   f.plan[f.lead.id] = { gateFile: childGate, reply: "Finished after the source was stopped" };
   await f.start();
   await expect.poll(() => f.nodes().find((node: any) => node.parentId)?.status, { timeout: 15_000 }).toBe("running");
@@ -110,8 +110,8 @@ it("stops a waiting source and the teammate already working for it, with no late
   expect(rows.some((message: any) => message.text === "The requested CSV export is implemented and verified")).toBe(false);
 }), 60_000);
 
-it("deleting the waiting source cancels its tree and never recreates the deleted conversation", () => fixture(async f => {
-  const childGate = join(f.session.info.dataDir, "child-ready");
+it("deleting the waiting source cancels its tree and never recreates the deleted conversation", () => onSharedServer(async f => {
+  const childGate = join(f.folder, "child-ready");
   f.plan[f.lead.id] = { gateFile: childGate, reply: "Must not return to a deleted task" };
   await f.start();
   await expect.poll(() => f.nodes().find((node: any) => node.parentId)?.status, { timeout: 15_000 }).toBe("running");
@@ -132,9 +132,9 @@ it("deleting the waiting source cancels its tree and never recreates the deleted
   }
 }), 45_000);
 
-it("withholds direct results when the sender's peers list cuts the teammate off mid-turn", () => fixture(async f => {
-  const ready = join(f.session.info.dataDir, "private-work.ready");
-  const gate = join(f.session.info.dataDir, "private-work.gate");
+it("withholds direct results when the sender's peers list cuts the teammate off mid-turn", () => onSharedServer(async f => {
+  const ready = join(f.folder, "private-work.ready");
+  const gate = join(f.folder, "private-work.gate");
   f.plan[f.lead.id] = { readyFile: ready, gateFile: gate, reply: "PRIVATE_ENGINEERING_RESULT" };
   await f.start();
   await expect.poll(() => existsSync(ready), { timeout: 15_000 }).toBe(true);
@@ -148,7 +148,7 @@ it("withholds direct results when the sender's peers list cuts the teammate off 
   expect(seen(resumed)).toContain("Result withheld");
 }), 45_000);
 
-it("retains returned direct reports for follow-up turns but rechecks reach before replay", () => fixture(async f => {
+it("retains returned direct reports for follow-up turns but rechecks reach before replay", () => onSharedServer(async f => {
   f.plan[f.lead.id] = { reply: "PRIVATE_ENGINEERING_FACT_8347" };
   f.plan[f.chief.id].resumeReply = "Finished";
   await f.start(); expect((await f.wait()).status).toBe("settled");
@@ -174,8 +174,8 @@ it("retains returned direct reports for follow-up turns but rechecks reach befor
   expect(JSON.stringify({ system: final.system, prompt: final.prompt })).not.toContain("PRIVATE_ENGINEERING_FACT_8347");
 }), 45_000);
 
-it("runs the owed direct follow-up while the same bot works in another thread", () => fixture(async f => {
-  const gate = join(f.session.info.dataDir, "hold-gate");
+it("runs the owed direct follow-up while the same bot works in another thread", () => onSharedServer(async f => {
+  const gate = join(f.folder, "hold-gate");
   f.plan[f.chief.id] = { script: [
     { key: "hold", match: ["Run the long independent check."], gateFile: gate, reply: "The hold finished" },
     { key: "assign", match: ["Assign the check"], steps: [
@@ -200,7 +200,7 @@ it("runs the owed direct follow-up while the same bot works in another thread", 
   await expect.poll(holdBusy, { timeout: 10_000 }).toBe(false);
 }), 45_000);
 
-it("sends each teammate result once in the turn that reviews it", () => fixture(async f => {
+it("sends each teammate result once in the turn that reviews it", () => onSharedServer(async f => {
   f.plan[f.lead.id].resumeReply = "LEAD_RESULT_ONCE implemented and verified";
   await f.start();
   expect((await f.wait()).status).toBe("settled");
@@ -208,19 +208,6 @@ it("sends each teammate result once in the turn that reviews it", () => fixture(
   expect(text).toContain(". Read it with assignment_status");
   expect(text.split("LEAD_RESULT_ONCE").length - 1).toBe(1);
 }), 45_000);
-
-it("gives a teammate each request once, never also as a bare assistant line", () => fixture(async f => {
-  f.plan[f.lead.id] = { reply: "round result" };
-  for (const key of ["first", "second"]) {
-    f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: `REQUEST_${key.toUpperCase()} please do it` } }], reply: "Assigned", resumeReply: "Done" };
-    f.save();
-    await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", `Delegate the ${key} request.`);
-    expect((await f.wait()).status).toBe("settled");
-  }
-  const second = String(f.evidence().filter((turn: any) => turn.botId === f.lead.id).at(-1).prompt.message.content);
-  expect(second.split("REQUEST_SECOND").length - 1).toBe(1);
-  expect(second).not.toMatch(/^Assistant: @/m);
-}, { FAKE_CLAUDE_MODE: "dead-session" }), 60_000);
 
 async function onLoopbackEngine(f: any, answer: (res: ServerResponse) => void): Promise<() => Promise<void>> {
   const llm = createServer(async (req, res) => {
@@ -236,7 +223,41 @@ async function onLoopbackEngine(f: any, answer: (res: ServerResponse) => void): 
   return () => new Promise<void>(resolve => llm.close(() => resolve()));
 }
 
-it("tells the Chief a teammate's provider refused the turn, in the provider's words", () => fixture(async f => {
+it("spends no requester turn on a reply that only acknowledged, and the reply stays in its thread", () => onSharedServer(async f => {
+  f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "FYI: the mailbox moved." } }], reply: "I told the lead.", resumeReply: "This is just a confirmation, no action needed." };
+  f.plan[f.lead.id] = { reply: "Noted, thanks." };
+  await f.start();
+  expect((await f.wait()).status).toBe("settled");
+  expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id)).toHaveLength(1);
+  const messages = await f.messages(f.chief.activeTaskId);
+  expect(messages.some((message: any) => message.text === "This is just a confirmation, no action needed.")).toBe(false);
+  expect((await f.messages(f.workOf(f.lead.id))).some((message: any) => message.text === "Noted, thanks.")).toBe(true);
+  expect(f.nodes().every((node: any) => node.status === "completed")).toBe(true);
+}, "ACK"));
+
+it("wakes the requester for a reply that carries something, in any language", () => onSharedServer(async f => {
+  f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Hast du die IMAP-Zugangsdaten?" } }], reply: "Ich habe gefragt.", resumeReply: "Es sind keine hinterlegt." };
+  f.plan[f.lead.id] = { reply: "Nein, ich habe nichts gespeichert." };
+  await f.start();
+  expect((await f.wait()).status).toBe("settled");
+  expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id)).toHaveLength(2);
+  expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "Es sind keine hinterlegt.")).toBe(true);
+}, "NEEDS"));
+
+it.concurrent("gives a teammate each request once, never also as a bare assistant line", ({ expect }) => fixture(async f => {
+  f.plan[f.lead.id] = { reply: "round result" };
+  for (const key of ["first", "second"]) {
+    f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: `REQUEST_${key.toUpperCase()} please do it` } }], reply: "Assigned", resumeReply: "Done" };
+    f.save();
+    await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", `Delegate the ${key} request.`);
+    expect((await f.wait()).status).toBe("settled");
+  }
+  const second = String(f.evidence().filter((turn: any) => turn.botId === f.lead.id).at(-1).prompt.message.content);
+  expect(second.split("REQUEST_SECOND").length - 1).toBe(1);
+  expect(second).not.toMatch(/^Assistant: @/m);
+}, { FAKE_CLAUDE_MODE: "dead-session" }), 60_000);
+
+it.concurrent("tells the Chief a teammate's provider refused the turn, in the provider's words", ({ expect }) => fixture(async f => {
   const close = await onLoopbackEngine(f, res => {
     res.writeHead(429, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: { message: "Rate limit reached for loop-model: 30 requests per minute" } }));
@@ -253,8 +274,8 @@ it("tells the Chief a teammate's provider refused the turn, in the provider's wo
   } finally { await close(); }
 }, { FAKE_CHAT_RETRY_SCALE: "0.01" }), 45_000);
 
-it("keeps a teammate working through a provider settings save that does not touch its engine", () => fixture(async f => {
-  const gate = join(f.session.info.dataDir, "lead-ready");
+it.concurrent("keeps a teammate working through a provider settings save that does not touch its engine", ({ expect }) => fixture(async f => {
+  const gate = join(f.folder, "lead-ready");
   f.plan[f.lead.id] = { gateFile: gate, reply: "CSV export implemented and checked" };
   await f.start();
   await expect.poll(() => f.nodes().find((node: any) => node.botId === f.lead.id)?.status, { timeout: 15_000 }).toBe("running");
@@ -273,8 +294,8 @@ it("keeps a teammate working through a provider settings save that does not touc
   }
 }), 45_000);
 
-it("tells the Chief a teammate's turn stopped because its engine's settings changed", () => fixture(async f => {
-  const gate = join(f.session.info.dataDir, "lead-ready");
+it.concurrent("tells the Chief a teammate's turn stopped because its engine's settings changed", ({ expect }) => fixture(async f => {
+  const gate = join(f.folder, "lead-ready");
   f.plan[f.lead.id] = { gateFile: gate, reply: "Never reached" };
   await f.start();
   await expect.poll(() => f.nodes().find((node: any) => node.botId === f.lead.id)?.status, { timeout: 15_000 }).toBe("running");
@@ -287,34 +308,3 @@ it("tells the Chief a teammate's turn stopped because its engine's settings chan
   expect(seen(resumed)).toContain("Turn interrupted: provider settings changed.");
   expect(seen(resumed)).not.toContain("The coordinated turn was interrupted");
 }), 45_000);
-
-const statusReplyFolders: string[] = [];
-afterAll(async () => { await Promise.all(statusReplyFolders.map(removeTempDir)); });
-const withStatusAnswer = (answer: string) => {
-  const folder = mkdtempSync(join(tmpdir(), "tako-status-reply-"));
-  statusReplyFolders.push(folder);
-  const routes = join(folder, "routes.json");
-  writeFileSync(routes, JSON.stringify({ "<teammate_reply>": answer }));
-  return { FAKE_CLAUDE_TEXT_ROUTES: routes };
-};
-
-it("spends no requester turn on a reply that only acknowledged, and the reply stays in its thread", () => fixture(async f => {
-  f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "FYI: the mailbox moved." } }], reply: "I told the lead.", resumeReply: "This is just a confirmation, no action needed." };
-  f.plan[f.lead.id] = { reply: "Noted, thanks." };
-  await f.start();
-  expect((await f.wait()).status).toBe("settled");
-  expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id)).toHaveLength(1);
-  const messages = await f.messages(f.chief.activeTaskId);
-  expect(messages.some((message: any) => message.text === "This is just a confirmation, no action needed.")).toBe(false);
-  expect((await f.messages(f.workOf(f.lead.id))).some((message: any) => message.text === "Noted, thanks.")).toBe(true);
-  expect(f.nodes().every((node: any) => node.status === "completed")).toBe(true);
-}, withStatusAnswer("ACK")));
-
-it("wakes the requester for a reply that carries something, in any language", () => fixture(async f => {
-  f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Hast du die IMAP-Zugangsdaten?" } }], reply: "Ich habe gefragt.", resumeReply: "Es sind keine hinterlegt." };
-  f.plan[f.lead.id] = { reply: "Nein, ich habe nichts gespeichert." };
-  await f.start();
-  expect((await f.wait()).status).toBe("settled");
-  expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id)).toHaveLength(2);
-  expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "Es sind keine hinterlegt.")).toBe(true);
-}, withStatusAnswer("NEEDS")));
