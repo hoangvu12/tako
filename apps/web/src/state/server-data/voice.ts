@@ -55,11 +55,14 @@ export const serviceModelsNow = (service: string, use: ModelUse | "voice"): Prom
 const VOICES_IN_USE: Read<{ inUse: VoicesInUse | null }> = {
   path: "/api/voice/presets/in-use/voices", due: { on: ["config", "settings", "own-voices"] }, answer: (body) => body as { inUse: VoicesInUse | null },
 };
-export const useVoicesOfThePresetInUse = (list: string | null): Shown<{ inUse: VoicesInUse | null }> =>
-  useVoiceRead(list ? { ...VOICES_IN_USE, alwaysOfThisServer: true, workedOutFrom: list } : null);
+const useOwnVoicesPicked = (): string => [...new Set(useStore().state.bots.flatMap(({ voices }) => voices?.own ?? []))].sort().join(" ");
+export function useVoicesOfThePresetInUse(list: string | null): Shown<{ inUse: VoicesInUse | null }> {
+  const picked = useOwnVoicesPicked();
+  return useVoiceRead(list ? { ...VOICES_IN_USE, alwaysOfThisServer: true, workedOutFrom: `${list} ${picked}` } : null);
+}
 export function useVoicesInUseOnTheBotsComputer(isWanted: boolean): Shown<{ inUse: VoicesInUse | null }> {
-  const list = useStore().state.config?.voice?.speaks?.list, isHere = useAskedDevice(VOICES_IN_USE) === THIS_DEVICE;
-  return useVoiceRead(isWanted ? { ...VOICES_IN_USE, ...(isHere && list ? { workedOutFrom: list } : {}) } : null);
+  const list = useStore().state.config?.voice?.speaks?.list, isHere = useAskedDevice(VOICES_IN_USE) === THIS_DEVICE, picked = useOwnVoicesPicked();
+  return useVoiceRead(isWanted ? { ...VOICES_IN_USE, workedOutFrom: isHere && list ? `${list} ${picked}` : picked } : null);
 }
 
 export interface ModelOnThisComputer {

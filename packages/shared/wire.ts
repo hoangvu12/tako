@@ -2,7 +2,7 @@
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { SkillSwitches } from "./app-skills.ts";
-import { COPYING_MODEL_IDS, type OwnVoice, type VoiceGpuFailed } from "./own-voices.ts";
+import { COPYING_MODEL_IDS, type OwnVoice, type OwnVoiceFromElsewhere, type VoiceGpuFailed } from "./own-voices.ts";
 import type { BotApprovals } from "./permissions.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CardRuleField } from "./permission-rules.ts";
@@ -58,8 +58,8 @@ export interface VoicesInUse {
   usual: string | null;
   /** Why the voices could not be read. */
   trouble?: "key" | "network" | "service";
-  /** The voices the person made. A bot's pick of one is saved in its `voices` under "own". `canSpeak`: `model`, which calls speak with, can use them. */
-  own?: { voices: readonly OwnVoice[]; canSpeak: boolean; model: string };
+  /** The voices the person made. A bot's pick of one is saved in its `voices` under "own". `canSpeak`: `model`, which calls speak with, can use them. `fromElsewhere`: the ones made on another computer that bots of this one picked. */
+  own?: { voices: readonly OwnVoice[]; canSpeak: boolean; model: string; fromElsewhere?: readonly OwnVoiceFromElsewhere[] };
 }
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;

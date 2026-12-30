@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { OwnVoiceWork } from "../../../../packages/shared/own-voices.ts";
-import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
+import type { VoicesInUse, WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../../testing/linked-servers.ts";
 import { openSse } from "../../testing/sse.ts";
@@ -59,8 +59,20 @@ describe("a bot on another computer that is asked to copy a voice", { timeout: 9
 
   it("refuses to play a voice whose computer is off, and says so when it was deleted", async () => {
     const { bot } = (await ask<{ bot: WireBot }>(there, "POST", "bots", { name: "Moss" })).body, play = (voice: string) => ask(there, "POST", `threads/${bot.threadId}/voice-sample`, { voice });
+    const itsVoice = async (own: string) => {
+      await ask(there, "PATCH", `bots/${bot.id}`, { voices: { own } });
+      return (await ask<{ inUse: VoicesInUse }>(there, "GET", "voice/presets/in-use/voices")).body.inUse.own?.fromElsewhere;
+    };
+    await ask(there, "PUT", "voice/presets/in-use", { id: "computer" });
     expect(await play("own-deleted")).toMatchObject({ status: 409, body: { code: "own-voice-gone" } });
+    expect(await itsVoice("own-deleted")).toEqual([{ id: "own-deleted", missing: "own-voice-gone" }]);
     await here.stop();
     await expect.poll(async () => (await play("own-ada")).body, POLL).toMatchObject({ code: "own-voice-away" });
+    expect(await itsVoice("own-ada")).toEqual([{ id: "own-ada", missing: "own-voice-away" }]);
+    const events = await openSse(`${there.url}/api/events`);
+    await here.start();
+    await events.until((frame) => frame.kind === "own-voices" && frame.relayedFrom === undefined, 60_000);
+    expect(await itsVoice("own-ada"), "its computer is back and says it has no such voice").toEqual([{ id: "own-ada", missing: "own-voice-gone" }]);
+    events.close();
   });
 });

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoice, type OwnVoiceCard, type OwnVoiceMissing, type OwnVoicesAndWorks, type OwnVoiceWork, type Part } from "../../../../packages/shared/own-voices.ts";
+import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoice, type OwnVoiceCard, type OwnVoiceFromElsewhere, type OwnVoiceMissing, type OwnVoicesAndWorks, type OwnVoiceWork, type Part } from "../../../../packages/shared/own-voices.ts";
 import type { VoiceListId, VoicesInUse } from "../../../../packages/shared/wire.ts";
 import { voicePrintsOf } from "../../local-voice/likeness.ts";
 import { NEUTTS_VOICE_MAKER, POKKA, POKKA_MINI, type LocalShelf } from "../../local-voice/shelf.ts";
@@ -118,6 +118,16 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
   });
 
   const list = (): OwnVoice[] => voices.list().map(onTheWire);
+  let toldFromElsewhere: string | undefined;
+  async function pickedFromElsewhere(speaks: VoiceListId): Promise<OwnVoiceFromElsewhere[]> {
+    const ids = new Set(bots().flatMap(({ voices: picked }) => picked?.own && !voices.get(picked.own) ? [picked.own] : []));
+    const answer = await Promise.all([...ids].map(async (id): Promise<OwnVoiceFromElsewhere> => {
+      const files = await elsewhere.find(id), voice = files?.get(id);
+      return voice ? { id, name: voice.name, canSpeak: files!.worksWith(voice).some((model) => model === speaks) } : { id, missing: elsewhere.whyMissing(id) };
+    }));
+    toldFromElsewhere = JSON.stringify(answer);
+    return answer;
+  }
   const found = (id: string): SavedVoice => {
     const voice = voices.get(id);
     if (!voice) throw new WorkRefused(404, "There is no such voice.");
@@ -176,14 +186,23 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
       const files = await elsewhere.find(id), voice = files?.get(id);
       return voice ? [voice.madeWith, ...files!.worksWith(voice)] : elsewhere.whyMissing(id);
     },
-    changedOn: elsewhere.changedOn,
+    async changedOn(deviceId: string): Promise<void> {
+      await elsewhere.changedOn(deviceId);
+      const before = toldFromElsewhere, speaks = presets().speaksWith();
+      if (before === undefined || !speaks) return;
+      await pickedFromElsewhere(speaks.list);
+      if (toldFromElsewhere !== before) changed();
+    },
     start(keysRead: Promise<void>): void {
       voices.afterARestart();
       elsewhere.start();
       works.start(keysRead);
     },
     all: (): OwnVoicesAndWorks => ({ voices: list(), works: works.list() }),
-    offeredFor: (speaks: VoiceListId): Omit<NonNullable<VoicesInUse["own"]>, "model"> => copies(speaks) ? { voices: list().filter(({ worksWith }) => worksWith.includes(speaks)), canSpeak: true } : { voices: list(), canSpeak: false },
+    async offeredFor(speaks: VoiceListId): Promise<Omit<NonNullable<VoicesInUse["own"]>, "model">> {
+      const fromElsewhere = await pickedFromElsewhere(speaks), offered = copies(speaks) ? { voices: list().filter(({ worksWith }) => worksWith.includes(speaks)), canSpeak: true } : { voices: list(), canSpeak: false };
+      return { ...offered, ...(fromElsewhere.length ? { fromElsewhere } : {}) };
+    },
     spokenWith(picked: BotVoices | undefined, speaks: VoiceListId): string {
       const own = picked?.own, files = own && elsewhere.holderOf(own), voice = files && files.get(own);
       const canSpeak = voice ? files.worksWith(voice).some((model) => model === speaks) : own && copies(speaks) && elsewhere.mayBeThere(own);

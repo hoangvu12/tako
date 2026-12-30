@@ -122,6 +122,25 @@ describe("a bot's voice on its page", () => {
     expect(shownBot()!.voices).toEqual({ "pokka-mini": "noah" });
   });
 
+  it.each([
+    { missing: "own-voice-away", says: "Your own voice can't be reached. Maya speaks instead." },
+    { missing: "own-voice-gone", says: "Your own voice was deleted. Maya speaks instead." },
+  ] as const)("says that another one speaks where the person's own is missing: $missing", async ({ missing, says }) => {
+    bot.voices = { own: "own-9" };
+    await show({ ...POKKA, own: { ...POKKA.own!, fromElsewhere: [{ id: "own-9", missing }] } });
+    expect(text()).toContain(says);
+    expect(opener()!.textContent).toBe("Pick a voice");
+    await press(opener()!);
+    expect(checked()).toEqual([]);
+  });
+
+  it("names the person's own that another computer brought", async () => {
+    bot.voices = { own: "own-9" };
+    await show({ ...POKKA, own: { ...POKKA.own!, fromElsewhere: [{ id: "own-9", name: "Ada", canSpeak: true }] } });
+    expect(opener()!.textContent).toBe("Ada");
+    expect(text()).toContain("One of your own voices.");
+  });
+
   it("is listed with the app's own language first, then by name, and Female before Male in each", async () => {
     const named = (name: string, language: string): Voice => ({ id: name, name, languages: [language] });
     const listed = [named("German, Male", "de"), named("English (US), Male", "en"), named("English (US), Female", "en"), named("French, Female", "fr"), named("English (UK), Male 10", "en"), named("English (UK), Male 2", "en"), named("English (UK), Female", "en"), named("Arabic, Female", "ar")];

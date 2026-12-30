@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import { isACopyingModel } from "../../../../../../../packages/shared/own-voices";
+import { isACopyingModel, type OwnVoiceMissing } from "../../../../../../../packages/shared/own-voices";
 import { VOICE_LANGUAGES } from "../../../../../../../packages/shared/voice-chat";
 import type { SpeedChoice, Voice } from "../../../../../../../packages/shared/voice-services";
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
@@ -23,8 +23,9 @@ export type VoicesOfThePerson = NonNullable<VoicesInUse["own"]>;
 
 export interface BotVoices {
   offered: readonly HeardVoice[];
-  mine?: VoicesOfThePerson & { saidInChat?: string; cantUse?: string };
+  mine?: VoicesOfThePerson & { saidInChat?: string; isInUse: boolean; cantUse?: string; missing?: OwnVoiceMissing };
   inUse?: HeardVoice;
+  picked?: HeardVoice;
   pickIsGone: boolean;
   patchFor(voice: Pick<Voice, "id">): Required<Pick<Bot, "voices">>;
   picksWith(voice: Pick<Voice, "id">): Required<Pick<Bot, "voices">>;
@@ -49,11 +50,13 @@ function ownVoice(bot: Bot, { voices, list, usual, own: mine }: Pick<VoicesInUse
   const mayBeInUse = list === SWITCHES_TO_A_VOICE_OF_THE_LANGUAGE ? voices.filter(speaksTheLanguage) : voices;
   const inUse = mayBeInUse.find(({ id }) => id === saved) ?? (usual === null ? undefined : mayBeInUse.find(({ id }) => id === usual) ?? mayBeInUse[0]);
   const offered = inReadingOrder(voices.filter((voice) => voice === inUse || speaksTheLanguage(voice)));
-  const madeByThePerson = mine?.voices.find(({ id }) => id === bot.voices?.own), { own: _, ...readyMade } = bot.voices ?? {};
+  const { own: ownPick, ...readyMade } = bot.voices ?? {}, elsewhere = mine?.fromElsewhere?.find(({ id }) => id === ownPick), missing = elsewhere && "missing" in elsewhere ? elsewhere.missing : undefined;
+  const brought = elsewhere && "name" in elsewhere ? elsewhere : undefined, madeByThePerson = missing ? undefined : brought ?? mine?.voices.find(({ id }) => id === ownPick);
+  const isInUse = madeByThePerson !== undefined && (brought ?? mine)!.canSpeak, speaksNow = isInUse ? { id: madeByThePerson.id, name: madeByThePerson.name, saidInChat } : inUse;
   const patchFor = ({ id }: Pick<Voice, "id">) => ({ voices: mine?.voices.some((one) => one.id === id) ? { own: id } : { [list]: id } });
   return {
-    offered, inUse: madeByThePerson && mine?.canSpeak ? { id: madeByThePerson.id, name: madeByThePerson.name, saidInChat } : inUse,
-    ...(mine ? { mine: { ...mine, saidInChat, ...(madeByThePerson && !mine.canSpeak ? { cantUse: madeByThePerson.name } : {}) } } : {}),
+    offered, inUse: speaksNow, picked: missing ? undefined : speaksNow,
+    ...(mine ? { mine: { ...mine, saidInChat, isInUse, missing, ...(madeByThePerson && !isInUse ? { cantUse: madeByThePerson.name } : {}) } } : {}),
     pickIsGone: Boolean(saved) && !madeByThePerson && !voices.some(({ id }) => id === saved),
     patchFor, picksWith: (voice) => ({ voices: { ...(isACopyingModel(list) ? readyMade : bot.voices), ...patchFor(voice).voices } }),
   };
@@ -87,7 +90,13 @@ export function useBotVoice(bot: Bot): BotVoice | null {
   };
 }
 
-export const anotherVoiceSpeaks = (own: BotVoices): boolean => own.pickIsGone || !own.inUse;
+export const anotherVoiceSpeaks = (own: BotVoices): boolean => own.pickIsGone || !own.inUse || own.mine?.missing !== undefined;
+
+function whoSpeaksInstead(missing: OwnVoiceMissing, speaker: HeardVoice | undefined): string {
+  const isAway = missing === "own-voice-away";
+  if (!speaker) return t(isAway ? "voice.bot.ownIsAwayAgent" : "voice.bot.ownIsGoneAgent");
+  return t(isAway ? "voice.bot.ownIsAway" : "voice.bot.ownIsGone", { voice: speaker.name });
+}
 
 export function voiceHint({ own, service, otherComputer }: BotVoice): string {
   if (own === null) return "";
@@ -95,7 +104,8 @@ export function voiceHint({ own, service, otherComputer }: BotVoice): string {
   if (own === "failed") return t("voice.listFailed");
   if (own === "no-key") return t("call.trouble.partKey", { service: serviceName(service) });
   if (own.mine?.cantUse !== undefined) return t("voice.own.cantSpeak", { model: own.mine.model, voices: t("voice.own.quoted", { voice: own.mine.cantUse }) });
-  if (own.mine?.voices.some(({ id }) => id === own.inUse?.id)) return t("voice.own.oneOfYours");
+  if (own.mine?.isInUse) return t("voice.own.oneOfYours");
+  if (own.mine?.missing) return whoSpeaksInstead(own.mine.missing, own.inUse);
   if (!own.inUse) return t(own.pickIsGone ? "voice.bot.pickIsGoneAgent" : "voice.bot.agentsVoice");
   if (own.pickIsGone) return t("voice.bot.pickIsGone", { voice: own.inUse.name });
   if (service === "local" && otherComputer) return t(canBeHeard(own.inUse) ? "voice.bot.deviceVoiceHint" : "voice.bot.deviceVoice", { device: otherComputer });
@@ -127,7 +137,7 @@ export function BotVoicePicker({ own, onPick, onAdd }: { own: BotVoices; onPick:
   const [card, setCard] = useState<{ columns: 2 | 3; height: number }>({ columns: 3, height: 0 });
   const row = useRef<HTMLElement>(null);
   const { phaseOf, press } = useVoiceSample();
-  const { inUse, offered, mine } = own;
+  const { inUse, picked, offered, mine } = own;
   const phase = inUse && phaseOf(inUse);
   const isDrawer = useOpensAsDrawer();
   const { button, frame, close } = usePicker({
@@ -148,11 +158,11 @@ export function BotVoicePicker({ own, onPick, onAdd }: { own: BotVoices; onPick:
         {inUse && canBeHeard(inUse) && (
           <Button size="row" icon={<SampleMark phase={phase} />} data-voice-hear="" aria-pressed={phase === "playing"} busy={phase === "waiting"} onClick={() => press(inUse)}>{t("voice.bot.hear")}</Button>
         )}
-        <PickerPill {...button} value={inUse?.name ?? t("voice.pick")} data-voice-open="" />
+        <PickerPill {...button} value={picked?.name ?? t("voice.pick")} data-voice-open="" />
       </span>
       <PickerFrame {...frame} anchor={row} label={t("voice.bot.voice")} data-voice-panel="" initialFocus="[aria-checked=true]" className="w-(--anchor-width) p-3">
-        {mine && <OwnVoicesInTheGrid mine={mine} model={mine.model} saidInChat={mine.saidInChat} value={inUse?.id} isNarrow={isDrawer} onPick={(id) => pick({ id })} onAdd={() => { close(false); onAdd(); }} />}
-        <VoiceGrid voices={offered} value={inUse?.id} {...(isDrawer ? { columns: 1 } : card)} onPick={pick} />
+        {mine && <OwnVoicesInTheGrid mine={mine} model={mine.model} saidInChat={mine.saidInChat} value={picked?.id} isNarrow={isDrawer} onPick={(id) => pick({ id })} onAdd={() => { close(false); onAdd(); }} />}
+        <VoiceGrid voices={offered} value={picked?.id} {...(isDrawer ? { columns: 1 } : card)} onPick={pick} />
       </PickerFrame>
     </>
   );

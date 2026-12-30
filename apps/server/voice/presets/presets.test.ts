@@ -32,7 +32,7 @@ function presetsWith({ voice, engines = [HOME_CLAUDE], quickModelsUsable = true,
     services: createCallServices({ elevenLabsAgent: () => null, elevenLabsToolsMade: async () => {}, env: {} }),
     speaking: createSpeakingServices({}),
     dictation: createDictationServices({ ownServer: () => ({ url: "", model: "" }), hearing: {} as LocalHearing, env: {} }),
-    key: (id) => serviceKey(config, id), picks: (id) => picksFor(config, id), config: () => config, bundle: () => bundle, ownVoices: () => undefined,
+    key: (id) => serviceKey(config, id), picks: (id) => picksFor(config, id), config: () => config, bundle: () => bundle, ownVoices: async () => undefined,
     save: async (patch) => {
       const merged = Object.entries({ ...config.voice, ...voiceConfigSchema.parse(patch) }).filter(([, value]) => value !== null);
       config = { ...config, voice: Object.fromEntries(merged) };

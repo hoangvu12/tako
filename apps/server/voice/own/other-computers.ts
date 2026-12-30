@@ -76,13 +76,12 @@ export function voicesOfOtherComputers({ dir, link, here, filesIn }: OtherComput
       }
       return holderOf(id);
     },
-    changedOn(deviceId: string): void {
+    async changedOn(deviceId: string): Promise<void> {
       saidNone.delete(deviceId);
       if (checks.has(deviceId) || !brought.has(deviceId)) return;
-      checks.set(deviceId, setTimeout(() => {
-        checks.delete(deviceId);
-        for (const { id } of from(deviceId).list()) void hasIt(id, deviceId).catch(() => {});
-      }, CHANGES_SETTLE_MS).unref());
+      await new Promise<void>((settled) => { checks.set(deviceId, setTimeout(settled, CHANGES_SETTLE_MS).unref()); });
+      checks.delete(deviceId);
+      await Promise.allSettled(from(deviceId).list().map(({ id }) => hasIt(id, deviceId)));
     },
   };
 }

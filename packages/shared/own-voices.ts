@@ -36,6 +36,9 @@ export interface OwnVoice {
 /** The `code` of a refused play button. "own-voice-away": a computer that may have the voice is off or gives no answer. "own-voice-gone": every computer answered that it has none. */
 export type OwnVoiceMissing = "own-voice-away" | "own-voice-gone";
 
+/** A voice made on another computer that a bot here should speak with. `canSpeak`: the model calls speak with can use it. */
+export type OwnVoiceFromElsewhere = { id: string; name: string; canSpeak: boolean } | { id: string; missing: OwnVoiceMissing };
+
 /** Seconds into the recording. */
 export interface Part { from: number; to: number }
 

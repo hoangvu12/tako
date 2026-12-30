@@ -346,7 +346,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     for (const deviceId of new Set([...nowOnline, ...shownOnline])) if (nowOnline.has(deviceId) !== shownOnline.has(deviceId)) {
       announce(deviceId);
       listsStale(deviceId);
-      if (!nowOnline.has(deviceId)) calls.away(deviceId);
+      if (nowOnline.has(deviceId)) deps.ownVoicesChangedOn(deviceId);
+      else calls.away(deviceId);
     }
     shownOnline = nowOnline;
     for (const deviceId of nowOnline) void calls.hangUpAgain(deviceId);

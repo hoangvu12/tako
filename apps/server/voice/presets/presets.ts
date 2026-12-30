@@ -53,7 +53,7 @@ export interface VoicePresetDeps extends Shelves {
   config(): AppConfig;
   save(patch: VoiceConfig): Promise<unknown>;
   bundle(): VoiceHere;
-  ownVoices(speaks: VoiceListId): Omit<NonNullable<VoicesInUse["own"]>, "model"> | undefined;
+  ownVoices(speaks: VoiceListId): Promise<Omit<NonNullable<VoicesInUse["own"]>, "model"> | undefined>;
   engines(): Promise<readonly SelectableInstance[]>;
   modelWithoutPick(engines: readonly SelectableInstance[]): Promise<{ instanceId: string; model: string }>;
   thinkers: Pick<Thinkers, "passedOn" | "usedNoFunctions" | "tryOut">;
@@ -209,7 +209,7 @@ export function createVoicePresets(deps: VoicePresetDeps) {
   async function voicesInUse(): Promise<VoicesInUse | null> {
     const speaks = speaksOnCalls(deps.config(), deps);
     if (!speaks) return null;
-    const { list, speeds, usualVoice, hasKey, saysSamples } = speaks, read = await voicesRead(hasKey, speaks.voices), own = deps.ownVoices(list);
+    const { list, speeds, usualVoice, hasKey, saysSamples } = speaks, read = await voicesRead(hasKey, speaks.voices), own = await deps.ownVoices(list);
     const voices = read.voices.map((voice): Voice => !voice.sampleUrl && saysSamples && canSaySample(saysSamples.part, voice.id) ? { ...voice, canSaySample: true } : voice);
     return { list, speeds, usual: usualVoice === undefined ? voices[0]?.id ?? null : usualVoice, ...read, voices, ...(own ? { own: { ...own, model: speakerNamed(list) } } : {}) };
   }
