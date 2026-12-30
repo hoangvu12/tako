@@ -5,10 +5,13 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { MOVED_CLOCK, movedClock } from "./testing/moved-clock.ts";
+
+const MINUTE = 60_000;
 
 async function fixture(name: string, env: Record<string, string>) {
   const folder = mkdtempSync(join(tmpdir(), `tako-polling-${name}-`));
-  const server = await launchVerificationServer({ FAKE_CLAUDE_REPLY_STATE: join(folder, "replies"), ...env });
+  const server = await launchVerificationServer({ FAKE_CLAUDE_REPLY_STATE: join(folder, "replies"), ...MOVED_CLOCK, ...env });
   const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(server.info.url + path, {
@@ -29,7 +32,7 @@ async function fixture(name: string, env: Record<string, string>) {
     await server.close();
     await removeTempDir(folder);
   };
-  return { api, transcript, idle, send, close };
+  return { api, transcript, idle, send, close, clock: movedClock(server.info.dataDir) };
 }
 
 it("a wait_until kind=time follow-up that finds nothing new leaves no visible line and sends no push", async () => {
@@ -39,13 +42,16 @@ it("a wait_until kind=time follow-up that finds nothing new leaves no visible li
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([[waitCall], []]),
   });
   try {
+    const askedAt = f.clock.now();
     await f.send("Check back on the deploy in a minute");
     await f.idle();
+    const waitsBy = f.clock.now();
     const card = (await f.transcript()).find((message) => message.card?.waitRequest);
     expect(card.card.title).toBe("Waiting: the deploy");
     const pushes = async () => (await f.api("GET", "/api/notifications")).notifications.filter((n: any) => n.kind === "done" || n.kind === "wait").length;
     const before = await pushes();
-    await expect.poll(async () => (await f.transcript()).some((m) => m.role === "user" && m.text?.includes("[Wait finished: the deploy]")), { timeout: 120_000, interval: 2_000 }).toBe(true);
+    const hasCheckedBack = async () => (await f.transcript()).some((m) => m.role === "user" && m.text?.includes("[Wait finished: the deploy]"));
+    await f.clock.happensBy(waitsBy + MINUTE, 15_000, async () => expect(await hasCheckedBack()).toBe(true));
     await f.idle();
     const after = await f.transcript();
     const reply = after.findLast((m) => m.role === "bot" && m.kind === "text");
@@ -54,6 +60,7 @@ it("a wait_until kind=time follow-up that finds nothing new leaves no visible li
     expect(await pushes()).toBe(before);
     const run = (await f.api("GET", "/api/routines")).runs.find((one: any) => one.eventSource === "wait");
     expect(run).toMatchObject({ status: "completed", report: { state: "quiet" } });
+    expect(run.startedAt, "not before the minute is over").toBeGreaterThanOrEqual(askedAt + MINUTE);
   } finally {
     await f.close();
   }
