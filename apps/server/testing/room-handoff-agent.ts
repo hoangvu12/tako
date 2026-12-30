@@ -168,6 +168,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
   let serial = 0;
   let closing = false;
+  let isCutOff = false;
   let failure: Error | undefined;
   let rejectRun!: (error: Error) => void;
   const failed = new Promise<never>((_resolve, reject) => { rejectRun = reject; });
@@ -187,7 +188,10 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     } catch { fail(new Error("Fixture MCP returned malformed JSON")); }
   });
   child?.on("error", fail);
-  child?.on("exit", (code, signal) => fail(new Error(`Fixture MCP exited unexpectedly: ${signal ?? code}`)));
+  child?.on("exit", (code, signal) => {
+    isCutOff ||= !closing;
+    fail(new Error(`Fixture MCP exited unexpectedly: ${signal ?? code}`));
+  });
   child?.stdin.on("error", fail);
   child?.stderr.resume();
   const call = (method: string, params: unknown = {}) => http ? http.request(method, params) : new Promise<any>((resolve, reject) => {
@@ -262,7 +266,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     closing = true;
     clearTimeout(timer); clearTimeout(delayTimer); clearInterval(gateTimer); lines?.close(); child?.stdin.destroy();
     await (child ? waitForExit(child, { signal: "SIGTERM", graceMs: 500 }) : http!.close());
-    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, pid: process.pid,
+    if (!isCutOff) appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, pid: process.pid,
       model: argv.includes("--model") ? arg("--model") : undefined,
       permissionMode: argv.includes("--permission-mode") ? arg("--permission-mode") : undefined,
       restricted: argv.includes("--restricted"), permissionPromptTool: argv.includes("--permission-prompt-tool"),

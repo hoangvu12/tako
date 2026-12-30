@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { removeTempDir } from "./cleanup.ts";
 import { ownTurnText, runRoomHandoffAgent } from "./room-handoff-agent.ts";
 
@@ -47,6 +47,24 @@ it("runs the script entry a turn was itself asked for, a one-shot entry once, an
   await expect(turn("LOOP")).resolves.toBe("looped");
   const evidence = readFileSync(`${plan}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   expect(evidence.map((record) => record.planKey ?? (record.unplanned ? "unplanned" : null))).toEqual(["loop", "job", "unplanned", "loop"]);
+}));
+
+it("leaves a one-shot entry to the next turn when its turn was cut off from outside, but not when the script made it fail", () => withMcp(`require("node:fs").writeFileSync(process.env.FIXTURE_HOME + "/helper", String(process.pid)); ${RESPONDER}`, async (_run, dir) => {
+  const plan = join(dir, "plan.json"), waits = join(dir, "waits"), goesOn = join(dir, "goes-on");
+  writeFileSync(plan, JSON.stringify({ fixture: { script: [
+    { key: "job", match: ["JOB"], readyFile: waits, gateFile: goesOn, reply: "job done" },
+    { key: "bad", match: ["BAD"], failWith: "Signed out" },
+  ] } }));
+  const turn = (text: string) => runRoomHandoffAgent(["--mcp-config", join(dir, "mcp.json"), "--append-system-prompt-file", join(dir, "system.txt")], plan, { message: { content: text } });
+  const cutOff = expect(turn("JOB")).rejects.toThrow("Fixture MCP exited unexpectedly");
+  await vi.waitFor(() => expect(existsSync(waits)).toBe(true), { timeout: 10_000 });
+  process.kill(Number(readFileSync(join(dir, "helper"), "utf8")));
+  await cutOff;
+  writeFileSync(goesOn, "");
+  await expect(turn("JOB")).resolves.toBe("job done");
+  await expect(turn("JOB")).rejects.toThrow("Unplanned fixture turn");
+  await expect(turn("BAD")).rejects.toThrow("Signed out");
+  await expect(turn("BAD")).rejects.toThrow("Unplanned fixture turn");
 }));
 
 it("runs a turn that starts while its script is half written, once the rest is there", () => withMcp(RESPONDER, async (run, dir) => {
