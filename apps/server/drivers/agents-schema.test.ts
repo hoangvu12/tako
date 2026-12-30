@@ -91,13 +91,9 @@ describe("the advertised agents tool schemas", () => {
   });
 
   it("keep a bound the model needs and drop one it reads from the words or never comes near", () => {
-    const coordinate = LISTED.find((tool) => tool.name === "coordinate_bots")!.inputSchema.properties as Record<string, Json>;
-    expect(coordinate.title).toMatchObject({ maxLength: 80 });
-    expect(coordinate.bot_ids).not.toHaveProperty("maxItems");
-    expect(coordinate.bot_ids).not.toHaveProperty("minItems");
-    expect(coordinate.bot_ids).not.toHaveProperty("uniqueItems");
-    expect(coordinate.message).not.toHaveProperty("maxLength");
-    expect(fullInputSchema("coordinate_bots")).toMatchObject({ properties: { bot_ids: { minItems: 1, maxItems: 4, uniqueItems: true }, message: { maxLength: 120_000 } } });
+    const messageBot = LISTED.find((tool) => tool.name === "message_bot")!.inputSchema.properties as Record<string, Json>;
+    expect(messageBot.message).not.toHaveProperty("maxLength");
+    expect(fullInputSchema("message_bot")).toMatchObject({ properties: { files: { maxItems: 10 }, message: { maxLength: 120_000 } } });
     const schema = { type: "object", additionalProperties: false, properties: {
       every_minutes: { type: "integer", minimum: 5, maximum: 1_440, description: "Whole minutes, from 5 to 1440." },
       limit: { type: "integer", minimum: 1, maximum: 25 },
@@ -130,13 +126,10 @@ describe("every agents call is held to its full schema", () => {
   });
 
   it("reads a null as a field left out, and names every problem up to four", () => {
-    const schema = fullInputSchema("coordinate_bots");
-    expect(outOfBounds("coordinate_bots", schema, { bot_ids: ["a"], message: "hi", title: null, done_when: null })).toBeUndefined();
-    const refused = outOfBounds("coordinate_bots", schema, {
-      bot_ids: ["a", "a", "b", "c", "d"], message: "m".repeat(120_001), title: "t".repeat(81), done_when: "d".repeat(1_001), expecting: "e".repeat(301),
-    })!;
-    expect(refused).toContain("bot_ids takes at most 4 items (it has 5)");
-    expect(refused).toContain("bot_ids must not repeat an item");
+    const schema = fullInputSchema("message_bot");
+    expect(outOfBounds("message_bot", schema, { bot: "a", message: "hi", act: true, files: null })).toBeUndefined();
+    const refused = outOfBounds("message_bot", schema, { bot: "b".repeat(129), message: "m".repeat(120_001), act: "yes", files: [...Array.from({ length: 10 }, () => "/a"), "", "", ""] })!;
+    expect(refused).toContain("files takes at most 10 items (it has 13)");
     expect(refused).toContain("message takes at most 120000 characters (it has 120001)");
     expect(refused).toContain("and 2 more");
   });

@@ -127,8 +127,7 @@ describe("a person who moved on from a question", () => {
     const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
     const live = new Set<string>();
     const cards = createAskCards({
-      store, node: () => undefined, name: () => undefined, notify: () => {},
-      live: (_threadId, requestId) => live.has(requestId), answerNode: () => false,
+      store, live: (_threadId, requestId) => live.has(requestId),
       answerCard: async () => ({ ok: true as const }), answeredIn: (threadId) => threadId,
     } satisfies AskCardsDeps);
     const known = new Set<string>();

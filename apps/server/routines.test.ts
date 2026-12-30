@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GroupGoalRunStatus } from "../../packages/shared/group-goal-run.ts";
 import { runOutcome } from "../../packages/shared/usage-signals.ts";
 import { isRoutineProblemRun } from "../../packages/shared/routines.ts";
-import { ROUTINE_SKIPPED_WHILE_WAITING, ROUTINE_SUPERSEDED } from "./routine-execution.ts";
+import { ROUTINE_SUPERSEDED } from "./routine-execution.ts";
 import { ranApart, runWorksInChat } from "./routine-run-definition.ts";
 import { schedulerDueOf } from "./routine-due.ts";
 import { QUESTION_WAIT_MS } from "./routine-waits.ts";
@@ -641,25 +641,6 @@ describe("a run left waiting for the person", () => {
       expect(h.manager.listRuns()[0]).toMatchObject({ status: "queued", scheduledFor: day2, deferredAt: day2 });
       expect(h.deferred).toHaveLength(1);
     }
-  });
-
-  it("keeps a run whose delegated work is still open, and tells the owner once about the occurrences it skips", async () => {
-    const h = harness(monday);
-    h.options.handedOffWorkLive = (threadId) => threadId === "thread-1";
-    const routine = h.manager.create({ ...daily, schedule: { type: "interval", everyMinutes: 5, anchorAt: monday } });
-    h.setNow(routine.nextRunAt!); await h.manager.tick();
-    parkOnPerson(h, "thread-1");
-    for (let minute = 10; minute <= 120; minute += 5) {
-      h.setNow(monday + minutes(minute)); await h.manager.tick();
-    }
-
-    const missed = h.manager.listRuns().filter((run) => run.status === "missed");
-    expect(missed).toEqual([expect.objectContaining({ error: ROUTINE_SKIPPED_WHILE_WAITING, scheduledFor: monday + minutes(35) })]);
-    expect(h.failed.map((run) => run.id)).toEqual([missed[0]!.id]);
-    expect(h.manager.listRuns().find((run) => run.threadId === "thread-1")?.status).toBe("waiting");
-    expect(h.interruptedTurns).toEqual([]);
-    expect(h.started).toHaveLength(1);
-    expect(h.manager.listRoutines()[0].skippedRuns).toBe(23);
   });
 
   it("replaces a waiting run-now and a goal that needs input through the same stop as the Stop button", async () => {

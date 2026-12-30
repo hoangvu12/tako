@@ -7,7 +7,6 @@ import { SignInRequestCard } from "@/components/organisms/message-cards/SignInRe
 import { RoutineRunRow } from "@/components/organisms/routines/RoutineRunCard";
 import { CallRecordRow } from "@/components/organisms/voice/CallRecordRow";
 import { phoneBridge } from "@/lib/phone-bridge";
-import type { EffectivePlace } from "@/lib/place";
 import type { Message } from "@/state/store";
 import { useChatRows } from "./chat-rows-context";
 import { CardToHold } from "./MessageActions";
@@ -15,9 +14,9 @@ import { forwardItem, useForwarding } from "./message-menu";
 import { PageRow } from "./PageRow";
 import { RichMessageRow, richRowKind } from "./RichMessageRow";
 import { TextMessage } from "./TextMessage";
-import { ToolStep } from "./WorkSteps";
+import { NoticeRow } from "./NoticeRow";
 
-export const MessagePart = memo(function MessagePart({ place, ...text }: ComponentProps<typeof TextMessage> & { place: EffectivePlace }) {
+export const MessagePart = memo(function MessagePart(text: ComponentProps<typeof TextMessage>) {
   const { message } = text;
   switch (richRowKind(message)) {
     case "secret":
@@ -33,7 +32,7 @@ export const MessagePart = memo(function MessagePart({ place, ...text }: Compone
     case "own-voice":
       return <MessageCard message={message} />;
     case "activity":
-      return <ToolStep message={message} place={place} />;
+      return <NoticeRow message={message} />;
     default:
       return message.document ? <MessageCard message={message} /> : <TextMessage {...text} />;
   }

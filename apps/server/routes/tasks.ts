@@ -89,9 +89,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
     if (threadBusy(botId, threadId) || deps.routines()!.isActiveThread(threadId)) {
       return { status: 409, error: "this task is running: stop it first" };
     }
-    if (coordinator.active().some((job) => job.job && job.threadId === threadId)) {
-      return { status: 409, error: "a job in this chat is still open: stop the job first" };
-    }
     return null;
   };
   const deleteTasks = (botId: string, threadIds: string[]) => {

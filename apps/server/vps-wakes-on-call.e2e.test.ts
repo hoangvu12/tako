@@ -67,8 +67,8 @@ beforeAll(async () => {
     environment: { FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile },
   }, lead: {
     driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
-    environment: { FAKE_CLAUDE_DUMP: leadDump, FAKE_CLAUDE_REPLY_STATE: leadReplies, FAKE_CLAUDE_REPLIES: JSON.stringify(["Handed it to Ember.", "Ember is done."]),
-      FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([[{ name: "coordinate_bots", server: "agents", input: { title: "Work", bot_ids: ["Ember fixture"], message: "Write the release note for the new screen reader support." } }], []]) },
+    environment: { FAKE_CLAUDE_DUMP: leadDump, FAKE_CLAUDE_REPLY_STATE: leadReplies, FAKE_CLAUDE_REPLIES: JSON.stringify(["Asked Ember."]),
+      FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([[{ name: "message_bot", server: "agents", input: { bot: "Ember fixture", message: "Write the release note for the new screen reader support.", act: true } }], []]) },
   } } }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
@@ -158,7 +158,7 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
     rmSync(dumpFile, { force: true });
     await api("POST", `/api/bots/${lead.id}/messages`, { text: "ask Ember fixture for the release note" });
     const sent: any = await dump();
-    await until(() => readFileSync(leadReplies, "utf8"), (count) => count === "2");
+    await until(() => readFileSync(leadReplies, "utf8"), (count) => count === "1");
     await idle(lead.id);
     await idle(helper.id);
     return sent;

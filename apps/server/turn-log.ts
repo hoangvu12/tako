@@ -5,12 +5,11 @@ export interface TurnStartLog {
   botId: string;
   text: string;
   images: number;
-  depth: number;
   card: boolean;
   spoken: boolean;
 }
 
 export function turnStartLogLine(turn: TurnStartLog): string {
   const text = turn.spoken ? "(spoken)" : `(${turn.text.length} chars)`;
-  return `[tako-turn] bot=${turn.botId} text=${text} images=${turn.images} depth=${turn.depth} card=${turn.card}`;
+  return `[tako-turn] bot=${turn.botId} text=${text} images=${turn.images} card=${turn.card}`;
 }

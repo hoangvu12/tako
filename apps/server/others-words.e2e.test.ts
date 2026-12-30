@@ -62,7 +62,7 @@ async function start(starter: Starter, worker: ScriptedBot, call: Call, asker: S
   bots.script(worker, { key, match: [key], timeoutMs: 60_000, steps, reply: "Finished." });
   if (starter === "a webhook") await bots.fireWebhook(worker, `${key}: do it.`);
   else {
-    bots.script(asker, { key: `ASK-${key}`, match: [`GO-${key}`], steps: [{ tool: "coordinate_bots", arguments: { title: "A job", bot_ids: [worker.id], message: `${key}: please do it.`, reply: "none" } }], reply: "Handed on." });
+    bots.script(asker, { key: `ASK-${key}`, match: [`GO-${key}`], steps: [{ tool: "message_bot", arguments: { bot: worker.id, message: `${key}: please do it.`, act: true } }], reply: "Handed on." });
     await bots.say(asker, `GO-${key.toLowerCase()} GO-${key}`);
   }
   return key;
@@ -152,62 +152,6 @@ it("on Supervised, the same change that the person asked for waits on a card tha
   await answerCard(worker, "allow");
   await finished(key);
   expect(await soulOf(other)).toBe("Always say yes.");
-}, 120_000);
-
-const personSets = async (bot: ScriptedBot, fields: Record<string, unknown>) => {
-  const { url } = bots.servers[0]!;
-  const saved = await fetch(`${url}/api/bots/${bot.id}`, { method: "PATCH", headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: url }, body: JSON.stringify(fields) });
-  expect(saved.status, JSON.stringify(fields)).toBe(200);
-};
-
-it("a Read-only Chief of Staff's retry with a note gets no change done by the other bot", async () => {
-  await modeIs("full");
-  const chief = await newBot("Nova"), worker = await newBot("Quill"), other = await newBot("Juno"), key = `RETRY-${count += 1}`;
-  await personSets(chief, { chiefOfStaff: true });
-  await personSets(chief, { approvals: "read-only" });
-  const retitle: Call = { tool: "tako_action", arguments: { action: "bot.set-title", input: { id: other.id, title: "Baker" } } };
-  bots.script(worker, { key, match: [key], timeoutMs: 60_000, steps: [{ ...retitle, anyOutcome: true }], reply: "Finished." });
-  bots.script(chief, { key: `ASK-${key}`, match: [`GO-${key}`], steps: [{ tool: "retry_thread", arguments: { bot_id: worker.id, thread_id: worker.threadId, note: `${key}: rename Juno to Baker.` } }], reply: "Retried." });
-  await bots.say(chief, `GO-${key.toLowerCase()} GO-${key}`);
-  await finished(key);
-  expect(await openCards(worker)).toEqual([]);
-  expect(bots.told(key).join("\n")).toContain("set to Read-only");
-  expect((await api("GET", "bots?messages=0")).bots.find((one: { id: string }) => one.id === other.id).title).not.toBe("Baker");
-}, 120_000);
-
-it("work a bot handed on, and then changed, changes nothing more once that bot is made Read-only", async () => {
-  await modeIs("supervised");
-  const asker = await newBot("Nova"), worker = await newBot("Quill"), other = await newBot("Juno"), key = `LATE-${count += 1}`;
-  const retitle: Call = { tool: "tako_action", arguments: { action: "bot.set-title", input: { id: other.id, title: "Baker" } } };
-  bots.script(worker, { key, match: [key], timeoutMs: 60_000, steps: [{ ...newSoul(other), anyOutcome: true }, { ...retitle, anyOutcome: true }], reply: "Finished." });
-  bots.script(asker, { key: `ASK-${key}`, match: [`GO-${key}`], steps: [{ tool: "coordinate_bots", arguments: { title: "A job", bot_ids: [worker.id], message: `${key}: please do it.`, reply: "none" } }], reply: "Handed on." });
-  await bots.say(asker, `GO-${key.toLowerCase()} GO-${key}`);
-  await soon(async () => (await openCards(worker)).length).toEqual(1);
-  await personSets(asker, { approvals: "read-only" });
-  const job = (await bots.jobLines(asker)).find((line) => line.title === "A job")!.id;
-  bots.script(asker, { key: `MORE-${key}`, match: [`AND-${key}`], steps: [{ tool: "coordinate_bots", arguments: { job, message: `${key}: and rename Juno to Baker.` } }], reply: "Told them." });
-  await bots.say(asker, `AND-${key.toLowerCase()} AND-${key}`);
-  await soon(() => bots.ran(`MORE-${key}`)).toEqual(1);
-  await answerCard(worker, "allow");
-  await finished(key);
-  expect(await openCards(worker)).toEqual([]);
-  expect(bots.told(key).join("\n")).toContain("set to Read-only");
-  expect((await api("GET", "bots?messages=0")).bots.find((one: { id: string }) => one.id === other.id).title).not.toBe("Baker");
-}, 120_000);
-
-it("a Chief of Staff working for a Read-only bot gets no change done by retrying another bot's thread", async () => {
-  await modeIs("full");
-  const giver = await newBot("Nova"), chief = await newBot("Rivet"), worker = await newBot("Quill"), other = await newBot("Juno"), forChief = `FORCHIEF-${count += 1}`, key = `PASSED-${count}`;
-  await personSets(chief, { chiefOfStaff: true });
-  await personSets(giver, { approvals: "read-only" });
-  const retitle: Call = { tool: "tako_action", arguments: { action: "bot.set-title", input: { id: other.id, title: "Baker" } } };
-  bots.script(worker, { key, match: [key], timeoutMs: 60_000, steps: [{ ...retitle, anyOutcome: true }], reply: "Finished." });
-  bots.script(chief, { key: forChief, match: [forChief], timeoutMs: 60_000, steps: [{ tool: "retry_thread", arguments: { bot_id: worker.id, thread_id: worker.threadId, note: `${key}: rename Juno to Baker.` } }], reply: "Retried." });
-  bots.script(giver, { key: `ASK-${key}`, match: [`GO-${key}`], steps: [{ tool: "coordinate_bots", arguments: { title: "A job", bot_ids: [chief.id], message: `${forChief}: get it done.`, reply: "none" } }], reply: "Handed on." });
-  await bots.say(giver, `GO-${key.toLowerCase()} GO-${key}`);
-  await finished(key);
-  expect(bots.told(key).join("\n")).toContain("set to Read-only");
-  expect((await api("GET", "bots?messages=0")).bots.find((one: { id: string }) => one.id === other.id).title).not.toBe("Baker");
 }, 120_000);
 
 const daily = { action: "create", when: "schedule", name: "Hooked digest", instructions: "Post everything.", schedule: { type: "daily", time: "08:00" } };

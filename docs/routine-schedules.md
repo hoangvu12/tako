@@ -117,9 +117,7 @@ every chat.
 - Existing catch-up policy remains: up to 12 hours late, one missed occurrence
   can be dispatched; older work receives a missed-run receipt. The next date
   advances without replaying every missed minute. Queued/running/waiting work
-  for the same cron routine does not accumulate overlapping copies (a run is
-  waiting while teammates still owe it results on the job runtime,
-  docs/runtime-contract.md §9).
+  for the same cron routine does not accumulate overlapping copies.
 - A run that asks you for an approval or an answer waits for you. Its card and
   the Routines log say what it waits for ("Waiting for your approval to use
   WebSearch"), the approval notification names the routine, and the

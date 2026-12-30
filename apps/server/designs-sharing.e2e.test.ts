@@ -236,14 +236,13 @@ it("gives a list to choose from when a name fits several bots or several Designs
   expect(nobody).toContain('No bot with id or name "Zed"');
 }, 120_000);
 
-it("reads another bot's Design in work a bot handed over, and not when the reader may not talk to its owner or outsiders started the work", async () => {
+it("reads another bot's Design when another bot asks for work with it, and not when the reader may not talk to its owner or outsiders started the work", async () => {
   const [owner, lead, builder] = [await newBot("Jo"), await newBot("Kim"), await newBot("Lou")];
   await turn(owner, [newDesign("Shop app"), write("Corner shop")]);
   const { id } = await designOf(owner, "Shop app");
   script([
     [lead, [
-      { key: "ask", match: ["Get the shop built."], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [builder.id], message: "Build Jo's shop.", request_key: "build-shop" } }], reply: "Lou is on it." },
-      { key: "back", match: ["Built it."], repeat: true, reply: "The shop is built." },
+      { key: "ask", match: ["Get the shop built."], steps: [{ tool: "message_bot", arguments: { bot: builder.id, message: "Build Jo's shop.", act: true } }], reply: "Lou is on it." },
     ]],
     [builder, [{ key: "build", match: ["Build Jo's shop."], steps: [read({ bot: "Jo", design: "Shop app" })], reply: "Built it." }]],
   ]);

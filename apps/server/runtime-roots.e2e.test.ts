@@ -23,8 +23,6 @@ const CONNECTED = "Tako app connection update: the user securely connected";
 const STEP_CAP_CONTINUES = "stopped at the step limit";
 const SIGNED_IN = "Tako app sign-in update: the person finished signing in to";
 const INTERRUPTED_OUTWARD = "Interrupted by a Tako restart after it already";
-const SETTLED = ". Read it with assignment_status";
-const REPORT_FROM_MIRA = "[From @Mira (bot) · report on job";
 
 const jsonl = (path: string): any[] => existsSync(path)
   ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
@@ -155,7 +153,6 @@ async function scenario(test: (f: any) => Promise<void>, options: { fake?: Recor
     const own = (record: any): string => ownTurnText(record?.prompt);
     const body = (record: any): string => own(record).replace(/^\s*Current time when this message was sent:[^\n]*\n+/, "");
     const messages = async (threadId: string): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=300`)).body.messages ?? [];
-    const jobStates = async (threadId: string) => (await messages(threadId)).filter((message) => message.botJob?.side === "asked").map((message) => message.botJob.state);
     const chips = async (threadId: string, text: string) => (await messages(threadId)).filter((message) => chipText(message).includes(text));
     const said = async (threadId: string, text: string) => (await messages(threadId))
       .filter((message) => message.role === "bot" && message.kind === "text" && String(message.text).includes(text)).length;
@@ -179,7 +176,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { fake?: Recor
       return { status: response.status, body: await response.json() as any };
     };
     try {
-      await test({ api, cli, clive, dataDir, script, say, db, roots, eventsOf, turns, turn, own, body, messages, jobStates, chips, said, final, task,
+      await test({ api, cli, clive, dataDir, script, say, db, roots, eventsOf, turns, turn, own, body, messages, chips, said, final, task,
         gate, open, ready, settle, restart, token, internal });
     } catch (error) {
       const summary = {
@@ -498,50 +495,6 @@ it("T9 parks the root on a sign-in card and runs it again with the signed-in lin
   await f.settle(500);
   expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["C0", "C1"]);
 }), hostTimeout(60_000));
-
-it("T10 parks a teammate's turn on its credential card, tells the Chief at once, and the key answers the teammate", () => scenario(async (f) => {
-  const mira = (await f.cli("new-bot", "--name", "Mira", "--section", "Engineering")).bot;
-  expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { chiefOfStaff: true })).status).toBe(200);
-  const brief = "T10-BRIEF: set up the Grok model for the export; ask for the key you need.";
-  f.script(f.clive.id,
-    { key: "C0", match: ["T10-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [mira.id], message: brief } }], reply: "C0: Mira is on it." },
-    { key: "C-WAITS", match: ["[From @Mira (bot) · note on job", "T10-JOB"], reply: "C-WAITS: Mira waits on the key; nothing else is open." },
-    { key: "C1", match: [SETTLED], reply: "T10-FINAL: the export model is set up." });
-  f.script(mira.id,
-    { key: "M2", match: ["T10-BRIEF", SECRET_PROVIDED], reply: "T10-RESULT: the key is in and the export runs." },
-    { key: "M1", match: ["T10-BRIEF"], steps: [{ tool: "request_credential", arguments: { credential_id: "xaiApiKey", reason: "T10 export model" } }], reply: "M1: I asked for the key." });
-  const job = f.clive.activeTaskId;
-  await f.say(f.clive.id, job, "T10-JOB: have Mira set up the export model and own the result.");
-  const children = () => f.db().assignments.filter((row: any) => row.parentId);
-  await expect.poll(() => children()[0]?.status, { timeout: 30_000 }).toBe("needs_input");
-  const child = children()[0];
-  const work = child.assignee.destination.threadId as string;
-  const card = (await f.messages(work)).find((message: any) => message.kind === "secret");
-  expect(card).toBeDefined();
-  expect(child).toMatchObject({ status: "needs_input", cards: [card.id], executions: 1, question: expect.stringContaining("provide") });
-  expect(f.eventsOf(child.id)).toContain("parked");
-  await expect.poll(() => f.jobStates(job), { timeout: 15_000 }).toEqual(["needs-answer"]);
-  // At Full access the Chief hears of it at once and carries on; the teammate's work stays parked on the card.
-  await expect.poll(() => f.turns(f.clive.id).map((record: any) => record.planKey), { timeout: 30_000 }).toEqual(["C0", "C-WAITS"]);
-  expect(f.own(f.turn("C-WAITS"))).toContain("it is already in front of them: do not ask them again");
-  await expect.poll(() => f.roots()[0].status, { timeout: 15_000 }).toBe("waiting");
-  expect(children()[0]).toMatchObject({ status: "needs_input", cards: [card.id] });
-  expect((await f.task(mira.id, work)).busy).toBe(false);
-  expect((await f.api("PUT", "/api/config", { xai: { key: "xai-fixture-key" } })).status).toBe(200);
-  const provided = await f.api("POST", `/api/bots/${mira.id}/secret-cards/${card.id}/provided`, { threadId: work });
-  expect(provided.status, JSON.stringify(provided.body)).toBe(200);
-  expect(provided.body).toEqual({ provided: true, resumed: true });
-  await f.final(job, "T10-FINAL", 45_000);
-  expect(children()[0]).toMatchObject({ id: child.id, status: "completed", outcome: "done", executions: 2 });
-  expect(f.eventsOf(child.id)).toEqual(expect.arrayContaining(["parked", "answered", "started", "settled"]));
-  expect(f.turns(mira.id).map((record: any) => record.planKey)).toEqual(["M1", "M2"]);
-  expect(f.own(f.turn("M2"))).toContain(SECRET_PROVIDED);
-  expect(f.turn("C1").reads.join("\n")).toContain(REPORT_FROM_MIRA);
-  expect(f.turn("C1").reads.join("\n")).toContain("T10-RESULT");
-  expect(f.roots()[0]).toMatchObject({ status: "completed", executions: 3 });
-  expect((await f.messages(work)).find((message: any) => message.id === card.id).secret).toMatchObject({ provided: true, resumed: true });
-  expect(await f.jobStates(job)).toEqual(["replied"]);
-}), hostTimeout(90_000));
 
 it("T11 does not rerun a cut turn that already pushed: the root ends with what it did, said once", async () => {
   const home = mkdtempSync(join(tmpdir(), "tako-runtime-roots-outward-"));

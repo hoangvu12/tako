@@ -58,7 +58,7 @@ the saved setting when it is exactly `1` or `0`.
 ## The tools that stay listed
 
 `set_status`, `send_message`, `request_credential`, `use_secret`,
-`list_bots`, `list_devices`, `assignment_status`, `list_threads`,
+`list_bots`, `list_devices`, `list_threads`,
 `run_tako_script`, `confirm_purchase`, and where the bot has it `send_voice_note`.
 
 One of these can never be reached through `use_tool`:

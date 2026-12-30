@@ -31,6 +31,7 @@ interface QueueEntry {
     peerAsk?: Message["peerAsk"];
     runsAlone?: true;
     passedOn?: Message["passedOn"];
+    forModel?: true;
     origin?: WorkOrigin;
     sender?: ResolvedSender;
     trigger?: UsageTrigger;
@@ -107,7 +108,7 @@ export function queuedSteerSnapshot(ownsThread: (botId: string, threadId: string
   BotQueuedMessages {
   return Object.fromEntries([...queues]
     .filter(([threadId, entry]) => ownsThread(entry.botId, threadId))
-    .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId && item.via !== "call").map((item) => ({
+    .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId && !item.forModel && item.via !== "call").map((item) => ({
       queueId: item.messageId, text: item.forwarded ? forwardedAndNote({ ...item.forwarded, text: item.text }) : item.text, ...(item.forwarded ? { forwarded: true as const } : {}), ...(item.runsAlone ? { runsAlone: true as const } : {}), ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
     }))]));
 }
@@ -125,7 +126,7 @@ export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { prompt?: string; replyToId?: string; sendId?: string; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; forwarded?: Pick<Message, "forwarded" | "app">; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
+  options: { prompt?: string; replyToId?: string; sendId?: string; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; forModel?: true; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; forwarded?: Pick<Message, "forwarded" | "app">; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
@@ -141,6 +142,7 @@ export function queueSteeredMessage(
     peerAsk: options.peerAsk,
     ...(options.runsAlone ? { runsAlone: true as const } : {}),
     ...(options.passedOn ? { passedOn: options.passedOn } : {}),
+    ...(options.forModel ? { forModel: true as const } : {}),
     ...(options.origin ? { origin: options.origin } : {}),
     sender: options.sender,
     trigger: options.trigger,
@@ -231,7 +233,7 @@ export function drainSteeredMessages(
     changed();
     const appended: Message[] = [];
     for (const item of group) {
-      const recorded = item.rowId ? store.messagesFor?.(threadId).find((message) => message.id === item.rowId) : undefined;
+      const recorded = store.messagesFor?.(threadId).find(({ id, queueId }) => id === item.rowId || queueId === item.messageId);
       appended.push(
         recorded ?? store.appendMessage(threadId, {
           role: "user",
@@ -242,6 +244,7 @@ export function drainSteeredMessages(
           queueId: item.messageId,
           peerAsk: item.peerAsk,
           ...(item.passedOn ? { passedOn: item.passedOn } : {}),
+          ...(item.forModel ? { forModel: true } : {}),
           sender: item.sender,
           ...lineViaFields(item.via, item.callId),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
@@ -278,7 +281,7 @@ export function drainSteeredMessages(
 function coalesceIdentity(item: QueueEntry["items"][number]): string {
   if (item.peerAsk?.incident) return "incident";
   if (item.runsAlone) return `alone:${item.messageId}`;
-  if (item.peerAsk) return `peer:${item.peerAsk.botId}:${item.unattended === true ? "unattended" : "attended"}:${JSON.stringify(item.origin ?? null)}`;
+  if (item.peerAsk) return `peer:${item.peerAsk.botId}:${item.unattended === true ? "unattended" : "attended"}:${item.peerAsk.level ?? ""}:${item.peerAsk.threadId ?? ""}:${item.peerAsk.request ?? ""}:${JSON.stringify(item.origin ?? null)}`;
   if (item.unattended === true) return "unattended";
   const person = `${item.relayed ? "relayed:" : ""}${item.sender ? `person:${item.sender.id ?? item.sender.name}` : "person:local"}`;
   return item.via === "call" ? `call:${item.callId ?? ""}|${person}` : person;
@@ -293,6 +296,24 @@ export function queuedSteeredMessage(
   if (!entry || entry.botId !== botId) return null;
   const item = entry.items.find((candidate) => candidate.sendId === sendId);
   return item ? { id: item.messageId, text: item.text, replyToId: item.replyToId, ...(item.reason ? { reason: item.reason } : {}) } : null;
+}
+
+export interface WaitingBotMessage {
+  queueId: string;
+  botId: string;
+  threadId: string;
+  sendId: string;
+  from: NonNullable<Message["peerAsk"]> & { threadId: string };
+}
+
+export function waitingBotMessages(): WaitingBotMessage[] {
+  return [...queues].flatMap(([threadId, { botId, items }]) => items.flatMap(({ messageId, sendId, peerAsk }) =>
+    peerAsk?.threadId && sendId ? [{ queueId: messageId, botId, threadId, sendId, from: { ...peerAsk, threadId: peerAsk.threadId } }] : []));
+}
+
+export function queuedAnswers(threadId: string): { queueId: string; botId: string; text: string; from: NonNullable<Message["peerAsk"]> }[] {
+  const entry = queues.get(threadId);
+  return (entry?.items ?? []).flatMap(({ messageId, sendId, text, peerAsk }) => (sendId && peerAsk?.threadId && peerAsk.request ? [{ queueId: messageId, botId: entry!.botId, text, from: peerAsk }] : []));
 }
 
 export function cancelSteeredMessage(botId: string, messageId: string, expectedThreadId?: string): boolean {
@@ -313,8 +334,9 @@ export function holdSteeredQueue(botId: string, threadId: string, queueId: strin
   const entry = queues.get(threadId);
   const selected = entry?.botId === botId ? entry.items.find((item) => !item.rowId && item.messageId === queueId) : undefined;
   if (!entry || !selected) return null;
-  if (selected.runsAlone) return { botId, threadId, items: [], order: [] };
-  const staysInLine = (item: QueueEntry["items"][number]) => Boolean(item.rowId || item.runsAlone);
+  const isAnotherBots = ({ peerAsk }: QueueEntry["items"][number]) => peerAsk?.threadId !== undefined || peerAsk?.level !== undefined;
+  if (selected.runsAlone || isAnotherBots(selected)) return { botId, threadId, items: [], order: [] };
+  const staysInLine = (item: QueueEntry["items"][number]) => Boolean(item.rowId || item.runsAlone || isAnotherBots(item));
   const left = entry.items.filter(staysInLine);
   if (left.length) queues.set(threadId, { botId, items: left });
   else queues.delete(threadId);

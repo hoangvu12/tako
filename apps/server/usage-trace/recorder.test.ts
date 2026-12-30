@@ -93,20 +93,21 @@ describe("trace recorder", () => {
     });
   });
 
-  it("links a delegated turn and a resumed turn to the turns that started them", () => {
-    const recorder = createTraceRecorder({ dataDir: dataDir() });
+  it("links a turn to the turn whose message started it, and a turn nobody wrote for to none", () => {
+    const startedBy = new Map([["writer", "to-writer"]]);
+    const recorder = createTraceRecorder({ dataDir: dataDir(), startedByMessage: (threadId) => startedBy.get(threadId) });
     recorder.observe(started("chief", "c1", 0));
-    recorder.link("node-b", "node-a", { threadId: "chief", turnId: "c1" });
+    recorder.wrote("to-writer", "chief");
     recorder.observe(completed("chief", "c1", 1_000));
     recorder.settle("chief");
-    recorder.expect("writer", { node: "node-b" });
     recorder.observe(started("writer", "w1", 1_500));
+    recorder.wrote("to-chief", "writer");
     recorder.observe(completed("writer", "w1", 4_000));
     expect(recorder.settle("writer")).toMatchObject({ turnId: "w1", parent: { threadId: "chief", turnId: "c1" } });
-    recorder.expect("chief", { node: "node-a", resumed: true });
+    startedBy.set("chief", "to-chief").delete("writer");
     recorder.observe(started("chief", "c2", 4_200));
     recorder.observe(completed("chief", "c2", 5_000));
-    expect(recorder.settle("chief")).toMatchObject({ turnId: "c2", parent: { threadId: "chief", turnId: "c1" } });
+    expect(recorder.settle("chief")).toMatchObject({ turnId: "c2", parent: { threadId: "writer", turnId: "w1" } });
     expect(recorder.liveTurns()).toEqual([]);
     recorder.observe(started("writer", "w2", 8_000));
     recorder.observe(done("writer", "w1", 8_100, "late-item"));
@@ -140,8 +141,8 @@ describe("trace recorder", () => {
     const dir = dataDir();
     const recorder = createTraceRecorder({ dataDir: dir });
     recorder.observe(started("bot", "t1", 0));
-    recorder.observe(tool("bot", "t1", 1_000, "toolu_9", "mcp__agents__coordinate_bots"));
-    recorder.receipt("bot", { name: "coordinate_bots", startedAt: T0 + 1_150, endedAt: T0 + 1_900, ok: true });
+    recorder.observe(tool("bot", "t1", 1_000, "toolu_9", "mcp__agents__message_bot"));
+    recorder.receipt("bot", { name: "message_bot", startedAt: T0 + 1_150, endedAt: T0 + 1_900, ok: true });
     recorder.observe(done("bot", "t1", 2_000, "toolu_9"));
     recorder.receipt("bot", { name: "list_bots", startedAt: T0 + 3_000, endedAt: T0 + 3_400, ok: false, error: "Not allowed" });
     recorder.observe(completed("bot", "t1", 5_000));
@@ -149,7 +150,7 @@ describe("trace recorder", () => {
     await flushSpans(dir);
     const spans = (await readSpans(dir, daysBetween(T0, T0), new Set(["bot:t1"]))).get("bot:t1")!;
     expect(spans.filter((span) => span.kind === "tool").map((span) => span.kind === "tool" && [span.name, span.startedAt - T0, span.endedAt! - T0, span.timedBy, span.status]))
-      .toEqual([["mcp__agents__coordinate_bots", 1_150, 1_900, "tako", "ok"], ["list_bots", 3_000, 3_400, "tako", "error"]]);
+      .toEqual([["mcp__agents__message_bot", 1_150, 1_900, "tako", "ok"], ["list_bots", 3_000, 3_400, "tako", "error"]]);
     expect(spans.filter((span) => span.kind === "step").map((span) => [span.startedAt - T0, span.endedAt! - T0]))
       .toEqual([[0, 1_000], [2_000, 3_000], [3_400, 5_000]]);
   });
@@ -192,12 +193,6 @@ describe("trace recorder", () => {
     expect(recorder.liveTurns()[0]!.spans.filter((span) => span.kind === "tool")).toEqual([]);
     clock = T0 + 31 * 60_000;
     expect(recorder.liveTurns()).toEqual([]);
-    recorder.link("node-b", "node-a", { threadId: "chief", turnId: "c1" });
-    recorder.expect("writer", { node: "node-b" });
-    clock += 61_000;
-    recorder.observe(event("writer", "w1", clock - T0, { type: "turn.started" }));
-    recorder.observe(event("writer", "w1", clock - T0 + 10, { type: "turn.completed", ok: true }));
-    expect(recorder.settle("writer")).not.toHaveProperty("parent");
     await flushSpans(dir);
     const t1 = (await readSpans(dir, daysBetween(T0, T0), new Set(["bot:t1"]))).get("bot:t1")!;
     expect(t1.find((span) => span.kind === "tool")).toMatchObject({ status: "ended", endedAt: T0 + 500 });

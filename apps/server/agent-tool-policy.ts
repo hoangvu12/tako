@@ -6,7 +6,6 @@ const LOOKS_HERE = [
   "list_engines",
   "list_models",
   "list_devices",
-  "assignment_status",
   "session_search",
   "read_file",
   "trigger_info",
@@ -19,7 +18,7 @@ const LOOKS_HERE = [
   "read_thread",
   "read_design",
 ] as const;
-const SPEAKS_OR_REPORTS = ["set_status", "send_message", "submit_output"] as const;
+const SPEAKS_OR_REPORTS = ["set_status", "send_message"] as const;
 const LOOKS_WITHOUT_ANNOTATION = ["recall_memory", "read_skill", "list_tracked_tasks", "manage_tako"] as const;
 
 /** The reviewed local reads of the built-in agents MCP. Names, prefixes or third-party annotations alone must never grant
@@ -56,7 +55,7 @@ export function agentToolAnnotations(name: string): typeof READ_ONLY_ANNOTATIONS
 
 export const OPENER_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "memory_update", "skill_manage", "manage_bot_skills", "trigger", "delete_trigger", "propose_profile", "propose_model",
-  "create_tracked_tasks", "list_tracked_tasks", "update_tracked_tasks",
+  "create_tracked_tasks", "list_tracked_tasks", "update_tracked_tasks", "message_bot",
 ]);
 
 const OPENER_ONLY_WRITE_PATHS: ReadonlySet<string> = new Set([

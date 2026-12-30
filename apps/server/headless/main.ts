@@ -28,12 +28,12 @@ export const VERB_HELP: Record<string, string> = {
   run: `tako run TARGET (TEXT | --message-file FILE | -) [--task new|current|ID] [--title T]
                 [--wait job|turn|none] [--timeout 30m] [--on-input exit|wait|stop] [--on-timeout leave|stop]
                 [--strict] [--export DIR [--force]]
-  Give a bot one job and wait until it, and every teammate it asked, is done.
+  Give a bot one job and wait until it is done, with the answers of every bot it asked.
   It starts a new conversation unless --task says otherwise, prints progress to stderr,
   then the final reply and the files it links. --export writes the job to DIR once it ends
   (a new or empty folder, checked before anything is sent; --force writes into a used one).
   --on-input: exit (3) when someone must answer, wait for the answer, or stop the job.
-  --on-timeout: leave the work running, or stop it. --strict: a teammate that failed fails the run.
+  --on-timeout: leave the work running, or stop it. --strict: one failed turn fails the run.
   Exit 0 done, 1 failed or stopped, 3 needs you, 4 timed out, 130 Ctrl-C (the work keeps running).
   ${T}`,
   wait: `tako wait TARGET [--for job|turn] [--timeout 30m] [--on-input …] [--on-timeout …] [--strict] [--since MS]
@@ -41,13 +41,13 @@ export const VERB_HELP: Record<string, string> = {
   --since MS (which run prints) keeps watching the same job, so one that ended meanwhile reports how.
   Nothing running: it returns at once (exit 0). Same exit codes as run.
   ${T}`,
-  interrupt: `tako interrupt TARGET [--tree] [--dry-run]\n  Press Stop on a conversation. --tree also stops every teammate still working on its job.
+  interrupt: `tako interrupt TARGET [--dry-run]\n  Press Stop on a conversation. What it asked other bots for stops too.
   ${T}`,
   "new-bot": "tako new-bot NAME [--title T] [--team T] [--model INSTANCE/MODEL] [--effort E]\n  Make a bot.",
   "set-model": "tako set-model BOT --model INSTANCE/MODEL [--effort E] [--task ID] [--dry-run]\n  Change an idle bot's model (or one idle conversation's, with --task).",
   edit: "tako edit BOT --message ID (TEXT | --text TEXT) [--task ID] [--dry-run]\n  Rewrite an earlier message of yours and have the bot answer again from there.",
   export: `tako export TARGET --out DIR [--root ID] [--since MS] [--max-files 200] [--max-screens 100] [--max-bytes 500MB] [--force]
-  Write a conversation's job to DIR: the job tree, every transcript (secrets removed),
+  Write a conversation's job to DIR: the job, its transcript (secrets removed),
   the files its replies link to, and screen captures. --root keeps one job.
   ${T}`,
   events: `tako events [--thread ID]… [--job THREAD_ID [--until-settled]] [--kind K,…] [--since CURSOR] [--screens] [--jsonl]

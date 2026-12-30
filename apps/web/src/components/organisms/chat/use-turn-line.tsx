@@ -3,7 +3,6 @@ import type { useSurfaceOpener } from "@/components/organisms/right-side/use-sur
 import { useLandedReply } from "@/hooks/use-landed-reply";
 import { useLingering } from "@/hooks/use-lingering";
 import { STATUS_MOUNT_MS, useReached } from "@/hooks/use-reached";
-import { stepsSinceAsk } from "@/lib/advanced-turns";
 import { cn } from "@/lib/cn";
 import { poolWords, TYPING_PHASE } from "@/lib/friendly-activity";
 import { useGreetingPending } from "@/lib/greeting-pending";
@@ -22,7 +21,8 @@ import { waitsForNetwork } from "@/state/network-wait";
 import { followSentTurn, useSentTurn } from "@/state/sent-turn";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { useTurnLive } from "@/state/turn-status";
-import { isBotTextRow, quietRow, SIMPLE_STACKED } from "./chat-bubble";
+import { isBotTextRow, SIMPLE_STACKED } from "./chat-bubble";
+import { hiddenChatRow } from "./hidden-chat-row";
 import { STATUS_EXIT_MS, TurnPresence } from "./TurnPresence";
 import { useTurnNow } from "./use-turn-now";
 import { WorkingMascot } from "./WorkingMascot";
@@ -87,7 +87,7 @@ export function useTurnLine({ bot, messages, windowed, lastTyped, showsRows, sho
   const visible = !stopCut && (greetingWritten || typing || (waiting && mountDue) || teammatesWorking || Boolean(importing) || networkWait);
   const lingers = useLingering(visible, STATUS_EXIT_MS);
 
-  const lastShownRow = windowed.findLast((message) => !quietRow(message, showToolCalls));
+  const lastShownRow = windowed.findLast((message) => !hiddenChatRow(message, bot.id, showToolCalls));
   const endsInBubble = Boolean(lastShownRow && isBotTextRow(lastShownRow, bot.id));
   const isUnderBubble = endsInBubble && !rowsAfterLastShown(lastShownRow!);
   const [rowUnderLine, setRowUnderLine] = useState<string>();
@@ -106,11 +106,10 @@ export function useTurnLine({ bot, messages, windowed, lastTyped, showsRows, sho
   const typingPhrases = useMemo(() => poolWords("typing"), [locale]);
   const importOnly = importing && !turnBusy ? importing : undefined;
   const ownWords = networkWait ? t("mobile.chat.waitingForConnection") : teammatesWorking ? teammatesWorkingLabel(state.bots, bot) : importOnly;
-  const stepsSayIt = showToolCalls && turnBusy && stepsSinceAsk(messages);
   const hasSlot = windowed.length > 0 || busy;
 
   return {
-    line: shown && (!stepsSayIt || live.lastSurface) && (
+    line: shown && (
       <TurnPresence
         key={`${chatKey}|${locale}`}
         avatar={<WorkingMascot bot={bot} size={onPhone ? 24 : 26} />}

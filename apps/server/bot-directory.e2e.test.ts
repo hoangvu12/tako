@@ -125,11 +125,11 @@ describe("list_bots and get_bot read each bot from the Device it runs on", () =>
     await vi.waitFor(async () => { if ((await api(deviceA, "GET", "/api/bots?messages=0")).body.sharedList !== "home-unreachable") throw new Error("device-a has not noticed Home is gone"); }, POLL);
     const [listed, handed] = await leadSays("Who is on the team now 5b3f", [
       { tool: "list_bots", arguments: {} },
-      { arguments: { bot_ids: [courier.id], title: "Parcel", message: "Carry the parcel 1c4d." } },
+      { tool: "message_bot", arguments: { bot: courier.id, message: "Carry the parcel 1c4d.", act: true } },
     ]);
     expect(listed!.text).toMatch(new RegExp(`^- Courier \\[id: ${courier.id}\\] · section Field · device-b · idle`, "m"));
     expect(listed!.text).toMatch(new RegExp(`^- Heron \\[id: ${heron.id}\\] · device-b · idle`, "m"));
     expect(listed!.text.split("\n").at(-1)).toBe("incomplete: Home unreachable, bots on offline Devices not shown");
-    expect(handed!.text).toContain("Now: it runs on device-b.");
+    expect(handed!.text).toContain("Courier has it.");
   }, 180_000);
 });

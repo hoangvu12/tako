@@ -18,19 +18,20 @@ try {
   await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
   const gate = join(fixture.info.dataDir, "live-gate");
   const plan = (steps: unknown[], reply: string, extra: Record<string, unknown> = {}) => ({ steps, reply, ...extra });
-  const ask = (ids: string[], message: string) => ({ arguments: { bot_ids: ids, title: message, message } });
+  const write = (id: string, message: string) => ({ tool: "message_bot", arguments: { bot: id, message, act: true } });
   writeFileSync(join(fixture.info.dataDir, "room-plan.json"), JSON.stringify({
     [clive.id]: { byPrompt: [
-      { promptIncludes: "Draft the launch email", plan: plan([ask([writer.id], "Draft the launch email")], "Writer is on it", { resumeReply: "Email drafted" }) },
-      { promptIncludes: "Launch the new pricing page", plan: plan([ask([researcher.id, writer.id, coder.id], "Your part of the pricing launch")], "Assigned the launch", { resumeReply: "The pricing page is ready to ship" }) },
-      { promptIncludes: "Compare our pricing", plan: plan([ask([researcher.id], "Compare our pricing with Linear and Notion")], "Asked Researcher", { resumeReply: "Compared" }) },
+      { promptIncludes: "Draft the launch email", plan: plan([write(writer.id, "Draft the launch email")], "Writer is on it") },
+      { promptIncludes: "Launch the new pricing page", plan: plan([researcher, writer, coder].map(({ id }) => write(id, "Your part of the pricing launch")), "Assigned the launch") },
+      { promptIncludes: "The page is built", plan: plan([], "The pricing page is ready to ship") },
+      { promptIncludes: "Compare our pricing", plan: plan([write(researcher.id, "Compare our pricing with Linear and Notion")], "Asked Researcher") },
     ] },
     [researcher.id]: plan([{ tool: "list_bots", arguments: {} }], "Pricing compared"),
     [writer.id]: { byPrompt: [
       { promptIncludes: "Draft the launch email", plan: plan([{ tool: "list_bots", arguments: {} }], "Draft ready", { gateFile: gate }) },
       { promptIncludes: "pricing launch", plan: plan([], "Copy drafted") },
     ] },
-    [coder.id]: plan([{ tool: "list_bots", arguments: {} }], "Page built"),
+    [coder.id]: plan([write(clive.id, "The page is built")], "Page built"),
   }));
 
   const send = async (text: string) => {
@@ -40,7 +41,7 @@ try {
   const ledger = () => readdirSync(join(fixture.info.dataDir, "usage")).filter((name) => name.endsWith(".jsonl"))
     .flatMap((name) => readFileSync(join(fixture.info.dataDir, "usage", name), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)));
   await send("Compare our pricing with Linear and Notion");
-  await until(() => ledger().filter((row) => row.turnId).length >= 3);
+  await until(() => ledger().filter((row) => row.turnId).length >= 2);
   const before = ledger().length;
   await send("Launch the new pricing page by Friday");
   await until(() => ledger().length >= before + 5);
@@ -81,7 +82,7 @@ try {
       status, timedBy: name.startsWith("mcp__") ? "tako" : "engine", ...(detail ? { detail } : {}), ...(error ? { error } : {}) });
   };
   step(clive.id, 0, 6.9, 520, 14_000);
-  tool(clive.id, "mcp__agents__coordinate_bots", 7.0, 7.6, "Researcher, Writer, Coder");
+  tool(clive.id, "mcp__agents__message_bot", 7.0, 7.6, "Researcher, Writer, Coder");
   step(clive.id, 7.6, 7.9, 120, 4_400);
   step(researcher.id, 8.2, 9.2, 90);
   tool(researcher.id, "WebSearch", 9.2, 14.6, "Linear pricing");

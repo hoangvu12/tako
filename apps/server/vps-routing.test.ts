@@ -861,13 +861,13 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const agents = (JSON.parse(readFileSync(`${askerDump}.mcp.${asker.id}.json`, "utf8")) as Array<{ name: string; env?: Array<{ name: string; value: string }> }>)
         .find((server) => server.name === "agents");
       const token = agents?.env?.find((entry) => entry.name === "TAKO_COMMS_TOKEN")?.value ?? "";
-      const sent = await fetch(`${BASE}/api/internal/coordinate-bots`, {
+      const sent = await fetch(`${BASE}/api/internal/message-bot`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ botIds: [teammate.id], title: "Queue summary", message: "Summarise the queue numbers from this morning." }),
+        body: JSON.stringify({ bot: teammate.id, message: "Summarise the queue numbers from this morning.", act: true }),
       });
       expect(sent.status, await sent.text()).toBe(200);
-      const workThread = (await botById(teammate.id)).tasks.find((task: { title: string }) => task.title === "@Asker").threadId;
+      const workThread = teammate.threadId;
       const refused = JSON.stringify(await callTurnComputer(teammate.id));
       expect(refused).toContain("The Tako VPS container is stopped");
       expect(refused).toContain("set where this bot works to Cloud desktop");

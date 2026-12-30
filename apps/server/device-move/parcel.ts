@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { carriedSkills, carriedSkillSchema, takeInSkills } from "../app-skills/own-skills.ts";
 import { ACCOUNT_ID, accountsOfBot, goneAccounts, replaceBotAccounts } from "../connector-account-choice.ts";
+import { sentMessagesSchema, type BotMessages } from "../host/bot-messages.ts";
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
@@ -36,6 +37,7 @@ export const parcelSchema = z.object({
   memory: memoryRowsSchema,
   notices: noticesSchema,
   toDo: z.array(keptToDoSchema),
+  sentMessages: sentMessagesSchema,
 });
 export type Parcel = z.infer<typeof parcelSchema>;
 
@@ -51,6 +53,7 @@ export interface ParcelDeps {
   spend: Pick<Spend, "carriedCap" | "keepCarriedCap">;
   routineGuard: Pick<RoutineGuard, "pauseOf" | "keepPause">;
   skillCurator: Pick<SkillCurator, "clocksOf" | "keepClocks">;
+  sentMessages(): Pick<BotMessages, "sentBy" | "takeIn">;
   threadComputers(): { of(botId: string): Record<string, string>; keep(botId: string, choices: Record<string, string>): void };
 }
 
@@ -83,6 +86,7 @@ export function createParcels(deps: ParcelDeps) {
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
         toDo: bot.defaultBot ? deps.toDo.everything() : [],
+        sentMessages: deps.sentMessages().sentBy(botId),
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
@@ -103,6 +107,7 @@ export function createParcels(deps: ParcelDeps) {
     },
     startWaiting(parcel: Parcel): void {
       keepNotices(parcel.notices);
+      deps.sentMessages().takeIn(parcel.sentMessages);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
       deps.heldTurns.adopt(parcel.heldTurns, parcel.heldTurnsLeft);
     },

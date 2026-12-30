@@ -232,8 +232,6 @@ export interface RoutineManagerOptions {
   limitResetAt?: (engine: string) => number | null;
   /** The bot has a backup engine to continue on when its own engine's usage limit refuses a run, or it is signed out. */
   limitBackup?: (botId: string, scope?: "engine" | "model" | "credits" | "signed-out", threadId?: string) => boolean;
-  /** Work this thread handed to another bot is still open, so its wait is not only on the person. */
-  handedOffWorkLive?: (threadId: string, runId: string) => boolean;
   launchId?: string;
   checks?: RoutineChecks;
   /** Where a routine's report goes on to (RoutineChain.handTo). */
@@ -971,7 +969,7 @@ export class RoutineManager {
       // An unanswered wait gives way to its routine's next occurrence, which would otherwise be skipped behind it.
       for (const routine of this.routines.filter(isDue)) {
         if (routine.checks || runsOnce(routine.schedule) || now - routine.nextRunAt! > catchUpMsOf(routine)) continue;
-        const stale = this.runs.filter((run) => run.routineId === routine.id && supersededBy(routine.nextRunAt!, run, this.options.handedOffWorkLive));
+        const stale = this.runs.filter((run) => run.routineId === routine.id && supersededBy(routine.nextRunAt!, run));
         for (const run of stale) await this.cancelRun(run.id, ROUTINE_SUPERSEDED);
       }
       const dueRoutines = this.routines.filter(isDue);

@@ -1,16 +1,14 @@
 import { useId, useRef, useState, type ComponentType } from "react";
 import {
-  AppWindow, Bot, Brain, Camera, ChevronRight, Eye, FilePen, FileText, FileUp, Folder, Globe, Lightbulb, Link, ListChecks,
+  AppWindow, Bot, Brain, Camera, ChevronRight, Eye, FilePen, FileText, FileUp, Folder, Globe, Lightbulb, Link, ListChecks, Loader2,
   MousePointerClick, Search, Square, SquareTerminal, Trash2, Wrench,
 } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { formatDuration, type CallKind, type CallView } from "@/lib/tool-call-view";
-import { placeLabelKey, type Place } from "@/lib/place";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import type { MessageAttachmentContext } from "@/components/organisms/attachments/message-file";
-import { PlaceIcon } from "@/components/organisms/chat/PlaceIcon";
 import { Collapse } from "@/components/organisms/advanced-turn/Collapse";
 import { LineStats, ToolCallBody, type SavedOutput } from "./ToolCallBody";
 import { useWholeToolOutput } from "@/state/server-data/finished-in-chat";
@@ -39,12 +37,11 @@ function StatusWord({ view }: { view: CallView }) {
 
 const statusKey = (view: CallView) => view.state === "running" ? "toolDetail.running" : view.state === "failed" ? "toolDetail.failed" : view.state === "stopped" ? "advanced.stopped" : view.state === "unknown" ? "toolDetail.unverified" : "toolDetail.completed";
 
-export function ToolCallRow({ view, source, clipped, saved, place, liveTail, onCancel }: {
+export function ToolCallRow({ view, source, clipped, saved, liveTail, onCancel }: {
   view: CallView;
   source?: MessageAttachmentContext;
   clipped?: boolean;
   saved?: SavedOutput;
-  place?: Place | null;
   liveTail?: readonly string[];
   onCancel?: () => void;
 }) {
@@ -66,19 +63,19 @@ export function ToolCallRow({ view, source, clipped, saved, place, liveTail, onC
         onClick={() => setPicked(!open)}
         className="adv-row"
       >
-        {(view.kind === "fetch" || view.kind === "browser") && view.sources?.length === 1 ? <SiteIcon url={view.sources[0]!.url} /> : <KindIcon kind={view.kind} />}
+        {view.state === "running" ? <Loader2 size={14} aria-hidden="true" className="adv-spin shrink-0 justify-self-center text-success" />
+          : (view.kind === "fetch" || view.kind === "browser") && view.sources?.length === 1 ? <SiteIcon url={view.sources[0]!.url} /> : <KindIcon kind={view.kind} />}
         <span className="adv-main">
-          {place && <PlaceIcon place={place} size={13} className="shrink-0 opacity-70" role="img" aria-label={t(placeLabelKey(place))} data-testid="tool-place" />}
-          <span className={cn("adv-verb", view.state === "running" && "adv-shimmer")}>{view.verb}</span>
+          <span className="adv-verb">{view.verb}</span>
           {view.target && <span dir="auto" className={cn("adv-target", view.code && "adv-target-code")}>{view.target}</span>}
           <StatusWord view={view} />
         </span>
-        {view.kind === "web" && view.sources?.length ? <span className="adv-stats"><SiteStack sources={view.sources} /></span> : <LineStats added={view.added} removed={view.removed} />}
+        {view.kind === "web" && view.sources?.length ? <SiteStack sources={view.sources} /> : <LineStats added={view.added} removed={view.removed} />}
+        <ChevronRight size={12} aria-hidden="true" className="adv-chevron rtl:-scale-x-100" />
         <span className="adv-duration">{formatDuration(view.ms) ?? ""}</span>
-        <ChevronRight size={13} aria-hidden="true" className="adv-chevron rtl:-scale-x-100" />
       </Pressable>
       {onCancel && view.state === "running" && (
-        <IconButton square size="tight" label={t("toolDetail.stopTool")} data-testid="tool-cancel" onClick={onCancel} className="absolute end-5 top-0.5 touch:top-2.5">
+        <IconButton square size="tight" label={t("toolDetail.stopTool")} data-testid="tool-cancel" onClick={onCancel} className="absolute end-1 top-0.5 touch:top-2.5">
           <Square size={10} fill="currentColor" aria-hidden="true" />
         </IconButton>
       )}

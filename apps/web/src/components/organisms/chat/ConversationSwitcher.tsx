@@ -13,7 +13,6 @@ import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TextField } from "@/components/atoms/TextField";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
-import { BotDmRows } from "@/components/organisms/bot-panel/BotDms";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
 import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu";
 import { Popover } from "@/components/molecules/Popover";
@@ -139,7 +138,6 @@ function Conversations({ bot, onClose }: { bot: Bot; onClose: (refocus: boolean)
         }}
         onRename={(threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title })}
       />
-      {!needle && <BotDmRows bot={bot} menu={{ bot, onOpened: () => onClose(false) }} />}
       <div role="separator" className="mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]" />
       {compactableTask && (
         <>

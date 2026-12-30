@@ -47,7 +47,7 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
     send: async (email) => { emailsSent.push(email); return state.mail; },
   });
   const askCards = createAskCards({
-    store, name: () => bot.name, node: () => undefined, notify: () => {}, live: (_threadId, requestId) => live.has(requestId), answerNode: () => false,
+    store, live: (_threadId, requestId) => live.has(requestId),
     answeredIn: (threadId) => threadId,
     answerCard: async (input) => { answerCard(input.threadId, input.requestId, input.behavior, input.message); return { ok: true }; },
   });

@@ -8,12 +8,14 @@ import { afterAll, beforeAll, inject } from "vite-plus/test";
 import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
+import type { HomeNetwork } from "./home-network.ts";
 import type { InstalledTako } from "./installed-tako.ts";
 import type { LastRelease } from "./last-release.ts";
 import { leavesLeftovers } from "./leftovers.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { ManyFiles } from "./many-files.ts";
 import { MessageStore } from "./message-store.ts";
+import { OldChatBetweenBots } from "./old-chat-between-bots.ts";
 import { OUTSIDE_LEADS_NOWHERE } from "./outside-addresses.ts";
 import { Person, type AiAccount, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
@@ -35,6 +37,7 @@ export interface TakoSettings {
   botsHaveABrowser?: true | "one for all";
   trusts?: PretendCertificate;
   offers?: PretendApp;
+  standsIn?: HomeNetwork;
   startsAs?: LastRelease;
   disk?: "nearly full";
   installed?: InstalledTako;
@@ -62,6 +65,7 @@ async function freePort(): Promise<number> {
 export class Tako {
   readonly clock: Clock;
   readonly store: MessageStore;
+  readonly oldChatBetweenBots: OldChatBetweenBots;
   readonly checkingAi: PretendCheckingAi;
   readonly claudeAccounts: PretendClaudeAccounts;
   readonly #settings: TakoSettings;
@@ -77,6 +81,7 @@ export class Tako {
   #ports: number[] = [];
   #browser: Record<string, string> = {};
   #app: Record<string, string> = {};
+  #network: Record<string, string> = {};
   #updates: Record<string, string> = {};
   #isUpdated = false;
   #server: ChildProcess | undefined;
@@ -87,6 +92,7 @@ export class Tako {
     this.#settings = settings;
     this.clock = new Clock(this.#dataDir);
     this.store = new MessageStore(this.#dataDir);
+    this.oldChatBetweenBots = new OldChatBetweenBots(this.#dataDir);
     this.checkingAi = this.#ai.checking;
     this.claudeAccounts = this.#programAi.accounts;
     onRedTell(() => `Last things on the live connection:\n${this.#live.lastSeen.join("\n")}`);
@@ -100,6 +106,7 @@ export class Tako {
     this.#ports = [await freePort(), await freePort()];
     if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
+    if (this.#settings.standsIn) this.#network = await this.#settings.standsIn.connects(this.#folder);
     if (this.#settings.installed) this.#updates = await this.#settings.installed.installsInto(this.#programs);
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
@@ -116,6 +123,14 @@ export class Tako {
     await this.#goesDown("SIGTERM");
     meanwhile();
     this.clock.isSetTo(at);
+    await this.#comesUpAgain();
+  }
+
+  async isSwitchedOff(): Promise<void> {
+    await this.#goesDown("SIGTERM");
+  }
+
+  async isSwitchedOn(): Promise<void> {
     await this.#comesUpAgain();
   }
 
@@ -223,7 +238,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#updates,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#updates, ...this.#network,
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),

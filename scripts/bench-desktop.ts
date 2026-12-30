@@ -348,7 +348,7 @@ const cpuDelta = (before: Record<string, number>, after: Record<string, number>)
 const COMPONENT_GROUPS: Record<string, RegExp> = {
   sidebar: /^(Sidebar|ShownRow|ShownTile|RowGazeAvatar)/,
   composer: /Composer|MentionTextarea/,
-  transcript: /^(ChatView|ChatTranscript|MessagesList|MessagePart|MessageFrame|PersonMessage|BotReply|LineBetween|WorkSteps|ToolStep|MessageActions|ReactionChips|AttachmentGallery|TurnPresence|CallRecordRow)/,
+  transcript: /^(ChatView|ChatTranscript|MessagesList|MessagePart|MessageFrame|PersonMessage|BotReply|LineBetween|WorkSteps|NoticeRow|MessageActions|ReactionChips|AttachmentGallery|TurnPresence|CallRecordRow)/,
   markdown: /Markdown/,
   avatars: /Avatar/,
 };

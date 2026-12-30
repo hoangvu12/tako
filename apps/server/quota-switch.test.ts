@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection, ProviderAdapter, ProviderSnapshot } from "./contracts.ts";
-import type { Coordinator, HostTurnResult } from "./coordinator.ts";
+import type { Coordinator } from "./coordinator.ts";
 import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import { PROBE_TIMEOUT_MS } from "./engine-install.ts";
 import { closeMessageDb } from "./message-db.ts";
@@ -53,8 +53,6 @@ describe("quota switch", () => {
   let requests: Map<string, QuotaRequest>;
   let cause: string;
   let turns: number;
-  let teammateSays: HostTurnResult | undefined;
-  let parked: () => void;
   let timers: Array<{ ms: number; fire: () => void; cancelled: boolean }>;
   const silent = (instanceId: string, displayName: string) => engine(instanceId, "codex", displayName, { snapshot: () => new Promise(() => {}) });
 
@@ -118,16 +116,12 @@ describe("quota switch", () => {
     requests = new Map();
     cause = QUOTA;
     turns = 0;
-    teammateSays = undefined;
-    parked = () => {};
     timers = [];
     coordinator = new RuntimeCoordinator({
       dataDir: ":memory:", log: () => {},
       host: {
-        validate: () => undefined, busy: () => teammateSays === undefined, run: async () => teammateSays!,
-        report: () => {}, changed: () => {}, park: () => parked(),
-        names: (node, parent) => ({ requester: parent?.botId ?? "Omkar", assignee: node.botId, person: "Omkar" }),
-        levelOf: () => "supervised",
+        validate: () => undefined, busy: () => true, run: async () => ({ ok: true, text: "" }),
+        report: () => {}, changed: () => {},
       },
     });
     deps = {
@@ -441,32 +435,6 @@ describe("quota switch", () => {
       await going;
       expect(thread().modelSelection).toEqual(defaultSelection());
       expect(resend).not.toHaveBeenCalled();
-    });
-
-    it("moves a request the job runtime still holds but sends nothing again: the runtime resumes it", async () => {
-      const turn = begin(bot.threadId, { messageId: said("ask the team for the numbers") });
-      const mate = store.createBot();
-      coordinator.enqueue({ botId: bot.id, threadId: bot.threadId }, turn.id, undefined, { botId: mate.id, threadId: mate.threadId }, "Pull the quarter's numbers");
-      coordinator.endTurn(turn.id, { ok: false, text: QUOTA });
-      await ranOut(turn);
-      expect(thread().modelSelection).toEqual(CODEX);
-      expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", ok: true }]);
-    });
-
-    it("goes by the request's newest turn when an earlier one ended and another left no record", async () => {
-      const messageId = said("ask the team for the numbers");
-      const earlier = begin(bot.threadId, { messageId });
-      coordinator.endTurn(earlier.id, { ok: false, text: QUOTA });
-      const turn = begin(bot.threadId, { messageId });
-      requests.get(bot.threadId)!.generations = new Set([earlier.id, turn.id, "unrecorded"]);
-      const mate = store.createBot();
-      coordinator.enqueue({ botId: bot.id, threadId: bot.threadId }, turn.id, undefined, { botId: mate.id, threadId: mate.threadId }, "Pull the quarter's numbers");
-      coordinator.endTurn(turn.id, { ok: false, text: QUOTA });
-      await ranOut(turn);
-      expect(thread().modelSelection).toEqual(CODEX);
-      expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", ok: true }]);
     });
 
     describe("when nothing can take over", () => {
@@ -868,24 +836,6 @@ describe("quota switch", () => {
     });
 
     describe("a request the job runtime still holds", () => {
-      const here = () => ({ botId: bot.id, threadId: bot.threadId });
-      const mate = () => { const made = store.createBot(); return { botId: made.id, threadId: made.threadId }; };
-
-      it("switches but resends nothing while the failed turn's request waits on the teammates it handed work to", async () => {
-        const turn = begin(bot.threadId, { messageId: said("ask the team for the numbers") });
-        coordinator.enqueue(here(), turn.id, undefined, mate(), "Pull the quarter's numbers");
-        coordinator.endTurn(turn.id, { ok: false, text: QUOTA });
-        expect(coordinator.node(turn.id)).toMatchObject({ status: "waiting" });
-        const card = (await fails(turn))!;
-        expect(card.card!.quotaSwitch!.rootId).toBe(turn.id);
-
-        await answer(card, "Codex");
-
-        expect(thread().modelSelection.instanceId).toBe("codex");
-        expect(resend).not.toHaveBeenCalled();
-        expect(cardNow(card)).toMatchObject({ answered: "answer", answeredText: "Codex" });
-        expect(notices()).toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", ok: true }]);
-      });
 
       it("switches but resends nothing while the failed turn's request is parked on a card that turn left", async () => {
         const turn = begin(bot.threadId, { messageId: said("mail the summary") });
@@ -923,26 +873,6 @@ describe("quota switch", () => {
         expect(coordinator.prune(Date.now() + 60_000)).toBe(1);
         await answer(card, "Codex");
         expect(resend).toHaveBeenCalledTimes(1);
-      });
-
-      it("resends nothing a teammate's open question would take as its answer, and says so", async () => {
-        const card = (await failed(QUOTA, { messageId: said("how's the weather") }))!;
-        const chief = mate();
-        coordinator.beginTurn({ id: "chief-turn", address: chief, brief: "plan the week", level: "supervised" });
-        coordinator.enqueue(chief, "chief-turn", undefined, here(), "Which quarter do you need?");
-        const asked = new Promise<void>((resolve) => { parked = resolve; });
-        teammateSays = { ok: true, text: "NEEDS INPUT: Which quarter do you mean?" };
-        coordinator.tick();
-        await asked;
-
-        await answer(card, "Codex");
-
-        expect(thread().modelSelection.instanceId).toBe("codex");
-        expect(resend).not.toHaveBeenCalled();
-        expect(notices()).toEqual([{
-          name: "notice: switched to Codex. A teammate's question is waiting for your answer in this conversation, so your message was not sent again: answer it, then send your message again.",
-          ok: false,
-        }]);
       });
     });
 

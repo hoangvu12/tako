@@ -79,6 +79,7 @@ export interface TranscriptSlot {
   breakAfter: boolean;
   stamped?: boolean;
   sender?: string | null;
+  inColumn?: boolean;
 }
 
 export function bubbleJoins(slots: readonly TranscriptSlot[]): BubbleJoin[] {
@@ -94,12 +95,17 @@ export function bubbleJoins(slots: readonly TranscriptSlot[]): BubbleJoin[] {
   return joins;
 }
 
-export function cardTucks(slots: readonly TranscriptSlot[]): boolean[] {
-  const tucks = slots.map(() => false);
+export type Tuck = "card" | "column";
+
+export function rowTucks(slots: readonly TranscriptSlot[]): (Tuck | undefined)[] {
+  const tucks: (Tuck | undefined)[] = slots.map(() => undefined);
   let previous: TranscriptSlot | null = null;
   slots.forEach((slot, index) => {
     if (slot.hidden) return;
-    tucks[index] = Boolean(previous && slot.sender && slot.sender === previous.sender && !slot.stamped && !previous.breakAfter && !(slot.group && previous.group));
+    if (previous && !slot.stamped && !previous.breakAfter) {
+      if (slot.inColumn && previous.inColumn) tucks[index] = "column";
+      else if (slot.sender && slot.sender === previous.sender && !(slot.group && previous.group)) tucks[index] = "card";
+    }
     previous = slot;
   });
   return tucks;
@@ -111,10 +117,10 @@ export function needsStamp(prev: Message | undefined, first: Message): boolean {
   return !prev || localDay(prev.at) !== localDay(first.at) || first.at - prev.at >= STAMP_GAP_MS;
 }
 
-export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, drawsNothing, unreadIds, computerCardUnderId }: {
-  botId: string; showToolCalls: boolean; drawsNothing: ReadonlySet<string>; unreadIds: ReadonlySet<string> | null;
+export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, drawsNothing, isLine, unreadIds, computerCardUnderId }: {
+  botId: string; showToolCalls: boolean; drawsNothing: ReadonlySet<string>; isLine: (message: Message) => boolean; unreadIds: ReadonlySet<string> | null;
   computerCardUnderId?: string;
-}): { joins: BubbleJoin[]; tucks: boolean[]; stampsCompareWith: (Message | undefined)[]; dividerAt: number } {
+}): { joins: BubbleJoin[]; tucks: (Tuck | undefined)[]; stampsCompareWith: (Message | undefined)[]; dividerAt: number } {
   const rowsOf = (item: TranscriptItem) => item.kind === "message" ? [item.message] : item.messages;
   const dividerAt = unreadIds ? items.findIndex((item) => rowsOf(item).some((row) => unreadIds.has(row.id))) : -1;
   const stampsCompareWith: (Message | undefined)[] = [];
@@ -122,12 +128,12 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
   const slotOf = (item: TranscriptItem, i: number): TranscriptSlot => {
     const stamped = timedFrom !== undefined && needsStamp(timedFrom, rowsOf(item)[0]!) || i === dividerAt;
     if (computerCardUnderId && rowsOf(item).some(({ id }) => id === computerCardUnderId)) return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped };
-    if (item.kind !== "message") return { group: null, hidden: !showToolCalls, breakBefore: stamped || i === 0, breakAfter: false, stamped };
+    if (item.kind !== "message") return { group: null, hidden: false, breakBefore: stamped || i === 0, breakAfter: false, stamped, inColumn: true };
     const m = item.message;
     const group = isCancelledTranscriptRow(m) ? null : bubbleGroup(m, botId);
     const hidden = drawsNothing.has(m.id) || !group && (quietRow(m, showToolCalls) || (m.role === "bot" && m.kind === "text" && !peerRequest(m, botId) && isPureLeakedSystemHarnessMessage(m.text) && !m.attachments?.length));
     const sender = m.role === "bot" && !peerLine(m) && !peerRequest(m, botId) ? botId : null;
-    return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender };
+    return { group, hidden, breakBefore: stamped || i === 0 || Boolean(m.automation), breakAfter: Boolean(m.setupOffer), stamped, sender, inColumn: showToolCalls && isLine(m) };
   };
   const slots = items.map((item, i) => {
     stampsCompareWith.push(timedFrom);
@@ -135,5 +141,5 @@ export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showT
     if (!slot.hidden) timedFrom = rowsOf(item).at(-1);
     return slot;
   });
-  return { joins: bubbleJoins(slots), tucks: cardTucks(slots), stampsCompareWith, dividerAt };
+  return { joins: bubbleJoins(slots), tucks: rowTucks(slots), stampsCompareWith, dividerAt };
 }

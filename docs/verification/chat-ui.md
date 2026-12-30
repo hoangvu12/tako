@@ -269,33 +269,36 @@ The before-and-after screenshots were removed because they showed real example
 data; run the `scripts/control-tako.ts ui launch` command above to see the
 working line and the Now card.
 
-## Small lines and the conversation of two bots
+## Small lines and messages between bots
 
-Everything that happens in a chat without being said is one small grey line: a
-job for another bot, a subagent, a wait, a switched model, a routine, a stop.
+Everything that happens in a chat without being said is one small line: a message
+to or from another bot, a subagent, a wait, a switched model, a routine, a stop.
 `apps/web/src/lib/event-of.ts` turns a row into its icon and words, and
 `EventRow.tsx` draws it. A ring means it is still going, an arrow that there is
 something to open, and red that it really failed. A line changes in place; it
 never gets a second one.
 
-A line about another bot opens the conversation of the two bots: beside the
-chat, or as its own page on a phone. It shows every thread between the two as one
-conversation, by time. The person reads it and can answer an open question or
-permission there; for anything else, two buttons lead to each bot's own chat.
+With every step hidden, the lines stand in the middle, messages with the same bot
+that follow each other are one line, and subagents and compactions are left out.
+With every step shown, steps and lines share one column on the left, in the order
+they happened. Pressing a line about a bot opens the messages in place.
 
-A page with made-up data shows every line and that conversation without a
-server. Start `vp dev` and open:
+A page with made-up data shows each moment without a server. Start `vp dev` and open:
 
 ```
-/src/testing/bot-lines.html                      the asking bot's chat
-/src/testing/bot-lines.html?bot=juno             the working bot's chat
-/src/testing/bot-lines.html?dm=1&job=job-7       the two bots, at one request
-/src/testing/bot-lines.html?dm=1&phone=1&lang=de the same on a phone, in German
+/src/testing/bot-lines.html?moment=asks           a bot asks another one
+/src/testing/bot-lines.html?moment=works          the other bot at work
+/src/testing/bot-lines.html?moment=works&steps=1  the same with every step shown
+/src/testing/bot-lines.html?moment=wrote-back     the answer is there
+/src/testing/bot-lines.html?moment=card           the other bot needs the person
+/src/testing/bot-lines.html?moment=failed         not delivered (also: stopped)
+/src/testing/bot-lines.html?moment=helper&threadSteps=1  a subagent's own chat
+/src/testing/bot-lines.html                       every other line
 ```
 
-`window.changeJob("otto-chat", "job-2", "replied")` changes a line while you look:
-the lines around it must not move. `bot-lists.html` beside it shows the
-Conversations list and the strip above the message box.
+`phone=1` draws it as on a phone and `lang=de` in German. `window.changeSent("answered")`
+changes the last sent message while you look: the lines around it must not move.
+`bot-lists.html` beside it shows the Conversations list and the strip above the message box.
 
 ## Bot setup and MCP access recipe
 

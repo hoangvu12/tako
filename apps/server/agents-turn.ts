@@ -59,12 +59,12 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
 export type TurnKind = "person" | "routine" | "webhook" | "handoff" | "continuation";
 
 export function directTurnKind(turn: {
-  automationSource?: string; commsDepth?: number; coordination?: unknown; peerAsk?: unknown;
+  automationSource?: string; coordination?: unknown; peerAsk?: unknown;
   cardContinuation?: boolean; computerSelectionContinuation?: boolean; unattended?: boolean;
 }): TurnKind {
   if (turn.automationSource === "webhook") return "webhook";
   if (turn.automationSource !== undefined) return "routine";
-  if (turn.commsDepth || turn.coordination || turn.peerAsk) return "handoff";
+  if (turn.coordination || turn.peerAsk) return "handoff";
   if (turn.cardContinuation || turn.computerSelectionContinuation || turn.unattended) return "continuation";
   return "person";
 }

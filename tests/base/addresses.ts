@@ -42,7 +42,6 @@ export const FOR_CHATS_ONLY = listed(`
   /api/bots/xx/active-branch POST
   /api/bots/xx/apps/xx/context POST
   /api/bots/xx/apps/xx/rpc POST
-  /api/bots/xx/bot-jobs/xx/stop POST
   /api/bots/xx/browser/action POST
   /api/bots/xx/browser/download/xx GET
   /api/bots/xx/browser/live GET
@@ -150,7 +149,6 @@ export const FOR_THE_OWNER = listed(`
   /api/bot-presets/xx DELETE
   /api/bots POST PATCH
   /api/bots/xx GET DELETE
-  /api/bots/xx/bot-jobs/xx/stop GET PUT PATCH DELETE
   /api/bots/xx/browser/action GET
   /api/bots/xx/browser/close GET POST
   /api/bots/xx/browser/live POST
@@ -348,8 +346,6 @@ export const FOR_THE_OWNER = listed(`
   /api/internal/agents GET
   /api/internal/ai-keys POST
   /api/internal/app-settings POST
-  /api/internal/assignment-control POST
-  /api/internal/assignment-status GET
   /api/internal/attach-file POST
   /api/internal/blocked-steps/ask POST
   /api/internal/bot GET POST PUT PATCH DELETE
@@ -365,7 +361,6 @@ export const FOR_THE_OWNER = listed(`
   /api/internal/computer/mcp POST
   /api/internal/computer/select GET POST
   /api/internal/connectors/mcp POST
-  /api/internal/coordinate-bots POST
   /api/internal/create-bot POST
   /api/internal/designs POST
   /api/internal/devices GET
@@ -381,6 +376,7 @@ export const FOR_THE_OWNER = listed(`
   /api/internal/mcp-servers GET POST
   /api/internal/memory POST
   /api/internal/memory/recall GET POST
+  /api/internal/message-bot POST
   /api/internal/messengers GET POST PUT PATCH DELETE
   /api/internal/model-requests GET POST
   /api/internal/notifications GET POST

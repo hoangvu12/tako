@@ -3,9 +3,8 @@ import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 type Row = { role: string; kind: string; at: number; text?: string; attachments?: readonly unknown[]; reaction?: unknown; autoSummary?: boolean;
   peerResume?: unknown; tool?: { name?: string; newSession?: unknown }; via?: string };
 
-export function turnEndsUnread(turn: { shows: boolean; routineReportThread: string | null; ranInItsChat: boolean; quietInItsChat: boolean; internal: boolean; reviewAnswer: boolean }): boolean {
-  if (!turn.shows) return false;
-  if (turn.internal && !turn.reviewAnswer) return false;
+export function turnEndsUnread(turn: { shows: boolean; routineReportThread: string | null; ranInItsChat: boolean; quietInItsChat: boolean; internal: boolean }): boolean {
+  if (!turn.shows || turn.internal) return false;
   return !turn.routineReportThread || (turn.ranInItsChat && !turn.quietInItsChat);
 }
 

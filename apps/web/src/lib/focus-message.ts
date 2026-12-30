@@ -1,7 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { api, MESSAGE_PAGE_SIZE, useStore, type Action, type AppState, type Message } from "@/state/store";
 import type { SearchHit } from "@/lib/search-hit";
-import { dmOfThread } from "@/state/bot-dm";
 
 const FLASH_CLASSES = ["ring-2", "ring-accent/70", "rounded-2xl", "transition-shadow"];
 
@@ -37,10 +36,6 @@ export async function landOnSearchHit(
 ): Promise<void> {
   const bot = state.bots.find((candidate) => candidate.id === hit.botId);
   if (!bot) throw new Error("That conversation is no longer available.");
-  if (dmOfThread(state.bots, hit.threadId)) {
-    dispatch({ type: "focusMessage", threadId: hit.threadId, messageId: hit.messageId });
-    return;
-  }
 
   const switchAlone = bot.threadId !== hit.threadId && !threadsShown ? bot : undefined;
   if (!switchAlone) dispatch({ type: "select", id: bot.id });
@@ -95,9 +90,25 @@ function matchRange(root: HTMLElement, text: string): Range | null {
   return null;
 }
 
+const drawnRow = (messageId: string) => document.querySelector<HTMLElement>(`[data-mid="${CSS.escape(messageId)}"]`);
+
+function nearestDrawnRow(messages: readonly Message[], messageId: string): HTMLElement | null {
+  const at = messages.findIndex(({ id }) => id === messageId);
+  if (at < 0) return null;
+  for (const { id } of [...messages.slice(at + 1), ...messages.slice(0, at).toReversed()]) {
+    const row = drawnRow(id);
+    if (row) return row;
+  }
+  return null;
+}
+
+const MOST_TRIES = 20;
+
 export function useFocusMessage(threadId: string, ready: boolean) {
   const { state, dispatch } = useStore();
   const focus = state.focusMessage;
+  const bots = useRef(state.bots);
+  bots.current = state.bots;
   useEffect(() => {
     if (!focus || focus.consumed || focus.threadId !== threadId || !ready) return;
     let tries = 0;
@@ -109,11 +120,12 @@ export function useFocusMessage(threadId: string, ready: boolean) {
     let highlight: Highlight | null = null;
     const attempt = () => {
       if (cancelled) return;
-      const wrapper = document.querySelector<HTMLElement>(`[data-mid="${CSS.escape(focus.messageId)}"]`);
+      const isLastTry = tries === MOST_TRIES;
+      const wrapper = drawnRow(focus.messageId) ?? (isLastTry ? nearestDrawnRow(bots.current.find((bot) => bot.threadId === threadId)?.messages ?? [], focus.messageId) : null);
       const row = wrapper?.lastElementChild as HTMLElement | null;
       target = focus.matchText ? row?.querySelector<HTMLElement>("[data-chat-bubble]") ?? row : row;
       if (!target) {
-        if (tries++ < 20) retryTimer = setTimeout(attempt, 100);
+        if (tries++ < MOST_TRIES) retryTimer = setTimeout(attempt, 100);
         return;
       }
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;

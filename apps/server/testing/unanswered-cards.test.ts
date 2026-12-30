@@ -43,7 +43,6 @@ ${it}(${JSON.stringify(name)}, async () => {
 `);
   fixture("waits for its bot", 40_000);
   fixture("keeps its card", 13_000, { first: "leaveCardsOpen();" });
-  fixture("has a bot to answer it", 13_000, { card: { ...DELETE_CARD, requestType: "question", decider: "Chief" } });
   fixture("began after the card", 13_000, { openedAt: 1 });
   fixture("has tests beside it", 13_000, { it: "it.concurrent" });
   const report = join(folder, "report.json"), config = join(folder, "vitest.config.mjs");
@@ -53,7 +52,7 @@ ${it}(${JSON.stringify(name)}, async () => {
   });
   const files: Array<{ assertionResults: Array<{ title: string; status: string; duration: number; failureMessages: string[] }> }> = JSON.parse(readFileSync(report, "utf8")).testResults;
   const tests = files.flatMap(({ assertionResults }) => assertionResults), stopped = tests.find(({ title }) => title === "waits for its bot")!;
-  expect(Object.fromEntries(tests.map(({ title, status }) => [title, status]))).toEqual({ "waits for its bot": "failed", "keeps its card": "passed", "has a bot to answer it": "passed", "began after the card": "passed", "has tests beside it": "passed" });
+  expect(Object.fromEntries(tests.map(({ title, status }) => [title, status]))).toEqual({ "waits for its bot": "failed", "keeps its card": "passed", "began after the card": "passed", "has tests beside it": "passed" });
   expect(stopped.failureMessages[0]).toContain('"Delete a bot"\nbot: Patch\nIt stands in a chat of Mira (t1).');
   expect(stopped.duration).toBeLessThan(25_000);
 }, 90_000);

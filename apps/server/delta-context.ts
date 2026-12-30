@@ -26,8 +26,8 @@ const KINDS_WITH_WORDS: ReadonlySet<Message["kind"]> = new Set(["text", "widget"
 
 export const saysText = (m: Pick<Message, "kind">): boolean => KINDS_WITH_WORDS.has(m.kind);
 
-export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "botJob" | "forModel" | "attachments" | "webhookPost" | "forwarded" | "app">): boolean {
-  return Boolean(((saysText(m) || m.forModel) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.botJob?.side === "received");
+export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "forModel" | "attachments" | "webhookPost" | "forwarded" | "app">): boolean {
+  return Boolean(((saysText(m) || m.forModel) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction");
 }
 
 export interface HandedState {

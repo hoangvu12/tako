@@ -59,18 +59,19 @@ async function onTelegram(name: string) {
 
 it("carries the owner's one chat between the app and Telegram, with late results, questions and a restart", async () => {
   const { telegram, bots, bot: desk, write, got } = await onTelegram("Desk");
-  const press = await bots.bot(desk.server, "Press");
+  const press = await bots.bot(desk.server, "Press"), start = { tool: "start_thread", arguments: { title: "Printing", message: "PRINT-NOW" } };
   bots.script(desk,
     { key: "in-app", match: ["plan a trip to Porto"], reply: "Porto it is." },
     { key: "recall", match: ["what did I just ask?"], reply: "You asked for a trip to Porto." },
     { key: "password", match: ["what is the shop password?"], reply: "It is heron-lantern-42, as you saved it." },
-    { key: "job", match: ["ask Press for a flyer"], steps: [{ arguments: { bot_ids: [press.id], title: "Flyer", message: "FLYER: print it" } }], reply: "Asked Press." },
-    { key: "job-done", match: ["Read it with assignment_status"], reply: "The flyer is printed." },
+    { key: "job", match: ["ask Press for a flyer"], steps: [{ tool: "message_bot", arguments: { bot: press.id, message: "FLYER: print it", act: true } }], reply: "Asked Press." },
+    { key: "job-done", match: ["PRINTED"], reply: "The flyer is printed." },
     { key: "back-in-app", match: ["is it sunny there?"], reply: "Mostly sunny." },
     { key: "question", match: ["write the invitation"], approve: { tool_name: "AskUserQuestion", input: { questions: [{ question: "What should the first line say?", options: [] }] } }, reply: "Invitation written." },
     { key: "cut-off", match: ["list the museums"], progress: "Looking them up.", readyFile: bots.gate("looking"), gateFile: bots.gate("museums"), reply: "Two museums are open." },
     { key: "again", match: ["and on Sunday?"], reply: "Only one." });
-  bots.script(press, { key: "flyer", match: ["FLYER"], gateFile: bots.gate("flyer"), reply: "Printed." });
+  bots.script(press, { key: "flyer", match: ["FLYER"], steps: [start], reply: "Printing." }, { key: "print", match: ["PRINT-NOW"], gateFile: bots.gate("flyer"), reply: "Done." },
+    { key: "printed", match: ["#Printing finished"], steps: [{ tool: "message_bot", arguments: { bot: desk.id, message: "PRINTED: the flyer", act: true } }], reply: "Told Desk." });
 
   await bots.say(desk, "plan a trip to Porto");
   await bots.settled(desk);

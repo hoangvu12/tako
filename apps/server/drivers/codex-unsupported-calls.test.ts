@@ -16,18 +16,18 @@ describe("unsupportedCallsSince", () => {
 
   it("reads only what the turn appended", () => {
     const path = join(scratch(), "rollout.jsonl");
-    writeFileSync(path, refused("coordinate_bots"));
+    writeFileSync(path, refused("message_bot"));
     const mark = rolloutMark(path);
-    appendFileSync(path, refused("retry_thread"));
-    expect(unsupportedCallsSince(mark)).toEqual(["retry_thread"]);
+    appendFileSync(path, refused("close_thread"));
+    expect(unsupportedCallsSince(mark)).toEqual(["close_thread"]);
   });
 
   it("reads a rollout that was replaced from its top, and gives up quietly on a missing one", () => {
     const path = join(scratch(), "rollout.jsonl");
-    writeFileSync(path, refused("coordinate_bots") + refused("browser_open"));
+    writeFileSync(path, refused("message_bot") + refused("browser_open"));
     const mark = rolloutMark(path);
-    writeFileSync(path, refused("retry_thread"));
-    expect(unsupportedCallsSince(mark)).toEqual(["retry_thread"]);
+    writeFileSync(path, refused("close_thread"));
+    expect(unsupportedCallsSince(mark)).toEqual(["close_thread"]);
     expect(rolloutMark(join(scratch(), "missing.jsonl"))).toBeNull();
     expect(rolloutMark(null)).toBeNull();
     expect(unsupportedCallsSince({ path: join(scratch(), "missing.jsonl"), offset: 0 })).toEqual([]);
@@ -37,8 +37,8 @@ describe("unsupportedCallsSince", () => {
     const path = join(scratch(), "rollout.jsonl");
     writeFileSync(path, "");
     const mark = rolloutMark(path);
-    appendFileSync(path, refused("retry_thread") + refused("coordinate_bots"));
-    expect(unsupportedCallsSince(mark, refused("retry_thread").length)).toEqual(["retry_thread"]);
+    appendFileSync(path, refused("close_thread") + refused("message_bot"));
+    expect(unsupportedCallsSince(mark, refused("close_thread").length)).toEqual(["close_thread"]);
   });
 });
 

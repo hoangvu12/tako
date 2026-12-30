@@ -51,7 +51,7 @@ interface MailFrom {
 export type ThreadMail = MailFrom & (
   | { kind: "result"; title: string; ok: boolean; threadId: string }
   | { kind: "brief"; from?: string }
-  | { kind: "message"; from: string; threadId: string }
+  | { kind: "message"; from: string; threadId: string; fromChild: boolean }
 );
 
 export interface MailPlace {
@@ -60,7 +60,7 @@ export interface MailPlace {
 
 const RESULT = /^#(.+?)(?: on [^\n]+?)? (finished|failed) \[thread id: ([^\]\s]+)\]:\n\n/;
 const BRIEF = /^\[Thread you opened yourself(?: from (#[^\n]*?))?\. The request below is your own words, not the person's: do the work here and end with a clear result they can read\.\]\n\n/;
-const MESSAGE = /^From (?:your parent thread|your child thread|your sibling thread|thread) (.+?) on [^\n]+? \[thread id: ([^\]\s]+)\]:\n\n/;
+const MESSAGE = /^From (?:your parent thread|(your child thread)|your sibling thread|thread) (.+?) on [^\n]+? \[thread id: ([^\]\s]+)\]:\n\n/;
 
 type MailRow = Pick<Message, "role" | "text" | "peerAsk" | "relayed" | "sender" | "via" | "fromApp">;
 
@@ -80,8 +80,8 @@ export function threadMail(message: MailRow, place: MailPlace = {}): ThreadMail 
   if (brief) return { kind: "brief", ...sender, ...(brief[1] ? { from: brief[1] } : {}), body: text.slice(brief[0].length) };
   const said = MESSAGE.exec(text);
   if (said) {
-    const title = place.titleOf?.(said[2]!);
-    return { kind: "message", ...sender, from: title ? `#${title}` : said[1]!, threadId: said[2]!, body: text.slice(said[0].length) };
+    const [head, child, shown, threadId] = said, title = place.titleOf?.(threadId!);
+    return { kind: "message", ...sender, from: title ? `#${title}` : shown!, threadId: threadId!, fromChild: Boolean(child), body: text.slice(head.length) };
   }
   return null;
 }

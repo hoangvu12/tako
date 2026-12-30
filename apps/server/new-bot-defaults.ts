@@ -41,7 +41,6 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   mcpServersOff: strings(100, 100).nullable().optional(),
   toolScope: z.custom<ToolScope>((value) => value !== undefined && parseToolScope(value).ok, "Invalid tool selection")
     .transform((value) => { const parsed = parseToolScope(value); return parsed.ok ? parsed.scope! : value; }).nullable().optional(),
-  parkDirectMessages: z.boolean().optional(),
   /** At creation, so a copy of a bot kept off the helper model is off it from its first moment. */
   helperModel: z.boolean().optional(),
   approvals: z.literal("read-only").optional(),

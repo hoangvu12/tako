@@ -55,7 +55,7 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
         { reply: "Hand-off done." },
       ] },
       [teammate.id]: { turns: [
-        { steps: [{ arguments: { title: "Handover", bot_ids: [bot.id], message: "Take this over.", reply: "none" } }], reply: "Handed it over." },
+        { steps: [{ tool: "message_bot", arguments: { bot: bot.id, message: "Take this over.", act: true } }], reply: "Handed it over." },
       ] },
     }));
     const first = bot.activeTaskId as string;
@@ -81,94 +81,14 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
     await replied(bot.id, webhookThread, "Webhook handled.");
 
     await cli("send", "--bot", teammate.id, "--task", teammate.activeTaskId, "--text", "Hand this to Asker.");
-    const { threadId: together } = await thread(bot.id, "@Teammate");
-    await replied(bot.id, together, "Hand-off done.");
+    await replied(bot.id, first, "Hand-off done.");
     await idle(teammate.id);
-    expect(await said(together)).toContain("@Teammate: Take this over.");
+    expect(await said(first)).toContain("@Teammate: Take this over.");
 
     expect(stamps(bot.id)).toEqual(asked);
     const after = await wire(bot.id);
     expect(after.mainThreadId).toBe(first);
     expect(JSON.stringify(after)).not.toContain("askedAt");
-  } finally {
-    await fixture.close();
-  }
-}, 120_000);
-
-it("moves no main thread for a teammate's work or results; results are news where they land", async () => {
-  const { fixture, dataDir, api, cli, wire, tasks, stamps, thread, idle, said, replied } = await launch();
-  try {
-    await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
-    const asker = (await cli("new-bot", "--name", "Asker", "--section", "Ops")).bot;
-    const teammate = (await cli("new-bot", "--name", "Teammate", "--section", "Ops")).bot;
-    const chief = (await cli("new-bot", "--name", "Chief", "--section", "Ops")).bot;
-    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true });
-    writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({
-      [asker.id]: { script: [
-        { key: "open", match: ["Open a side job that asks Teammate."],
-          steps: [{ tool: "start_thread", arguments: { title: "Side job", message: "Ask Teammate to check the books." } }], reply: "Opened a side job." },
-        { key: "ask", match: ["Ask Teammate to check the books."], steps: [{ arguments: { title: "Work", bot_ids: [teammate.id], message: "BOOKS: check the books." } }], reply: "Asked Teammate." },
-        { key: "review", match: [". Read it with assignment_status"], reply: "Side job done: the books balance." },
-        { key: "back", match: ["#Side job finished"], reply: "Read the side job's result." },
-      ] },
-      [teammate.id]: { script: [
-        { key: "books", match: ["BOOKS: check the books."], reply: "The books balance." },
-        { key: "crash", match: ["Reconcile the invoices."], fail: true },
-      ] },
-    }));
-
-    await cli("send", "--bot", asker.id, "--task", asker.activeTaskId, "--text", "Open a side job that asks Teammate.");
-    const side = await thread(asker.id, "Side job");
-    await replied(asker.id, side.threadId, "Side job done: the books balance.");
-    expect(await said((await thread(teammate.id, "@Asker")).threadId)).toContain("The books balance.");
-    await idle(teammate.id);
-
-    await cli("send", "--bot", teammate.id, "--task", teammate.activeTaskId, "--text", "Reconcile the invoices.");
-    await idle(teammate.id);
-
-    expect(Object.keys(stamps(asker.id))).toEqual([asker.activeTaskId]);
-    expect(Object.keys(stamps(teammate.id))).toEqual([teammate.activeTaskId]);
-    expect(stamps(chief.id)).toEqual({});
-    expect((await wire(asker.id)).mainThreadId).toBe(asker.activeTaskId);
-    expect((await wire(teammate.id)).mainThreadId).toBe(teammate.activeTaskId);
-    expect((await wire(chief.id)).mainThreadId).toBe(chief.activeTaskId);
-    expect((await tasks(asker.id)).find((task) => task.threadId === side.threadId)).toMatchObject({ background: true, unread: false });
-    await expect.poll(async () => said(asker.activeTaskId), { timeout: 20_000 })
-      .toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`#Side job finished \\[thread id: ${side.threadId}\\]:\\n\\n[\\s\\S]*Side job done: the books balance\\.$`)), "Read the side job's result."]));
-  } finally {
-    await fixture.close();
-  }
-}, 120_000);
-
-it("marks a job's review answer and a webhook post unread where they land", async () => {
-  const { fixture, dataDir, api, cli, tasks, replied } = await launch();
-  try {
-    const asker = (await cli("new-bot", "--name", "Asker", "--section", "Ops")).bot;
-    const teammate = (await cli("new-bot", "--name", "Teammate", "--section", "Ops")).bot;
-    const gate = join(dataDir, "review.gate");
-    writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({
-      [asker.id]: { script: [
-        { key: "ask", match: ["Ask Teammate to check the books."], steps: [{ arguments: { title: "Work", bot_ids: [teammate.id], message: "BOOKS: check the books." } }], reply: "Asked Teammate." },
-        { key: "review", match: [". Read it with assignment_status"], gateFile: gate, reply: "Reviewed: the books balance." },
-      ] },
-      [teammate.id]: { script: [{ key: "books", match: ["BOOKS: check the books."], reply: "The books balance." }] },
-    }));
-    const unread = async (botId: string, threadId: string) => (await tasks(botId)).find((task) => task.threadId === threadId)?.unread;
-    await cli("send", "--bot", asker.id, "--task", asker.activeTaskId, "--text", "Ask Teammate to check the books.");
-    await expect.poll(async () => ((await api("GET", `/api/threads/${asker.activeTaskId}/messages?limit=50`)).messages as any[])
-      .some((message) => message.botJob?.state === "replied"), { timeout: 20_000 }).toBe(true);
-    await api("POST", `/api/bots/${asker.id}/read`, { threadId: asker.activeTaskId });
-    expect(await unread(asker.id, asker.activeTaskId)).toBe(false);
-    writeFileSync(gate, "open");
-    await replied(asker.id, asker.activeTaskId, "Reviewed: the books balance.");
-    expect(await unread(asker.id, asker.activeTaskId)).toBe(true);
-
-    await api("POST", `/api/bots/${asker.id}/read`, { threadId: asker.activeTaskId });
-    const hook = await api("POST", "/api/webhooks", { name: "Deploys", prompt: "", botId: asker.id, delivery: "post" }, 201);
-    const delivered = await fetch(hook.credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Deploy finished." }) });
-    expect(delivered.ok).toBe(true);
-    await expect.poll(async () => unread(asker.id, asker.activeTaskId), { timeout: 20_000 }).toBe(true);
-    expect((await tasks(asker.id)).find((task) => task.title === "Updates")).toMatchObject({ background: true, unread: false });
   } finally {
     await fixture.close();
   }

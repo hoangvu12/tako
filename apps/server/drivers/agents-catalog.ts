@@ -1,4 +1,3 @@
-import { PEER_MESSAGE_MAX } from "../peer-brief.ts";
 import { CREDENTIAL_TARGETS, LOGIN_CREDENTIAL } from "../../../packages/shared/credential-request.ts";
 import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
 import { REPLY_STYLES } from "../../../packages/shared/reply-style.ts";
@@ -11,7 +10,7 @@ import { CHAT_CARD_TOOL_DEFINITIONS } from "./agents-chat-card-tools.ts";
 import { APP_SETTINGS_TOOL_DEFINITIONS } from "./agents-app-settings-tool.ts"; import { AI_KEY_TOOL_DEFINITIONS } from "./agents-ai-key-tool.ts"; import { BOT_SETUP_TOOL_DEFINITIONS } from "./agents-skill-tools.ts"; import { MANAGE_TOOL_DEFINITIONS } from "./agents-manage-tool.ts"; import { BOT_TOOL_DEFINITIONS } from "./agents-bot-tools.ts";
 import { MESSENGER_TOOL_DEFINITION } from "./agents-messenger-tool.ts";
 import { DEVICE_TOOL_DEFINITIONS } from "./agents-device-tools.ts";
-import { ASSIGNMENT_CONTROL_DEFINITION } from "./agents-assignments.ts"; import { SUBMIT_OUTPUT_DEFINITION } from "./agents-submit-output.ts";
+import { MESSAGE_BOT_DEFINITION } from "./agents-message-bot.ts";
 import { USAGE_LIMITS_TOOL_DEFINITION } from "./agents-usage-tool.ts";
 import { CHECKLIST_TOOL_DEFINITION } from "./agents-checklist-tool.ts";
 import { ASK_ABOUT_BLOCKED_STEP_TOOL_DEFINITION } from "./agents-blocked-step-tool.ts";
@@ -234,36 +233,7 @@ const TOOL_DEFINITIONS = [
       required: ["path"],
     },
   },
-  {
-    name: "coordinate_bots",
-    description: "Message another bot: a question or work for it. You and that bot have one chat together, and everything you send goes there. Each request is a job: its receipt has the job id, and the answer starts you again by itself, so end your turn instead of waiting or checking. To change, answer or repeat a job, send its id as job; never send the same work as a second request. When another bot gave you a job, its id sends your answer to it from any of your chats. The other bot uses its own model, tools and permissions and sees only what you send. Only a returned answer proves it did anything.",
-    inputSchema: { type: "object", additionalProperties: false, properties: {
-      bot_ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 4, uniqueItems: true, description: "For a new job: the 1-4 bots that each get it, by id or unique name." },
-      message: { type: "string", minLength: 1, maxLength: PEER_MESSAGE_MAX, description: "Question or task, standing alone: the goal, what is already done or found (facts, links, exact paths, constraints), and what you need back; never \"as discussed\". message, expecting and context together may run to 120,000 characters; nothing is cut. Send separate requests when responsibilities differ." },
-      title: { type: "string", maxLength: 80, description: "Required for a new job. What the job is, in a few words: its name in the person's lists." },
-      job: { type: "string", description: "A job id from a receipt or a brief. Open: your message changes it, or answers the question it waits on. Ended: it's done again with your message. A job given to you: your message is your answer." },
-      files: { type: "array", items: { type: "string" }, maxItems: 10, description: "Full paths of files to send along (up to 10). The other bot gets its own copy." },
-      project: { type: "string", description: "Where it works, as in start_thread; none: its own folder. Default: your folder." },
-      isolation: { type: "string", enum: ["shared", "worktree"], description: "As in start_thread." },
-      reply: { type: "string", enum: ["resume", "none"], description: "resume (default): its end wakes you. none: a job that needs no reply; nothing comes back." },
-      consult: { type: "boolean", description: "True for a question it answers from what it knows, acting on nothing; not for work." },
-      done_when: { type: "string", maxLength: 1000, description: "Optional: what must be true to count as done; the other bot is held to it." },
-      expecting: { type: "string", maxLength: 300, description: "Optional: what you need back." },
-      context: { type: "string", maxLength: PEER_MESSAGE_MAX, description: "Optional: facts from this chat they need, in your words." },
-      mode: { type: "string", enum: ["async", "wait"], description: "Default 'async'. 'wait' (at most 45 s) only if this turn needs the result. A question or approval ends the wait. A timeout does not cancel the job." },
-      output_schema: { type: "object", additionalProperties: true, description: "Optional JSON Schema its result must match." },
-    }, required: ["message"] },
-  },
-  SUBMIT_OUTPUT_DEFINITION,
-  {
-    name: "assignment_status",
-    description: "How a job you gave another bot is going: one job (id from a coordinate_bots receipt, a wake or list_threads), or, with no id, everything this conversation still waits on. Don't call it on a running job before its end wakes you. Gives workState (working, waiting_for_children, result_available), hasPendingQuestion, and an ended one's full report; reading that marks it delivered.",
-    inputSchema: { type: "object", additionalProperties: false, properties: {
-      id: { type: "string", description: "Omit to list everything still waited on." },
-      wait_ms: { type: "integer", minimum: 0, description: "Only for a standing external runtime: hold the answer up to this many milliseconds (at most 240000) for the job to end. Omit inside a turn." },
-    } },
-  },
-  ASSIGNMENT_CONTROL_DEFINITION,
+  MESSAGE_BOT_DEFINITION,
   ...BOT_TOOL_DEFINITIONS,
   USAGE_LIMITS_TOOL_DEFINITION,
   TAKO_SCRIPT_DEFINITION,
@@ -284,7 +254,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "list_threads",
     description:
-      "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person), then the open jobs between you and other bots, by job id, with their state and the threads at work on them. Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
+      "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person). Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
   {
@@ -334,7 +304,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "create_bot",
     description:
-      "Make a new bot when the person asks you for one in your chat with them; a Chief of Staff also adds a specialist a job needs (never a duplicate). Use a template from list_team_library's bots when one fits; else write name, role and instructions as complete as a template: purpose, method, rules. Applies at once with an Undo; it gets your connected apps and says hello in its own chat. Hand it work with coordinate_bots. At most four per turn.",
+      "Make a new bot when the person asks you for one in your chat with them; a Chief of Staff also adds a specialist a job needs (never a duplicate). Use a template from list_team_library's bots when one fits; else write name, role and instructions as complete as a template: purpose, method, rules. Applies at once with an Undo; it gets your connected apps and says hello in its own chat. Give it work with message_bot. At most four per turn.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -494,21 +464,6 @@ const TOOL_DEFINITIONS = [
   ...RESEARCH_TOOL_DEFINITIONS, READ_PAGES_DEFINITION, ...PERSON_TOOL_DEFINITIONS, ...PROACTIVE_TOOL_DEFINITIONS, ...APP_SETTINGS_TOOL_DEFINITIONS, ...MANAGE_TOOL_DEFINITIONS, ...BOT_SETUP_TOOL_DEFINITIONS, ...AI_KEY_TOOL_DEFINITIONS, MESSENGER_TOOL_DEFINITION, ...DEVICE_TOOL_DEFINITIONS,
   MEMORY_UPDATE_DEFINITION,
   ...CHECK_IN_TOOL_DEFINITIONS,
-  {
-    name: "retry_thread",
-    description:
-      "Chief of Staff only. Resume another bot's thread whose last run failed, stalled or could not start exactly where it stopped, keeping its conversation and files. That bot gets a line saying you asked for the retry and why. Use it when the cause looks transient (a crash, a timeout, a busy service). Use coordinate_bots with a corrected brief instead when the request itself needs to change, and tell the person instead when only they can fix the cause (a sign-in, a missing credential, an unanswered question). Never retry the same thread more than twice.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        bot_id: { type: "string", description: "The bot's id, from list_bots." },
-        thread_id: { type: "string", description: "The failed thread's id, from list_threads." },
-        note: { type: "string", description: "Optional: one sentence for that bot about what to watch for this time." },
-      },
-      required: ["bot_id", "thread_id"],
-    },
-  },
   ...MEMORY_READ_DEFINITIONS,
   {
     name: "session_search",
@@ -535,7 +490,7 @@ const TOOL_DEFINITIONS = [
         },
         thread_id: { type: "string", description: "Instead of searching: a thread id from a hit or chat. With message_id, that message in full; alone, the chat from its start." },
         message_id: { type: "string", description: "The message id from the same hit." }, after: { type: "string", description: "Read on after this message id." }, before: { type: "string", description: "Read the part before this message id; \"end\" for the latest part." }, around: { type: "string", description: "Read the part around this message id." },
-        bot: { type: "string", description: "Optional: another bot's id or name to search ITS one-on-one chats instead of yours, read-only (with thread_id and message_id, to read one of its messages). Only on the person's own message here." },
+        bot: { type: "string", description: "Optional: another bot's id or name to search ITS one-on-one chats instead of yours, read-only (with thread_id and message_id, to read one of its messages). Only in work the person or their routine asked for, also when it reached you through another bot. Look there before you ask that bot." },
       },
     },
   },
@@ -819,7 +774,7 @@ const SKILL_TOOL_NAMES = new Set(["skills_list", "skill_manage"]);
 export const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory_update", "recall_memory"]);
 // Never advertised when sharing is off: a model shown a tool it cannot use spends turns finding out.
 const CHIEF_ONLY_TOOL_NAMES = new Set([
-  "list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread",
+  "list_team_setup", "propose_team_setup", "propose_bot_deletion",
 ]);
 const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model"]);
 

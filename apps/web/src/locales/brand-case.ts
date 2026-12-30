@@ -81,7 +81,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "approval\\.voice\\.action\\w+", "helperIntro\\.followup\\.(botsNone|botOne|bots|routinesNone|routineOne|routines|more)",
   "call\\.live\\.device\\.\\w+", "mcp\\.state\\.(on|off)",
   "mobile\\.connection\\.your(Cloud|Computer)", "app\\.sentFrom", "botAccess\\.theAdmins",
-  "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "advanced\\.count\\.(files|searches|folders|webSearches|pages)", "botPanel\\.jobs\\.step\\.(readAfter|near|named|rightOf|leftOf|in|at\\.\\w+)", "bring\\.topic\\w+",
+  "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "advanced\\.count\\.files", "advanced\\.did\\.\\w+(\\.one)?", "botPanel\\.jobs\\.step\\.(readAfter|near|named|rightOf|leftOf|in|at\\.\\w+)", "bring\\.topic\\w+",
   "call\\.questionOptions", "inbox\\.recommendedInline", "settings\\.worktrees\\.days", "voice\\.presets\\.programInASentence", "voice\\.local\\.bashkir",
   "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "model\\.picker\\.thinkingDefaultNote", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+",

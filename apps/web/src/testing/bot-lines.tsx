@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useReducer } from "react";
 import { createRoot } from "react-dom/client";
-import { botWork } from "../../../../scripts/testing/fixtures/bot-work";
-import type { BotJobState } from "../../../../packages/shared/bot-work";
+import { botWork, MOMENTS, type Moment } from "../../../../scripts/testing/fixtures/bot-work";
+import type { SentMessageState } from "../../../../packages/shared/bot-work";
 import { ChatView } from "../components/organisms/chat/ChatView";
 import { DesktopCapabilitiesProvider } from "../components/organisms/app-frame/DesktopCapabilities";
 import { RightSide } from "../components/organisms/right-side/RightSide";
 import { ThreadRefsProvider } from "../components/organisms/chat/ThreadRefs";
 import { loadLocale } from "../lib/i18n";
 import { wearSkin } from "../lib/skins";
-import { DmScreen } from "../mobile/DmScreen";
-import { NavStack } from "../mobile/NavStack";
 import { emptyRightSide } from "../state/right-side";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Message } from "../state/store";
 import { publishLiveFrame } from "../lib/live-events";
@@ -21,8 +19,10 @@ import "../components/organisms/chat/chat.css";
 
 const params = new URLSearchParams(location.search);
 const phone = params.get("phone") === "1";
-const shownBot = params.get("bot") === "juno" ? "juno" : "otto";
-const work = botWork();
+const asked = params.get("moment") ?? "lines", moment: Moment = asked in MOMENTS ? asked as Moment : "lines";
+const shownBot = MOMENTS[moment].bot;
+const steps = params.get("steps") === "1", threadSteps = params.get("threadSteps") === "1";
+const work = botWork(moment);
 const transcripts: Record<string, Message[]> = work.transcripts;
 
 const failsOnce = new Set(params.getAll("fail"));
@@ -55,6 +55,7 @@ function settle(action: Extract<Action, { type: "decideRequest" }>): Message | n
 const first: AppState = {
   ...initialState,
   hydrated: true,
+  config: { features: { showToolCalls: steps, advancedMode: threadSteps, threadSteps } } as AppState["config"],
   connected: true,
   selectedId: shownBot,
   rightSide: phone ? null : emptyRightSide,
@@ -77,26 +78,21 @@ function Page() {
     refreshModels: async () => {},
   }), [state]);
   useEffect(() => {
-    if (params.get("dm") !== "1") return;
-    const job = params.get("job");
-    send({ type: "openDm", botId: "otto", withBotId: "juno", ...(job ? { at: { jobId: job } } : {}) });
-  }, []);
-  useEffect(() => {
-    (window as unknown as { changeJob: (threadId: string, jobId: string, to: BotJobState) => void }).changeJob = (threadId, jobId, to) => {
-      const row = transcripts[threadId]?.find((one) => one.botJob?.id === jobId);
-      if (row?.botJob) send({ type: "messagePatched", threadId, message: { ...row, botJob: { ...row.botJob, state: to } } });
+    (window as unknown as { changeSent: (to: SentMessageState) => void }).changeSent = (to) => {
+      for (const [threadId, rows] of Object.entries(transcripts)) {
+        const row = rows.findLast((one) => one.toBot);
+        if (row?.toBot) send({ type: "messagePatched", threadId, message: { ...row, toBot: { ...row.toBot, state: to } } });
+      }
     };
   }, []);
   const bot = state.bots.find((one) => one.id === state.selectedId) ?? state.bots[0]!;
-  const close = () => send({ type: "closeDm" });
   return (
     <DesktopCapabilitiesProvider>
       <BotEditorStore value={store}>
         <ThreadRefsProvider>
           {phone ? (
             <div className="tako-mobile relative h-screen bg-app text-ink">
-              <NavStack base={<ChatView bot={bot} />} pageKey={state.dm ? "dm" : null} onBack={close}
-                page={state.dm && <DmScreen dm={state.dm} onBack={close} onMessage={(id) => { close(); send({ type: "select", id }); }} />} />
+              <ChatView bot={bot} />
             </div>
           ) : (
             <div className="flex h-screen bg-app text-ink">

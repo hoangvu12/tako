@@ -56,23 +56,6 @@ function readRewritten(path: string): Promise<any> {
   });
 }
 
-async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {
-  const ids = [...text.matchAll(/ job ([\w-]+)\. Read it with assignment_status/g)].map((match) => match[1]!);
-  if (!ids.length) return [];
-  const mcp = connectMcp(integration);
-  try {
-    await mcp.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "room-fixture", version: "1" } });
-    const reads: string[] = [];
-    for (const id of ids) {
-      const reply = await mcp.request("tools/call", { name: "assignment_status", arguments: { id } }) as any;
-      reads.push((reply.result?.content ?? []).map((part: any) => part?.text ?? "").join("\n"));
-    }
-    return reads;
-  } finally {
-    await mcp.close();
-  }
-}
-
 /** `{{name}}` in a step's string arguments, and in a scripted entry's reply, becomes what an earlier step's `capture` found. */
 function withCaptured(value: unknown, captured: Record<string, string>): unknown {
   if (typeof value === "string") return value.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => captured[name] ?? whole);
@@ -139,7 +122,6 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const system = launchNote.note && typeof launchSystem === "string" ? `${launchSystem}\n\n${launchNote.note}` : launchSystem;
   // Claude snapshots the launch-time system prompt; later instructions arrive in the user message.
   const turnContext = `${system}\n${JSON.stringify(prompt)}`;
-  const resumed = turnContext.includes(". Read it with assignment_status");
   // `byPrompt` [{ promptIncludes, plan }] picks a plan by what the turn was sent; first match wins.
   const botPlan = (await readRewritten(planPath))[botId] ?? {};
   const basePlan = (botPlan.byPrompt as Array<{ promptIncludes: string; plan: any }> | undefined)
@@ -148,21 +130,19 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const turnIndex = previous.filter(p => p.botId === botId).length;
   // `script`: an unscripted turn fails loudly, and one-shot entries win over `repeat` ones.
   const script = botPlan.script as ScriptEntry[] | undefined;
-  const reads = await readPointed(integration, ownTurnText(prompt));
-  const own = script ? [ownTurnText(prompt), ...reads].join("\n") : "";
+  const own = script ? ownTurnText(prompt) : "";
   const used = new Set(previous.filter(p => p.botId === botId && p.planKey).map(p => p.planKey as string));
   const matches = (entry: ScriptEntry) => entry.match.every(text => own.includes(text));
   const entry = script && (script.find(e => !e.repeat && !used.has(e.key) && matches(e)) ?? script.find(e => e.repeat && matches(e)));
   if (script && !entry) {
-    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, unplanned: true, resumed, system, prompt, reads }) + "\n");
+    appendFileSync(`${planPath}.evidence.jsonl`, JSON.stringify({ botId, turnIndex, threadId: agent.TAKO_THREAD_ID, unplanned: true, system, prompt }) + "\n");
     throw new Error(`Unplanned fixture turn for ${botId}: ${own.slice(0, 300)}`);
   }
   const plan: any = entry ?? (basePlan.turns ? basePlan.turns[turnIndex] : basePlan);
   if (!plan) throw new Error(`Unexpected extra fixture turn ${turnIndex} for ${botId}`);
   for (const expected of plan.expectSystemIncludes ?? []) if (!system.includes(expected)) throw new Error(`Missing discussion context: ${expected}`);
-  for (const expected of plan.expectContextIncludes ?? []) if (![turnContext, ...reads].some((text) => text.includes(expected))) throw new Error(`Missing conversation context: ${expected}`);
-  const indexed = Boolean(entry || basePlan.turns);
-  const steps = indexed ? plan.steps ?? [] : resumed ? plan.resumeSteps ?? [] : plan.steps ?? [];
+  for (const expected of plan.expectContextIncludes ?? []) if (!turnContext.includes(expected)) throw new Error(`Missing conversation context: ${expected}`);
+  const steps = plan.steps ?? [];
   const http = integration.url ? connectMcp(integration) : null;
   const child = http ? null : spawn(integration.command!, integration.args ?? [], { env: { ...process.env, ...integration.env }, stdio: ["pipe", "pipe", "pipe"] });
   const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
@@ -219,10 +199,10 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
         const server = step.server ? (launch ? undefined : JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers?.[step.server] as AgentsIntegration | undefined) : undefined;
         if (step.server && !server) throw new Error(`A scripted ${step.server} step needs that server mounted for the turn`);
         const args = withCaptured(step.arguments, captured);
-        const shown = plan.streamTools && toolCall ? { id: `scripted-${process.pid}-${evidence.length}`, tool: String(step.tool ?? "coordinate_bots"), args } : undefined;
+        const shown = plan.streamTools && toolCall ? { id: `scripted-${process.pid}-${evidence.length}`, tool: String(step.tool ?? "message_bot"), args } : undefined;
         if (shown) toolCall!("start", shown);
         const startedAt = Date.now();
-        const response = step.internal ? await harnessPost(agent, step.internal, args) : server ? await serverToolCall(server, step.tool, args) : await call("tools/call", { name: step.tool ?? "coordinate_bots", arguments: args });
+        const response = step.internal ? await harnessPost(agent, step.internal, args) : server ? await serverToolCall(server, step.tool, args) : await call("tools/call", { name: step.tool ?? "message_bot", arguments: args });
         if (shown) toolCall!("end", { ...shown, ok: !(response.error || response.result?.isError), text: (response.result?.content ?? []).map((part: any) => part?.text ?? "").join("\n") });
         evidence.push({ step, response, ms: Date.now() - startedAt });
         if (!step.anyOutcome && Boolean(response.error || response.result?.isError) !== Boolean(step.expectError)) throw new Error(`Unexpected tool outcome: ${JSON.stringify(response)}`);
@@ -252,15 +232,14 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       });
       if (typeof plan.progressAfterGate === "string") progress?.(plan.progressAfterGate);
       if (plan.delayMs) await new Promise(resolve => { delayTimer = setTimeout(resolve, plan.delayMs); });
-      if (plan.fail && !resumed) throw new Error("Scripted addressed agent failure");
+      if (plan.fail) throw new Error("Scripted addressed agent failure");
       // `failWith`: the turn fails with this engine error, e.g. a signed-out reason.
       if (typeof plan.failWith === "string") throw new Error(plan.failWith);
-      if (plan.failResumed && resumed) throw new Error("Scripted failure of a resumed turn");
       if (approval && approval.behavior !== "allow") return plan.replyIfDenied ?? `${plan.reply} (approval ${approval.behavior})`;
       const read = plan.echoSteered ? steered() : [];
       const echoed = read.length ? ` + steered: ${read.join(" | ")}` : "";
       if (entry) return `${String(withCaptured(plan.reply ?? `Result from ${botId}`, captured))}${echoed}`;
-      return basePlan.turns ? plan.reply : resumed ? plan.resumeReply ?? `Summary from ${botId}` : plan.reply ?? `Result from ${botId}`;
+      return basePlan.turns ? plan.reply : plan.reply ?? `Result from ${botId}`;
     })()]);
   } finally {
     closing = true;
@@ -271,6 +250,6 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       permissionMode: argv.includes("--permission-mode") ? arg("--permission-mode") : undefined,
       restricted: argv.includes("--restricted"), permissionPromptTool: argv.includes("--permission-prompt-tool"),
       snapshotMode: argv.includes("--system-prompt-snapshot") ? arg("--system-prompt-snapshot") : undefined,
-      resumed, system, prompt, evidence, reads, ...(entry ? { planKey: entry.key } : {}), ...(approval ? { approval } : {}), ...launch?.evidence }) + "\n");
+      system, prompt, evidence, ...(entry ? { planKey: entry.key } : {}), ...(approval ? { approval } : {}), ...launch?.evidence }) + "\n");
   }
 }

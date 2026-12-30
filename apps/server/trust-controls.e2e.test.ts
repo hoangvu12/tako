@@ -19,7 +19,6 @@ let admin: string;
 let member: string;
 let fullBot: any;
 let draftBot: any;
-let draftHelper: any;
 let capBot: any;
 const gmailDrafts = new Map<string, Record<string, unknown>>();
 const evidence: unknown[] = [];
@@ -100,9 +99,6 @@ beforeAll(async () => {
   const draftCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full Gmail draft fixture" }) });
   expect(draftCreated.status).toBe(201);
   draftBot = (await draftCreated.json() as any).bot;
-  const helperCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full Gmail delegate fixture" }) });
-  expect(helperCreated.status).toBe(201);
-  draftHelper = (await helperCreated.json() as any).bot;
   const capCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full default cap fixture" }) });
   expect(capCreated.status).toBe(201);
   capBot = (await capCreated.json() as any).bot;
@@ -253,33 +249,6 @@ it("writes one draft per Gmail thread and request, revises it later, and sends i
   expect(did(before).at(-1)).toBe("gmail_send_draft");
   expect((await shown()).sendResult).toEqual({ state: "sent" });
 });
-
-it("retains Gmail draft limits through delegated work and the requester's resumed turn", async () => {
-  const b = draftBot;
-  await setMode(fixture.info.url, "full");
-  const helper = draftHelper;
-  for (const bot of [b, helper]) {
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: bot.threadId, peers: [b.id, helper.id].filter(id => id !== bot.id), acknowledgePeerScope: true })).status).toBe(200);
-  }
-  const draft = { ...mail("sam@example.test", "Draft response"), thread_id: "continued-thread" };
-  const write = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_create_draft", draft) };
-  writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
-    [b.id]: {
-      timeoutMs: 60_000,
-      steps: [write, { arguments: { title: "Check", bot_ids: [helper.id], message: "Check the proposed response" } }],
-      reply: "Waiting for a check", resumeSteps: [{ ...write, expectError: true }], resumeReply: "Draft remains unsent",
-    },
-    [helper.id]: { timeoutMs: 60_000, reply: "Checked the response" },
-  }));
-  const before = apps.calls.length;
-  expect((await api("POST", `/api/bots/${b.id}/messages`, { text: "Draft a reply. Do not send it. Ask your teammate to check it.", threadId: b.threadId })).status).toBe(202);
-  await expect.poll(async () => (await cards(b.threadId)).some(row => row.text === "Draft remains unsent"), { timeout: 15_000 }).toBe(true);
-  const planEvidence = readFileSync(join(fixture.info.dataDir, "gmail-plan.json.evidence.jsonl"), "utf8");
-  evidence.push({ gmailContinuation: planEvidence });
-  expect(planEvidence).toContain("already created or attempted");
-  expect(did(before)).toEqual(["gmail_create_draft"]);
-  expect(gmailDrafts.size).toBe(2);
-}, 90_000);
 
 it.each(["scope", "turn"])("rechecks %s revocation after the person's yes and right before the actual send", async (revocation) => {
   const b = await bot("Late race " + revocation);

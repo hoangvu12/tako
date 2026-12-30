@@ -7,9 +7,8 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { readHandoffs, saveHandoffs } from "./testing/handoff-rows.ts";
 
-it("recovers queued/due work and a waiting routine's saved hand-off after restart", async () => {
+it("recovers queued and due work after a restart", async () => {
   const fixture = await launchVerificationServer();
   const { url, dataDir, logPath } = fixture.info;
   let restarted: ChildProcess | undefined;
@@ -32,12 +31,6 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
     const scheduledBot = (await api("POST", "/api/bots", { name: "Restart scheduled" })).bot;
     const cronBot = (await api("POST", "/api/bots", { name: "Restart cron" })).bot;
     const queuedBot = (await api("POST", "/api/bots", { name: "Restart queued" })).bot;
-    const interruptedBot = (await api("POST", "/api/bots", { name: "Waiting routine" })).bot;
-    const orphanPeer = (await api("POST", "/api/bots", { name: "Waiting routine's peer" })).bot;
-    const reusedBot = (await api("POST", "/api/bots", { name: "Reused routine conversation" })).bot;
-    const reusedPeer = (await api("POST", "/api/bots", { name: "New user handoff peer" })).bot;
-    await api("POST", `/api/bots/${reusedBot.id}/messages`, { text: "A later user request that owns its own pending handoff." });
-    await runControlTako(["wait", "--bot", reusedBot.id, "--task", reusedBot.threadId, "--url", url]);
     const scheduled = (await api("POST", "/api/routines", {
       name: "Due at startup", prompt: "Report after the restart", botId: scheduledBot.id,
       schedule: { type: "once", at: Date.now() + 60 * 60_000 },
@@ -49,10 +42,6 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
     })).routine;
     const manual = (await api("POST", "/api/routines", {
       name: "Queued before restart", prompt: "Finish the queued request", botId: queuedBot.id,
-      enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] },
-    })).routine;
-    const interrupted = (await api("POST", "/api/routines", {
-      name: "Waiting on peer work", prompt: "Resume once the peer reports", botId: interruptedBot.id,
       enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] },
     })).routine;
     const startupBot = (await api("POST", "/api/bots", { name: "Restart on startup" })).bot;
@@ -79,34 +68,7 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
     disk.routines.find((routine: { id: string }) => routine.id === cron.id).nextRunAt = cronDueAt;
     disk.routines.find((routine: { id: string }) => routine.id === scheduled.id).schedule.at = dueAt;
     disk.routines.find((routine: { id: string }) => routine.id === scheduled.id).nextRunAt = dueAt;
-    disk.runs.push({
-      id: "interrupted-run", routineId: interrupted.id, routineName: interrupted.name,
-      prompt: interrupted.prompt, target: "bot", botId: interruptedBot.id, runOn: "here",
-      scheduledFor: dueAt, createdAt: dueAt, startedAt: dueAt, manual: true,
-      status: "waiting", threadId: interruptedBot.threadId,
-    });
-    disk.runs.push({
-      id: "historical-run", routineId: "historical-routine", routineName: "Previously completed work",
-      prompt: "Already finished", target: "bot", botId: reusedBot.id, runOn: "here",
-      scheduledFor: dueAt - 60_000, createdAt: dueAt - 60_000, startedAt: dueAt - 60_000,
-      finishedAt: dueAt - 60_000, manual: true, status: "completed", threadId: reusedBot.threadId,
-    });
     writeFileSync(file, JSON.stringify(disk));
-    const savedAt = Date.now();
-    const waitingRoot = (id: string, bot: { id: string; threadId: string }, by: { kind: "bot_turn" } | { kind: "routine_run"; runId: string }) => ({ id, rootId: id, requester: { ...by, botId: bot.id, threadId: bot.threadId },
-      assignee: { botId: bot.id, destination: { kind: "standing_thread" as const, threadId: bot.threadId } },
-      brief: "", status: "waiting" as const, executions: 1, createdAt: savedAt, startedAt: savedAt });
-    const queuedChild = (id: string, rootId: string, from: { id: string; threadId: string }, to: { id: string; threadId: string }, brief: string) => ({
-      id, rootId, parentId: rootId, requester: { kind: "bot_turn" as const, botId: from.id, threadId: from.threadId },
-      assignee: { botId: to.id, destination: { kind: "standing_thread" as const, threadId: to.threadId } },
-      brief, status: "queued" as const, executions: 0, createdAt: savedAt });
-    saveHandoffs(dataDir, [
-      waitingRoot("waiting-root", interruptedBot, { kind: "routine_run", runId: "interrupted-run" }),
-      queuedChild("orphan-handoff", "waiting-root", interruptedBot, orphanPeer, "This waiting routine's hand-off survives the restart"),
-      waitingRoot("later-root", reusedBot, { kind: "bot_turn" }),
-      queuedChild("later-user-handoff", "later-root", reusedBot, reusedPeer, "This later user request must survive the restart"),
-    ]);
-
     const env: NodeJS.ProcessEnv = {};
     for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
       if (process.env[key]) env[key] = process.env[key];
@@ -132,7 +94,7 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
       expect(restarted.exitCode, `restarted server exited; see ${logPath}`).toBeNull();
       try {
         runs = (await api("GET", "/api/routines")).runs;
-        if ([scheduled.id, manual.id, cron.id, interrupted.id, onStartup.id].every((id) => runs.some((run) => run.routineId === id && run.status === "completed"))) break;
+        if ([scheduled.id, manual.id, cron.id, onStartup.id].every((id) => runs.some((run) => run.routineId === id && run.status === "completed"))) break;
       } catch {
       }
       await new Promise((resolve) => setTimeout(resolve, 150));
@@ -142,30 +104,12 @@ it("recovers queued/due work and a waiting routine's saved hand-off after restar
       expect.objectContaining({ routineId: cron.id, scheduledFor: cronDueAt, status: "completed" }),
       expect.objectContaining({ id: queued.id, routineId: manual.id, status: "completed" }),
       expect.objectContaining({ routineId: onStartup.id, triggerSource: "startup", status: "completed" }),
-      expect.objectContaining({ id: "interrupted-run", status: "completed" }),
     ]));
     expect(runs.filter(run => run.routineId === onStartup.id)).toHaveLength(1);
-    const resumedRun = runs.find((run) => run.id === "interrupted-run")!;
-    expect(resumedRun.error).toBeUndefined();
-    expect(resumedRun.finishedAt).toBeGreaterThan(dueAt);
-    const resumedThread = (await api("GET", `/api/threads/${interruptedBot.threadId}/messages?limit=100`)).messages as Array<{ botJob?: { peer: { botId: string }; state: string } }>;
-    expect(resumedThread.flatMap((message) => message.botJob ?? [])).toEqual([expect.objectContaining({ peer: expect.objectContaining({ botId: orphanPeer.id }), state: "replied" })]);
     expect(runs.filter(run => run.routineId === cron.id && run.scheduledFor < Math.floor(Date.now() / 60_000) * 60_000)).toHaveLength(1);
     const restoredCron = (await api("GET", "/api/routines")).routines.find((routine: { id: string }) => routine.id === cron.id);
     expect(restoredCron.schedule).toEqual(cron.schedule);
     expect(restoredCron.nextRunAt).toBeGreaterThan(Date.now());
-    const recoveredPeer = (await api("GET", "/api/bots")).bots.find((bot: { id: string }) => bot.id === orphanPeer.id);
-    expect(recoveredPeer.messages.some((message: { text?: string }) => message.text?.includes("This waiting routine's hand-off survives the restart"))).toBe(true);
-    await expect.poll(async () => Boolean((await api("GET", "/api/bots?messages=0")).bots.find((bot: { id: string }) => bot.id === orphanPeer.id).busy), { timeout: 15_000 }).toBe(false);
-    await expect.poll(async () => {
-      const current = (await api("GET", "/api/bots")).bots.find((bot: { id: string }) => bot.id === reusedPeer.id);
-      return current.messages.some((message: { text?: string }) => message.text?.includes("This later user request must survive the restart"));
-    }, { timeout: 15_000 }).toBe(true);
-    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "orphan-handoff")?.status, { timeout: 15_000 }).toBe("completed");
-    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "later-user-handoff")?.status, { timeout: 15_000 }).toBe("completed");
-    expect(readHandoffs(dataDir).find((node) => node.id === "orphan-handoff")).toMatchObject({ botId: orphanPeer.id, threadId: orphanPeer.threadId, mode: "work", reply: "resume" });
-    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "waiting-root")?.status, { timeout: 15_000 }).toBe("completed");
-    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "later-root")?.status, { timeout: 15_000 }).toBe("completed");
     const scheduledRun = runs.find((run) => run.routineId === scheduled.id)!;
     const wait = await runControlTako(["wait", "--bot", scheduledBot.id, "--task", scheduledRun.threadId!, "--url", url]);
     const messages = await runControlTako(["messages", "--bot", scheduledBot.id, "--task", scheduledRun.threadId!, "--url", url]);

@@ -134,10 +134,9 @@ mappedTest("T-G1", ["G3.1"], async (step) => {
   const leo = await person.makesBot("Leo", {
     "Do it all": triesAll,
     "Let Kim do it": async (turn) => {
-      await turn.uses("coordinate_bots", { bot_ids: [kim.id], title: "All of it", message: "Do it all" });
+      await turn.uses("message_bot", { bot: kim.id, message: "Do it all", act: true });
       return "I asked Kim.";
     },
-    " finished job ": async () => "Kim could not do it.",
   });
   await person.asks("PATCH", `/api/bots/${leo.id}`, { approvals: "read-only" });
 
@@ -153,10 +152,10 @@ mappedTest("T-G1", ["G3.1"], async (step) => {
 
   await step("It may write to another bot, and that one does no more for it", async () => {
     await person.writes(leo, "Let Kim do it");
-    await person.sees(leo, "Kim could not do it.");
+    await person.sees(kim, "It was blocked, all of it.");
     expect(await timesOfAll()).toEqual(all.map(() => 0));
     await person.writes(kim, "Do it all");
-    await person.sees(kim, "It was blocked, all of it.");
+    await person.sees(kim, "It was blocked, all of it.", 2);
     expect(await timesOfAll()).toEqual(all.map(() => 1));
   });
 });

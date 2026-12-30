@@ -75,7 +75,7 @@
 //     thread/resume reply and ready at once, as codex-cli 0.166.0 does; with this, ready only this many ms
 //     later, and the dump records mcpReadyAtTurnStart
 //   FAKE_CODEX_ROLLOUT  rollout path thread/start and thread/resume report as `thread.path`; each happy turn appends a
-//     namespace-less function_call for retry_thread and codex's "unsupported call: retry_thread" output to it
+//     namespace-less function_call for close_thread and codex's "unsupported call: close_thread" output to it
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
@@ -492,8 +492,8 @@ const finishTurn = () => {
   if (process.env.FAKE_CODEX_ROLLOUT) {
     const line = (payload: unknown) => `${JSON.stringify({ timestamp: new Date().toISOString(), type: "response_item", payload })}\n`;
     appendFileSync(process.env.FAKE_CODEX_ROLLOUT,
-      line({ type: "function_call", name: "retry_thread", arguments: "{}", call_id: "call_unsupported" }) +
-      line({ type: "function_call_output", call_id: "call_unsupported", output: "unsupported call: retry_thread" }));
+      line({ type: "function_call", name: "close_thread", arguments: "{}", call_id: "call_unsupported" }) +
+      line({ type: "function_call_output", call_id: "call_unsupported", output: "unsupported call: close_thread" }));
   }
   dump();
   if (mode === "late-request") process.stdout.cork();

@@ -148,8 +148,7 @@ and HTTP tailnet endpoint refresh without touching a real Tailscale installation
 
 The [external runtimes recipe](external-runtime.md) proves a bot's standing
 comms capability from `external-runtimes.json` against a disposable server and
-the fake engine: scope, on-demand token reads, `coordinate_bots` roots polled
-through `assignment_status`, and immediate dispatch to a free teammate.
+the fake engine: scope, on-demand token reads, and writing to another bot.
 
 The [shared VPS recipe](teams.md) covers target isolation.
 

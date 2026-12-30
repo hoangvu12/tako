@@ -9,7 +9,7 @@ const turnsOf = (node: TraceNode): TraceTurn[] => node.kind === "turn" ? [node, 
 const toolsOf = (turn: TraceTurn): TraceTool[] => turn.children.flatMap((child) =>
   child.kind === "tool" ? [child] : child.kind === "group" ? child.children.filter((inner): inner is TraceTool => inner.kind === "tool") : []);
 
-it("traces a person's message to the Chief through the teammate it delegated to and the tools that teammate used", async () => {
+it("traces a person's message to a bot through the bot that one wrote to and the tools it used", async () => {
   const session = await launchVerificationServer({ ...process.env }, undefined, undefined, undefined, { scripted: true });
   const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") => request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
@@ -18,7 +18,7 @@ it("traces a person's message to the Chief through the teammate it delegated to 
     const researcher = (await cli("new-bot", "--name", "Researcher", "--section", "Engineering")).bot;
     await api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
-      [chief.id]: { steps: [{ arguments: { title: "Work", bot_ids: [researcher.id], message: "Compare the pricing pages" } }], reply: "Assigned", resumeReply: "Pricing compared" },
+      [chief.id]: { steps: [{ tool: "message_bot", arguments: { bot: researcher.id, message: "Compare the pricing pages", act: true } }], reply: "Asked Researcher" },
       [researcher.id]: { steps: [{ tool: "list_threads", arguments: {} }], reply: "Two pages compared" },
     }));
     await cli("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Launch the new pricing page by Friday");
@@ -32,7 +32,7 @@ it("traces a person's message to the Chief through the teammate it delegated to 
       const detail: TraceDetail = await api(`/api/usage/traces/${encodeURIComponent(root.id)}?at=${root.startedAt}`, undefined, "GET");
       const turns = turnsOf(detail.turns[0]!);
       const research = turns.find((turn) => turn.botId === researcher.id);
-      return turns.length === 3 && research && toolsOf(research).length === 2 ? { list, root, detail } : null;
+      return turns.length === 2 && research && toolsOf(research).length === 2 ? { list, root, detail } : null;
     };
     await expect.poll(settled, { timeout: 20_000, interval: 250 }).toBeTruthy();
     const { list, root, detail } = (await settled())!;
@@ -47,7 +47,7 @@ it("traces a person's message to the Chief through the teammate it delegated to 
     const [first] = detail.turns;
     expect(first).toMatchObject({ kind: "turn", botId: chief.id, threadId: chief.activeTaskId, timed: true, status: "ok" });
     const nested = first!.children.filter((child): child is TraceTurn => child.kind === "turn");
-    expect(nested.map((turn) => turn.botId).sort()).toEqual([chief.id, researcher.id].sort());
+    expect(nested.map((turn) => turn.botId)).toEqual([researcher.id]);
     const research = nested.find((turn) => turn.botId === researcher.id)!;
     expect(toolsOf(research).map((tool) => tool.name)).toEqual(["list_bots", "list_threads"]);
     for (const tool of toolsOf(research)) {
@@ -56,9 +56,9 @@ it("traces a person's message to the Chief through the teammate it delegated to 
       expect(tool.startedAt).toBeGreaterThanOrEqual(research.startedAt);
       expect(tool.endedAt!).toBeLessThanOrEqual(research.endedAt!);
     }
-    expect(toolsOf(first!).map((tool) => tool.name)).toEqual(["list_bots", "coordinate_bots"]);
+    expect(toolsOf(first!).map((tool) => tool.name)).toEqual(["list_bots", "message_bot"]);
     const all = turnsOf(first!);
-    expect(all).toHaveLength(3);
+    expect(all).toHaveLength(2);
     const toolTotal = all.reduce((sum, turn) => sum + toolsOf(turn).length, 0);
     expect(root.tools).toBe(toolTotal);
     expect(root.input).toBe(all.reduce((sum, turn) => sum + turn.tokens.input, 0));

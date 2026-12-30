@@ -23,7 +23,7 @@ export const jobFilesSchema = z.array(z.object({ stored: z.string().regex(/^[\w-
 
 export const broughtHereSchema = z.object({ path: z.string(), branches: z.record(z.string(), z.string()), uncommitted: z.array(z.string()), commitsGoBack: z.boolean() });
 
-const assignmentSchema = z.object({
+export const assignmentSchema = z.object({
   id: z.string().min(1),
   rootId: z.string().min(1),
   parentId: z.string().min(1).optional(),

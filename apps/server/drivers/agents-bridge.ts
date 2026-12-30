@@ -32,7 +32,7 @@ export type BridgeRoute = { name: string; arguments: Json; writeToFile?: true } 
 
 const EVERY_TURN_TOOLS = ["set_status", "send_message"];
 const SECRET_TOOLS = ["request_credential", "use_secret"];
-const FACT_READ_TOOLS = ["list_bots", "list_devices", "assignment_status", "list_threads"];
+const FACT_READ_TOOLS = ["list_bots", "list_devices", "list_threads"];
 export const BRIDGE_HOT_TOOL_NAMES: ReadonlySet<string> = new Set([...EVERY_TURN_TOOLS, ...SECRET_TOOLS, ...FACT_READ_TOOLS, TAKO_SCRIPT_TOOL]);
 
 /** A listed tool bigger than this goes in short: the lead of its description and of each field's, with every type,

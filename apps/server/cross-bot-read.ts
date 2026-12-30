@@ -4,10 +4,9 @@ import type { Routine, RoutineRun, RoutineRunTrigger } from "./routines.ts";
 export interface CrossReadTurn {
   owned: boolean;
   depth: number;
-  handedOff: boolean;
   routineRun: boolean;
   outsideDriven: boolean;
-  personStarted: boolean;
+  forPerson: boolean;
   ownScheduledRun: boolean;
   checkIn: boolean;
 }
@@ -23,8 +22,8 @@ export function isOwnScheduledRun({ run, turnTrigger, routine, madeBetweenBots }
 }
 
 export const CROSS_READ_REFUSALS = {
-  off: "The person turned reading other bots' chats off for you (\"Can read other bots' chats\" in your settings). Ask that bot with coordinate_bots consult true.",
-  turn: "Another bot's chats are read only for the person's own message in their one-on-one chat with you or a scheduled run of their routine, never from a run started by hand, by a check or by an outside event, or from work another bot handed you.",
+  off: "The person turned reading other bots' chats off for you (\"Can read other bots' chats\" in your settings). Write to that bot with message_bot instead.",
+  turn: "Another bot's chats are read only in work the person or their routine asked for, also when it reached you through another bot; never in a run started by hand, by a check or by an outside event.",
   self: "That is you: leave bot out to search your own conversations.",
 } as const;
 
@@ -32,7 +31,7 @@ export function crossReadRefusal(input: { enabled: boolean; turn: CrossReadTurn;
   if (input.self) return CROSS_READ_REFUSALS.self;
   if (!input.enabled) return CROSS_READ_REFUSALS.off;
   const { turn } = input;
-  if (!turn.owned || turn.depth > 0 || turn.handedOff || turn.outsideDriven || !(turn.checkIn || (turn.routineRun ? turn.ownScheduledRun : turn.personStarted))) return CROSS_READ_REFUSALS.turn;
+  if (!turn.owned || turn.depth > 0 || turn.outsideDriven || !(turn.checkIn || (turn.routineRun ? turn.ownScheduledRun : turn.forPerson))) return CROSS_READ_REFUSALS.turn;
   return null;
 }
 

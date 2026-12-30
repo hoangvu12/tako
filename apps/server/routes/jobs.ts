@@ -3,6 +3,7 @@ import type { SessionRegistry } from "../sessions.ts";
 import type { Coordinator } from "../coordinator.ts";
 import { jobView, type ConversationState, type JobScope, type JobView } from "../job-view.ts";
 import { hasQueuedSteeredMessages } from "../steer-queue.ts";
+import type { AskedBot } from "../host/bot-messages.ts";
 import type { Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -15,6 +16,7 @@ export interface JobRouteDeps {
   store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "onChange">;
   coordinator: Pick<Coordinator, "job">;
   owesTurn(threadId: string): boolean;
+  askedFrom(threadId: string): AskedBot[];
   /** A held read outlives its start: the session is asked again before it answers. */
   sessions: Pick<SessionRegistry, "isLive">;
   now?: () => number;
@@ -32,6 +34,7 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
     return {
       busy: task?.busy === true || task?.activity === "working" || task?.activity === "parked.computer" || deps.owesTurn(threadId),
       ...(task?.activity ? { activity: task.activity } : {}), queued: hasQueuedSteeredMessages(bot.id, threadId) ? 1 : 0,
+      asked: deps.askedFrom(threadId).map((one) => ({ ...one, needsYou: store.taskByThread(one.botId, one.threadId)?.activity === "waiting-on-you" })),
     };
   };
 

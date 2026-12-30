@@ -5,11 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-
-import type { HandoffView } from "./coordinator.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { readHandoffs } from "./testing/handoff-rows.ts";
-import { setMode } from "./testing/permission-mode.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -18,7 +14,6 @@ import { openSse } from "./testing/sse.ts";
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..", "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
-const FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const TEST_CAPABILITY_KEY = "notification-routing-fixture-capability";
 
 let child: ChildProcess;
@@ -39,21 +34,6 @@ const api = async (
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: response.status, body: response.status === 204 ? null : await response.json() };
-};
-
-const capability = async (
-  botId: string,
-  threadId: string,
-  kind: "agents" | "computer" = "agents",
-): Promise<Record<string, string>> => {
-  const minted = await api(
-    "POST",
-    "/api/testing/internal-capability",
-    { botId, threadId, kind },
-    { "x-tako-test-capability": TEST_CAPABILITY_KEY },
-  );
-  expect(minted.status).toBe(201);
-  return { authorization: `Bearer ${minted.body.token}` };
 };
 
 const state = async (messages = 40) => (await api("GET", `/api/bots?messages=${messages}`)).body;
@@ -79,7 +59,6 @@ const cleanup = async (botIds: string[]) => {
 
 beforeAll(async () => {
   chmodSync(FAKE_CLAUDE, 0o755);
-  chmodSync(FAKE_ACP, 0o755);
   home = mkdtempSync(join(tmpdir(), "tako-notification-routing-"));
   const data = join(home, ".tako");
   mkdirSync(data, { recursive: true });
@@ -94,20 +73,6 @@ beforeAll(async () => {
         displayName: "Quick fixture",
         environment: { FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: dumpFile },
         config: { cli: FAKE_CLAUDE },
-      },
-      // stops mid-turn to ask the person a question no rule may answer
-      curious: {
-        driver: "grokAgent",
-        displayName: "Curious fixture",
-        environment: { FAKE_ACP_MODE: "question" },
-        config: { cli: FAKE_ACP, fullAuto: true },
-      },
-      // consults the first teammate list_bots shows through the real agents proxy, and its resume says it saw the result
-      asker: {
-        driver: "grokAgent",
-        displayName: "Asker fixture",
-        environment: { FAKE_ACP_MODE: "ask-peer" },
-        config: { cli: FAKE_ACP, fullAuto: true },
       },
     },
   }));
@@ -169,166 +134,4 @@ describe("an ordinary turn still announces itself", () => {
       await cleanup([bot.id]);
     }
   }, 40_000);
-});
-
-describe("bot-to-bot coordination is recorded, not announced", () => {
-  const handoffs = () => readHandoffs(join(home, ".tako"));
-  const consultation = async (requestId: string) => {
-    await expect.poll(() => handoffs().some((node) => node.id === requestId), { timeout: 15_000 }).toBe(true);
-    return handoffs().find((node) => node.id === requestId)!;
-  };
-
-  it("runs a consultation round trip with no badge or banner for the peer, and resumes the asker once", async () => {
-    const peer = await createBot("Ink", "quick");
-    const asker = await createBot("Pen", "asker");
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      expect((await api("PATCH", `/api/bots/${asker.id}`, { peers: [peer.id] })).status).toBe(200);
-      // Seeded unread, or the "no badge" checks below would pass for a hop that had just cleared it.
-      expect((await api("PATCH", `/api/bots/${peer.id}`, { unread: true })).status).toBe(200);
-      expect((await botState(peer.id))?.unread).toBe(true);
-
-      expect((await api("POST", `/api/bots/${asker.id}/messages`, { text: "Pen, ask Ink whether it can take the deploy." })).status).toBe(202);
-      await expect.poll(async () => ((await botState(asker.id))?.messages ?? []).some(
-        (message: { text?: string }) => message.text === "woke after delegation: saw the result",
-      ), { timeout: 40_000 }).toBe(true);
-      const exchange = () => handoffs().filter((node) => node.botId === asker.id || node.botId === peer.id);
-      await expect.poll(() => exchange().map((node) => node.status), { timeout: 20_000 }).toEqual(["completed", "completed"]);
-      const [root, consult] = exchange() as [HandoffView, HandoffView];
-      expect(root).toMatchObject({ botId: asker.id, threadId: asker.threadId });
-      expect(root.parentId).toBeUndefined();
-      expect(consult).toMatchObject({ botId: peer.id, parentId: root.id, mode: "consult", reply: "resume", result: expect.stringContaining("hello from fake claude") });
-
-      const current = await state(40);
-      const ink = current.bots.find((candidate: { id: string }) => candidate.id === peer.id);
-      const pen = current.bots.find((candidate: { id: string }) => candidate.id === asker.id);
-      expect(pen.messages.find((message: { botJob?: { id: string } }) => message.botJob?.id === consult.id)?.botJob).toMatchObject({ state: "replied", peer: { botId: peer.id } });
-      expect(ink.unread).toBe(true);
-
-      // A unique bot patch is an SSE ordering barrier: once seen, every notification this exchange raised is in `frames`.
-      expect((await api("PATCH", `/api/bots/${asker.id}`, { name: "Pen observed" })).status).toBe(200);
-      await stream.until(
-        (candidate) => candidate.kind === "bot" && candidate.bot?.id === asker.id && candidate.bot?.name === "Pen observed",
-      );
-      const notified = stream.frames.filter((candidate) => candidate.kind === "notify").map((candidate) => candidate.notification);
-      expect(notified.filter((notification) => notification?.botId === peer.id), JSON.stringify(notified)).toEqual([]);
-      expect(notified.every((notification) => notification?.botId === asker.id && notification?.threadId === asker.threadId), JSON.stringify(notified)).toBe(true);
-      // The hand-off turn is not the end of the job: no "done" then, and none when the results come back to the bot that
-      // asked. One "done", with the reviewed answer.
-      expect(notified.map((notification) => notification?.kind), JSON.stringify(notified)).toEqual(["done"]);
-      expect(notified[0]).toMatchObject({ title: "Pen finished", body: expect.stringContaining("saw the result") });
-    } finally {
-      stream.close();
-      await cleanup([asker.id, peer.id]);
-    }
-  }, 60_000);
-
-  it("still announces the person's own next message after a hop that finished", async () => {
-    const asker = await createBot("Nib", "quick");
-    const peer = await createBot("Vellum", "quick");
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      const asked = await api(
-        "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [peer.id], message: "Vellum, is the branch green?", consult: true },
-        await capability(asker.id, asker.threadId),
-      );
-      expect(asked.status, JSON.stringify(asked.body)).toBe(200);
-      expect(asked.body.receipts[0]).toMatchObject({ botId: peer.id, outcome: "started" });
-      const consult = await consultation(asked.body.receipts[0].requestId);
-      await expect.poll(() => handoffs().find((node) => node.id === consult.id)?.status, { timeout: 20_000 }).toBe("completed");
-      expect((await botState(peer.id))?.unread).toBeFalsy();
-
-      expect((await api("POST", `/api/bots/${peer.id}/messages`, { text: "and for me?" })).status).toBe(202);
-      const frame = await stream.until(
-        (candidate) =>
-          candidate.kind === "notify" &&
-          candidate.notification?.kind === "done" &&
-          candidate.notification?.botId === peer.id,
-        20_000,
-      );
-      expect(frame.notification.threadId).toBe(peer.threadId);
-      await expect.poll(async () => (await botState(peer.id))?.unread, { timeout: 20_000 }).toBe(true);
-    } finally {
-      stream.close();
-      await cleanup([asker.id, peer.id]);
-    }
-  }, 45_000);
-
-  it("still announces the person's own next message after a hop that never started", async () => {
-    const asker = await createBot("Quire", "quick");
-    const peer = await createBot("Folio", "quick");
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      // An engine that is not there and No backup (one with a backup moves to it): the consultation is accepted, and its turn cannot start.
-      expect((await api("PATCH", `/api/bots/${peer.id}`, {
-        modelSelection: { instanceId: "ghost", model: "ghost-1" }, fallback: [],
-      })).status).toBe(200);
-      const asked = await api(
-        "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [peer.id], message: "Folio, still there?", consult: true },
-        await capability(asker.id, asker.threadId),
-      );
-      expect(asked.status, JSON.stringify(asked.body)).toBe(200);
-      expect(asked.body.receipts[0]).toMatchObject({ botId: peer.id, outcome: "started" });
-      const consult = await consultation(asked.body.receipts[0].requestId);
-      await expect.poll(() => handoffs().find((node) => node.id === consult.id)?.status, { timeout: 20_000 }).toBe("failed");
-      expect((await botState(peer.id))?.unread).toBeFalsy();
-
-      expect((await api("PATCH", `/api/bots/${peer.id}`, {
-        modelSelection: { instanceId: "quick", model: "claude-sonnet-5" },
-      })).status).toBe(200);
-      expect((await api("POST", `/api/bots/${peer.id}/messages`, { text: "back? tell me when" })).status).toBe(202);
-      const frame = await stream.until(
-        (candidate) =>
-          candidate.kind === "notify" &&
-          candidate.notification?.kind === "done" &&
-          candidate.notification?.botId === peer.id,
-        20_000,
-      );
-      expect(frame.notification.threadId).toBe(peer.threadId);
-      await expect.poll(async () => (await botState(peer.id))?.unread, { timeout: 20_000 }).toBe(true);
-    } finally {
-      stream.close();
-      await cleanup([asker.id, peer.id]);
-    }
-  }, 45_000);
-
-  it("still buzzes when a peer's turn stops to ask the person a question", async () => {
-    const asker = await createBot("Quill", "quick");
-    const peer = await createBot("Sage", "curious", "fake-model");
-    await setMode(base, "supervised");
-    const stream = await openSse(`${base}/api/events`);
-    try {
-      const asked = await api(
-        "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [peer.id], message: "Sage, which colour?", consult: true },
-        await capability(asker.id, asker.threadId),
-      );
-      expect(asked.status, JSON.stringify(asked.body)).toBe(200);
-      const { threadId: workThread } = await consultation(asked.body.receipts[0].requestId);
-      const frame = await stream.until(
-        (candidate) => candidate.kind === "notify" && candidate.notification?.botId === peer.id,
-        20_000,
-      );
-      expect(frame.notification).toMatchObject({
-        kind: "question",
-        botId: peer.id,
-        threadId: workThread,
-        title: "Sage has a question",
-      });
-      // A new bot's onboarding card sits above it, so take the turn's own.
-      const card = ((await api("GET", `/api/threads/${workThread}/messages`)).body.messages as any[]).findLast(
-        (message: { kind: string; card?: { title?: string } }) => message.kind === "options" && Boolean(message.card),
-      );
-      expect(card?.card).toMatchObject({ title: "Your bot has a question", subtitle: "Which color?" });
-    } finally {
-      stream.close();
-      await api("POST", `/api/bots/${peer.id}/interrupt`, {}).catch(() => undefined);
-      await cleanup([asker.id, peer.id]);
-    }
-  }, 45_000);
 });

@@ -1,6 +1,7 @@
 import { isStatusActivity } from "@/lib/activity-runs";
 import { saidOnACall } from "@/lib/hidden-chat-line";
-import { peerLine, peerRequest } from "@/lib/peer-message";
+import { isOwnSubagent } from "@/lib/event-of";
+import { peerLine, peerRequest, threadMail } from "@/lib/peer-message";
 import type { Message } from "@/state/store";
 import { settledCardLeavesNothing } from "@/components/organisms/message-cards/OptionsCardRow";
 import { routineStartName } from "@/components/organisms/routines/RoutineStartLine";
@@ -9,9 +10,16 @@ import { isPureLeakedBotText } from "../../../../../../packages/shared/system-me
 import { quietRow } from "./chat-bubble";
 import { richRowKind } from "./RichMessageRow";
 
+function isWork(message: Message, botId: string): boolean {
+  if (message.compacted || message.opened || isOwnSubagent(message, botId)) return true;
+  const mail = threadMail(message);
+  return mail?.kind === "result" || (mail?.kind === "message" && mail.fromChild);
+}
+
 export function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean): boolean {
   if (saidOnACall(message) || message.forModel || message.reaction || message.tool?.newSession) return true;
   if (isCancelledTranscriptRow(message) && message.tool?.name !== PERSON_STOPPED_TURN_NAME) return true;
+  if (!showToolCalls && isWork(message, botId)) return true;
   switch (richRowKind(message)) {
     case "activity":
       return Boolean(message.peerResume) || (!isStatusActivity(message) && quietRow(message, showToolCalls));

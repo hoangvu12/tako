@@ -15,10 +15,7 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   set_status: "app-note",
   send_message: "words",
   read_file: "look",
-  coordinate_bots: "message-bot",
-  submit_output: "message-bot",
-  assignment_status: "look",
-  assignment_control: "by what it calls",
+  message_bot: "message-bot",
   list_bots: "look",
   get_bot: "look",
   usage_limits: "look",
@@ -85,7 +82,6 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   list_devices: "look",
   run_command: "remote-command",
   memory_update: "by what it calls",
-  retry_thread: "message-bot",
   recall_memory: "look",
   vault_contact: "by what it calls",
   session_search: "look",
@@ -231,7 +227,6 @@ interface KindsByCall {
 const byAction = (kinds: KindsByCall["kinds"]): KindsByCall => ({ does: ({ action }) => action, kinds });
 
 export const KINDS_BY_CALL: Readonly<Record<string, KindsByCall>> = {
-  assignment_control: byAction({ read: "look", restart: "message-bot", cancel: "message-bot" }),
   app_settings: { does: ({ action = "list" }) => action, kinds: { list: "look", set: "small-change" } },
   manage_bot_skills: byAction({ list: "look", add: "own-work", enable: "own-work", disable: "own-work", remove: "own-work" }),
   chat_app_bots: byAction({ status: "look", connect: "connection", allow: "connection", remove_access: "connection", disconnect: "connection", send: "words" }),
@@ -339,7 +334,7 @@ export const EVENT_KINDS: Readonly<Record<WireEvent["kind"], ActionKind>> = {
 };
 
 type DetailOfACard =
-  | "title" | "subtitle" | "options" | "requestType" | "answered" | "answeredText" | "dismissed" | "answeredBy" | "decider" | "requestId" | "tool"
+  | "title" | "subtitle" | "options" | "requestType" | "answered" | "answeredText" | "dismissed" | "answeredBy" | "requestId" | "tool"
   | "actionKind" | "held" | "expired" | "stopped" | "heldCode" | "script" | "allowSession" | "allowTask" | "allowedFor" | "deletedBot" | "autoApplied" | "undone"
   | "fixedOptions" | "send" | "waits" | "revision" | "emailProblem" | "sendResult" | keyof CardRuleField;
 

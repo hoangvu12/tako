@@ -10,7 +10,7 @@ export const BOT_PARTS = Object.freeze({
   tools: ["browser", "composio", "connectorTools", "connectorScopes", "xResearch", "mcpServers", "toolScope"],
   memory: ["memoryEnabled"],
   team: ["section", "peers"],
-  habits: ["notifications", "parkDirectMessages", "helperModel", "cacheKeepWarm", "recordBrowserSteps"],
+  habits: ["notifications", "helperModel", "cacheKeepWarm", "recordBrowserSteps"],
 });
 export const MOVE_BOT_PARTS = Object.freeze({
   archived: ["hidden"],

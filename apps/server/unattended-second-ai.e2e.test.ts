@@ -157,9 +157,9 @@ const PASSED_ON: Array<[string, string, (bot: Scout) => Promise<Turn>]> = [
     const { threadId } = await routineRunOf(await newScout(), { chain: { handTo: { botId: bot.id } } });
     return turnStartedBy(async () => endTurn(threadId));
   }],
-  ["a job another bot's routine handed on", "another bot", async (bot) => {
+  ["what another bot's routine asks for", "another bot", async (bot) => {
     const { turn } = await routineRunOf(await newScout());
-    return turnStartedBy(() => worked(turn("agents", "coordinate_bots", { bot_ids: [bot.id], title: "Summary", message: "Add the note." })));
+    return turnStartedBy(() => worked(turn("agents", "message_bot", { bot: bot.id, message: "Add the note.", act: true })));
   }],
 ];
 

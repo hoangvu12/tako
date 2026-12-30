@@ -9,7 +9,7 @@ export const deviceRow = z.object({ id: z.string().min(1), name: z.string(), alw
 
 export const taskRow = z.object({
   threadId: z.string(), title: z.string(),
-  createdAt: shown, updatedAt: shown, lastThreadOrderAt: shown, unread: shown, activity: shown, busy: shown, turnStartedAt: shown, waitingForTeammates: shown,
+  createdAt: shown, updatedAt: shown, lastThreadOrderAt: shown, unread: shown, activity: shown, busy: shown, turnStartedAt: shown,
   pinned: shown, archivedAt: shown, closedBy: shown, snoozedUntil: shown, project: shown,
   inbox: shown, side: shown, openedBy: shown, parent: shown, subagent: shown, routineRunId: shown, hostedOn: shown,
 });

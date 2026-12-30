@@ -18,10 +18,10 @@ const GOLDENS = join(HERE, "agents-catalog-goldens");
 const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
 
 const PROFILES = agentsCatalogProfiles();
-const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
+const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion"];
 const CHIEF_TARGET_TOOLS = ["propose_profile", "propose_model"];
 const CHIEF_PROFILE_TARGET = " A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot.";
-const TEAMWORK_TOOLS = ["coordinate_bots", "assignment_status", "list_bots", "list_threads", "close_thread", "start_thread"];
+const TEAMWORK_TOOLS = ["list_bots", "list_threads", "close_thread", "start_thread"];
 const TAKO_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** Tako's tools may make its list at most this much longer than the same Chief's without them. */
 const TAKO_ADDS = 0.02;
@@ -29,19 +29,19 @@ const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "resea
 const FULL = "skills+voice+x";
 
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 91910,
-  "voice": 92666,
-  "skills": 94877,
-  "skills+voice": 95633,
-  "non-chief": 86535,
-  "voice+non-chief": 87291,
-  "skills+non-chief": 89502,
-  "skills+voice+non-chief": 90258,
-  "skills+voice+x": 101047,
-  "default+legacy-switches": 91910,
-  "default+tako": 92561,
-  "skills+voice+tako": 96284,
-  "default+opened": 68694,
+  "default": 86469,
+  "voice": 87225,
+  "skills": 89280,
+  "skills+voice": 90036,
+  "non-chief": 82087,
+  "voice+non-chief": 82843,
+  "skills+non-chief": 84898,
+  "skills+voice+non-chief": 85654,
+  "skills+voice+x": 95440,
+  "default+legacy-switches": 86469,
+  "default+tako": 87120,
+  "skills+voice+tako": 90687,
+  "default+opened": 61987,
 };
 
 const goldenPath = join(GOLDENS, "full.tools-list.json");
@@ -69,7 +69,7 @@ describe("agents proxy tools/list golden", () => {
       expect(at, name).toBeGreaterThan(-1);
       const waits = ["wait_until", "list_waits", "cancel_wait"];
       expect(names.slice(at + 1, at + 1 + waits.length), name).toEqual(waits);
-      expect(names.filter((tool) => /wait/.test(tool) && tool !== "assignment_status"), name).toEqual(waits);
+      expect(names.filter((tool) => /wait/.test(tool)), name).toEqual(waits);
     }
   });
 
@@ -98,15 +98,14 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("gives every turn the one teamwork surface, with start_thread on the bot itself", () => {
+  it("gives every turn the one teamwork surface, and only a bot's own chat the tool that writes to other bots", () => {
     type SchemaTool = Omit<WireTool, "inputSchema"> & { inputSchema: { properties: Record<string, { enum?: string[]; description?: string }> } };
     for (const [name, wire] of Object.entries(wires)) {
       const tools = new Map((toolsOf(wire) as SchemaTool[]).map((tool) => [tool.name, tool]));
       for (const tool of TEAMWORK_TOOLS) expect(tools.has(tool), `${name}: ${tool}`).toBe(true);
-      const coordinate = tools.get("coordinate_bots")!.inputSchema.properties;
-      expect(Object.keys(coordinate)).toEqual(["bot_ids", "message", "title", "job", "files", "project", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"]);
-      expect(coordinate.reply!.enum).toEqual(["resume", "none"]);
-      expect(Object.keys(tools.get("assignment_status")!.inputSchema.properties)).toEqual(["id", "wait_ms"]);
+      const writesToBots = tools.get("message_bot");
+      expect(writesToBots && Object.keys(writesToBots.inputSchema.properties), name)
+        .toEqual(name.includes("opened") ? undefined : ["bot", "message", "act", "files"]);
       expect(tools.get("start_thread")!.inputSchema.properties.bot_id).toBeUndefined();
     }
   });

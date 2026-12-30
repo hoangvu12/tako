@@ -126,7 +126,7 @@ describe("reviewed Chief team setup", () => {
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "codex", model: "gpt-fixture" } } }]);
     expect(card.detail).toContain("Default AI and model");
     expect(card.detail).toContain("Loses peer coordination and every team tool");
-    expect(card.detail).toContain("coordinate_bots");
+    expect(card.detail).toContain("message_bot");
   });
   it("renders nothing extra for a model-only change on the same engine", () => {
     const h = harness({ claude: { driverKind: "claudeAgent", agentsMcp: true } });

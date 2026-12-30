@@ -66,8 +66,6 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
     told: (key: string) => (turns().findLast((turn) => turn.planKey === key)?.evidence ?? []).filter((row) => row.step).map(({ response }) => (response.result?.content ?? []).map((part) => part.text ?? "").join("\n") || JSON.stringify(response.error)),
     levels: (...keys: string[]) => keys.map((key) => turns().find((turn) => turn.planKey === key)?.permissionMode),
     prompt: (key: string) => JSON.stringify(turns().findLast((turn) => turn.planKey === key)?.prompt),
-    answers: (bot: ScriptedBot) => turns().filter((turn) => turn.botId === bot.id).flatMap((turn) => turn.reads ?? [])
-      .flatMap((read) => /What @[^:]+ said: (".*")/.exec(read)?.slice(1).map((words) => JSON.parse(words) as string) ?? []),
     unplanned: (...asked: ScriptedBot[]) => turns().filter((turn) => turn.unplanned && asked.some((bot) => bot.id === turn.botId)).map((turn) => JSON.stringify(turn.prompt).slice(0, 600)),
     async bot(server: LinkedServer, name: string): Promise<ScriptedBot> {
       const { bot } = (await api(server, "POST", "bots", { name })).body;
@@ -83,9 +81,8 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
       const { credential } = (await api(bot.server, "POST", "webhooks", { name: "Orders", prompt, botId: bot.id })).body;
       expect((await fetch(credential.url, { method: "POST", headers: { authorization: `Bearer ${credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text: "one table" }) })).status).toBe(202);
     },
-    settled: async (bot: ScriptedBot) => soon(async () => (await tasks(bot)).some((task) => task.busy || task.waitingForTeammates)).toEqual(false),
+    settled: async (bot: ScriptedBot) => soon(async () => (await tasks(bot)).some((task) => task.busy)).toEqual(false),
     settledThread: async (bot: ScriptedBot, threadId: string) => soon(async () => Boolean((await tasks(bot)).find((task) => task.threadId === threadId)?.busy)).toEqual(false),
-    half: async (bot: ScriptedBot, other: ScriptedBot) => (await tasks(bot)).filter((task) => task.openedBy?.kind === "pair" && task.openedBy.botId === other.id),
     file(bot: ScriptedBot, name: string, content: string): string {
       const folder = join(bot.server.dataDir, "workspaces", bot.id), path = join(folder, name);
       mkdirSync(folder, { recursive: true });
@@ -93,7 +90,6 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
       return path;
     },
     copies: (told: string) => Object.fromEntries((told.match(/\/[^"\\\n]*\/from-bots\/[^"\\\n]+/g) ?? []).map((path) => [path, readFileSync(path, "utf8")])),
-    jobLines: async (bot: ScriptedBot) => (await messages(bot.server, bot.threadId)).flatMap((message) => message.botJob ?? []),
     async close(): Promise<void> {
       await linked.close();
       rmSync(scratch, { recursive: true, force: true });

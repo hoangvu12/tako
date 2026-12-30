@@ -45,6 +45,7 @@ async function serve(f: Fixture, recheckMs = 60_000): Promise<string> {
       return { scopes: rows.filter((row) => !row.parentId).map((row) => row.id), rows };
     } },
     owesTurn: () => f.owesTurn === true,
+    askedFrom: () => [],
     sessions: { isLive: (id: string) => id === "phone" && f.session?.live === true },
     now: () => 5_000,
     recheckMs,

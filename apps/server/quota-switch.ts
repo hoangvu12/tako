@@ -176,7 +176,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
 
   const newestRootOf = (threadId: string, request: QuotaRequest): string | undefined => [...request.generations]
     .flatMap((id) => coordinator.node(id) ?? [])
-    .filter((node) => !node.job && node.threadId === threadId)
+    .filter((node) => node.threadId === threadId)
     .sort((a, b) => a.createdAt - b.createdAt).at(-1)?.id;
 
   const carryOnWith = async (botId: string, threadId: string, limited: QuotaSwitchEngine, name: string, line: AppLine, asked: string | undefined, messageId: string | undefined): Promise<void> => {
@@ -218,9 +218,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     } else if (held === "card") notice(threadId, switched(`switched to ${name}. Your request waits on a card above and continues on ${name} once you act on it.`));
     else if (held === "runtime") notice(threadId, switched(`switched to ${name}. Your request is still under way here and continues on ${name}.`));
     else if (held === "busy") notice(threadId, switched(`switched to ${name}. This conversation is working, so your message was not sent again.`));
-    else if (held === "question") {
-      cannotContinue(threadId, `switched to ${name}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again. Answer it, then send your message again.`);
-    } else if (!original) {
+    else if (!original) {
       cannotContinue(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`);
     } else {
       if (scope === "provider") console.log(`quota switch: ${threadId}: ${line.english}`);
@@ -371,13 +369,10 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
   };
 
-  const heldBy = (botId: string, threadId: string, rootId: string | undefined): "card" | "runtime" | "busy" | "question" | null => {
+  const heldBy = (botId: string, threadId: string, rootId: string | undefined): "card" | "runtime" | "busy" | null => {
     const root = rootId ? coordinator.node(rootId) : undefined;
     if (root && !ENDED.has(root.status)) return root.cards?.length ? "card" : "runtime";
-    if (deps.busy(botId, threadId)) return "busy";
-    const asked = coordinator.active().some((node) => node.job && node.threadId === threadId
-      && node.status === "waiting" && node.question !== undefined && !node.cards?.length);
-    return asked ? "question" : null;
+    return deps.busy(botId, threadId) ? "busy" : null;
   };
 
   const decide = async (botId: string, threadId: string, cardId: string, chosen: QuotaSwitchCardData["engines"][number]): Promise<boolean> => {
@@ -431,9 +426,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     if (held === "card") notice(threadId, switched(`${now}. Your request waits on a card above and continues on ${chosen.name} once you act on it.`));
     else if (held === "runtime") notice(threadId, switched(`${now}. Your request is still under way here and continues on ${chosen.name}.`));
     else if (held === "busy") notice(threadId, switched(`${now}. This conversation is working, so your message was not sent again.`));
-    else if (held === "question") {
-      cannotContinue(threadId, `${now}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again: answer it, then send your message again.`);
-    } else if (card.quotaSwitch!.wait && deps.carryOn) {
+    else if (card.quotaSwitch!.wait && deps.carryOn) {
       const origin = deps.request(threadId)?.origin;
       await carryOnWith(botId, threadId, current, chosen.name, failedOver(threadId, nameOf(current), chosen.name, card.quotaSwitch!.wait.resetsAt), original?.text ?? (origin?.kind === "user" ? origin.request : undefined), card.quotaSwitch!.messageId);
     } else if (!original) {

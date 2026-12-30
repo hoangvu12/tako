@@ -97,24 +97,4 @@ describe("a lead's message that reaches a helper as its turn ends", () => {
     await bots.settled(lead);
     expect((await saidIn(lead)).at(-1)).toBe("Yes, the lids.");
   }, hostTimeout(150_000));
-
-  it("changes a running job when the working bot's Claude never started the change", async () => {
-    bots = await launchScriptedBots(["desktop-d"], { env: { ...LATE, ...NEVER_STARTS } });
-    const desk = await bots.bot(bots.servers[0]!, "Desk"), press = await bots.bot(bots.servers[0]!, "Press");
-    bots.script(press,
-      { key: "menu", match: ["JOB-MENU"], readyFile: bots.gate("menu-runs"), gateFile: bots.gate("menu"), reply: "Menu printed." },
-      { key: "blue", match: ["JOB-BLUE"], reply: "Menu printed on blue paper." });
-    bots.script(desk, { key: "ask", match: ["DESK-GO"], steps: [{ arguments: { bot_ids: [press.id], title: "Menu", message: "JOB-MENU: print the menu" } }], reply: "Asked." }, { key: "answer", match: ["Read it with assignment_status"], repeat: true, reply: "Read it." });
-    await bots.say(desk, "DESK-GO");
-    await bots.reached("menu-runs");
-    const job = (await bots.jobLines(desk)).find((line) => line.title === "Menu")!.id;
-    bots.script(desk, { key: "change", match: ["DESK-BLUE"], steps: [{ arguments: { job, message: "JOB-BLUE: on blue paper" } }], reply: "Told them." });
-    await bots.say(desk, "DESK-BLUE");
-    await soon(() => bots.ran("change")).toEqual(1);
-    bots.open("menu");
-    await soon(() => bots.answers(desk)).toEqual(["Menu printed on blue paper."]);
-    await bots.settled(press);
-    expect([bots.ran("menu"), bots.ran("blue")]).toEqual([1, 1]);
-    expect(bots.unplanned(desk, press)).toEqual([]);
-  }, hostTimeout(150_000));
 });

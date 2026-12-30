@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { leaveCardsOpen } from "../testing/leave-cards-open.ts";
 import { setMode } from "../testing/permission-mode.ts";
-import { ALOUD_ANSWER, BACKGROUND_ANSWER, BLOCKED_ANSWER, LONG_ANSWER, SHORT_ANSWER, type Bot, base, blockedResults, createBot, get, isBusy, lines, onACallServer, output, post, refuseSteer, release, startCall, stop, toolCalls } from "./testing/call-server.ts";
+import { ALOUD_ANSWER, BACKGROUND_ANSWER, BLOCKED_ANSWER, LONG_ANSWER, SHORT_ANSWER, base, blockedResults, createBot, get, isBusy, lines, onACallServer, output, post, refuseSteer, release, startCall, stop, toolCalls } from "./testing/call-server.ts";
 
 const posixOnly = describe.skipIf(process.platform === "win32");
 const START_THREAD = { name: "start_thread", input: { title: "Laptops", message: "WEIGH-THEM" } };
@@ -56,12 +56,9 @@ posixOnly("a call through a voice service", () => {
     await page.hearsToTheEnd("The comparison is ready.");
   }, 60_000);
 
-  it.each([
-    ["a thread it opened on itself", () => START_THREAD],
-    ["another bot", (other: Bot) => ({ name: "coordinate_bots", input: { title: "Laptops", bot_ids: [other.id], message: "WEIGH-THEM" } })],
-  ])("says the result of what the bot handed to %s, after having said that it did", async (_whom, tool) => {
-    const bot = await createBot("hands"), other = await createBot("hands");
-    writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...tool(other), for: "compare the three laptops" }, heldUntilRelease("WEIGH-THEM")]));
+  it("says the result of a thread the bot opened on itself, after having said that it did", async () => {
+    const bot = await createBot("hands");
+    writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...START_THREAD, for: "compare the three laptops" }, heldUntilRelease("WEIGH-THEM")]));
     const { line, page } = await startCall(bot);
     line.person("compare the three laptops", { delegate: "compare the three laptops" });
     await page.hearsToTheEnd("I have someone on it.");

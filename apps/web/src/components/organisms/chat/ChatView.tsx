@@ -11,13 +11,11 @@ import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { useTranscriptViewport } from "@/hooks/use-transcript-viewport";
 import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { statusActivity } from "@/lib/activity-runs";
+import { showsSteps } from "@/lib/shows-steps";
 import { browserPartFor } from "@/lib/browser-part";
-import { threadParent } from "@/lib/child-threads";
 import { useComposerDockPad } from "@/lib/composer-dock";
 import { useReplyDraft } from "@/lib/drafts";
-import { advancedFeature, showToolCallsEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
-import { effectivePlace } from "@/lib/place";
 import { mayTakeOver, useRescueGrace } from "@/lib/rescue-grace";
 import { phoneApp } from "@/lib/store-app";
 import { answeringModel } from "@/lib/thread-backup";
@@ -82,8 +80,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   const task = bot.tasks?.find((candidate) => candidate.threadId === threadId), subagent = task?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
   const canWrite = !subagent && !bot.deviceOffline;
-  const isHelperThread = Boolean(task && threadParent(task)) && threadId !== bot.mainThreadId;
-  const showToolCalls = showToolCallsEnabled(state.config) || (isHelperThread && advancedFeature(state.config, "threadSteps"));
+  const showToolCalls = showsSteps(state.config, bot, task);
   const loading = profile.transcriptLoaded === false;
 
   const { messages, lookups, stopCut, typing, hasMore } = useChatMessages(bot);
@@ -152,7 +149,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
                       messages={painted}
                       transcript={messages}
                       lookups={lookups}
-                      place={effectivePlace(task)}
                       pinnedMessageId={bot.pinnedMessageId}
                       today={localDay(Date.now())}
                       editingId={editingId}
@@ -169,7 +165,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
                   {browserPart && <div className="flex justify-start"><BrowserPartLine part={browserPart} /></div>}
                   <FailedReply key={transcriptKey} rows={rescuing ? null : trailing} botId={botId} threadId={threadId} onRetry={canAskAgain ? askAgain : undefined} routine={routine} />
                   <TurnStatus {...turnLine} />
-                  <PillClearance key={`pill:${transcriptKey}`} shown={Boolean(work)} />
+                  <PillClearance key={`pill:${transcriptKey}`} threadId={threadId} besideComputer={Boolean(work)} />
                 </ChatTranscript>
                 <TranscriptAnnouncer threadKey={transcriptKey} messages={messages} busy={Boolean(bot.busy)} botName={bot.name} />
                 <ChatDock dockRef={dockRef} bot={bot} profile={profile} subagent={subagent} canWrite={canWrite} besideTheChat={besideTheChat} reply={reply} onEditLast={editableId ? editLast : undefined}>

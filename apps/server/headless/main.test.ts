@@ -58,10 +58,10 @@ describe("the headless command line", () => {
     for (const verb of HEADLESS_VERBS) expect(VERB_HELP[verb], verb).toBeTruthy();
     const { io, out } = capture();
     expect(await runHeadless(["help", "run"], { io })).toBe(0);
-    expect(out[0]).toContain("Give a bot one job and wait until it, and every teammate it asked, is done.");
+    expect(out[0]).toContain("Give a bot one job and wait until it is done, with the answers of every bot it asked.");
     expect(await runHeadless(["team", "apply", "--help"], { io })).toBe(0);
     expect(out[1]).toContain("a second apply prints \"No changes.\"");
-    expect(USAGE).toContain("tako run BOT \"do this\"         give a bot one job and wait until it and every teammate it asked are done");
+    expect(USAGE).toContain("tako run BOT \"do this\"         give a bot one job and wait for it and every bot it asked");
   });
 
   it("is reachable through the published entry, which keeps every other command as it was", () => {

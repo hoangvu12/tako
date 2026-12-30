@@ -8,6 +8,12 @@ export function deviceHourCycle(): Intl.DateTimeFormatOptions["hourCycle"] {
 
 export const onOneLine = (words: string) => words.replaceAll(" ", "\u00a0");
 
+export function shortDuration(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  const [value, unit] = minutes >= 1 ? [minutes, "minute"] : [Math.max(1, Math.round(ms / 1000)), "second"];
+  return new Intl.NumberFormat(activeLocale(), { style: "unit", unit, unitDisplay: "short" }).format(value);
+}
+
 let clock: { locale: string; offset: number; format: Intl.DateTimeFormat } | null = null;
 
 export function formatTime(at: number) {

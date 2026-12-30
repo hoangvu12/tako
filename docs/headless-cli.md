@@ -1,8 +1,8 @@
 # Run Tako from scripts and CI
 
 The `tako` command can drive a running workspace without a screen: set
-up a team from a file, give a bot a job, wait until it and every teammate it
-asked are done, and keep what they made. It works against the server on this
+up a team from a file, give a bot a job, wait for it and every bot it
+asked, and keep what they made. It works against the server on this
 computer or one somewhere else, and it is built for scripts, CI and other
 agents: every command can print one JSON document, and the exit code says how
 things went.
@@ -75,7 +75,7 @@ one of its conversations.
 | `send TARGET TEXT` | Sends one message and returns at once. `--send-id ID` makes a retry safe: the same id never sends twice. |
 | `run TARGET TEXT` | Gives a bot one job and waits until it is done (below). |
 | `wait TARGET` | Waits on work already running. |
-| `interrupt TARGET [--tree]` | Presses Stop. `--tree` also stops every teammate still working on its job, in that teammate's own conversation. |
+| `interrupt TARGET` | Presses Stop. What the conversation asked other bots for stops too. |
 | `export TARGET --out DIR` | Writes a conversation's job to a folder (below). |
 | `events` | The server's live events as JSON lines (below). |
 | `team apply FILE`, `team export --out FILE` | Makes the workspace match a team file, or writes one (below). |
@@ -96,30 +96,30 @@ tako run "Room Lead" --message-file brief.md --timeout 45m --on-input exit --exp
 
 `run` starts a new conversation (titled by `--title` or the message's first
 line) unless `--task current` or `--task ID` says otherwise, sends the message
-once, and waits for the whole job: the bot's own turn and every piece of work
-it handed to a teammate, and theirs in turn. Its first progress line names the
+once, and waits for the whole job: the bot's own turn, the answer of every bot
+it asked, and what it does with those answers. Its first progress line names the
 conversation and when the job began (`since`), so a later `tako wait
 --thread ID --since MS` can pick the same job up again.
 
-- `--wait job` (the default) waits for the bot and every teammate; `--wait turn`
+- `--wait job` (the default) waits for the bot and the bots it asked; `--wait turn`
   only for the bot's own turn; `--wait none` sends and returns.
 - `--on-input exit` (the default) stops waiting with exit 3 when someone must
   answer; `wait` keeps waiting for the answer; `stop` stops the job.
 - `--on-timeout leave` (the default) leaves the work running; `stop` stops it.
-- `--strict` fails the run (exit 1) if any teammate's part failed, even when
-  the bot finished.
+- `--strict` fails the run (exit 1) if any turn of the job failed, even when
+  the last one finished.
 - `--export DIR` writes the job to `DIR` once it is done. `DIR` must be new or
   empty, and that is checked before anything is sent; `--force` writes into a
   folder that already has files.
 
-A teammate the bot sent a one-way notice to, or one still working after the
-bot was stopped, does not hold the job open: nobody is waiting on it. A
+A bot that ends its work without writing back, or that was only told some news,
+does not hold the job open. A
 message no turn ran for at all (a queued message removed before its turn) is
 not a job done: `run` ends with `state: "idle"` and exit 1.
 
 With `--json` the result carries the job's `state` (`completed`, `idle`,
 `needs-input`, `failed`, `stalled` or `timed-out`), which the exit code
-follows (`idle` after `run` is exit 1, as above), the job tree, the final
+follows (`idle` after `run` is exit 1, as above), the job, the final
 reply and the files it links. Its `status`
 keeps the words MCP clients already read: `settled` there only says the
 conversation stopped working, so a lead whose work failed is `settled` with
@@ -134,14 +134,9 @@ If the server drops for a moment (a restart, a proxy in front of it), `run`
 and `wait` keep asking for the same job until their time runs out; a refusal
 (an expired token) ends them with exit 5 at once.
 
-Stopping a job (`interrupt --tree`, `--on-input stop`, `--on-timeout stop`)
-presses Stop in its conversation, which ends everything it handed out:
-teammates mid-turn, what they handed on, and work that never started. If a
-teammate's own conversation still holds part of it after that (a turn still
-running, waiting on its own teammates, parked on an answer, or about to run
-again), Stop is pressed there too. `stopped` (`teammates` for `interrupt
---tree`) lists each teammate task that was at work and ended; work that never
-started is dropped without being listed.
+Stopping a job (`interrupt`, `--on-input stop`, `--on-timeout stop`) presses
+Stop in its conversation. A bot that was asked stops working on it, and a
+message it had not read yet is taken back; what else that bot does goes on.
 
 The waiting is done by the server: each request is held until the job
 changes, so a long wait costs one request at a time, not a poll loop. The
@@ -159,7 +154,7 @@ tako export --thread 3f2a… --out ./rehearsal --root ROOT_ID
 | Written | What it holds |
 |---|---|
 | `manifest.json` | What was written, and anything skipped and why |
-| `job.json` | The job tree: every piece of work, who did it, how it ended and what it said |
+| `job.json` | The job: every turn of the conversation, how it ended and what it said |
 | `transcripts/` | Every conversation of the job, as `.json` and `.md`, secrets removed, at most 2,000 messages each |
 | `files/` | The files the replies link to or attach (a report, screenshots), per conversation |
 | `screens/` | Screen captures the server kept |
@@ -379,9 +374,6 @@ screenshots:
 tako run "Room Lead" "Rehearse the launch of https://example.com with every visitor, then write report.md." \
   --timeout 45m --export ./rehearsal
 ```
-
-A Room Lead can brief up to 64 teammates in one turn before any of them
-reports back.
 
 The visitors read sites nobody vetted. A Claude bot keeps its built-in tools
 (a shell, file edits) whatever its `tools` say, so run them where those tools

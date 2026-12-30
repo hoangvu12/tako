@@ -11,12 +11,12 @@ import type { ComputerCard } from "@/hooks/use-computer-card";
 import { groupTranscript, type TranscriptItem } from "@/lib/activity-runs";
 import { turnExtras } from "@/lib/advanced-turns";
 import type { LinePlace } from "@/lib/event-of";
-import type { EffectivePlace } from "@/lib/place";
 import { taskTitles } from "@/lib/task-titles";
 import type { TranscriptLookups } from "@/lib/transcript-derivations";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { grokAccentText } from "@/lib/user-bubble-tone";
 import type { Message } from "@/state/store";
+import { BotMessages } from "./BotMessages";
 import { needsStamp, simpleRowLayout } from "./chat-bubble";
 import { useChatRows } from "./chat-rows-context";
 import { EventRow } from "./EventRow";
@@ -33,7 +33,6 @@ export const MessagesList = memo(function MessagesList({
   messages,
   transcript,
   lookups,
-  place,
   pinnedMessageId,
   today,
   editingId,
@@ -50,7 +49,6 @@ export const MessagesList = memo(function MessagesList({
   messages: Message[];
   transcript: Message[];
   lookups: TranscriptLookups;
-  place: EffectivePlace;
   pinnedMessageId?: string;
   today: number;
   editingId: string | null;
@@ -62,13 +60,13 @@ export const MessagesList = memo(function MessagesList({
   workingLineAnchorId: string | null;
 }) {
   const { botId, threadId, botName, botColor, bots, focus, showToolCalls, locale, bubbleStyle, shows } = useChatRows();
-  const items = useMemo(() => groupTranscript(messages, { advanced: showToolCalls }), [messages, locale, showToolCalls]);
   const linePlace = useMemo((): LinePlace => ({ botId, titleOf: taskTitles(bots) }), [botId, bots]);
-  const lines = useLinesBetween(items, linePlace);
+  const lines = useLinesBetween(messages, linePlace);
+  const items = useMemo(() => groupTranscript(messages, { showsSteps: showToolCalls, drawsNothing: lines.drawsNothing }), [messages, locale, showToolCalls, lines]);
   const { traces, details } = useMemo(() => turnExtras(messages), [messages]);
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   const layout = useMemo(
-    () => simpleRowLayout(items, { botId, showToolCalls, drawsNothing: lines.drawsNothing, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }),
+    () => simpleRowLayout(items, { botId, showToolCalls, drawsNothing: lines.drawsNothing, isLine: lines.isLine, unreadIds, computerCardUnderId: cardStands ? computerCardUnderId : undefined }),
     [items, lines, unreadIds, showToolCalls, botId, cardStands, computerCardUnderId],
   );
   const deliveries = useMemo(() => {
@@ -89,7 +87,6 @@ export const MessagesList = memo(function MessagesList({
     return (
       <MessagePart
         message={message}
-        place={place}
         loadsPicturesAtOnce={message.id === newestMessageId || message.id === newestUserMessageId}
         joinAbove={layout.joins[index]!.above}
         joinBelow={layout.joins[index]!.below || message.id === workingLineAnchorId}
@@ -102,7 +99,7 @@ export const MessagesList = memo(function MessagesList({
     );
   };
   const lineOf = (message: Message) => (
-    <LineBetween message={message} place={linePlace} pinned={message.id === pinnedMessageId}
+    <LineBetween message={message} place={linePlace} pinned={message.id === pinnedMessageId} forceOpen={message.id === focusedId}
       onRetry={message.tool?.partial && message.id === lookups.retryableId && canRetryLast ? onRegenerate : undefined} />
   );
   const rowOf = (message: Message, index: number): ReactNode => {
@@ -110,8 +107,9 @@ export const MessagesList = memo(function MessagesList({
     const run = lines.runFrom(message);
     if (run) {
       return (
-        <EventRow line={run.line} botId={botId} data-line-of={message.id}
-          behind={run.rows.map((one) => <div key={one.id} className="contents" data-mid={one.id}>{lineOf(one)}</div>)} />
+        <EventRow line={run.line} botId={botId} forceOpen={run.rows.some(({ id }) => id === focusedId)} data-line-of={message.id}
+          behind={run.line.icon?.kind === "bot" ? <BotMessages messages={run.rows} />
+            : run.rows.map((one) => <div key={one.id} className="contents" data-mid={one.id}>{lineOf(one)}</div>)} />
       );
     }
     return lines.isLine(message) ? lineOf(message) : textOf(message, index);
@@ -137,12 +135,11 @@ export const MessagesList = memo(function MessagesList({
           <div key={card ? computerCardUnderId : key} className="contents" data-mid={card ? computerCardUnderId : undefined}>{divider}{card}</div>
         );
         if (item.kind !== "message") {
-          if (!showToolCalls) return onlyWhatStandsAround(item.id);
           return (
-            <div key={item.id} className="contents">
+            <div key={item.id} className="contents" data-tuck={layout.tucks[index]}>
               {divider}
               {stamp}
-              <WorkSteps item={item} place={place} forceOpen={rows.some((step) => step.id === focusedId)} trace={item.kind === "turn" && shows.trace ? traces.get(item.turnId) : undefined} />
+              <WorkSteps item={item} forceOpen={rows.some((step) => step.id === focusedId)} trace={shows.trace && item.turnId ? traces.get(item.turnId) : undefined} />
               {card}
             </div>
           );
@@ -152,7 +149,7 @@ export const MessagesList = memo(function MessagesList({
         if (!row) return onlyWhatStandsAround(message.id);
         const digest = shows.model || shows.usage || shows.timing ? details.get(message.id) : undefined;
         return (
-          <div key={stableRowKey(message)} className="contents" data-mid={message.id} data-tuck={layout.tucks[index] ? "" : undefined}>
+          <div key={stableRowKey(message)} className="contents" data-mid={message.id} data-tuck={layout.tucks[index]}>
             {divider}
             {stamp}
             {message.inbox && <InboxCaption message={message} />}

@@ -15,7 +15,6 @@ export const RULE_TESTS = [
   "apps/server/drivers/tool-scope-coverage.test.ts",
   "apps/server/every-action-parts.test.ts",
   "apps/server/group-fence.test.ts",
-  "apps/server/handoff-brief.test.ts",
   "apps/server/runtime/capabilities.test.ts",
   "apps/server/settings-models-path.test.ts",
   "apps/server/tako-app-skill.test.ts",

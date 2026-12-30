@@ -23,12 +23,11 @@ type BotMayDiffer =
   | "id" | "threadId" | "tasks" | "movedTo"
   | "cwd" | "browserProfile" | "computer" | "vpsAlias"
   | "resumeCursors" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift" | "learningsUnseen" | "learningsWaiting"
-  | "waitingForTeammates" | "mainThreadId"
+  | "mainThreadId"
   | "archivedAt" | "defaultBot";
 type ChatMayDiffer =
   | "resumeCursors" | "lastInstanceId" | "handedMessages" | "fastModeSent" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
-  | "busy" | "activity" | "turnStartedAt" | "commands" | "hostedOn"
-  | "waitingForTeammates" | "botJobs";
+  | "busy" | "activity" | "turnStartedAt" | "commands" | "hostedOn";
 const BOT_MAY_DIFFER = new Set<string>(["avatarUrl", "cwd", "browserProfile", "resumeCursors", "movedTo", "soulHash", "soulDrift", "tasks"]);
 const CHAT_MAY_DIFFER = new Set<string>(["resumeCursors", "lastInstanceId", "handedMessages", "appliedCompactionId", "contextFloor", "lastContextModel", "cacheExpiresAt"]);
 
@@ -129,7 +128,7 @@ it("carries a bot with something in every field of its record, its chats and its
   write(laptopC, bot.id, "plan.txt", "dig");
   const chat: EveryChatField = {
     threadId: "chat-everything", title: "Everything", titleFromFirstMessage: true, createdAt: AT, updatedAt: AT + 7, lastThreadOrderAt: AT + 7, askedAt: AT + 6,
-    openedBy: { botId: friend.id, name: "Finch", delegationId: "work-1", kind: "work", at: AT }, closedBy: { botId: friend.id, name: "Finch", at: AT + 9 }, archivedAt: AT + 10,
+    openedBy: { botId: friend.id, name: "Finch", at: AT }, closedBy: { botId: friend.id, name: "Finch", at: AT + 9 }, archivedAt: AT + 10,
     pinned: true, pinnedMessageId: "m1", snoozedUntil: AT + 40 * 86_400_000, project: "garden", unread: true, lastReadMessageId: "m2", rewound: true, link: "https://example.com/beds", linkAuto: true,
     parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, chatGroup: { app: "telegram", chatId: "-100200" },
     modelSelection: { ...bot.modelSelection, model: "chat-model" }, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }],
@@ -146,7 +145,7 @@ it("carries a bot with something in every field of its record, its chats and its
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
     cloudBackend: "vps", autoStartVps: false, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voices: { deepgram: "aura-2-apollo-en" }, voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
-    xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, pausedByArchive: ["webhook:elsewhere"], sidebarHidden: true, section: "Birds", chiefOfStaff: false,
+    xResearch: true, memoryEnabled: true, pinned: true, hidden: false, pausedByArchive: ["webhook:elsewhere"], sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, approvals: "read-only", browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
     installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, engineSkills: false, skillsOff: ["garden-rules"], threadsUse: "bot",

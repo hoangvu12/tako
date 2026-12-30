@@ -40,7 +40,7 @@ import { ownerOrAdmin, resolveRequestAuth, type RequestAuth, type ResolveOptions
 import type { queuedSteerSnapshot } from "../steer-queue.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import type { ThreadPage } from "../thread-pages.ts";
-import { createJobRoutes } from "./jobs.ts";
+import { createJobRoutes, type JobRouteDeps } from "./jobs.ts";
 import { listReferenceFiles } from "../references.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
@@ -79,6 +79,7 @@ export interface ThreadRouteDeps {
     | "onChange" | "sections" | "taskByThread" | "tasks" | "threadPreviews" | "withMediaSizes">;
   coordinator: Pick<Coordinator, "job">;
   owesTurn(threadId: string): boolean;
+  askedFrom: JobRouteDeps["askedFrom"];
   pullRequest(address: PullRequestAddress): Promise<Look>;
   userName(): string;
   sessions: ResolveOptions["sessions"];
@@ -96,7 +97,6 @@ export interface ThreadRouteDeps {
   messageWindow(threadId: string, messageId: string, limit: number): { messages: Array<Message | Record<string, unknown>>; hasMore: boolean } | null;
   publicBotQueuedMessages(): ReturnType<typeof queuedSteerSnapshot>;
   wireBot(bot: BotRecord): WireBot;
-  wireBots(bots: BotRecord[]): WireBot[];
   botComputerControlSnapshot(botId: string): ReturnType<ComputerControl["snapshot"]>;
   messageFileRootsForThread(senderId: string, threadId: string): string[];
   /** The folders a message in `threadId` may point at files in with @, for the bots in it. */
@@ -111,10 +111,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
   const {
     store, userName: userNameFor, sessions,
     sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
-    pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot, wireBots,
+    pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot,
     botComputerControlSnapshot, messageFileRootsForThread,
   } = deps;
-  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, owesTurn: deps.owesTurn, sessions });
+  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, owesTurn: deps.owesTurn, askedFrom: deps.askedFrom, sessions });
   const handle = async ({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<unknown> => {
     let m: RegExpMatchArray | null = null;
     const desktopMutationToken = deps.desktopMutationToken();
@@ -130,7 +130,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const selected = store.bots.some((bot) => bot.id === requested)
         ? requested : store.bots[0]?.id;
       const loadedThreads: string[] = [];
-      const wiredBots = wireBots(store.bots);
+      const wiredBots = store.bots.map(wireBot);
       const botViews = store.bots.map((bot, index) => {
         const wired = wiredBots[index]!;
         const shown = { ...wired, tasks: wired.tasks ?? [] };
@@ -188,7 +188,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         const page = messagePage(threadId, limit);
         threads.push({ threadId, messages: page.messages, hasMore: page.hasMore, activeLeafId: page.activeLeafId });
       };
-      for (const shown of wireBots(store.bots)) {
+      for (const shown of store.bots.map(wireBot)) {
         if (typeof shown.threadId === "string") add(shown.threadId);
         const main = shown.mainThreadId;
         if (typeof main === "string" && main !== shown.threadId && shown.tasks?.some((task) => task.threadId === main)) add(main);

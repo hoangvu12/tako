@@ -19,8 +19,8 @@ export function harnessCapabilityLines(from: DriverCapabilities | undefined, to:
     const names = availableTools(ENVELOPE).map((tool) => tool.name);
     lines.push(
       to.agentsMcp
-        ? "Gains peer coordination and the other team tools: " + names.length + " tools including coordinate_bots, assignment_status."
-        : "Loses peer coordination and every team tool: " + names.length + " tools including coordinate_bots, assignment_status go away.",
+        ? "Gains peer coordination and the other team tools: " + names.length + " tools including message_bot, list_bots."
+        : "Loses peer coordination and every team tool: " + names.length + " tools including message_bot, list_bots go away.",
     );
   }
   return lines;

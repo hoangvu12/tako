@@ -147,12 +147,12 @@ export class Person {
     onTestFinished(async () => { await this.asks("DELETE", `/api/mcp/servers/${service.name}`); });
   }
 
-  async #waitsUntilFree(bot: WireBot): Promise<void> {
+  async waitsUntilFree(bot: WireBot): Promise<void> {
     await this.#live.until(`${bot.name} is free`, async () => (await this.asks<{ bots: WireBot[] }>("GET", "/api/bots")).bots.find(({ id, busy }) => id === bot.id && !busy));
   }
 
   async writes(bot: WireBot, text: string): Promise<void> {
-    await this.#waitsUntilFree(bot);
+    await this.waitsUntilFree(bot);
     await this.writesMeanwhile(bot, text);
   }
 
@@ -186,6 +186,14 @@ export class Person {
 
   async isTold(bot: WireBot, what: string): Promise<void> {
     await this.#live.until(`the chat with ${bot.name} says "${what}"`, async () => (await this.chatWith(bot)).some(({ tool }) => tool?.name.includes(what)));
+  }
+
+  async seesHowAMessageStands(bot: WireBot, state: NonNullable<WireMessage["toBot"]>["state"]): Promise<void> {
+    await this.#live.until(`the newest message of ${bot.name} to another bot is "${state}"`, async () => (await this.chatWith(bot)).findLast(({ toBot }) => toBot)?.toBot?.state === state);
+  }
+
+  async seesTheResultOfWorkApart(bot: WireBot, text: string): Promise<void> {
+    await this.#live.until(`the chat with ${bot.name} shows the result "${text}" of work it did apart`, async () => (await this.chatWith(bot)).some((message) => message.automation && message.text?.includes(text)));
   }
 
   async isAskedOnACard(bot: WireBot, after?: OptionCardData): Promise<OptionCardData> {
@@ -244,8 +252,17 @@ export class Person {
   }
 
   async presses(bot: WireBot, { messageId, version }: Form, componentId: string, sendId: string = randomUUID()): Promise<void> {
-    await this.#waitsUntilFree(bot);
+    await this.waitsUntilFree(bot);
     await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, sendId, uiAction: { messageId, version, componentId } });
+  }
+
+  async seesTheBotOfAnotherComputer({ id, name }: WireBot): Promise<void> {
+    await this.#live.until(`${name} stands in the list, and its computer is on`, async () => (await this.asks<{ bots: (WireBot & { deviceOffline?: boolean })[] }>("GET", "/api/bots?messages=0")).bots.some((bot) => bot.id === id && bot.deviceOffline === false));
+  }
+
+  async addsToTheWork(bot: WireBot, text: string): Promise<void> {
+    const { queueId } = await this.asks<{ queueId: string }>("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text, followUp: "queue" });
+    await this.asks("POST", `/api/bots/${bot.id}/queue/${queueId}/steer`, { threadId: bot.threadId });
   }
 
   async stops(bot: WireBot): Promise<void> {

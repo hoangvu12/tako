@@ -12,17 +12,17 @@ import { analyzeTrace, RECORDER, unpinned, type TraceFrame } from "./advanced-mo
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping advanced mode: set TAKO_UI_E2E=1 for isolated browser qualification");
 
-const VIEWPORTS = [
+const EVERY_VIEWPORT = [
   { id: "desktop", width: 1100, height: 900, touch: false },
   { id: "phone", width: 390, height: 844, touch: true },
 ] as const;
+const VIEWPORTS = EVERY_VIEWPORT.filter(({ id }) => (process.env.TAKO_ADVANCED_VIEWPORTS ?? "desktop,phone").split(",").includes(id));
 const SKINS = (process.env.TAKO_ADVANCED_SKINS ?? "grok,grok-dark").split(",");
 
-// opens every turn, the first explore group, each failed call, the first edit and the running call, so one picture shows each body
+// opens every group of steps, each failed call, the first edit and the running call, so one picture shows each body
 const OPEN_DETAILS = `(async () => {
   const pause = () => new Promise((done) => setTimeout(done, 60));
   for (const head of document.querySelectorAll('.adv-turn-head[aria-expanded="false"]')) { head.click(); await pause(); }
-  const explore = document.querySelector('.adv-explore > .adv-row[aria-expanded="false"]'); if (explore) { explore.click(); await pause(); }
   for (const row of document.querySelectorAll('.adv-call[data-state="failed"] > .adv-row[aria-expanded="false"]')) { row.click(); await pause(); }
   const edit = document.querySelector('.adv-call[data-kind="edit"] > .adv-row[aria-expanded="false"], .adv-call[data-kind="write"] > .adv-row[aria-expanded="false"]'); if (edit) { edit.click(); await pause(); }
   const running = document.querySelector('.adv-call[data-state="running"] > .adv-row[aria-expanded="false"]'); if (running) { running.click(); await pause(); }
@@ -93,15 +93,15 @@ const OPEN_DETAILS = `(async () => {
           if (scenario.live && !scenario.stream) expect(await evaluate(`document.querySelector('[data-advanced-turn][data-live] .adv-turn-head')?.getAttribute('aria-expanded')`)).toBe("true");
           if (scenario.id === "advanced-code") {
             expect(await evaluate(`document.querySelectorAll('[data-testid="digest-chip"]').length`)).toBe(0);
-            expect(await evaluate(`document.querySelectorAll('[data-advanced-turn] [data-testid="view-trace"]').length`)).toBe(1);
           }
           await shoot(`${current}-folded`, viewport);
           expect(await evaluate(OPEN_DETAILS)).toBeGreaterThan(0);
+          if (scenario.id === "advanced-code") expect(await evaluate(`document.querySelectorAll('[data-advanced-turn] [data-testid="view-trace"]').length`)).toBe(1);
           await shoot(`${current}-open`, viewport);
           const overflow = await evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
           expect(overflow, `${current} runs out of the window sideways`).toBeLessThanOrEqual(0);
           // every row puts its duration in the same column: one right edge for all of them
-          const edges = await evaluate(`[...new Set([...document.querySelectorAll('.adv-row .adv-duration')].filter((one) => one.getClientRects().length && one.closest('.adv-collapse:not([data-open])') === null && one.closest('.adv-nested') === null).map((one) => Math.round(one.getBoundingClientRect().right)))]`);
+          const edges = await evaluate(`[...new Set([...document.querySelectorAll('.adv-row .adv-duration')].filter((one) => one.getClientRects().length && one.closest('.adv-collapse:not([data-open])') === null).map((one) => Math.round(one.getBoundingClientRect().right)))]`);
           expect(edges.length, `${current} durations line up`).toBeLessThanOrEqual(1);
         }
       }

@@ -293,7 +293,7 @@ describe("CodexDriver turns (fake app-server)", () => {
 
   it("says which tool calls codex refused as unsupported this turn, and not the ones from earlier turns", async () => {
     const rollout = join(scratch, "rollout.jsonl");
-    writeFileSync(rollout, `${JSON.stringify({ type: "response_item", payload: { type: "function_call_output", call_id: "old", output: "unsupported call: coordinate_bots" } })}\n`);
+    writeFileSync(rollout, `${JSON.stringify({ type: "response_item", payload: { type: "function_call_output", call_id: "old", output: "unsupported call: message_bot" } })}\n`);
     await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_ROLLOUT: rollout } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let warned: string[];
@@ -304,8 +304,8 @@ describe("CodexDriver turns (fake app-server)", () => {
     } finally {
       warn.mockRestore();
     }
-    expect(recorder.events.filter((e) => e.type === "runtime.notice").map((e) => (e as { message: string }).message)).toEqual([unsupportedCallsNotice(["retry_thread"])]);
-    expect(warned).toContain("[codex] unsupported tool call (provider dropped the MCP namespace): retry_thread");
+    expect(recorder.events.filter((e) => e.type === "runtime.notice").map((e) => (e as { message: string }).message)).toEqual([unsupportedCallsNotice(["close_thread"])]);
+    expect(warned).toContain("[codex] unsupported tool call (provider dropped the MCP namespace): close_thread");
   });
 
   it("refuses native selection before a Codex prompt, including resumed Full-access turns", async () => {

@@ -7,46 +7,6 @@ import { oneLine } from "./output.ts";
 
 type Rec = Record<string, any>;
 const MCP_WAIT_MAX_S = 120;
-const enc = encodeURIComponent;
-
-const STOPPABLE = new Set(["running", "waiting", "needs_input", "resume"]);
-
-export async function stopTeammates(client: HeadlessClient, threadId: string, nodes: readonly Rec[], working: ReadonlySet<string> = new Set()): Promise<Rec[]> {
-  const stopped: Rec[] = [];
-  const done = new Set<string>();
-  for (const node of nodes) {
-    if (node.threadId === threadId || done.has(node.threadId)) continue;
-    const record = { id: node.id, botId: node.botId, botName: node.botName, threadId: node.threadId };
-    if (node.status === "cancelled" && working.has(node.id)) {
-      done.add(node.threadId);
-      stopped.push(record);
-      continue;
-    }
-    if (!STOPPABLE.has(node.status)) continue;
-    done.add(node.threadId);
-    const route = `/api/bots/${enc(node.botId)}/interrupt`;
-    try {
-      await client.json(route, { method: "POST", body: JSON.stringify({ threadId: node.threadId }) });
-      stopped.push(record);
-    } catch {
-    }
-  }
-  return stopped;
-}
-
-export async function stopConversation(client: HeadlessClient, target: Target, tree: boolean): Promise<{ result: Rec; stopped: Rec[] }> {
-  let threadId = target.taskId;
-  if (tree && !threadId) {
-    const fleet = await client.json<Rec>("/api/bots?messages=0");
-    threadId = fleet.bots?.find((record: Rec) => record.id === target.id)?.threadId;
-  }
-  const before = tree && threadId ? await readJob(client, threadId) : undefined;
-  const result = await client.tool("interrupt_conversation", { bot_id: target.id, ...(threadId ? { task_id: threadId } : {}) });
-  if (!before) return { result, stopped: [] };
-  const working = new Set<string>((before.nodes ?? []).filter((node: Rec) => STOPPABLE.has(node.status)).map((node: Rec) => node.id));
-  const after = await readJob(client, result.taskId, { since: String(before.since) });
-  return { result, stopped: await stopTeammates(client, result.taskId, after.nodes ?? [], working) };
-}
 
 const exitFor = (result: Rec, strict: boolean): number => {
   if (result.state === "completed" || result.state === "idle") {
@@ -58,7 +18,7 @@ const exitFor = (result: Rec, strict: boolean): number => {
   return result.state === "needs-input" ? EXIT.needsInput : result.state === "timed-out" ? EXIT.timeout : EXIT.failed;
 };
 
-interface Waited { result: Rec; exitCode: number; stopped?: Rec[]; reason?: string }
+interface Waited { result: Rec; exitCode: number; stopped?: true; reason?: string }
 
 interface Watching { threadId?: string; since?: number }
 
@@ -117,8 +77,8 @@ async function waitOnJob(ctx: VerbContext, client: HeadlessClient, target: Targe
   if (exitCode === EXIT.needsInput && policy.onInput === "wait") exitCode = EXIT.timeout;
   const stop = (exitCode === EXIT.needsInput && policy.onInput === "stop") || (exitCode === EXIT.timeout && policy.onTimeout === "stop");
   if (!stop) return { result, exitCode };
-  const { stopped } = await stopConversation(client, { ...target, taskId: result.taskId }, true);
-  return { result, exitCode, stopped };
+  await client.tool("interrupt_conversation", { bot_id: target.id, task_id: result.taskId });
+  return { result, exitCode, stopped: true };
 }
 
 const HEADLINE: Record<number, string> = {
@@ -141,7 +101,7 @@ function report(waited: Waited, threadId: string, extra: Rec = {}): { result: Re
     ...(reply ? ["", reply.text, ""] : []),
     ...(reply?.files.length ? [`Files: ${reply.files.join(", ")}`] : []),
     ...(job.needsInput?.length ? job.needsInput.map((item: Rec) => `${item.botName} asks: ${oneLine(item.question, 300)}`) : []),
-    ...(waited.stopped ? [`Stopped the conversation${waited.stopped.length ? ` and ${waited.stopped.length} teammate task${waited.stopped.length === 1 ? "" : "s"}` : ""}.`] : []),
+    ...(waited.stopped ? ["Stopped the conversation and what it asked other bots for."] : []),
     `Thread: ${threadId}${exitCode === EXIT.done ? "" : ` (wait again: ${waitAgain({ threadId, ...(typeof job.since === "number" ? { since: job.since } : {}) })})`}`,
   ];
   return {

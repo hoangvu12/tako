@@ -21,8 +21,6 @@ export interface InboxRow {
   kind: "message" | "ask" | "result" | "notice";
   tab: InboxTab;
   from: InboxItem["from"];
-  /** The bot that handed this work to the bot it is from. */
-  workingFor?: { botId: string; name: string };
   /** The conversation it came from. */
   origin: { botId: string; threadId: string; title: string; messageId: string };
   text: string;

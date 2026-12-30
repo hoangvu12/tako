@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -105,53 +105,44 @@ bots:
     expect(lead).toMatchObject({ section: "Launch Room", chiefOfStaff: true, modelSelection: { instanceId: "claude", model } });
     expect([priya, marcus].every((bot) => bot.section === "Launch Room")).toBe(true);
 
-    const priyaRead = join(dir, "priya-read");
+    const visit = (bot: { id: string }) => [{ tool: "message_bot", arguments: { bot: bot.id, message: "Visit https://example.com as yourself and report what stopped you.", act: true } }];
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
       [lead.id]: { script: [
-        { key: "brief", match: ["Rehearse the launch"], steps: [{ arguments: { title: "Work", bot_ids: [priya.id, marcus.id], message: "Visit https://example.com as yourself and report what stopped you." } }], reply: "Briefed both visitors." },
-        { key: "priya", match: ["@Priya finished"], readyFile: priyaRead, reply: "Priya is in; waiting on Marcus." },
-        { key: "report", match: ["@Marcus finished"],
+        { key: "brief", match: ["Rehearse the launch"], steps: visit(priya), reply: "Priya goes first." },
+        { key: "priya", match: ["Pricing was hard to find."], steps: visit(marcus), reply: "Priya is in; waiting on Marcus." },
+        { key: "report", match: ["The hero did not say what it does."],
           writeFiles: { "report.md": "# Launch report\n\n- Priya could not find pricing.\n- Marcus left after the hero.\n" },
           reply: "Launch report: [report](report.md)" },
       ] },
-      [priya.id]: { turns: [{ writeFiles: { "priya-1.png": "fake png bytes" }, reply: "Pricing was hard to find.\n\n![step 1](priya-1.png)" }] },
-      [marcus.id]: { turns: [{ gateFile: priyaRead, writeFiles: { "marcus-1.png": "fake png bytes" }, reply: "The hero did not say what it does.\n\n![step 1](marcus-1.png)" }] },
+      [priya.id]: { turns: [{ steps: [{ tool: "message_bot", arguments: { bot: lead.id, message: "Pricing was hard to find.", act: true } }], reply: "Told Room Lead." }] },
+      [marcus.id]: { turns: [{ steps: [{ tool: "message_bot", arguments: { bot: lead.id, message: "The hero did not say what it does.", act: true } }], reply: "Told Room Lead." }] },
     }));
 
     const out = join(dir, "export");
     const run = await cli(["run", "Room Lead", "Rehearse the launch of example.com with every visitor.", "--wait", "job", "--timeout", "60s", "--json", "--export", out]);
     expect(run.code, `${run.stderr}\n${run.stdout}`).toBe(0);
     const result = json(run);
-    expect(result).toMatchObject({ ok: true, exitCode: 0, status: "settled", state: "completed",
+    expect(result, run.stderr).toMatchObject({ ok: true, exitCode: 0, status: "settled", state: "completed",
       reply: { text: "Launch report: [report](report.md)", files: ["report.md"] }, export: { ok: true } });
-    const nodes = result.job.nodes as any[];
-    expect(nodes.map((node) => [node.botName, node.status])).toEqual([["Room Lead", "completed"], ["Priya", "completed"], ["Marcus", "completed"]]);
     const progress = run.stderr.trim().split("\n").map((line) => JSON.parse(line));
     expect(progress[0]).toMatchObject({ event: "started", threadId: result.threadId });
-    expect(progress.some((event) => event.event === "job" && event.state === "running")).toBe(true);
+    expect(progress.some((event) => event.event === "job" && event.state === "running" && event.reason.startsWith("Waiting for an answer from"))).toBe(true);
 
     const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
     expect(manifest).toMatchObject({ ok: true, threadId: result.threadId, state: "completed", skipped: [] });
-    expect(manifest.transcripts).toHaveLength(3);
+    expect(manifest.transcripts).toHaveLength(1);
     const exported = (name: string) => manifest.files.find((file: any) => file.file.endsWith(name));
     expect(readFileSync(join(out, exported("report.md").file), "utf8")).toContain("Priya could not find pricing.");
-    expect(readFileSync(join(out, exported("priya-1.png").file), "utf8")).toBe("fake png bytes");
-    expect(exported("marcus-1.png")).toBeTruthy();
-    const job = JSON.parse(readFileSync(join(out, "job.json"), "utf8"));
-    expect(job.nodes.map((node: any) => node.result)).toEqual(["Launch report: [report](report.md)", expect.stringContaining("Pricing was hard to find."),
-      expect.stringContaining("The hero did not say what it does.")]);
-    const transcripts = readdirSync(join(out, "transcripts"));
-    expect(transcripts.filter((name) => name.endsWith(".json"))).toHaveLength(3);
-    expect(transcripts.filter((name) => name.endsWith(".md"))).toHaveLength(3);
     const leadTranscript = JSON.parse(readFileSync(join(out, manifest.transcripts[0].file), "utf8"));
     expect(leadTranscript.messages.some((message: any) => message.role === "user" && message.text.includes("Rehearse the launch"))).toBe(true);
+    expect(leadTranscript.messages.some((message: any) => message.text?.includes("The hero did not say what it does."))).toBe(true);
 
     const refused = await cli(["export", "--thread", result.threadId, "--out", out]);
     expect(refused.code).toBe(2);
     expect(refused.stderr).toContain("already has files in it");
     const forced = await cli(["export", "--thread", result.threadId, "--out", out, "--force", "--json"]);
     expect(forced.code, forced.stderr).toBe(0);
-    expect(json(forced).files.length).toBeGreaterThanOrEqual(3);
+    expect(json(forced).files.length).toBeGreaterThanOrEqual(1);
 
     const waited = await cli(["wait", "--thread", result.threadId, "--json"]);
     expect(waited.code).toBe(0);
@@ -199,21 +190,15 @@ bots:
     expect(JSON.stringify(await botsNow())).toBe(before);
   }, 120_000);
 
-  it("stops a job whose teammate hangs when its time runs out, the teammate included", async () => {
-    const never = join(dir, "never-opened");
+  it("stops a job whose asked bot hangs when its time runs out, the asked bot included", async () => {
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
-      [lead.id]: { script: [{ key: "hold", match: ["Hold the line."], steps: [{ arguments: { title: "Work", bot_ids: [priya.id], message: "Hold the line until told." } }], reply: "Asked Priya to hold." }] },
-      [priya.id]: { turns: [{}, { readyFile: join(dir, "priya-holding"), gateFile: never, reply: "Released." }] },
+      [lead.id]: { script: [{ key: "hold", match: ["Hold the line."], steps: [{ tool: "message_bot", arguments: { bot: priya.id, message: "Hold the line until told.", act: true } }], reply: "Asked Priya to hold." }] },
+      [priya.id]: { script: [{ key: "holding", match: ["Hold the line until told."], readyFile: join(dir, "priya-holding"), gateFile: join(dir, "never-opened"), reply: "Released." }] },
     }));
     const run = await cli(["run", "Room Lead", "Hold the line.", "--timeout", "15s", "--on-timeout", "stop", "--json"]);
     expect(run.code, `${run.stderr}\n${run.stdout}`).toBe(4);
-    const result = json(run);
     expect(existsSync(join(dir, "priya-holding"))).toBe(true);
-    expect(result).toMatchObject({ ok: false, exitCode: 4, status: "timed-out", stopped: [{ botName: "Priya" }] });
-    await expect.poll(async () => {
-      const after = json(await cli(["wait", "--thread", result.threadId, "--since", String(result.since), "--json"]));
-      return { state: after.state, nodes: after.job.nodes.map((node: any) => [node.botName, node.status]) };
-    }, { timeout: 20_000, interval: 500 }).toEqual({ state: "failed", nodes: [["Room Lead", "cancelled"], ["Priya", "cancelled"]] });
+    expect(json(run)).toMatchObject({ ok: false, exitCode: 4, status: "timed-out", stopped: true });
     await expect.poll(async () => (await botsNow()).find((bot) => bot.id === priya.id)?.busy, { timeout: 20_000, interval: 500 }).toBe(false);
   }, 120_000);
 });

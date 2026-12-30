@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Message } from "../../../apps/server/store.ts";
 import type { LiveCallRecord } from "../../../packages/shared/live-call-wire.ts";
 
-export interface ChatsToSeed { basil: { threadId: string }; clove: { threadId: string }; pepper: { id: string; threadId: string }; sage: { id: string; threadId: string }; trip: string }
+export interface ChatsToSeed { basil: { threadId: string }; clove: { threadId: string }; pepper: { id: string; threadId: string }; sage: { threadId: string }; trip: string }
 
 const dataDir = process.env.TAKO_DATA_DIR;
 if (!dataDir?.includes("tako-linked-")) throw new Error("seed-chats runs only on a stopped fixture's folder");
@@ -53,8 +53,6 @@ const firstNote = `seed-${count + 1}`;
 say(basil.threadId, [...Array.from({ length: MORE_THAN_A_PAGE }, (_, note) => asks(`Garden note ${note + 1}`)), { ...asks("Is this one still true?"), replyToId: firstNote }, answers("turn-garden", "Yes, it is.")]);
 say(clove.threadId, [asks("Read my calendar."), { role: "bot", kind: "connector", connector: { slug: "googlecalendar", label: "Google Calendar", description: "Reads and plans your events.", status: "required", resumeKey: "calendar" } }]);
 say(sage.threadId, [asks("Which ferry is the quiet one?"), answers("turn-quiet", "The one at 9:00.")]);
-const pair = store.pairThread(pepper.id, { botId: sage.id, name: "Sage" }, false)!;
-say(pair.threadId, [asks("Can you look up the ferry times?"), answers("turn-ferry", "The ferry leaves at 7:30 and at 9:00."), asks("Thank you. Is there one on Sunday?"), answers("turn-sunday", "Yes, one at 10:15.")]);
 
 const words = createCallWords({ dataDir, scrub: (text) => text });
 for (const [index, text] of ["What do I still need?", "A rain jacket and a charger.", "Put them on the list."].entries()) {

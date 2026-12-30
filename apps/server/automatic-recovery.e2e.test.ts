@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
-import { readHandoffs } from "./testing/handoff-rows.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 
@@ -372,61 +371,6 @@ it.concurrent("recovers an older thread that never pinned a working folder inste
     expect(task).toMatchObject({ modelSelection: backup, busy: false });
   });
 }, 120_000);
-
-it.concurrent("recovers a coordinated specialist and returns its result to the Chief exactly once", async () => {
-  await onOwnServer({ failing: ["opencodeGo"], scripted: true }, async ({ api, control, calls, dataDir, planPath, evidence }) => {
-    const { bot: chief } = await control("new-bot", "--name", "Recovery Chief", "--section", "Leadership");
-    const { bot: specialist } = await control("new-bot", "--name", "Recovery specialist", "--section", "Engineering");
-    await api("PATCH", `/api/bots/${chief.id}`, {
-      chiefOfStaff: true,
-    });
-    await api("PATCH", `/api/bots/${specialist.id}/tasks/${specialist.activeTaskId}`, {
-      modelSelection: primary, updateBotDefault: true,
-    });
-    const brief = "VERIFY_RECOVERED_SPECIALIST_2W";
-    const specialistReply = "SPECIALIST_BACKUP_VERIFIED_3X";
-    const finalReply = "Chief received the recovered specialist result";
-    writeFileSync(planPath, JSON.stringify({
-      [chief.id]: { turns: [
-        { steps: [{ arguments: { title: "Work", bot_ids: [specialist.id], request_key: "recovery-check", message: brief } }], reply: "Assigned the recovery check" },
-        { expectContextIncludes: [specialistReply], reply: finalReply },
-      ] },
-      [specialist.id]: { turns: [{ expectContextIncludes: [brief], reply: specialistReply }] },
-    }));
-    await control("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Ask Engineering to verify this task and report the result.");
-    expect((await control("wait", "--bot", chief.id, "--task", chief.activeTaskId, "--timeout", "30")).status).toBe("settled");
-    const nodes = readHandoffs(dataDir);
-    evidence.push({ nodes });
-    expect(nodes).toHaveLength(2);
-    expect(nodes.every((node) => node.status === "completed" && node.reported)).toBe(true);
-    const child = nodes.find((node) => node.botId === specialist.id)!;
-    expect(child.result).toBe(specialistReply);
-    expect(nodes.find((node) => node.botId === chief.id)!.executions).toBe(2);
-    const turns = jsonLines(`${planPath}.evidence.jsonl`);
-    expect(turns.filter((turn) => turn.botId === chief.id)).toHaveLength(2);
-    expect(turns.filter((turn) => turn.botId === specialist.id)).toHaveLength(1);
-    expect(turns.find((turn) => turn.botId === specialist.id)).toMatchObject({
-      threadId: child.threadId, model: backup.model, permissionMode: "bypassPermissions",
-    });
-    expect(calls().filter((call) => call.method === "initialize.error")).toHaveLength(1);
-    expect(calls().some((call) => call.method === "session/prompt")).toBe(false);
-    const chiefMessages = (await api("GET", `/api/threads/${chief.activeTaskId}/messages?limit=100`)).messages as any[];
-    expect(chiefMessages.filter((message) => message.text === finalReply)).toHaveLength(1);
-    expect(chiefMessages.filter((message) => message.botJob?.id === child.id && message.botJob.state === "replied")).toHaveLength(1);
-    const specialistMessages = (await api("GET", `/api/threads/${child.threadId}/messages?limit=100`)).messages as any[];
-    evidence.push({ chiefMessages, specialistMessages, turns });
-    expect(specialistMessages.filter((message) => message.text === specialistReply)).toHaveLength(1);
-    expect(specialistMessages.filter((message) => message.jobPart?.id === child.id && message.jobPart.part === "request" && message.text?.includes(brief))).toHaveLength(1);
-    expect(specialistMessages.filter((message) => message.tool?.name?.startsWith("recovery:"))).toHaveLength(1);
-    const fleet = await api("GET", "/api/bots");
-    const after = fleet.bots.find((bot: any) => bot.id === specialist.id);
-    expect(after.modelSelection).toEqual(primary);
-    expect(after.tasks.find((task: any) => task.threadId === child.threadId)).toMatchObject({ modelSelection: backup, busy: false });
-    expect(fleet.bots.find((bot: any) => bot.id === chief.id)).toMatchObject({ busy: false, waitingForTeammates: false });
-    await control("messages", "--bot", chief.id, "--task", chief.activeTaskId, "--limit", "20");
-    await control("messages", "--bot", specialist.id, "--task", child.threadId, "--limit", "20");
-  });
-}, 90_000);
 
 it.concurrent("stops after one failed backup instead of looping between engines", async () => {
   await onOwnServer({ failing: ["opencodeGo"], backupFails: true }, async ({ api, control, calls, backupPrompts }) => {

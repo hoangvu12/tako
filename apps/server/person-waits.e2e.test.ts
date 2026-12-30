@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
@@ -75,39 +74,6 @@ it("a card in the person's own conversation: they are told, it waits on them unt
   await expect.poll(() => f.notesOf("done"), { timeout: 10_000 }).toHaveLength(2);
 }), hostTimeout(90_000));
 
-it("a card in work a bot handed on reaches the person, and saving it carries the work on", () => scenario(async (f) => {
-  f.plan({
-    [f.chief.id]: { script: [
-      { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { title: "Mail", bot_ids: [f.bot.id], message: "WORK: read the mail" } }], reply: "HANDED: Postie is on it." },
-      { key: "any", match: [], repeat: true, reply: "BACK: noted." },
-    ] },
-    [f.bot.id]: { script: [
-      { key: "ask", match: ["WORK"], steps: [ASK], reply: "ASKED: waiting for the password." },
-      { key: "resume", match: ["secret update"], reply: "DONE: the mail is read." },
-      { key: "any", match: [], repeat: true, reply: "OK" },
-    ] },
-  });
-  await f.say(f.chief.threadId, "GET-MAIL please", f.chief.id);
-  const theirChat = async () => (await f.owner()).tasks.find((task: any) => task.openedBy?.kind === "pair");
-  await expect.poll(theirChat, { timeout: 20_000 }).toBeTruthy();
-  const work = { threadId: (await theirChat()).threadId as string };
-  await expect.poll(async () => (await f.card(work.threadId)) !== undefined, { timeout: 20_000 }).toBe(true);
-  await f.said(work.threadId, "ASKED: waiting for the password.");
-  await f.settled(work.threadId);
-
-  await expect.poll(() => f.task(work.threadId), { timeout: 10_000 }).toMatchObject({ activity: "waiting-on-you", busy: false });
-  await expect.poll(() => f.notesOf("secret"), { timeout: 10_000 }).toHaveLength(1);
-  expect((await f.notesOf("secret"))[0]).toMatchObject({ threadId: work.threadId, title: "Postie needs your Mailbox password" });
-  expect(await f.notesOf("done")).toEqual([]);
-  expect(await f.notesOf("delegation-settled"), "work resting on a person has no results to announce").toEqual([]);
-
-  const asked = await f.card(work.threadId);
-  await f.api(`/api/bots/${f.bot.id}/secret-cards/${asked.id}/save`, { threadId: work.threadId, value: "not-a-real-password" });
-  await f.said(work.threadId, "DONE: the mail is read.");
-  await f.settled(work.threadId);
-  await expect.poll(() => f.task(work.threadId), { timeout: 10_000 }).toMatchObject({ activity: "idle", busy: false });
-}), hostTimeout(90_000));
-
 it("what rested on the person still does after a restart, with no second notification", () => scenario(async (f) => {
   f.plan({ [f.bot.id]: { script: [
     { key: "ask", match: ["READ-MAIL"], steps: [ASK], reply: "ASKED: waiting for the password." },
@@ -142,34 +108,4 @@ it("a card a webhook's run asks for reaches the person, and its report is not ca
   await f.settled(thread);
   await expect.poll(() => f.task(thread), { timeout: 10_000 }).toMatchObject({ activity: "waiting-on-you", busy: false });
   expect(await f.notesOf("done")).toEqual([]);
-}), hostTimeout(90_000));
-
-it("work queued for a bot busy elsewhere does not blame a card that holds no slot", () => scenario(async (f) => {
-  const gate = join(f.server.dataDir, "free-the-slot");
-  f.plan({
-    [f.chief.id]: { script: [
-      { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { title: "Mail", bot_ids: [f.bot.id], message: "WORK: read the mail" } }], reply: "HANDED: Postie is on it." },
-      { key: "any", match: [], repeat: true, reply: "BACK: noted." },
-    ] },
-    [f.bot.id]: { script: [
-      { key: "ask", match: ["READ-MAIL"], steps: [ASK], reply: "ASKED: waiting for the password." },
-      { key: "busy", match: ["BUSY"], gateFile: gate, timeoutMs: 60_000, reply: "FREE: the other job is done." },
-      { key: "any", match: [], repeat: true, reply: "OK" },
-    ] },
-  });
-  const thread = f.bot.threadId;
-  await f.say(thread, "READ-MAIL please");
-  await f.said(thread, "ASKED: waiting for the password.");
-  await expect.poll(() => f.task(thread), { timeout: 10_000 }).toMatchObject({ activity: "waiting-on-you", busy: false });
-  await f.api("/api/config", { threads: { maxConcurrentPerBot: 1 } }, "PATCH");
-  const { task } = await f.api(`/api/bots/${f.bot.id}/tasks`, { title: "Other job", select: false });
-  await f.say(task.threadId, "BUSY for a while");
-  await expect.poll(async () => (await f.task(task.threadId))?.busy, { timeout: 15_000 }).toBe(true);
-
-  await f.say(f.chief.threadId, "GET-MAIL please", f.chief.id);
-  await f.said(f.chief.threadId, "HANDED: Postie is on it.");
-  await new Promise((resolve) => setTimeout(resolve, 1_500));
-  expect((await f.messages(f.chief.threadId)).filter((message) => String(message.tool?.name ?? "").includes("behind your"))).toEqual([]);
-  writeFileSync(gate, "go");
-  await f.said(task.threadId, "FREE: the other job is done.");
 }), hostTimeout(90_000));

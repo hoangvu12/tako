@@ -54,7 +54,6 @@ export interface AdmissionState {
   threadBusy?: boolean;
   atCapacity?: boolean;
   keysAway?: boolean;
-  parksBehindCoordination?: boolean;
 }
 
 export type AdmissionSteerBlock = "images";
@@ -86,7 +85,7 @@ export function admit(
       return { action: "steer" };
     }
     case "direct": {
-      if (state.atCapacity || state.keysAway || state.threadBusy || state.parksBehindCoordination) {
+      if (state.atCapacity || state.keysAway || state.threadBusy) {
         return { action: "queue", reason: queueReason(state) };
       }
       return { action: "start" };

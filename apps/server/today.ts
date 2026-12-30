@@ -16,7 +16,7 @@ export interface TodaySources {
   bots: ReadonlyArray<{ id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }>; modelSelection?: { instanceId: string } }>;
   routines: { listRoutines(): ReadonlyArray<{ botId: string }>; listRuns(from?: number): readonly RunRecord[] } | null;
   engines: ReadonlyArray<{ instanceId: string; snapshot?: { state: string; authenticated?: boolean } }>;
-  parked: ReadonlyArray<{ id: string; botId: string; threadId: string; question?: string; decide?: unknown; createdAt: number }>;
+  parked: ReadonlyArray<{ id: string; botId: string; threadId: string; question?: string; createdAt: number }>;
 }
 
 const OWNER_PLACES: ReadonlySet<PlaceState> = new Set([
@@ -276,7 +276,7 @@ function needsYou(sources: TodaySources, admin: boolean, owners: Map<string, str
   }
 
   for (const work of sources.parked) {
-    if (!work.question || work.decide || items.has(`question:${work.threadId}`) || !seen(work.threadId)) continue;
+    if (!work.question || items.has(`question:${work.threadId}`) || !seen(work.threadId)) continue;
     keep(`question:${work.threadId}`, { kind: "question", id: work.id, at: work.createdAt, botId: work.botId, threadId: work.threadId, text: plainTitle(work.question) });
   }
 

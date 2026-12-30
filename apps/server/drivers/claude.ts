@@ -1977,7 +1977,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             return cliVersionChecked && cliVersion !== null && claudeCliSupports(cliVersion, "--system-prompt-snapshot");
           },
           localComputerMcp: true,
-          hooks: true, askTool: { kind: "mcp", server: "tako", name: "ask_user" },
+          hooks: true,
           nativeCompact: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),

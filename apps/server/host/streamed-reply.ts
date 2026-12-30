@@ -6,10 +6,6 @@ export interface StreamedReplyDeps {
   speaksBySend(event: Pick<RuntimeEvent, "threadId" | "providerInstanceId">): boolean;
 }
 
-export function runsNotice(nodes: ReadonlyArray<{ threadId: string; status: string; mode: string }>, threadId: string): boolean {
-  return nodes.some((node) => node.threadId === threadId && node.status === "running" && node.mode === "notify");
-}
-
 export function createStreamedReply(deps: StreamedReplyDeps) {
   const { store } = deps;
   const streamedReply = new Map<string, string>(), replyAtStop = new Map<string, string>();

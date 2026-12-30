@@ -25,6 +25,3 @@ export function useCommandOutput(threadId: string, id: string, state: CommandSta
 }
 
 export const stopCommand = (threadId: string, id: string): Promise<{ stopping: boolean }> => sendTo(THIS_DEVICE, { path: `${commandPath(threadId, id)}/stop`, method: "POST" });
-
-export const stopBotJob = (botId: string, jobId: string): Promise<{ stopped: boolean }> =>
-  sendTo(THIS_DEVICE, { path: `/api/bots/${encodeURIComponent(botId)}/bot-jobs/${encodeURIComponent(jobId)}/stop`, method: "POST" });

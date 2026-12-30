@@ -2,44 +2,28 @@ import { formatQuestionAnswers, isPersistentQuestionCard } from "../../../packag
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { splitTranscriptAttachments } from "../../web/src/lib/composer-attachments.ts";
 import { movesPastCards, personWait } from "../../../packages/shared/person-wait.ts";
-import { allowsTool, type ToolIdentity } from "../../../packages/shared/tool-scope.ts";
 import { isMessengerPlatform } from "../../../packages/shared/messengers.ts";
 import type { LineVia, OptionCardData } from "../../../packages/shared/wire.ts";
-import type { HandoffView } from "../coordinator.ts";
 import { whyUnfit, writtenAnswer } from "../messengers/cards.ts";
-import { buildNotification, type Notification } from "../notify.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
 import { needsInputQuestion } from "../runtime-coordinator.ts";
 import { withDefault } from "../runtime/questions.ts";
-import type { BotRecord, Message, Store } from "../store.ts";
+import type { Message, Store } from "../store.ts";
 
 export const UNFIT_ANSWER = 422;
 const OPEN_QUESTION = "needs-input-";
 const NEEDS_INPUT_LINE = /^needs input:/i;
 
 export interface AskCardsDeps {
-  store: Pick<Store, "bot" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage">;
-  name(botId: string): string | undefined;
-  node(id: string): HandoffView | undefined;
-  notify(notification: Notification | null): void;
+  store: Pick<Store, "messagesFor" | "activePath" | "appendMessage" | "patchMessage">;
   /** The bot's turn in `threadId` waits on this card's live request. */
   live(threadId: string, requestId: string): boolean;
-  /** The parked node's next turn carries the person's answer. */
-  answerNode(id: string, text: string): boolean;
   /** Answers a card as a tap on it would, with the same checks on who may answer, through an inbox copy too. The card
    * shows `message`; the engine reads `engineMessage` when there is one. */
   answerCard(input: { auth: RequestAuth; threadId: string; requestId: string; behavior: "answer"; message: string; engineMessage?: string }): Promise<{ ok: true } | { ok: false; status: number; error: string }>;
   /** The conversation a card in `threadId` was asked in: an inbox copy's original. */
   answeredIn(threadId: string, requestId: string): string;
-}
-
-/** The name a bot's model calls its question tool by: its engine's, unless the bot's tool selection leaves it out. The
- * Claude CLI names a tool of an MCP server `mcp__<server>__<tool>`. */
-export function askToolName(bot: Pick<BotRecord, "modelSelection" | "toolScope"> | null, askToolOf: (instanceId: string) => ToolIdentity | undefined): string | undefined {
-  const tool = bot ? askToolOf(bot.modelSelection.instanceId) : undefined;
-  if (!bot || !tool || !allowsTool(bot.toolScope, tool)) return undefined;
-  return tool.kind === "mcp" ? `mcp__${tool.server}__${tool.name}` : tool.name;
 }
 
 export function answerableInWords(card: OptionCardData | undefined): card is OptionCardData & { requestId: string } {
@@ -68,37 +52,17 @@ function beforeQuestion(text: string): string {
 const ownQuestionCard = (message: Message): boolean =>
   Boolean(message.card?.requestId && !message.inbox && !message.card.tool && !message.card.fixedOptions && isPersistentQuestionCard(message.card));
 
-const parkedNodeId = (requestId: string): string =>
-  requestId.startsWith(OPEN_QUESTION) ? requestId.slice(OPEN_QUESTION.length).replace(/-\d+$/, "") : "";
-
 export function createAskCards(deps: AskCardsDeps) {
-  const { store, notify } = deps;
-  function questionCard(node: HandoffView, question: string, card: Partial<OptionCardData> = {}): boolean {
-    const requestId = `${OPEN_QUESTION}${node.id}-${node.executions}`;
-    if (store.messagesFor(node.threadId).some((message) => message.card?.requestId === requestId)) return false;
-    const asked = withDefault(question);
-    const options = asked.default && !card.answeredBy ? [asked.default] : [];
-    const full: OptionCardData = { title: "Your bot has a question", subtitle: asked.question, options, requestId, requestType: "question", ...card };
-    const since = node.startedAt ?? node.createdAt;
-    const asking = store.messagesFor(node.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.at >= since
-      && needsInputQuestion(message.text ?? "") !== undefined);
-    const before = asking ? beforeQuestion(asking.text!) : "";
-    const jobPart = node.job ? { jobPart: { id: node.id, part: "question" as const } } : {};
-    if (asking && !before) {
-      store.patchMessage(node.threadId, asking.id, { kind: "options", text: asked.question, card: full, ...jobPart });
-      return true;
-    }
-    if (asking) store.patchMessage(node.threadId, asking.id, { text: before });
-    store.appendMessage(node.threadId, { role: "bot", kind: "options", text: asked.question, card: full, ...jobPart });
-    return true;
-  }
-
-  function park(node: HandoffView, question: string, restored?: boolean) {
-    const bot = store.bot(node.botId);
-    if (!bot || node.cards?.length) return;
-    const posted = questionCard(node, question, node.decide ? { decider: deps.name(node.requester.botId!) ?? bot.name } : {});
-    if (node.decide || (restored && !posted)) return;
-    notify(buildNotification("question", bot, node.threadId, withDefault(question).question, { avatarUrl: bot.avatarUrl }));
+  const { store } = deps;
+  function ownQuestion(botId: string, threadId: string, turnId: string): void {
+    const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.text && message.turnId === turnId);
+    const question = needsInputQuestion(reply?.text ?? "");
+    if (!reply || question === undefined) return;
+    const asked = withDefault(question), before = beforeQuestion(reply.text!);
+    const card: OptionCardData = { title: "Your bot has a question", subtitle: asked.question, options: asked.default ? [asked.default] : [], requestId: `${OPEN_QUESTION}${botId}-${turnId}`, requestType: "question" };
+    if (!before) return void store.patchMessage(threadId, reply.id, { kind: "options", text: asked.question, card });
+    store.patchMessage(threadId, reply.id, { text: before });
+    store.appendMessage(threadId, { role: "bot", kind: "options", text: asked.question, card });
   }
 
   function askedAgain(threadId: string, requestId: string): void {
@@ -123,32 +87,9 @@ export function createAskCards(deps: AskCardsDeps) {
       }
       const card = row.card;
       if (!spoken || !card?.requestId || !ownQuestionCard(row) || personWait(row)?.kind !== "question") continue;
-      const parked = parkedNodeId(card.requestId);
-      if (deps.live(threadId, card.requestId) || (parked && deps.node(parked)?.status === "waiting")) continue;
+      if (deps.live(threadId, card.requestId)) continue;
       store.patchMessage(threadId, row.id, { card: { ...card, answered: "unavailable", dismissed: true } });
     }
-  }
-
-  function closed(node: HandoffView): void {
-    if (!node.job) return;
-    for (const message of store.messagesFor(node.threadId)) {
-      const card = message.card;
-      if (!card?.requestId || message.jobPart?.id !== node.id || !ownQuestionCard(message)) continue;
-      const deciding = card.decider !== undefined && !card.answered;
-      if ((!deciding && liveCardKind(card) === null) || deps.live(node.threadId, card.requestId)) continue;
-      const { decider: _decider, ...rest } = card;
-      store.patchMessage(node.threadId, message.id, { card: node.outcome === "expired" ? { ...rest, expired: true }
-        : { ...rest, answered: "unavailable", dismissed: true, ...(node.outcome === "stopped" ? { stopped: true } : {}) } });
-    }
-  }
-
-  function answerParked(threadId: string, requestId: string, text: string): boolean {
-    const id = parkedNodeId(requestId);
-    const node = id ? deps.node(id) : undefined;
-    const message = store.messagesFor(threadId).find((candidate) => candidate.card?.requestId === requestId && !candidate.inbox);
-    if (!node || node.status !== "waiting" || node.question === undefined || node.cards?.length || !message?.card || !deps.answerNode(node.id, text)) return false;
-    store.patchMessage(threadId, message.id, { card: { ...message.card, answered: "answer", answeredText: text, answeredBy: undefined } });
-    return true;
   }
 
   async function typed(auth: RequestAuth, threadId: string, text: string, target: Message | undefined,
@@ -177,12 +118,5 @@ export function createAskCards(deps: AskCardsDeps) {
     return { status: 202, message: posted };
   }
 
-  function ownQuestion(botId: string, threadId: string, turnId: string): void {
-    const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.text && message.turnId === turnId);
-    const question = reply ? needsInputQuestion(reply.text ?? "") : undefined;
-    if (!reply || question === undefined) return;
-    questionCard({ id: `${botId}-${turnId}`, threadId, botId, executions: 1, createdAt: reply.at, startedAt: reply.at } as HandoffView, question);
-  }
-
-  return { park, closed, askedAgain, movedOn, answerParked, typed, ownQuestion };
+  return { askedAgain, movedOn, typed, ownQuestion };
 }

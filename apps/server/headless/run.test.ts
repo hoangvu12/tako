@@ -150,12 +150,7 @@ describe("wait", () => {
   });
 
   it("exits 3 when someone must answer, waits through it with --on-input wait, and stops the job with --on-input stop", async () => {
-    const needs = waited("needs-user", "needs-input", job("needs-input", "v1", { nodes: [
-      { id: "root", botId: "lead", threadId: "t1", status: "waiting" },
-      { id: "a1", botId: "priya", botName: "Priya", threadId: "p1", status: "needs_input" },
-      { id: "a2", botId: "marcus", botName: "Marcus", threadId: "m1", status: "running" },
-      { id: "a3", botId: "kenji", botName: "Kenji", threadId: "k1", status: "completed" },
-    ], needsInput: [{ botName: "Priya", question: "Which tier?" }] }));
+    const needs = waited("needs-user", "needs-input", job("needs-input", "v1", { needsInput: [{ botName: "Priya", question: "Which tier?" }] }));
     expect((await harness([needs]).run(["wait", "--bot", "lead", "--json"])).code).toBe(3);
 
     const answered = harness([needs, waited("settled", "completed", job("completed", "v2"))]);
@@ -164,55 +159,24 @@ describe("wait", () => {
 
     expect((await harness([needs], { delayMs: 50 }).run(["wait", "--bot", "lead", "--on-input", "wait", "--timeout", "1", "--json"])).code).toBe(4);
 
-    const left = [...needs.job.nodes,
-      { id: "a4", botId: "lena", botName: "Lena", threadId: "l1", status: "queued" },
-      { id: "a5", botId: "priya", botName: "Priya", threadId: "p1", status: "running" },
-      { id: "a6", botId: "kenji", botName: "Kenji", threadId: "k2", status: "resume" }];
-    const stopped = harness([needs], { jobRead: () => job("needs-input", "v1", { nodes: left }) });
+    const stopped = harness([needs]);
     const { code, result } = await stopped.run(["wait", "--bot", "lead", "--on-input", "stop", "--json"]);
     expect(code).toBe(3);
     expect(stopped.calls.at(-1)).toEqual({ name: "interrupt_conversation", args: { bot_id: "lead", task_id: "t1" } });
-    expect(stopped.requests.filter((request) => request.path.startsWith("/api/threads/t1/job")).map((request) => request.path))
-      .toEqual(["/api/threads/t1/job?", "/api/threads/t1/job?since=1000"]);
-    expect(stopped.requests.filter((request) => request.method === "POST")).toEqual([
-      { path: "/api/bots/priya/interrupt", method: "POST", body: { threadId: "p1" } },
-      { path: "/api/bots/marcus/interrupt", method: "POST", body: { threadId: "m1" } },
-      { path: "/api/bots/kenji/interrupt", method: "POST", body: { threadId: "k2" } },
-    ]);
-    expect(result.stopped.map((node: Rec) => node.botName)).toEqual(["Priya", "Marcus", "Kenji"]);
+    expect(result.stopped).toBe(true);
   });
 
-  it("counts a teammate the conversation's Stop ended with it as stopped, and presses Stop again only where work is left", async () => {
-    const needs = waited("needs-user", "needs-input", job("needs-input", "v1", { needsInput: [{ botName: "Priya", question: "Which tier?" }] }));
-    const before = [
-      { id: "root", botId: "lead", threadId: "t1", status: "waiting" },
-      { id: "a1", botId: "priya", botName: "Priya", threadId: "p1", status: "running" },
-      { id: "a2", botId: "lena", botName: "Lena", threadId: "l1", status: "queued" },
-      { id: "a3", botId: "kenji", botName: "Kenji", threadId: "k1", status: "cancelled" },
-    ];
-    const after = [{ ...before[0], status: "cancelled" }, { ...before[1], status: "cancelled" }, { ...before[2], status: "cancelled" }, before[3],
-      { id: "a4", botId: "marcus", botName: "Marcus", threadId: "m1", status: "running" }];
-    let reads = 0;
-    const stopped = harness([needs], { jobRead: () => job("needs-input", "v1", { nodes: reads++ === 0 ? before : after }) });
-    const { code, result } = await stopped.run(["wait", "--bot", "lead", "--on-input", "stop", "--json"]);
-    expect(code).toBe(3);
-    expect(result.stopped.map((node: Rec) => node.botName)).toEqual(["Priya", "Marcus"]);
-    expect(stopped.requests.filter((request) => request.method === "POST")).toEqual([
-      { path: "/api/bots/marcus/interrupt", method: "POST", body: { threadId: "m1" } },
-    ]);
-  });
-
-  it("times out (4) and leaves the work running unless --on-timeout stop; --strict fails a run whose teammate failed", async () => {
+  it("times out (4) and leaves the work running unless --on-timeout stop; --strict fails a run with a failed turn", async () => {
     const running = waited("timed-out", "timed-out", job("running", "v1"));
     const left = harness([running], { delayMs: 20 });
     expect((await left.run(["wait", "--bot", "lead", "--timeout", "1", "--json"])).code).toBe(4);
     expect(left.calls.some((call) => call.name === "interrupt_conversation")).toBe(false);
-    const stopped = harness([running], { delayMs: 20, jobRead: () => job("running", "v1") });
+    const stopped = harness([running], { delayMs: 20 });
     expect((await stopped.run(["wait", "--bot", "lead", "--timeout", "1", "--on-timeout", "stop", "--json"])).code).toBe(4);
     expect(stopped.calls.at(-1)!.name).toBe("interrupt_conversation");
-    const failedTeammate = waited("settled", "completed", job("completed", "v1", { nodes: [{ id: "root", status: "completed" }, { id: "a1", status: "failed" }] }));
-    expect((await harness([failedTeammate]).run(["wait", "--bot", "lead", "--json"])).code).toBe(0);
-    expect((await harness([failedTeammate]).run(["wait", "--bot", "lead", "--strict", "--json"])).code).toBe(1);
+    const failedTurn = waited("settled", "completed", job("completed", "v1", { nodes: [{ id: "root", status: "completed" }, { id: "a1", status: "failed" }] }));
+    expect((await harness([failedTurn]).run(["wait", "--bot", "lead", "--json"])).code).toBe(0);
+    expect((await harness([failedTurn]).run(["wait", "--bot", "lead", "--strict", "--json"])).code).toBe(1);
     const hiddenFailure = waited("settled", "completed", job("completed", "v1", { nodes: [{ id: "root", status: "completed" }], hidden: 1,
       counts: { queued: 0, running: 0, waiting: 0, needsInput: 0, completed: 1, failed: 1, cancelled: 0 } }));
     expect((await harness([hiddenFailure]).run(["wait", "--bot", "lead", "--json"])).code).toBe(0);

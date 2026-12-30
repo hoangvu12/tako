@@ -948,7 +948,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           nativeImageInput: true,
           // pi rejects an unsupported level and the turn keeps the engine default.
           effortLevels: EFFORT_LEVELS,
-          queueing: true, askTool: { kind: "native", name: "ask_user" },
+          queueing: true,
         },
         sendTurn,
         interruptTurn: async (threadId, _turnId, reason) => { await active.get(threadId)?.stop(reason); },

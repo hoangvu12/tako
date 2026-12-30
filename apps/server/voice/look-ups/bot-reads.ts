@@ -13,7 +13,6 @@ const NOT_A_LOOK_UP = "Nothing was done: that is no look-up. Whatever does, chan
 const CUT = "\n(The rest was left out. Ask for less to see it.)";
 
 const FIELDS_THAT_DO_MORE: Readonly<Record<string, readonly string[]>> = {
-  assignment_status: ["wait_ms"],
   list_documents: ["export_as"],
   trigger_info: ["include_address"],
   EMAIL_READ_MESSAGE: ["save_attachments"],

@@ -32,7 +32,6 @@
   "scripts/testing/designs-tab.e2e.test.ts": 96,
   "scripts/testing/dictation-app.e2e.test.ts": 13,
   "scripts/testing/dictation.e2e.test.ts": 11,
-  "scripts/testing/direct-coordination-ui.e2e.test.ts": 24,
   "scripts/testing/mobile-code-blocks-ui.e2e.test.ts": 19,
   "scripts/testing/open-twice.e2e.test.ts": 442,
   "scripts/testing/panel-startup.e2e.test.ts": 9,

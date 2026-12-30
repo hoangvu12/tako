@@ -9,6 +9,7 @@ export interface ConversationState {
   busy: boolean;
   activity?: string;
   queued: number;
+  asked: Array<{ botId: string; name: string; threadId: string; needsYou: boolean }>;
 }
 
 export interface JobNode {
@@ -67,17 +68,16 @@ export interface JobInput {
 
 const RESULT_CLIP = 280;
 const NODES_SHOWN = 500;
+const CARD_WAITS = "an approval is waiting in its conversation";
 const ended = (a: Assignment) => a.status === "completed" || a.status === "failed" || a.status === "cancelled";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const names = (rows: readonly Assignment[], label: (row: Assignment) => string) => {
-  const unique = [...new Set(rows.map(label))];
+const names = (all: readonly string[]) => {
+  const unique = [...new Set(all)];
   return unique.length > 3 ? `${unique.slice(0, 3).join(", ")} and ${unique.length - 3} more` : unique.join(", ");
 };
 
 export function jobView(input: JobInput): JobView {
   const nameOf = (botId: string) => input.nameOf(botId) ?? botId;
-  const label = (row: Assignment) => nameOf(row.assignee.botId);
   const byId = new Map(input.rows.map((row) => [row.id, row]));
   const starts = new Set(input.scopes);
   const awaited = new Map<string, boolean>();
@@ -97,36 +97,36 @@ export function jobView(input: JobInput): JobView {
   const parked = live.filter((row) => row.status === "needs_input");
   const asking = live.filter((row) => row.status === "running" && input.activityOf(row) === "waiting-on-you");
   const { conversation } = input;
+  const asked = input.scope === "job" ? conversation.asked : [];
+  const askedNeedsYou = asked.filter(({ needsYou }) => needsYou);
   const lead = scoped.at(-1);
   const leadName = lead ? nameOf(lead.assignee.botId) : "The bot";
 
   let state: JobState;
   let reason: string;
-  if (conversation.activity === "waiting-on-you" || parked.length || asking.length) {
+  if (conversation.activity === "waiting-on-you" || parked.length || asking.length || askedNeedsYou.length) {
     state = "needs-input";
     const first = parked[0] ?? asking[0];
-    reason = !first ? `${leadName} is waiting for your answer in this conversation`
-      : `${nameOf(first.assignee.botId)} needs you: ${first.question ?? "an approval is waiting in its conversation"}`;
+    reason = !first ? askedNeedsYou.length && conversation.activity !== "waiting-on-you" ? `${askedNeedsYou[0]!.name} needs you: ${CARD_WAITS}` : `${leadName} is waiting for your answer in this conversation`
+      : `${nameOf(first.assignee.botId)} needs you: ${first.question ?? CARD_WAITS}`;
   } else if (conversation.activity === "dead") {
     state = "failed";
     reason = `${leadName}'s engine stopped unexpectedly`;
   } else if (conversation.activity === "no-signal") {
     state = "stalled";
     reason = `No sign of progress from ${leadName}'s engine`;
-  } else if (conversation.busy || conversation.queued > 0 || live.length) {
+  } else if (conversation.busy || conversation.queued > 0 || live.length || asked.length) {
     state = "running";
-    const teammates = live.filter((row) => !starts.has(row.id));
     reason = conversation.busy ? `${leadName} is working`
-      : teammates.length ? `Waiting on ${plural(teammates.length, "teammate task", "teammate tasks")}: ${names(teammates, label)}`
       : conversation.queued > 0 ? "A message is waiting its turn"
+      : asked.length ? `Waiting for an answer from ${names(asked.map(({ name }) => name))}`
       : `${leadName} is about to continue`;
   } else if (!lead) {
     state = "idle";
     reason = "Nothing is running in this conversation";
   } else if (lead.status === "completed" || lead.status === "waiting") {
     state = "completed";
-    const failed = input.rows.filter((row) => row.id !== lead.id && (row.status === "failed" || row.status === "cancelled"));
-    reason = `${leadName} finished${failed.length ? `; ${plural(failed.length, "teammate task", "teammate tasks")} did not complete (${names(failed, label)})` : ""}`;
+    reason = `${leadName} finished`;
   } else {
     state = lead.outcome === "stalled" ? "stalled" : "failed";
     reason = `${leadName}'s work ended ${lead.status === "cancelled" || lead.outcome === "stopped" ? "because it was stopped" : `as ${lead.outcome ?? lead.status}`}${lead.outcomeDetail ? `: ${lead.outcomeDetail}` : ""}`;
@@ -141,7 +141,7 @@ export function jobView(input: JobInput): JobView {
     else tally[row.status] += 1;
   }
   const version = createHash("sha256").update(JSON.stringify([
-    state, conversation.busy, conversation.activity ?? "", conversation.queued, asking.map((row) => row.id),
+    state, conversation.busy, conversation.activity ?? "", conversation.queued, asked, asking.map((row) => row.id),
     input.rows.map((row) => [row.id, row.status, row.outcome ?? "", row.executions, row.question ?? ""]),
   ])).digest("base64url").slice(0, 16);
   const node = (row: Assignment): JobNode => {
@@ -163,9 +163,9 @@ export function jobView(input: JobInput): JobView {
   return {
     threadId: input.threadId, scope: input.scope, since: input.since, now: input.now, state, reason, version, conversation,
     roots: [...input.scopes], nodes: ordered.map(node), counts: tally,
-    needsInput: [...parked, ...asking].map((row) => ({
+    needsInput: [...askedNeedsYou.map(({ botId, name, threadId }) => ({ id: threadId, botId, botName: name, threadId, question: CARD_WAITS })), ...[...parked, ...asking].map((row) => ({
       id: row.id, botId: row.assignee.botId, botName: nameOf(row.assignee.botId), threadId: row.assignee.destination.threadId,
-      question: row.question ?? "An approval is waiting in its conversation",
-    })),
+      question: row.question ?? CARD_WAITS,
+    }))],
   };
 }

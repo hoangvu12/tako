@@ -88,50 +88,6 @@ This does not prove resumption or cleanup of real provider sessions after a cras
 
 ## Concurrent-task regression
 
-### Hand-offs on the job runtime
-
-Every hand-off between bots is an assignment on the job runtime
-(docs/runtime-contract.md §9): `coordinate_bots` from a chat, a
-routine run, a webhook run, a goal run, or a standing
-external runtime. There is no mailbox: a queued assignment is bounded by
-the runtime's queue clock (§6, 24 hours, `failed(expired)` and reported), its
-windows restart at boot, and nothing outside `apps/server/runtime/` holds hand-off
-state. A routine run waiting on teammates is
-`waiting` while the runtime has outstanding assignments for its thread; the
-run's resume is a routine turn; a restart reruns a cut teammate turn once (§5)
-and keeps the run waiting instead of failing it. `assignment_status` reads an
-assignment's status, outcome and result, or everything a conversation still
-waits on; it is read-only and refuses an id handed out in the same turn.
-
-```sh
-pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts
-pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "holds coordinated work behind a peer's approval"
-pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "unanswered|what became of each teammate approval"
-pnpm exec vp test run apps/server/comms.test.ts apps/server/thread-capacity-api.test.ts -t "free slot"
-```
-
-The approval fixtures use the isolated launcher and per-model fake-engine
-gates. A peer waits on a real approval-broker card. A card holds only its own
-thread: fresh coordinated work waits only while the card's thread holds the
-peer's last free slot, and then the Chief's conversation says once, in a
-notice that never reads as running, whose card it waits behind and where, as
-does the Chief's prompt. With a slot free, the work starts beside the open
-card. Approving the card lets its own turn go on, and one attributed result
-returns to the Chief without another user prompt. The approval cases follow a
-teammate's cards through the broker's own course: the Chief's chip says
-denied, or that nobody answered and the step did not run, never "got your
-approval". The fixture fires the broker's fifteen-minute deadline through a
-marker file (`apps/server/testing/approval-clock-hooks.mjs`, loaded only when
-`TAKO_TEST_APPROVAL_CLOCK=1` reaches the isolated launcher). The result a
-Chief's coordination and a routine run's hand-off each
-read then leads with the action that did not run; a failed teammate turn
-carries it after its failure, and an action the model asked again and was
-allowed is not named. Exact control commands, waits, transcripts and the
-server log path are retained in the fixture's `.log.json` evidence, without
-capability tokens. The runtime's own suite (`apps/server/runtime/*.test.ts`) covers
-the queue clock, restart reconciliation and the invariants. These tests do not
-claim real-provider performance.
-
 ### Independent tasks
 
 ```sh
@@ -203,4 +159,3 @@ engines. What stays one at a time, and what the person sees:
 - One bot's browser: a call from another thread waits, the row says who has it, and a holder quiet for a minute gives it
   to the waiter. The holder's next call is refused once, so nothing lands on a page it did not open.
 - One computer: a turn takes it at its first screen call, not when it starts, and keeps it until it ends.
-- A Cloud that just woke: a hand-off starts at once. `TAKO_TEST_RESUME_CLOCK=1` lets a fixture move `Date.now()` on as a wake does, by writing milliseconds to `<data dir>/resume-clock-ms`; `apps/server/handoff-wake.e2e.test.ts` uses it.

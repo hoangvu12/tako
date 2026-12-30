@@ -6,7 +6,7 @@ import { routineStartName } from "@/components/organisms/routines/RoutineStartLi
 export const saidOnACall = ({ via }: Pick<Message, "via">): boolean => via === "call";
 
 export function hiddenChatLine(message: Message): boolean {
-  if (saidOnACall(message) || message.forModel || message.reaction || isCancelledTranscriptRow(message) || message.tool?.newSession) return true;
+  if (saidOnACall(message) || message.forModel || message.opened || message.reaction || isCancelledTranscriptRow(message) || message.tool?.newSession) return true;
   if (message.kind === "digest" || (message.kind === "activity" && message.peerResume)) return true;
   if (message.role === "bot" && message.kind === "text" && !message.attachments?.length) return isPureLeakedBotText(message.text);
   return message.role === "user" && message.kind === "text" && routineStartName(message) !== null;

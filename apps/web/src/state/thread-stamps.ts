@@ -1,6 +1,5 @@
-import { betweenBots, movesThreadToTop } from "../../../../packages/shared/wire";
+import { movesThreadToTop } from "../../../../packages/shared/wire";
 import { inGroupChat } from "@/lib/bot-row";
-import { threadParent } from "@/lib/child-threads";
 import type { AppState, Message } from "./store";
 
 export function mergeTaskStamps<T extends { threadId: string; updatedAt?: number; lastThreadOrderAt?: number }>(previous: T[] | undefined, incoming: T[] | undefined): T[] | undefined {
@@ -46,22 +45,12 @@ export function rewindThreadUpdatedAt(state: AppState, threadId: string, message
 
 const PREVIEW_KEPT = 4;
 
-function inChatWithAnotherBot(bots: AppState["bots"], threadId: string): boolean {
-  const tasks = new Map(bots.flatMap((bot) => (bot.tasks ?? []).map((task) => [task.threadId, task] as const)));
-  const seen = new Set<string>();
-  for (let task = tasks.get(threadId); task && !seen.has(task.threadId); task = tasks.get(threadParent(task)?.threadId ?? "")) {
-    if (betweenBots(task)) return true;
-    seen.add(task.threadId);
-  }
-  return false;
-}
-
 export function previewOtherThread(state: AppState, botId: string, action: { type: string; threadId: string; message?: Message }): AppState {
   const message = action.message;
   if (!message || (action.type !== "messageAdded" && action.type !== "messagePatched")) return state;
   const add = action.type === "messageAdded";
   return { ...state, bots: state.bots.map((bot) => {
-    if (bot.id !== botId || inChatWithAnotherBot(state.bots, action.threadId) || inGroupChat({ ...bot, threadId: action.threadId })) return bot;
+    if (bot.id !== botId || inGroupChat({ ...bot, threadId: action.threadId })) return bot;
     const previews = bot.previewMessages;
     if (previews?.some((m) => m.id === message.id)) return { ...bot, previewMessages: previews.map((m) => m.id === message.id ? message : m) };
     return add ? { ...bot, previewMessages: [...(previews ?? []), message].sort((a, b) => a.at - b.at).slice(-PREVIEW_KEPT) } : bot;

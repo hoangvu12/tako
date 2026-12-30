@@ -123,7 +123,7 @@ it("keeps an app on another Device up with a Design, and lets it export, rename 
     const drawTurn = async (...blocksOfCode: Array<Record<string, unknown>>) => {
       const before = (await listed(home, bot))[0]?.revision ?? 0;
       const steps = blocksOfCode.map((args) => draw(args));
-      writeFileSync(laptop.planPath, JSON.stringify({ [bot.id]: { steps, resumeSteps: steps, reply: "Done.", resumeReply: "Done." } }));
+      writeFileSync(laptop.planPath, JSON.stringify({ [bot.id]: { steps, reply: "Done." } }));
       await say(bot, "Draw it.");
       await expect.poll(async () => (await listed(home, bot))[0]?.picture?.file, POLL).toMatch(new RegExp(`-${before + steps.length}\\.png$`));
     };
@@ -471,5 +471,5 @@ it("says so when the bot whose Designs are asked for lives on another Device", a
   script(home, reader, [{ key: "read", match: ["Read Ivy's shop."], steps: [{ tool: "read_design", arguments: { bot: "Ivy" }, expectError: true }], reply: "Couldn't." }]);
   await say(reader, "Read Ivy's shop.");
   await expect.poll(() => toolAnswers(home, reader.id).length, POLL).toBe(1);
-  expect(toolAnswers(home, reader.id)[0]).toBe("Ivy lives on laptop-c, and Designs there can't be read from this device yet. Ask Ivy for what you need, with coordinate_bots.");
+  expect(toolAnswers(home, reader.id)[0]).toBe("Ivy lives on laptop-c, and Designs there can't be read from this device yet. Ask Ivy for what you need, with message_bot.");
 }, 120_000);

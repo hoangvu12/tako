@@ -806,7 +806,7 @@ describe("the prompt of a bridged turn", () => {
       const map = buildSystemPrompt("You are Kiwi.", "", parts, { env }).sections.find((section) => section.id === "tool-map")!.text;
       const named = map.match(/\b[a-z]+(?:_[a-z]+)+\b/g)!;
       const offered = new Set(availableTools(catalogProfileFromEnv(env)).map((tool) => tool.name));
-      expect(named, JSON.stringify(env)).toEqual(expect.arrayContaining(["list_bots", "list_devices", "assignment_status", "list_threads", "read_thread", "trigger_info", "session_search"]));
+      expect(named, JSON.stringify(env)).toEqual(expect.arrayContaining(["list_bots", "list_devices", "list_threads", "read_thread", "trigger_info", "session_search"]));
       expect(named.filter((name) => !offered.has(name)), JSON.stringify(env)).toEqual([]);
       expect(named.includes("get_bot"), JSON.stringify(env)).toBe(offered.has("get_bot"));
     }

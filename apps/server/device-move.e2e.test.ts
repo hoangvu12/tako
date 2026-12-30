@@ -88,7 +88,7 @@ describe("moving a bot to another device", () => {
     }
   }, 120_000);
 
-  it("lists the bot to a bot on the device it left as on the device it went to, and hands it work there", async () => {
+  it("lists the bot to a bot on the device it left as on the device it went to, and its message arrives there", async () => {
     const lead = (await api(laptopC, "POST", "/api/bots", { name: "Lead" })).body.bot as { id: string; threadId: string };
     const bot = (await api(laptopC, "POST", "/api/bots", { name: "Heron" })).body.bot as { id: string };
     expect((await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).status).toBe(202);
@@ -101,8 +101,8 @@ describe("moving a bot to another device", () => {
     const listed = await api(laptopC, "GET", `/api/internal/agents?self=${lead.id}`, undefined, asLead);
     expect((listed.body.bots as any[]).filter((one) => one.id === bot.id)).toEqual([expect.objectContaining({ name: "Heron", device: "desktop-f", online: true })]);
 
-    const handed = await api(laptopC, "POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [bot.id], message: "Count the shelves 3b8e." }, asLead);
+    const handed = await api(laptopC, "POST", "/api/internal/message-bot", { bot: bot.id, message: "Count the shelves 3b8e.", act: true }, asLead);
     expect(handed.status, JSON.stringify(handed.body)).toBe(200);
-    expect(handed.body.receipts).toEqual([expect.objectContaining({ botId: bot.id, outcome: "queued", detail: expect.stringContaining("it runs on desktop-f") })]);
+    expect(handed.body.state).toBe("delivered");
   }, 120_000);
 });

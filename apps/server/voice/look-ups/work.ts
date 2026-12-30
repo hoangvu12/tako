@@ -29,7 +29,7 @@ function stateWords(thread: WireTask, now: number): string {
   if (thread.activity === "dead") return "stopped unexpectedly";
   if (thread.activity === "parked.computer") return "waiting for its computer";
   if (thread.busy) return `working${thread.turnStartedAt ? ` for ${timeSpan(now - thread.turnStartedAt)}` : ""}`;
-  return thread.waitingForTeammates ? "waiting for other bots" : "not working right now";
+  return "not working right now";
 }
 
 function chatBlock(thread: WireTask, readers: LookUpReaders): string {
@@ -44,7 +44,7 @@ function chatBlock(thread: WireTask, readers: LookUpReaders): string {
     ...(step ? [`  Last step, ${ago(step.at, now)}: ${stepWords(step)}${step.tool.ok === false ? " (failed)" : ""}`] : []),
     ...(!isWorking && answer ? [`  Last answer, ${ago(answer.at, now)}: ${clipEnd(spokenText(answer.text!), DETAIL_CHARS)}`] : []),
     ...(thread.commands ?? []).filter(({ state }) => state === "running").map(({ label, startedAt }) => `  Still running for ${timeSpan(now - startedAt)}: ${clipEnd(oneLine(label), DETAIL_CHARS)}`),
-    ...(thread.botJobs ?? []).map(({ peer, title, state }) => `  Asked ${oneLine(peer.name)}: ${clipEnd(oneLine(title), TITLE_CHARS)} (${state.replaceAll("-", " ")})`),
+    ...path.flatMap(({ toBot }) => (toBot && (toBot.state === "waiting" || toBot.state === "working") ? [`  Asked ${oneLine(toBot.to.name)}: ${clipEnd(oneLine(toBot.text), TITLE_CHARS)} (${toBot.state === "waiting" ? "not read yet" : "at work"})`] : [])),
   ].join("\n");
 }
 

@@ -3,93 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
-import { count, fixture, sharedFixture, warmUp, leadRunning, cursor, sourceWaiting } from "./testing/delta-context-fixture.ts";
+import { count, fixture, sharedFixture, warmUp, cursor } from "./testing/delta-context-fixture.ts";
 
 const onSharedServer = sharedFixture();
-
-it("gives a replacement session the full assignment when a result returns after its resume was rejected", () => onSharedServer(async (f) => {
-  await warmUp(f);
-  f.plan[f.lead.id] = { reply: "REPLACED_RESULT", gateFile: f.gate("lead") };
-  f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], `BRIEF_START ${"b".repeat(800)} BRIEF_END`), { reply: "4" }, { reply: "Reviewed" }] };
-  await f.send("Please have Engineering build the export.");
-  await leadRunning(f);
-  const original = cursor(f);
-  await f.setMode("resume=dead-session");
-  await f.send("Meanwhile, what is 2+2?");
-  await expect.poll(() => f.turns().length, { timeout: 20_000 }).toBe(3);
-  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "4"), { timeout: 10_000 }).toBe(true);
-  await f.setMode();
-  await expect.poll(() => cursor(f), { timeout: 15_000 }).toBeTruthy();
-  await expect.poll(() => cursor(f), { timeout: 15_000 }).not.toBe(original);
-  const replacement = cursor(f);
-  f.open(f.gate("lead"));
-  await f.wait();
-
-  const recovery = f.prompt(f.turns()[2]);
-  const returned = f.prompt(f.turns().at(-1));
-  expect(recovery).toContain("could not be resumed");
-  expect(replacement).not.toBe(original);
-  expect(f.launches().at(-1).resume).toBe(replacement);
-  expect(count(recovery + returned, "REPLACED_RESULT")).toBe(1);
-  const lead = f.nodes().find((node: any) => node.botId === f.lead.id);
-  expect(returned).toContain(`[From @${f.lead.name} (bot) · report on job ${lead.id}: done · information only]`);
-}), hostTimeout(90_000));
-
-it("credits a replacement session only with its rebuild, and its return is woken for the result that just ended, not an earlier one", () => onSharedServer(async (f) => {
-  await warmUp(f, "Warm up.");
-  const chat = 21;
-  f.plan[f.lead.id] = { turns: [{ reply: "ROUND_ONE_RESULT_TOKEN" }, { reply: "ROUND_TWO_RESULT", gateFile: f.gate("r2") }] };
-  f.plan[f.chief.id] = { turns: [
-    {},
-    f.delegate("r1", [f.lead], "REQUEST_ONE build it"),
-    { steps: [{ arguments: { title: "Tests", bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO also test it" } }], reply: "Round two sent" },
-    ...Array.from({ length: chat }, (_, i) => ({ reply: `chat reply ${i}` })),
-    { reply: "recovered reply" },
-    { reply: "Final" },
-  ] };
-  await f.send("Please have Engineering build and then test it.");
-  await expect.poll(() => f.nodes().filter((node: any) => node.botId === f.lead.id).map((node: any) => node.status).join(","), { timeout: 30_000 }).toBe("completed,running");
-  await expect.poll(() => f.turns().length, { timeout: 10_000 }).toBe(3);
-  await expect.poll(() => count(f.prompt(f.turns()[2]), "ROUND_ONE_RESULT_TOKEN"), { timeout: 10_000 }).toBe(1);
-  await expect.poll(() => f.launches(f.lead.id).length, { timeout: 15_000 }).toBe(2);
-  for (let i = 0; i < chat; i++) {
-    await sourceWaiting(f);
-    expect((await f.send(`chat ${i}`)).steered).toBeUndefined();
-    await expect.poll(() => f.turns().length, { timeout: 20_000 }).toBe(4 + i);
-    await expect.poll(async () => (await f.messages()).some((m: any) => m.text === `chat reply ${i}` && m.turnTerminal), { timeout: 10_000 }).toBe(true);
-  }
-  const history = async () => (await f.api(`/api/threads/${f.thread}/messages?limit=200`)).messages.map((m: any) => m.id);
-  const resultMessage = (await f.api(`/api/threads/${f.thread}/messages?limit=200`)).messages.find((m: any) => m.jobPart?.part === "answer");
-  const original = cursor(f);
-  await f.setMode("resume=dead-session");
-  await expect.poll(async () => (await f.messages()).some((m: any) => m.text === `chat reply ${chat - 1}` && m.turnTerminal), { timeout: 10_000 }).toBe(true);
-  await sourceWaiting(f);
-  expect((await f.send("One more question.")).steered).toBeUndefined();
-  await expect.poll(() => f.turns().length, { timeout: 20_000 }).toBe(4 + chat);
-  await expect.poll(async () => (await f.messages()).some((m: any) => m.text === "recovered reply"), { timeout: 10_000 }).toBe(true);
-  await f.setMode();
-  const recovery = f.prompt(f.turns().at(-1));
-  expect(recovery).toContain("could not be resumed");
-  expect(count(recovery, "ROUND_ONE_RESULT_TOKEN")).toBe(1);
-
-  const replacement = cursor(f);
-  expect(replacement).not.toBe(original);
-  const records = Object.values(f.handed()) as any[];
-  expect(records).toHaveLength(1);
-  expect(records[0].session).toBe(replacement);
-  const order = await history();
-  expect(records[0].omitted).toBeUndefined();
-  expect(order.indexOf(records[0].through)).toBeGreaterThanOrEqual(order.indexOf(resultMessage.id));
-
-  await sourceWaiting(f);
-  f.open(f.gate("r2"));
-  await expect.poll(() => f.turns().length, { timeout: 30_000 }).toBe(5 + chat);
-  await expect.poll(async () => (await f.messages()).some((m: any) => m.text === "Final" && m.turnTerminal), { timeout: 15_000 }).toBe(true);
-  await f.wait();
-  const returned = f.prompt(f.turns().at(-1));
-  expect(count(returned, "ROUND_TWO_RESULT")).toBe(1);
-  expect(count(returned, "ROUND_ONE_RESULT_TOKEN")).toBe(0);
-}), hostTimeout(240_000));
 
 it("does not send a message again that a recovery replay carried, including one the unseen limit had deferred", () => onSharedServer(async (f) => {
   await warmUp(f);
@@ -133,27 +49,6 @@ it("replays again when a replacement session fails before the provider acts on i
   expect(next).toContain("ORCHID_7Q");
   expect(count(next, "REPLACEMENT_FAILS")).toBe(1);
 }), hostTimeout(60_000));
-
-it("gives an engine switched in while a teammate works the full assignment when the result returns", () => onSharedServer(async (f) => {
-  await warmUp(f);
-  f.plan[f.lead.id] = { reply: "SWITCH_RESULT", gateFile: f.gate("lead") };
-  f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], `ASSIGNMENT_START ${"a".repeat(400)} MUST_KEEP_CONSTRAINT`), { reply: "On Codex now" }, { reply: "Reviewed on Codex" }] };
-  await f.send("Please have Engineering build the export.");
-  await leadRunning(f);
-  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
-  const model = (await f.cli("models")).instances.find((item: any) => item.instanceId === "codex").models.options[0].id;
-  await f.api(`/api/bots/${f.chief.id}/tasks/${f.thread}`, { modelSelection: { instanceId: "codex", model }, requireAvailableModel: true }, "PATCH");
-  await f.send("Switching engines while Engineering works.");
-  await expect.poll(() => f.turns().length, { timeout: 20_000 }).toBe(3);
-  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "On Codex now"), { timeout: 10_000 }).toBe(true);
-  f.open(f.gate("lead"));
-  await f.wait();
-  const returned = f.turns().at(-1);
-  expect(returned.resumedThread).toBeTruthy();
-  expect(count(f.prompt(returned), "SWITCH_RESULT")).toBe(1);
-  const lead = f.nodes().find((node: any) => node.botId === f.lead.id);
-  expect(f.prompt(returned)).toContain(`[From @${f.lead.name} (bot) · report on job ${lead.id}: done · information only]`);
-}, { codex: {} }), hostTimeout(90_000));
 
 it("does not offer a message or steer the person stopped before any reply again", () => onSharedServer(async (f) => {
   f.plan[f.chief.id] = { turns: [{ reply: "Noted." }, { readyFile: f.gate("slow-ready"), reply: "never shown", gateFile: f.gate("slow") }, { reply: "Listed" }] };

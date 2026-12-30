@@ -11,6 +11,7 @@ export interface WorkerThreadHostDeps {
   openAsk(threadId: string, requestId: string): boolean;
   answerAsk(botId: string, threadId: string, requestId: string, text: string): Promise<boolean>;
   canSteer(threadId: string): boolean;
+  mayRead: WorkerThreadsDeps["mayRead"];
   steer(threadId: string, prompt: string, unread: () => void): Promise<string>;
   startQueuedTurns(): void;
   stop(botId: string, threadId: string): Promise<void>;
@@ -23,7 +24,7 @@ export function createWorkerThreadHost(deps: WorkerThreadHostDeps) {
     if (deps.busy(botId, threadId)) return "running";
     return queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) ? "queued" : "idle";
   };
-  const workers: Pick<WorkerThreadsDeps, "state" | "answerableQuestion" | "answer" | "steer" | "queue" | "stop"> = {
+  const workers: Pick<WorkerThreadsDeps, "state" | "answerableQuestion" | "answer" | "mayRead" | "steer" | "queue" | "stop"> = {
     state,
     answerableQuestion: (threadId) => {
       const card = store.messagesFor(threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.openAsk(threadId, row.card!.requestId))?.card;
@@ -35,6 +36,7 @@ export function createWorkerThreadHost(deps: WorkerThreadHostDeps) {
       if (row?.card) store.patchMessage(threadId, row.id, { passedOn, card: { ...row.card, answered: "answer", answeredText: text, answeredBy: { kind: "bot", name: by.name } } });
       return true;
     },
+    mayRead: deps.mayRead,
     steer: async (threadId, prompt, unread) => deps.canSteer(threadId) && (await deps.steer(threadId, prompt, unread)) !== "refused",
     queue: (botId, threadId, text, options) => { queueSteeredMessage(botId, threadId, text, options); deps.startQueuedTurns(); },
     stop: deps.stop,

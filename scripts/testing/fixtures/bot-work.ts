@@ -1,5 +1,6 @@
 import type { Bot, Message, Task } from "../../../apps/web/src/state/store";
-import type { BotJobState, StoppedBy, WireBotJob, WireCommand, WireEvent, WireJobPart, WireOpenBotJob, WireOpenedThread } from "../../../packages/shared/bot-work";
+import { PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel";
+import type { SentMessageState, StoppedBy, WireCommand, WireEvent, WireOpenedThread } from "../../../packages/shared/bot-work";
 
 const MINUTE = 60_000;
 const DAY_IN_MINUTES = 24 * 60;
@@ -7,21 +8,6 @@ const OTTO = { botId: "otto", name: "Otto" };
 const JUNO = { botId: "juno", name: "Juno" };
 const BY_PERSON: StoppedBy = { kind: "person" };
 const BY_OTTO: StoppedBy = { kind: "bot", ...OTTO };
-
-const JOBS: Array<Pick<WireBotJob, "title" | "state" | "stoppedBy" | "at" | "redoOf" | "why">> = [
-  { title: "Read the release notes", state: "waiting" },
-  { title: "Rename the holiday photos", state: "offline" },
-  { title: "Check the links on the start page", state: "working" },
-  { title: "Check the links on the price page", state: "working" },
-  { title: "Book a room for Thursday", state: "needs-answer", at: { botId: "juno", threadId: "juno-dm", messageId: "room-question" } },
-  { title: "Clear out the old drafts", state: "needs-ok", at: { botId: "juno", threadId: "juno-drafts", messageId: "drafts-permission" } },
-  { title: "Summarize the meeting", state: "replied" },
-  { title: "Convert the video", state: "failed", why: "ffmpeg: no space left on the disk after 2.1 GB of 3.4 GB" },
-  { title: "Look up the contract", state: "withheld", why: "The answer holds something shared with Juno only." },
-  { title: "Translate the welcome page", state: "stopped", stoppedBy: BY_PERSON },
-  { title: "Draw the floor plan", state: "stopped", stoppedBy: BY_OTTO },
-  { title: "Translate the welcome page", state: "working", redoOf: "job-10" },
-];
 
 const OPENED: Array<Pick<WireOpenedThread, "title" | "state" | "stoppedBy" | "device">> = [
   { title: "Label inboxes", state: "running" },
@@ -57,7 +43,6 @@ const eventsAt = (now: number): WireEvent[] => [
   { kind: "known-job", state: "learned", job: "start-game", name: "Start a game with an account" },
   { kind: "known-job", state: "used", job: "start-game", name: "Start a game with an account" },
   { kind: "same-name", name: "Sam" },
-  { kind: "answered-for-you", peer: JUNO },
 ];
 
 const FINISHED_IN_CHAT = ["Collect the numbers", "Read the old guide", "List the open questions", "Check the spelling", "Find a header picture", "Compare three layouts",
@@ -65,24 +50,91 @@ const FINISHED_IN_CHAT = ["Collect the numbers", "Read the old guide", "List the
 const FINISHED_IN_NUMBERS = ["Numbers for January", "Numbers for February", "Numbers for March", "Numbers for April", "Numbers for May", "Numbers for June"];
 const FINISHED_IN_JANUARY = ["Week 1", "Week 2", "Week 3", "Week 4"];
 
-const OPEN_STATES: readonly BotJobState[] = ["waiting", "offline", "working", "needs-answer", "needs-ok"];
-const isOpen = (state: BotJobState): state is WireOpenBotJob["state"] => OPEN_STATES.includes(state);
+type Row = Partial<Message>;
+type Tool = NonNullable<Message["tool"]>;
 
-export function botWork(now = Date.now()): { bots: Bot[]; transcripts: Record<string, Message[]>; outputs: Record<string, { text: string; truncated: boolean }> } {
+const said = (role: Message["role"], text: string, extra: Row = {}): Row => ({ role, text, ...(role === "bot" ? { turnTerminal: true } : {}), ...extra });
+const line = (row: Row): Row => ({ kind: "activity", ...row });
+const toBot = (to: typeof OTTO, state: SentMessageState, text: string, why?: string): Row =>
+  line({ toBot: { id: `sent-${text}`, to, threadId: `${to.botId}-chat`, text, state, ...(why ? { why } : {}) } });
+const fromBot = (from: typeof OTTO, text: string): Row => said("user", text, { peerAsk: { ...from, threadId: `${from.botId}-chat` } });
+const compacted = (): Row => ({ kind: "compacted", compacted: { state: "done", summary: "Six of the nine pages are checked. The French ones come next." } });
+const opened = (state: WireOpenedThread["state"]): Row => line({ opened: { botId: "juno", threadId: "juno-forms", title: "Test the forms", state } });
+const step = (name: string, input: object, extra: Partial<Tool> = {}): Row => line({ tool: { name, input: JSON.stringify(input), ok: true, ms: 1_200, output: "Done", ...extra } });
+const read = (path: string, extra?: Partial<Tool>) => step("Read", { file_path: `/home/juno/pages/${path}` }, extra);
+const ran = (description: string, extra?: Partial<Tool>) => step("Bash", { command: `./check ${description.split(" ").at(-1)}`, description }, { ms: 15_000, ...extra });
+const pages = (count: number) => Array.from({ length: count }, (_, index) => read(`page-${index + 1}.html`));
+const commandsRun = (count: number, failed = 0) => Array.from({ length: count }, (_, index) => ran(`Check the links of page ${index + 1}`, index < failed ? { ok: false, output: "2 links are broken" } : {}));
+
+const ASK = "Check the links on every page, the start page first. Tell me which ones are broken.";
+const QUESTION = "Should I follow the links to other sites too, or only our own?";
+const ANSWER = "Only our own. The others come next week.";
+const RESULT = "All nine pages are checked. Two links on the price page were broken, and both work now.";
+const PLEASE = said("user", "get the new page ready. start with the links");
+const ON_IT = said("bot", "on it. juno knows the pages best, so i'm asking juno to check the links and i'll look at the result.");
+const EARLIER = [said("user", "which computer are you on?"), said("bot", "The laptop. I can also use the desktop when it's on.")];
+
+export const MOMENTS = {
+  asks: { bot: "otto", rows: [PLEASE, ON_IT, toBot(JUNO, "working", ASK)] },
+  works: {
+    bot: "juno",
+    rows: [
+      ...EARLIER, fromBot(OTTO, ASK), ...pages(9), ...commandsRun(5), toBot(OTTO, "answered", QUESTION), fromBot(OTTO, ANSWER), ...pages(17), ...commandsRun(6, 2),
+      compacted(), compacted(), opened("running"), read("start.html"), ran("Find the links in the footer"), read("prices.html"), read("contact.html", { ok: undefined, ms: undefined, output: undefined }),
+    ],
+  },
+  "wrote-back": {
+    bot: "otto",
+    rows: [PLEASE, ON_IT, toBot(JUNO, "answered", ASK), fromBot(JUNO, QUESTION), toBot(JUNO, "answered", ANSWER), fromBot(JUNO, RESULT), said("bot", "the links are done. juno found two broken ones and fixed them. want me to go on with the pictures?")],
+  },
+  card: {
+    bot: "juno",
+    rows: [
+      ...EARLIER, fromBot(OTTO, "Clear out the old drafts."), read("drafts.html"),
+      { kind: "options", card: { title: "Run a command", subtitle: "rm drafts/2025-*.md", options: ["Allow", "Deny"], requestType: "permission", requestId: "drafts-permission", tool: "Bash" } },
+    ],
+  },
+  failed: { bot: "otto", rows: [PLEASE, ON_IT, toBot(JUNO, "not-delivered", ASK, "That bot is no longer on Desktop."), said("bot", "juno isn't there anymore, so i'll check the links myself.")] },
+  "computer-off": { bot: "otto", rows: [PLEASE, ON_IT, line({ toBot: { id: "sent-to-a-computer-that-is-off", to: JUNO, text: ASK, state: "waiting" } })] },
+  stopped: { bot: "otto", rows: [PLEASE, ON_IT, toBot(JUNO, "stopped", ASK), line({ tool: { name: PERSON_STOPPED_TURN_NAME } })] },
+  helper: {
+    bot: "juno", thread: "juno-forms",
+    rows: [
+      said("user", "[Thread you opened yourself. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\nSend every form once and note which ones answer.", { peerAsk: JUNO }),
+      read("contact.html"), ran("Send the contact form"),
+      said("user", "From your parent thread Juno on this computer [thread id: juno-chat]:\n\nLeave the newsletter form out.", { peerAsk: JUNO }),
+      read("orders.html"), ran("Send the order form", { ok: undefined, ms: undefined, output: undefined }),
+    ],
+  },
+  lines: {
+    bot: "otto",
+    rows: [
+      PLEASE, ...(["waiting", "ended"] as const).map((state) => toBot(JUNO, state, `${ASK} (${state})`)), said("bot", "Juno's summary is in: three decisions and one open point."),
+      ...OPENED.map((one, index) => line({ opened: { ...one, botId: "otto", threadId: index === 0 ? "write-post" : `otto-chat/${index}` } })),
+      ...eventsAt(Date.now()).map((event) => line({ event })), said("bot", "The page is ready except for the French texts."),
+    ],
+  },
+} satisfies Record<string, { bot: "otto" | "juno"; thread?: string; rows: Row[] }>;
+
+export type Moment = keyof typeof MOMENTS;
+const STILL_WORKS: readonly Moment[] = ["works", "card", "helper"];
+
+export function botWork(moment: Moment = "lines", now = Date.now()): { bots: Bot[]; transcripts: Record<string, Message[]>; outputs: Record<string, { text: string; truncated: boolean }> } {
   const ago = (minutes: number) => now - minutes * MINUTE;
-  const jobs = JOBS.map((job, index) => ({ id: `job-${index + 1}`, ...job }));
+  const shown: { bot: string; thread?: string; rows: Row[] } = MOMENTS[moment], shownThread = shown.thread ?? `${shown.bot}-chat`, works = STILL_WORKS.includes(moment);
 
-  const bot = ({ botId, name }: typeof OTTO, color: Bot["color"], tasks: Task[]): Bot => ({
-    id: botId, name, threadId: tasks[0]!.threadId, mainThreadId: tasks[0]!.threadId, title: "", description: "", notifications: true, color,
-    unread: false, modelSelection: { instanceId: "fake", model: "fake" }, tasks, messages: [], transcriptLoaded: true,
-  });
+  const bot = ({ botId, name }: typeof OTTO, color: Bot["color"], tasks: Task[]): Bot => {
+    const open = shown.bot === botId ? tasks.find(({ threadId }) => threadId === shownThread)! : tasks[0]!;
+    return {
+      id: botId, name, threadId: open.threadId, mainThreadId: tasks[0]!.threadId, title: "", description: "", notifications: true, color,
+      unread: false, modelSelection: { instanceId: "fake", model: "fake" }, tasks, messages: [], transcriptLoaded: true, busy: open.busy, activity: open.activity, turnStartedAt: open.turnStartedAt,
+    };
+  };
+  const running = { busy: true, activity: "working" as const, turnStartedAt: ago(16) };
   const task = (threadId: string, title: string, minutesAgo: number, extra: Partial<Task> = {}): Task =>
-    ({ threadId, title, createdAt: ago(minutesAgo), updatedAt: ago(minutesAgo), ...extra });
-  const half = (threadId: string, other: typeof OTTO, minutesAgo: number, extra: Partial<Task> = {}) =>
-    task(threadId, `@${other.name}`, minutesAgo, { openedBy: { ...other, kind: "pair", at: ago(minutesAgo) }, updatedAt: ago(1), ...extra });
-  const running = { busy: true, activity: "working" as const, turnStartedAt: ago(3) };
+    ({ threadId, title, createdAt: ago(minutesAgo), updatedAt: ago(minutesAgo), ...(works && threadId === shownThread ? { ...running, ...(moment === "card" ? { activity: "waiting-on-you" as const } : {}) } : {}), ...extra });
   const subagent = (id: string, parent: string, title: string, minutesAgo: number, extra: Partial<Task> = {}) =>
-    task(id, title, minutesAgo, { openedBy: { ...OTTO, threadId: parent, at: ago(minutesAgo) }, background: true, ...extra });
+    task(id, title, minutesAgo, { openedBy: { ...(parent.startsWith("juno") ? JUNO : OTTO), threadId: parent, at: ago(minutesAgo) }, background: true, ...extra });
   const finished = (titles: string[], parent: string, minutesAgo: number) =>
     titles.map((title, index) => subagent(`${parent}/${index + 1}`, parent, title, minutesAgo - index));
 
@@ -96,78 +148,26 @@ export function botWork(now = Date.now()): { bots: Bot[]; transcripts: Record<st
   ];
 
   const otto = bot(OTTO, "orange", [
-    task("otto-chat", "Otto", 600, {
-      updatedAt: now, commands,
-      botJobs: jobs.flatMap(({ id, title, state }, index) => isOpen(state) ? [{ id, peer: JUNO, title, startedAt: ago(26 - 2 * index), state }] : []),
-    }),
-    half("otto-dm", JUNO, 300),
-    ...finished(FINISHED_IN_CHAT, "otto-chat", 200),
-    ...finished(FINISHED_IN_NUMBERS, "otto-chat/1", 180),
-    ...finished(FINISHED_IN_JANUARY, "otto-chat/1/1", 170),
-    subagent("write-post", "otto-chat", "Write the release post", 12, running),
-    task("write-post-links", "Check the links", 6, { parent: { botId: "otto", threadId: "write-post" }, subagent: { status: "running" } }),
-    task("write-post-headline", "Try five headlines", 9, { parent: { botId: "otto", threadId: "write-post" }, subagent: { status: "done" } }),
+    task("otto-chat", "Otto", 600, moment === "lines" ? { updatedAt: now, commands } : {}),
+    ...(moment === "lines" ? [
+      ...finished(FINISHED_IN_CHAT, "otto-chat", 200),
+      ...finished(FINISHED_IN_NUMBERS, "otto-chat/1", 180),
+      ...finished(FINISHED_IN_JANUARY, "otto-chat/1/1", 170),
+      subagent("write-post", "otto-chat", "Write the release post", 12, running),
+      task("write-post-links", "Check the links", 6, { parent: { botId: "otto", threadId: "write-post" }, subagent: { status: "running" } }),
+      task("write-post-headline", "Try five headlines", 9, { parent: { botId: "otto", threadId: "write-post" }, subagent: { status: "done" } }),
+    ] : []),
   ]);
-  const juno = bot(JUNO, "teal", [
+  const juno: Bot = { ...(moment === "computer-off" ? { device: { id: "desktop", name: "Desktop" }, deviceOffline: true } : {}), ...bot(JUNO, "teal", [
     task("juno-chat", "Juno", 600),
-    half("juno-dm", OTTO, 280, { ...running, updatedAt: now }),
-    half("juno-dm-outside", OTTO, 90, { updatedAt: ago(80) }),
-    task("juno-links", "Check the links on the start page", 4, { openedBy: { ...JUNO, threadId: "juno-dm", delegationId: "job-3", at: ago(4) }, background: true, ...running }),
-    task("juno-drafts", "Clear out the old drafts", 3, { openedBy: { ...JUNO, threadId: "juno-dm", delegationId: "job-6", at: ago(3) }, background: true, busy: true, activity: "waiting-on-you", turnStartedAt: ago(3) }),
-    task("juno-before", "@Otto · work", 3 * DAY_IN_MINUTES, { openedBy: { ...OTTO, kind: "work", threadId: "otto-chat", at: ago(3 * DAY_IN_MINUTES) }, updatedAt: ago(3 * DAY_IN_MINUTES - 9), closedBy: { ...OTTO, at: ago(3 * DAY_IN_MINUTES - 9) } }),
-  ]);
+    ...(moment === "works" || moment === "helper" ? [subagent("juno-forms", "juno-chat", "Test the forms", 1, { ...running, turnStartedAt: now - 72_000 })] : []),
+    task("juno-before", "Earlier with @Otto", 3 * DAY_IN_MINUTES, { archivedAt: ago(10) }),
+  ]) };
 
-  const transcript = (threadId: string, minutesAgo: number, rows: Array<Partial<Message>>): Message[] =>
-    rows.map((row, index) => ({ id: `${threadId}-${index + 1}`, role: "bot", kind: "text", at: ago(minutesAgo) + index * 20_000, ...row }));
-  const line = (row: Partial<Message>): Partial<Message> => ({ kind: "activity", ...row });
-  const said = (role: Message["role"], text: string, extra: Partial<Message> = {}): Partial<Message> => ({ role, text, ...(role === "bot" ? { turnTerminal: true } : {}), ...extra });
-  const asked = (from: typeof OTTO, text: string, extra: Partial<Message> = {}) => said("user", text, { peerAsk: from, ...extra });
-  const part = (id: string, part: WireJobPart["part"]): Partial<Message> => ({ jobPart: { id, part } });
-
+  const step20s = 20_000, start = now - shown.rows.length * step20s;
+  const turnOf = (index: number) => `turn-${shown.rows.slice(0, index + 1).filter(({ role }) => role === "user").length}`;
   const transcripts: Record<string, Message[]> = {
-    "otto-chat": transcript("otto-chat", 30, [
-      said("user", "Get the new page ready. Juno can help."),
-      ...jobs.map((job) => line({ botJob: { ...job, side: "asked", peer: JUNO } })),
-      line({ forModel: true, text: "Juno answered the job \"Summarize the meeting\": three decisions, one open point." }),
-      said("bot", "Juno's summary is in: three decisions and one open point."),
-      ...OPENED.map((opened, index) => line({ opened: { ...opened, botId: "otto", threadId: index === 0 ? "write-post" : `otto-chat/${index}` } })),
-      ...eventsAt(now).map((event) => line({ event })),
-      said("bot", "The page is ready except for the French texts."),
-    ]),
-    "juno-chat": transcript("juno-chat", 30, [
-      said("user", "Good morning"),
-      said("bot", "Good morning! I'm helping Otto with the new page today."),
-      ...jobs.filter((job) => job.state !== "offline").map((job) => line({ botJob: { ...job, side: "received", peer: OTTO } })),
-    ]),
-    "juno-dm": transcript("juno-dm", 24, [
-      asked(OTTO, "Summarize the meeting of this morning. Decisions first, then what is still open.", part("job-7", "request")),
-      asked(OTTO, "Keep it to half a page, please.", part("job-7", "change")),
-      said("bot", "**Decided**\n\n- The page goes live on Thursday\n- French comes a week later\n- Otto writes the post\n\n**Open**\n\n- Who answers the mails on launch day", part("job-7", "answer")),
-      asked(OTTO, "Check the links on the start page and tell me which ones are broken.", part("job-3", "request")),
-      line({ opened: { botId: "juno", threadId: "juno-links", title: "Check the links on the start page", state: "running" } }),
-      asked(OTTO, "Book a room for Thursday, for six people.", part("job-5", "request")),
-      { id: "room-question", kind: "options", ...part("job-5", "question"), card: { title: "Which room?", subtitle: "Both are free from 2 to 4 PM.", options: ["The small one", "The one with the screen"], requestType: "question", requestId: "room-question" } },
-      asked(OTTO, "Clear out the old drafts.", part("job-6", "request")),
-      line({ opened: { botId: "juno", threadId: "juno-drafts", title: "Clear out the old drafts", state: "running" } }),
-    ]),
-    "juno-drafts": transcript("juno-drafts", 3, [
-      said("user", "Delete the drafts from last year."),
-      { id: "drafts-permission", kind: "options", card: { title: "Run a command", subtitle: "rm drafts/2025-*.md", options: ["Allow", "Deny"], requestType: "permission", requestId: "drafts-permission", tool: "Bash" } },
-    ]),
-    "juno-dm-outside": transcript("juno-dm-outside", 90, [
-      asked(OTTO, "A form came in through the website. Is the date in it free?"),
-      said("bot", "Yes, that Friday is free."),
-    ]),
-    "juno-before": transcript("juno-before", 3 * DAY_IN_MINUTES, [
-      asked(OTTO, "Which shops around here sell the blue paint?"),
-      said("bot", "Two have it: one by the station, one on the market square."),
-      said("user", "Only the one by the station, please. The other one is closed on Mondays.\n\n<attached-file path=\"/files/opening-hours.txt\" name=\"opening-hours.txt\" />"),
-      said("bot", "Then it's the one by the station. They're open until six."),
-    ]),
-    "otto-dm": transcript("otto-dm", 21, [
-      asked(JUNO, "Which French pages should be checked too?"),
-      said("bot", "Only the start page and the prices."),
-    ]),
+    [shownThread]: shown.rows.map((row, index) => ({ id: `${shownThread}-${index + 1}`, role: "bot", kind: "text", at: start + index * step20s, ...(row.role === "user" ? {} : { turnId: turnOf(index) }), ...row })),
   };
 
   const longOutput = Array.from({ length: 400 }, (_, index) => `[${String(index + 1).padStart(3, "0")}] GET /page-${index % 17} 200 in ${8 + (index * 7) % 90} ms`).join("\n");

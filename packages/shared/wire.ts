@@ -3,11 +3,11 @@
  * the shape. */
 import type { SkillSwitches } from "./app-skills.ts";
 import { COPYING_MODEL_IDS, type OwnVoice, type OwnVoiceFromElsewhere, type VoiceGpuFailed } from "./own-voices.ts";
-import type { BotApprovals } from "./permissions.ts";
+import type { BotApprovals, TurnMode } from "./permissions.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CardRuleField } from "./permission-rules.ts";
 import type { TurnDigest } from "./digest.ts";
-import type { CompactedField, TaskCompactionFields } from "./compaction.ts"; import type { WireBotJob, WireCommand, WireEvent, WireJobPart, WireOpenBotJob, WireOpenedThread } from "./bot-work.ts";
+import type { CompactedField, TaskCompactionFields } from "./compaction.ts"; import type { WireCommand, WireEvent, WireMessageToBot, WireOpenedThread } from "./bot-work.ts";
 import type { BotAvatarCrop, MascotFaceColor } from "./bot-avatar.ts";
 import type { StoredBodyId } from "./bot-body.ts";
 import type { ReplyStyle } from "./reply-style.ts";
@@ -111,14 +111,12 @@ export type TakoExpression = string;
  * never counts as busy. */
 export type BotActivity = "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
 
-export interface RemoteOrEngineParent { botId: string; threadId: string; worksInBotChat?: true }
+export interface RemoteOrEngineParent { botId: string; threadId: string }
 
 /** The bot that opened a thread on itself or a teammate. */
 export interface TaskOpenedBy {
   botId: string;
   name: string;
-  delegationId?: string;
-  kind?: "pair" | "work";
   /** The opener's own conversation this "work" thread was opened from.
    * Everything that conversation later sends this bot continues here. */
   threadId?: string;
@@ -156,8 +154,6 @@ export interface BotMovedTo {
 /** One task = one conversation with its own context, thread and provider
  * session. */
 export interface WireTask extends TaskCompactionFields {
-  /** Outstanding handoffs, not an active provider turn. */
-  waitingForTeammates?: boolean;
   threadId: string;
   title: string;
   createdAt: number;
@@ -168,8 +164,6 @@ export interface WireTask extends TaskCompactionFields {
   project?: string;
   /** The commands the bot runs from this conversation, oldest first. */
   commands?: WireCommand[];
-  /** The open jobs this conversation asked other bots for, oldest first. */
-  botJobs?: WireOpenBotJob[];
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
   /** This is a chat-app group's conversation with the bot: locked, and outside too. */ chatGroup?: { app: import("./messengers.ts").MessengerPlatform; chatId: string };
@@ -286,7 +280,6 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
 export interface WireBot extends DefaultBotFields, SkillSwitches {
-  waitingForTeammates?: boolean;
   id: string;
   /** The task selected in the UI; running turns keep their own thread id. */
   threadId: string;
@@ -358,8 +351,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   xResearch?: boolean;
   /** Whether this bot uses native memory. Absent/true = enabled. */
   memoryEnabled?: boolean;
-  /** Queue direct-chat messages behind outstanding delegated work. */
-  parkDirectMessages?: boolean;
   /** true after an edit/branch-switch rewound the visible conversation. */
   rewound?: boolean;
   pinned?: boolean;
@@ -626,7 +617,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * lines, a failure notice an earlier version gave a Chief about the thread
    * in `threadId`, not its words; `notified`: the person was already buzzed.
    * `readOnly`: the asking bot's own turn was Read-only, so the turn this line starts is too. */
-  peerAsk?: { botId: string; name: string; unattended?: boolean; readOnly?: true; incident?: { threadId: string; notified?: boolean } };
+  peerAsk?: { botId: string; name: string; unattended?: boolean; readOnly?: true; threadId?: string; level?: TurnMode; request?: string; incident?: { threadId: string; notified?: boolean } };
   /** One reaction per person or bot (packages/shared/reactions.ts REACTIONS). `by` is "user" for the person, else the
    * bot's key (botReactor); `name` is that bot's; `at` is when it was chosen. */
   reactions?: Array<{ emoji: string; by: string; name?: string; at?: number }>;
@@ -641,8 +632,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
     botId: string; threadId: string; title: string; /** The thread runs on this other Device. */ device?: string;
     /** The thread is this bot's own engine subagent at work, not a message to a teammate. */ subagent?: true;
   };
-  botJob?: WireBotJob; opened?: WireOpenedThread; event?: WireEvent;
-  jobPart?: WireJobPart;
+  toBot?: WireMessageToBot; opened?: WireOpenedThread; event?: WireEvent;
   /** Only the model reads this row; no client draws it. */
   forModel?: true;
   /** A document the bot made or changed (create_document, update_document): its file card. */ document?: import("./documents.ts").ChatDocumentCard;
@@ -680,10 +670,8 @@ export const isSnoozed = (task: Pick<WireTask, "snoozedUntil">, now = Date.now()
 export const THREADS_USE = ["engine", "bot"] as const;
 export type ThreadsUse = (typeof THREADS_USE)[number];
 
-export const betweenBots = (task: { openedBy?: { kind?: unknown } }): boolean => task.openedBy?.kind !== undefined;
-
-export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown; openedBy?: { kind?: unknown } }): boolean =>
-  Boolean(task.routineRunId || task.background || task.subagent || betweenBots(task));
+export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown }): boolean =>
+  Boolean(task.routineRunId || task.background || task.subagent);
 export const onBotRow = (task: Parameters<typeof apartThread>[0] & { chatGroup?: unknown }): boolean => !apartThread(task) && !task.chatGroup;
 type OpenThreadCandidate = Pick<WireTask, "routineRunId" | "background" | "archivedAt" | "closedBy" | "openedBy" | "snoozedUntil" | "pinned" | "lastThreadOrderAt" | "createdAt">;
 
@@ -712,8 +700,6 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   dismissed?: boolean;
   /** Who settled the card, when a person or service answered it. */
   answeredBy?: CardAnswerer;
-  /** The bot that answers this question; until it or the person answers, the card waits on that bot, not the person. */
-  decider?: string;
   /** Present when this card is a live provider ask (approval/question). */
   requestId?: string;
   actionKind?: import("./action-kinds.ts").ActionKind;

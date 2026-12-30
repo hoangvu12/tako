@@ -259,7 +259,7 @@ export function triggerTarget<T extends RosterMember>(from: T, forBotId: unknown
   const id = typeof forBotId === "string" ? forBotId.trim().slice(0, 128) : "";
   if (!id) return { status: 400, error: 'for_bot_id must be a bot id from list_bots, e.g. { "for_bot_id": "bot-abc123" }' };
   if (id === from.id) return {};
-  // a model often writes the name it just saw ("Scout"); a unique reachable name means that bot, as in coordinate_bots
+  // a model often writes the name it just saw ("Scout"); a unique reachable name means that bot, as in message_bot
   const named = bot(id) ? undefined : bots && resolveTeammate(bots, from, id);
   const target = bot(named && "id" in named ? named.id : id);
   if (target?.id === from.id) return {};

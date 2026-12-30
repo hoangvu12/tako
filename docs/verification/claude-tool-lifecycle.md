@@ -7,9 +7,8 @@ worker permanent browser credentials.
 
 The Claude driver keeps native background tasks disabled. Native subagents
 can still work within the active turn; asynchronous work across bots is a
-`coordinate_bots` assignment on Tako's job runtime
-(docs/runtime-contract.md), which owns each recipient's turn, approvals,
-and the report that resumes the requester. Long-running native Bash commands can no longer
+message in the other bot's chat (`message_bot`), whose answer comes back as a
+message. Long-running native Bash commands can no longer
 auto-background past the owning turn. This does not change the permission mode or
 disable sandbox protections.
 
@@ -60,8 +59,7 @@ provider reload gives the next turn a new bearer. The computer gets a new
 bearer every turn: its tools bridge into a machine that can stop between
 turns (a VPS that Auto starts), and a warm engine would not
 restart a bridge whose machine went away. The per-turn limits (bots
-created, threads opened, and not checking a delegation in the
-turn that made it) are counted by the harness for each turn, not by the
+created, threads opened) are counted by the harness for each turn, not by the
 proxy, which a warm engine keeps across turns.
 
 ```sh
@@ -87,9 +85,7 @@ result, and a folded one costs the grace below. A held result stands as the
 turn's if no `init` follows within 2 s (the words were folded after all), or
 if the continuation's `init` is followed by 30 s of silence. The queue-steer
 buttons go through the same `steer()`, so a steer landing in the last
-model call extends the turn into its continuation the same way. (Another
-bot's question never lands in such a turn: it runs in the conversation the two
-bots have.) The CLI's
+model call extends the turn into its continuation the same way. The CLI's
 `total_cost_usd` is a running total, so the turn's cost is the latest
 figure; per-turn token usage adds up.
 

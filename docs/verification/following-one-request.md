@@ -49,12 +49,11 @@ tools.
 Run the isolated request/continuation checks:
 
 ```sh
-pnpm exec vp test run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/team-setup.e2e.test.ts apps/server/request-auth.test.ts
+pnpm exec vp test run apps/server/team-setup.e2e.test.ts apps/server/request-auth.test.ts
 pnpm exec tsc -p apps/server/tsconfig.json --noEmit
 ```
 
 These checks include immutable Stop targets, the null-provider-ID setup race,
-detached final/card ancestry, foreign human turns, real gated Chief delegation,
-reviewed bot creation and continuation, and refusal to reuse an initial handoff
-after a failed resumed turn or failed coordination root. All providers are
+detached final/card ancestry, foreign human turns, and
+reviewed bot creation and continuation. All providers are
 isolated fakes.

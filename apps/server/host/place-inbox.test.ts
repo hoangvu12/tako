@@ -25,7 +25,6 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
   const said = new Map<string, Said[]>();
   const cards: OpenCardRow[] = [];
   const sent: Notification[] = [];
-  const handed = new Map<string, string>();
   const bots: Record<string, { id: string; name: string; threadId: string; color: string; notifications?: boolean }> = {
     eli: { id: "eli", name: "Eli", threadId: "eli-main", color: "blue" }, mira: { id: "mira", name: "Mira", threadId: "mira-main", color: "red" },
   };
@@ -47,7 +46,6 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
   const inbox = createPlaceInbox({
     dataDir, store: store as unknown as PlaceInboxDeps["store"], openCards: () => cards,
     mayAnswer: (auth) => auth !== SHELL,
-    handedBy: (threadId) => handed.get(threadId) ?? null,
     send: (one) => sent.push(one), now: () => clock, ...over,
   });
   const ask = (threadId: string, requestId: string, card: Partial<OptionCardData> = {}, at = clock) => {
@@ -55,7 +53,7 @@ function setup(over: Partial<PlaceInboxDeps> = {}, dataDir = mkdtempSync(join(tm
     cards.push(row);
     return row;
   };
-  return { inbox, store, said, cards, sent, handed, bots, listeners, ask, dataDir, tick: (ms: number) => { clock += ms; } };
+  return { inbox, store, said, cards, sent, bots, listeners, ask, dataDir, tick: (ms: number) => { clock += ms; } };
 }
 
 describe("the inbox", () => {
@@ -119,15 +117,13 @@ describe("the inbox", () => {
     expect(f.inbox.view(OWNER).rows.map((row) => row.id), "gone once it no longer waits").toEqual(["co", "si"]);
   });
 
-  it("says who a bot was working for, and which conversation an item came from", () => {
+  it("says which conversation an item came from", () => {
     const f = setup();
-    f.handed.set("eli-pricing", "mira");
     f.ask("eli-pricing", "a");
     f.ask("eli-launch", "b");
     const rows = f.inbox.view(OWNER).rows;
     const of = (id: string) => rows.find((row) => row.id === id)!;
-    expect(of("card-a")).toMatchObject({ workingFor: { botId: "mira", name: "Mira" }, origin: { threadId: "eli-pricing", title: "Pricing work" } });
-    expect(of("card-b").workingFor).toBeUndefined();
+    expect(of("card-a")).toMatchObject({ origin: { threadId: "eli-pricing", title: "Pricing work" } });
     expect(of("card-b").origin).toMatchObject({ threadId: "eli-launch", title: "Launch work" });
   });
 
@@ -180,9 +176,8 @@ describe("the inbox", () => {
     f.inbox.route({ kind: "approval", botId: "eli", botName: "Eli", threadId: "eli-main", title: "Approve", body: "" }, { routine: true });
     expect(f.inbox.view(OWNER).rows, "an approval is its card, never a second line").toEqual([]);
     f.inbox.route({ kind: "routine-failed", botId: "eli", botName: "Eli", threadId: "eli-main", title: "Failed", body: "It broke" }, { routine: true });
-    f.handed.set("eli-pricing", "mira");
-    f.inbox.route({ kind: "turn-failed", botId: "eli", botName: "Eli", threadId: "eli-pricing", title: "Failed", body: "Handed work broke" });
-    expect(f.inbox.view(OWNER).rows.map((row) => [row.kind, row.text])).toEqual(expect.arrayContaining([["notice", "It broke"], ["notice", "Handed work broke"]]));
+    f.inbox.route({ kind: "turn-failed", botId: "eli", botName: "Eli", threadId: "eli-pricing", title: "Failed", body: "Own work broke" });
+    expect(f.inbox.view(OWNER).rows.map((row) => [row.kind, row.text])).toEqual([["notice", "It broke"]]);
   });
 
   it("reads an ask as seen without settling it: it still counts, and only its answer closes it", () => {

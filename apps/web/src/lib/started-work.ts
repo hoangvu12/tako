@@ -30,6 +30,7 @@ function ownState(task: Task): StartedState {
 }
 
 export const needsYou = (node: WorkNode): boolean => node.state === "needs-you" || node.children.some(needsYou);
+export const onlyNeedingYou = (nodes: readonly WorkNode[]): WorkNode[] => nodes.filter(needsYou).map((node) => ({ ...node, children: onlyNeedingYou(node.children) }));
 export const needsYouFirst = (nodes: WorkNode[]): WorkNode[] => [...nodes.filter(needsYou), ...nodes.filter((node) => !needsYou(node))];
 
 export function workNode(bots: readonly Bot[], { bot, task }: ChildThread): WorkNode {

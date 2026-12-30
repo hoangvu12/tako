@@ -11,30 +11,27 @@ for (const [cut, isCut] of Object.entries(cuts)) {
   mappedTest("T-B3", ["B2.4"], async (step) => {
     const { person } = tako;
     const chairs = new GetsStuck("counting the chairs");
-    let job = "";
     const kim = await person.makesBot("Kim", {
-      "Count the chairs": async () => {
+      "Count the chairs": async (turn) => {
         await chairs.theFirstTime();
-        return "40 chairs.";
+        await turn.uses("message_bot", { bot: tom.id, message: "There are 40 chairs.", act: true });
+        return "I told Tom.";
       },
     });
     const tom = await person.makesBot("Tom", {
       "Ask Kim about the chairs": async (turn) => {
-        const receipt = await turn.uses("coordinate_bots", { bot_ids: [kim.id], title: "Chairs", message: "Count the chairs" });
-        job = /as job ([\w-]+)/.exec(receipt)![1]!;
+        await turn.uses("message_bot", { bot: kim.id, message: "Count the chairs", act: true });
         return "I asked Kim.";
       },
-      "Check their results as usual": async () => "I wait for Kim.",
-      " finished job ": async (turn) => (await turn.uses("assignment_status", { id: job })).includes("40 chairs.") ? "Kim found 40 chairs." : "I can't read what Kim found.",
+      "There are 40 chairs.": async () => "Kim found 40 chairs.",
       "Is that all": async () => "That is all.",
     });
 
-    await person.writes(tom, "Ask Kim about the chairs");
-    await person.seesTheEndOfTheTurn(tom, "I asked Kim.");
-    await chairs.isInTheMiddle();
-    await isCut();
-
     await step("What another bot was asked for still comes back, once", async () => {
+      await person.writes(tom, "Ask Kim about the chairs");
+      await person.seesTheEndOfTheTurn(tom, "I asked Kim.");
+      await chairs.isInTheMiddle();
+      await isCut();
       await person.sees(tom, "Kim found 40 chairs.");
       await person.writes(tom, "Is that all");
       await person.sees(tom, "That is all.");

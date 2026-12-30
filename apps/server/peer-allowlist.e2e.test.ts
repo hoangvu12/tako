@@ -176,9 +176,9 @@ describe("peer allow-list", () => {
       await warmUp(clive.id);
       const token = await mintCapability(clive.id, clive.threadId);
       expect(await peerNames(clive.id, token)).toEqual(["Engineer"]);
-      const outcome = await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [specialist.id], message: "Review this small test plan", consult: true }, { authorization: `Bearer ${token}` });
+      const outcome = await api("POST", "/api/internal/message-bot", { bot: specialist.id, message: "Review this small test plan", act: true }, { authorization: `Bearer ${token}` });
       expect(outcome.status, JSON.stringify(outcome.body)).toBe(200);
-      expect(outcome.body.receipts).toEqual([expect.objectContaining({ botId: specialist.id, outcome: "started" })]);
+      expect(outcome.body.state).toBe("delivered");
       await expect.poll(() => botBusy(specialist.id), { timeout: 15_000 }).toBe(false);
       await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
       expect((await setupScope(token)).bots).toContain(specialist.id);
@@ -210,10 +210,9 @@ describe("peer allow-list", () => {
       expect(systemPrompt).not.toContain(quill.id);
       expect(systemPrompt).not.toContain(patch.id);
       expect(systemPrompt).not.toContain("Team availability");
-      expect(systemPrompt).toContain("Bring one in with coordinate_bots");
-      expect(systemPrompt).toContain("that needs no extra OK, even for several bots");
-      expect(systemPrompt).toContain("Other bots are peers with their own permissions");
-      expect(systemPrompt).toContain("you can't grant them your access");
+      expect(systemPrompt).toContain("Write to it with message_bot only when the person asked you to");
+      expect(systemPrompt).toContain("Other bots have their own permissions");
+      expect(systemPrompt).toContain("you can't grant them yours");
       expect(systemPrompt).not.toContain("propose_team_setup");
 
       const providerToken = String(agentsEnv(dump.mcpConfig?.mcpServers?.agents)?.TAKO_COMMS_TOKEN ?? "");
@@ -224,8 +223,8 @@ describe("peer allow-list", () => {
       expect(await peerNames(asker.id, token)).toEqual(["Patch", "Quill"]);
       const openAsk = await api(
         "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [patch.id], message: "Patch, still there?", consult: true },
+        "/api/internal/message-bot",
+        { bot: patch.id, message: "Patch, still there?", act: true },
         { authorization: `Bearer ${token}` },
       );
       expect(openAsk.status).toBe(200);
@@ -236,39 +235,22 @@ describe("peer allow-list", () => {
 
       const refusedAsk = await api(
         "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [patch.id], message: "Patch, one more thing", consult: true },
+        "/api/internal/message-bot",
+        { bot: patch.id, message: "Patch, one more thing", act: true },
         { authorization: `Bearer ${token}` },
       );
       expect(refusedAsk.status).toBe(403);
       expect(String(refusedAsk.body.error)).toContain(REFUSED);
-      const refusedDelegation = await api(
-        "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [patch.id], message: "Patch, take this" },
-        { authorization: `Bearer ${token}` },
-      );
-      expect(refusedDelegation.status).toBe(403);
-      expect(String(refusedDelegation.body.error)).toContain(REFUSED);
-
       const allowedAsk = await api(
         "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [quill.id], message: "Quill, still there?", consult: true },
+        "/api/internal/message-bot",
+        { bot: quill.id, message: "Quill, still there?", act: true },
         { authorization: `Bearer ${token}` },
       );
       expect(allowedAsk.status).toBe(200);
-      expect(allowedAsk.body.error).toBeUndefined();
+      expect(allowedAsk.body.state).toBe("delivered");
       await expect.poll(() => botBusy(quill.id), { timeout: 15_000 }).toBe(false);
 
-      const allowedDelegation = await api(
-        "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [quill.id], message: "Quill, take this" },
-        { authorization: `Bearer ${token}` },
-      );
-      expect(allowedDelegation.status, JSON.stringify(allowedDelegation.body)).toBe(200);
-      expect(allowedDelegation.body.receipts).toEqual([expect.objectContaining({ botId: quill.id, outcome: "started" })]);
     } finally {
       for (const bot of [asker, quill, patch]) {
         await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);

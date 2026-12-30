@@ -58,30 +58,6 @@
       }
     },
     {
-      "name": "assignment_status",
-      "description": "How a job you gave another bot is going: one job (id from a coordinate_bots receipt, a wake or list_threads), or, with no id, everything this conversation still waits on. Don't call it on a running job before its end wakes you. Gives workState (working, waiting_for_children, result_available), hasPendingQuestion, and an ended one's full report; reading that marks it delivered.",
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Omit to list everything still waited on."
-          },
-          "wait_ms": {
-            "type": "integer",
-            "description": "Only for a standing external runtime: hold the answer up to this many milliseconds (at most 240000) for the job to end. Omit inside a turn."
-          }
-        }
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
       "name": "list_bots",
       "description": "Every other bot you can contact: id, section, Device, what it is doing since when, model. A working bot still takes new work. Never answer from earlier messages or your prompt.",
       "inputSchema": {
@@ -135,7 +111,7 @@
     },
     {
       "name": "list_threads",
-      "description": "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person), then the open jobs between you and other bots, by job id, with their state and the threads at work on them. Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
+      "description": "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person). Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -354,7 +330,7 @@
     },
     {
       "name": "find_tool",
-      "description": "Find a Tako tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with use_tool. Tools reached this way: read_file, coordinate_bots, submit_output, assignment_control, get_bot, usage_limits, checklist, react, ask_about_blocked_step, create_document, update_document, list_documents, draw_design, read_design, export_design, delete_design, select_computer, close_thread, start_thread, message_thread, read_thread, stop_thread, list_engines, list_models, create_tracked_tasks, list_tracked_tasks, update_tracked_tasks, vm_exec, attach_file, show_html, show_ui, show_cards, create_bot, list_team_setup, list_team_library, propose_team_setup, propose_bot_deletion, request_sign_in, fill_login, web_search_many, x_search, research_search, research_endpoint, research_call, message_person, tell_me_about, keep_track, app_settings, manage_tako, tako_action, manage_bot_skills, connect_ai_key, chat_app_bots, run_command, memory_update, retry_thread, recall_memory, vault_contact, session_search, trigger_info, trigger, delete_trigger, wait_until, list_waits, cancel_wait, background_job, propose_profile, propose_model, read_skill, skills_list, skill_manage, mcp_server.",
+      "description": "Find a Tako tool not in your tool list: say in a few words what you want to do, or give its name. Each match comes back with its description and input schema; run one with use_tool. Tools reached this way: read_file, message_bot, get_bot, usage_limits, checklist, react, ask_about_blocked_step, create_document, update_document, list_documents, draw_design, read_design, export_design, delete_design, select_computer, close_thread, start_thread, message_thread, read_thread, stop_thread, list_engines, list_models, create_tracked_tasks, list_tracked_tasks, update_tracked_tasks, vm_exec, attach_file, show_html, show_ui, show_cards, create_bot, list_team_setup, list_team_library, propose_team_setup, propose_bot_deletion, request_sign_in, fill_login, web_search_many, x_search, research_search, research_endpoint, research_call, message_person, tell_me_about, keep_track, app_settings, manage_tako, tako_action, manage_bot_skills, connect_ai_key, chat_app_bots, run_command, memory_update, recall_memory, vault_contact, session_search, trigger_info, trigger, delete_trigger, wait_until, list_waits, cancel_wait, background_job, propose_profile, propose_model, read_skill, skills_list, skill_manage, mcp_server.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

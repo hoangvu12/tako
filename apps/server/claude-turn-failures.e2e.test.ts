@@ -1,23 +1,19 @@
 // The fake CLI replays the frames Claude Code 2.1.295 really sent (Oct 8-10): a weekly limit reported as "update required"
 // then "stop_sequence", and a session the CLI lost after a long idle ending the turn empty.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { rebuiltSessionNotice } from "./resume-recovery.ts";
-import { readHandoffs } from "./testing/handoff-rows.ts";
-import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 
 const weekly = (resetsAt: number) => ({
   FAKE_CLAUDE_RATE_LIMIT: JSON.stringify({ status: "rejected", resetsAt, rateLimitType: "seven_day", overageStatus: "rejected", isUsingOverage: false }),
 });
-const LIMIT_WITH_RESET = /This Claude account has reached its weekly limit, which resets /;
 
 /** A verification server whose Claude runs each turn in the fake mode
  * `modes` (a JSON file of "<thread>:<bot>", thread or bot id → {mode, env})
- * names for it, most specific first; any other turn is a happy one. Every
- * turn dumps to <thread>-<bot>.json. */
+ * names for it, most specific first; any other turn is a happy one. */
 async function launch() {
   const fixture = await launchVerificationServer();
   const { url, dataDir } = fixture.info;
@@ -39,7 +35,6 @@ async function launch() {
   writeFileSync(wrapper, [
     "#!/usr/bin/env node",
     'import { readFileSync } from "node:fs";',
-    'import { join } from "node:path";',
     'const at = process.argv.indexOf("--mcp-config");',
     `import { agentsEnv } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "apps/server/testing/mounted-mcp.ts")).href)};`,
     'const agents = at < 0 ? {} : agentsEnv(JSON.parse(readFileSync(process.argv[at + 1], "utf8")).mcpServers?.agents);',
@@ -49,7 +44,6 @@ async function launch() {
     "const plan = modes[`${thread}:${bot}`] ?? modes[thread] ?? modes[bot] ?? {};",
     'process.env.FAKE_CLAUDE_MODE = plan.mode ?? "happy";',
     "Object.assign(process.env, plan.env ?? {});",
-    `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(dataDir)}, \`\${thread}-\${bot}.json\`);`,
     `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), "apps/server/testing/fake-claude-cli.ts")).href)});`,
   ].join("\n"), { mode: 0o700 });
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
@@ -57,43 +51,7 @@ async function launch() {
     const plan = JSON.parse(readFileSync(modes, "utf8"));
     writeFileSync(modes, JSON.stringify({ ...plan, [key]: { mode, env } }));
   };
-  const dumpOf = (threadId: string, botId: string) => join(dataDir, `${threadId}-${botId}.json`);
-  const told = (threadId: string, botId: string) => {
-    try { return JSON.stringify(JSON.parse(readFileSync(dumpOf(threadId, botId), "utf8")).prompt); } catch { return ""; }
-  };
-  const connections: McpConnection[] = [];
-  const agentTools = async (threadId: string, botId: string) => {
-    const dump = dumpOf(threadId, botId);
-    await expect.poll(() => existsSync(dump), { timeout: 20_000 }).toBe(true);
-    const connection = connectMcp(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.agents, { PATH: process.env.PATH, HOME: dataDir });
-    connections.push(connection);
-    const request = async (method: string, params: unknown): Promise<any> => {
-      const reply = await connection.request(method, params);
-      return reply.result ?? reply;
-    };
-    await request("initialize", { protocolVersion: "2024-11-05" });
-    return (name: string, args: unknown) => request("tools/call", { name, arguments: args });
-  };
-  const handOff = async (threadId: string, chief: { id: string }, pesto: { id: string }, send: () => Promise<unknown>) => {
-    const release = join(dataDir, `release-${chief.id}`);
-    play(`${threadId}:${chief.id}`, "hang", { FAKE_CLAUDE_RELEASE: release });
-    // every turn of Pesto's, in whichever thread the hand-off opens
-    play(pesto.id, "usage-limit", weekly(Math.floor(Date.now() / 1000) + 3 * 86_400));
-    await send();
-    const call = await agentTools(threadId, chief.id);
-    const handed = await call("coordinate_bots", { title: "Work", bot_ids: [pesto.id], message: "Draft the launch note.", request_key: "launch-note" });
-    expect(JSON.stringify(handed)).not.toContain('"isError":true');
-    const before = told(threadId, chief.id);
-    play(`${threadId}:${chief.id}`, "happy");
-    writeFileSync(release, "");
-    await expect.poll(() => told(threadId, chief.id) !== before && told(threadId, chief.id).includes("Pesto"), { timeout: 30_000 }).toBe(true);
-    return told(threadId, chief.id);
-  };
-  const close = async () => {
-    await Promise.all(connections.map((connection) => connection.close()));
-    await fixture.close();
-  };
-  return { api, control, messages, play, told, handOff, close, dataDir };
+  return { api, control, messages, play, close: fixture.close };
 }
 
 it("reports an account's weekly limit with its reset to the person, never as setup or an update", async () => {
@@ -113,22 +71,6 @@ it("reports an account's weekly limit with its reset to the person, never as set
     expect(failed[0].tool).not.toHaveProperty("setup");
     expect(failed[0].tool).not.toHaveProperty("claudeUpdate");
     expect(thread.some((m) => m.role === "bot" && m.kind === "text" && /hit your weekly limit/.test(m.text ?? ""))).toBe(false);
-  } finally {
-    await close();
-  }
-}, 120_000);
-
-it("tells a Chief whose teammate is past its weekly limit which limit it is and when it resets", async () => {
-  const { control, handOff, close, dataDir } = await launch();
-  try {
-    const chief = (await control(["new-bot", "--name", "Tango", "--section", "Ops"])).bot;
-    const pesto = (await control(["new-bot", "--name", "Pesto", "--section", "Ops"])).bot;
-    const resumed = await handOff(chief.activeTaskId, chief, pesto, () => control(["send", "--bot", chief.id, "--text", "Have Pesto draft the launch note."]));
-    const work = readHandoffs(dataDir).find((node) => node.botId === pesto.id)!;
-    expect(resumed).toContain(`@Pesto failed job ${work.id}. Read it with assignment_status`);
-    const report = `${work.outcomeDetail ?? ""}\n${work.result}`;
-    expect(report).toMatch(LIMIT_WITH_RESET);
-    expect(report).not.toMatch(/\bquota\b|stop_sequence|update_required/);
   } finally {
     await close();
   }

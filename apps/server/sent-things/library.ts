@@ -4,7 +4,6 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import type { DocumentMeta } from "../../../packages/shared/documents.ts";
 import { filterOf, wordsToSearch, type SentFilter, type SentPin, type SentPlace, type SentThing, type SentThings } from "../../../packages/shared/sent-things.ts";
 import { isPersonalLink } from "../../../packages/shared/link-preview.ts";
-import { betweenBots } from "../../../packages/shared/wire.ts";
 import type { BotDocuments } from "../bot-documents.ts";
 import type { LinkPreviews } from "../link-preview/service.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
@@ -52,7 +51,7 @@ export function createLibrary({ db, store, documents, pages, changed }: LibraryD
   }
 
   async function everything(bot: BotRecord): Promise<Found[]> {
-    const threads = (bot.tasks ?? []).filter((task) => !betweenBots(task)).map(({ threadId }) => threadId);
+    const threads = (bot.tasks ?? []).map(({ threadId }) => threadId);
     const threadIds = JSON.stringify(threads);
     await readTheUnread(threadIds);
     const kept = new Map<string, DocumentMeta>(documents.list(bot.id).map((one) => [one.id, one]));

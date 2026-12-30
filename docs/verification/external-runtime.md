@@ -3,9 +3,8 @@
 Run against disposable servers and repository-owned fake engines only:
 
 ```sh
-pnpm exec vp test run apps/server/external-runtime.test.ts apps/server/external-runtime.e2e.test.ts apps/server/external-runtime-busy.e2e.test.ts apps/server/external-runtime-timeout.e2e.test.ts
-pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts -t "external runtime"
-pnpm exec vp test run apps/server/comms.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
+pnpm exec vp test run apps/server/external-runtime.test.ts apps/server/external-runtime.e2e.test.ts
+pnpm exec vp test run apps/server/comms.test.ts apps/server/peer-allowlist.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
 pnpm exec vp test run apps/server/workspace-backup.test.ts
 ```
 
@@ -15,22 +14,13 @@ capability from `external-runtimes.json` for one pinned thread
 (docs/self-hosting.md, "A bot that also runs outside the server"). It drives
 the bundled MCP stdio bridge, `apps/server/drivers/agents-proxy.ts`, with
 `TAKO_EXTERNAL_RUNTIME=1`. The bridge offers the one tool surface every turn
-gets (docs/runtime-contract.md §9): `coordinate_bots` (work, or a question
-with `consult: true`, or a one-way notice with `reply: "none"`) and the
-read-only `assignment_status`. The server accepts only `GET /api/internal/agents`,
-`POST /api/internal/coordinate-bots` and `GET /api/internal/assignment-status`
-with that capability; every other internal route answers 403.
+gets. The server accepts only `GET /api/internal/agents` (`list_bots`) and
+`POST /api/internal/message-bot` (`message_bot`) with that capability; every other
+internal route answers 403.
 
-Each `coordinate_bots` call from a standing capability is its own root on the
-job runtime: requester `external_runtime` (run id `external-runtime:<bot>:<thread>`),
-origin `outside/external_runtime`, `reply: poll` on the root and its children.
-The root is settled as the call returns and completes, without a turn, once
-the children settle; the teammate's envelope says its reply waits in the
-requester's inbox (§4). The runtime reads results with `assignment_status`,
-long-polling `wait_ms` (at most 240 s) on the root (`rootId` in the answer) or
-on a child (`requestId` in a receipt); a read of the root marks its inbox
-lanes delivered, and a second read shows `deliveredAt`. Nothing wakes the
-bot's own engine on the pinned thread.
+What it writes counts as coming from outside, never as the person's words. It runs
+in a background chat of the other bot. The answer is a message in the pinned
+thread, like any other bot's.
 
 The end-to-end fixtures use `launchVerificationServer`, a fresh home/data
 directory and the fake Claude engine. They prove:
@@ -39,23 +29,15 @@ directory and the fake Claude engine. They prove:
 - A revoked slow-body request cannot start a teammate.
 - Explicit thread bindings survive sidebar selection; deleted or foreign
   bindings fail instead of adopting another conversation.
-- The real MCP stdio bridge can list, hand work on and read its result from
-  the same long-running process, through `coordinate_bots` and
-  `assignment_status`. Other internal routes remain unavailable.
-- Busy-target hand-offs queue on the runtime without needing a source turn;
-  a free slot admits them once. Human approval remains required where
-  configured, asked before anything is written, and never twice.
-- `assignment_status` withholds a result when peer access was revoked
-  meanwhile, refuses another conversation's assignment, and answers 404 for an
-  unknown id.
-- A handed-off turn that finishes, fails or expires before it starts never
-  starts a turn on the bot's own engine in the pinned thread.
+- The real MCP stdio bridge can list bots and write to one from the same
+  long-running process. Other internal routes remain unavailable.
+- A message whose key is taken back while it is on its way is not sent.
+- It lands in a chat beside the other bot's own.
 - Backup export omits credentials, restore preserves destination credentials,
   and archives containing those credential paths are rejected.
 
 The shared fixture retains its server log; the main fixture prints an adjacent
-`.external-runtime.json` request/status record. The busy fixture retains
-`.external-busy.json` with queue states and bounded synthetic transcripts.
+`.external-runtime.json` request/status record.
 Cleanup stops only owned processes and removes only their temporary data.
 
 This proves the local server and bundled bridge, not a live Hermes/Slack/Telegram

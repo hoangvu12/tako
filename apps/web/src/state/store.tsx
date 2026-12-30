@@ -30,7 +30,6 @@ import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame 
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot, withSettingsHeld } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
-import { dmOfThread, reduceDm, type DmAction, type OpenedDm } from "./bot-dm";
 import { aboutSideThread, botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
@@ -106,7 +105,6 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "a
   answered?: string;
   answeredText?: string;
   answeredBy?: CardAnswerer;
-  decider?: string;
   pendingAnswer?: string;
   dismissed?: boolean;
   requestId?: string;
@@ -134,7 +132,7 @@ export type SecretRequestCardData = Omit<import("../../../../packages/shared/wir
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
-export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "ui" | "design" | "ownVoice" | "app" | "fromApp" | "forwarded" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "cards" | "document" | "sender" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "botJob" | "jobPart" | "opened" | "event" | "forModel" | "backup"> {
+export interface Message extends Pick<import("../../../../packages/shared/wire").WireMessage, "ui" | "design" | "ownVoice" | "app" | "fromApp" | "forwarded" | "pointed" | "refs" | "quickModel" | "automation" | "routineStart" | "cards" | "document" | "sender" | "helperIntro" | "helperFollowup" | "setupOffer" | "setupChoices" | "setupChoicesPending" | "setupChoicesUpdating" | "setupRequest" | "allowedRequest" | "inbox" | "doneWhen" | "media" | "peerResume" | "autoSummary" | "quickReply" | "compacted" | "toBot" | "opened" | "event" | "forModel" | "backup"> {
   id: string;
   role: "bot" | "user";
   kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design" | "own-voice";
@@ -168,7 +166,7 @@ export interface Message extends Pick<import("../../../../packages/shared/wire")
   replyToId?: string;
   sendId?: string;
   from?: { botId: string; name: string; color: TakoColor };
-  peerAsk?: { botId: string; name: string; unattended?: boolean };
+  peerAsk?: { botId: string; name: string; unattended?: boolean; threadId?: string };
   roomRequest?: { id: string; phase: "request" | "result" };
   handoff?: import("../../../../packages/shared/handoff-line").HandoffLine;
   reactions?: import("../../../../packages/shared/wire").WireMessage["reactions"];
@@ -186,7 +184,7 @@ export interface ModelSelection {
   fastMode?: true;
 }
 
-export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup" | "hostedOn"> {
+export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "compactIdle" | "cacheExpiresAt" | "chatGroup" | "hostedOn"> {
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   threadId: string;
   routineRunId?: string;
@@ -219,9 +217,7 @@ export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallba
 export interface ThreadOpener {
   botId: string;
   name: string;
-  delegationId?: string;
   threadId?: string;
-  kind?: "pair" | "work";
   at: number;
 }
 
@@ -463,7 +459,6 @@ export interface AppState {
   consumedQueueIds: Record<string, true>;
   backgroundThreadEvents: Record<string, Array<Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>>>;
   sideThread: SideThread | null;
-  dm: OpenedDm | null;
   loadingOlder: Record<string, true>;
   transcriptGeneration: Record<string, number>;
 }
@@ -595,7 +590,6 @@ export type Action =
   | { type: "togglePlugins"; open?: boolean; surface?: "apps" | "mcp" }
   | SideAction
   | { type: "resizeSide"; width: number | null }
-  | DmAction
   | { type: "toggleComputer"; open?: boolean; botId?: string }
   | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../../../packages/shared/wire").Surface }
   | { type: "signInFocusConsumed"; requestId: number }
@@ -1205,12 +1199,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return { ...state, notice: action.notice && { ...action.notice, threadId: aboutSideThread(state, action.notice.threadId) } };
     case "revealThread":
       return { ...state, appSettingsOpen: false, shortcutsOpen: false, pluginsOpen: false, rightSide: uncoverChat(state), revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } };
-    case "openDm":
-    case "closeDm":
-      return reduceDm(state, action);
     case "focusMessage": {
-      const dm = dmOfThread(state.bots, action.threadId);
-      if (dm) return reduceDm(state, { type: "openDm", ...dm, at: { threadId: action.threadId, messageId: action.messageId } });
       return {
         ...state,
         focusMessage: {
@@ -1480,7 +1469,6 @@ export const initialState: AppState = {
   modelVariantSessions: {},
   backgroundThreadEvents: {},
   sideThread: null,
-  dm: null,
   loadingOlder: {},
   transcriptGeneration: {},
   bots: [],

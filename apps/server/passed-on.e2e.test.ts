@@ -84,44 +84,6 @@ describe("work a bot hands on brings the person's own words", () => {
     expect(button.slice(button.lastIndexOf("[From your person"))).not.toContain("> Fix the login page");
   }, 240_000);
 
-  it.each(["desktop-d", "server-a"])("to a teammate on %s", async (device) => {
-    const lead = await newBot(desktopD, `Lead ${device}`), there = device === "desktop-d" ? desktopD : serverA;
-    const mate = await newBot(there, `Mate ${device}`);
-    await expect.poll(async () => { const row = await listed(desktopD, mate.id); return Boolean(row) && row!.deviceOffline !== true; }, { timeout: 60_000 }).toBe(true);
-    script(there, mate, { key: `mate-${device}`, match: ["Rework the sign-up form."], reply: "Done." });
-    script(desktopD, lead, { key: `lead-${device}`, match: ["Fix the sign-up page"], steps: [{ arguments: { title: "Work", bot_ids: [mate.id], message: "Rework the sign-up form." } }], reply: "Handed on." });
-    await say(lead, "Fix the sign-up page, but don't touch the colours");
-    const text = received(await turnOf(there, `mate-${device}`));
-    expect(text).toMatch(/> Fix the sign-up page, but don't touch the colours\n\nBrief from @Lead [\w-]+:\nRework the sign-up form\.$/);
-    expect(text.match(/don't touch the colours/g)).toHaveLength(1);
-  }, 180_000);
-
-  it("but only those of the job at hand, also when words are added to one of two open jobs", async () => {
-    const lead = await newBot(desktopD, "Chief one"), mate = await newBot(desktopD, "Shared mate");
-    const mayEnd = `${desktopD.planPath}.shared-may-end`;
-    const work = (name: string, brief: string): Entry[] => [
-      { key: `shared-${name}`, match: [brief], steps: [start(`Part ${name}`, `Work on ${name}.`)], reply: "Started." },
-      { key: `part-${name}`, match: [`Work on ${name}.`], gateFile: mayEnd, reply: "Done." }];
-    const hands = (key: string, said: string, title: string, message: string): Entry =>
-      ({ key, match: [said], steps: [{ arguments: { title, bot_ids: [mate.id], message } }], reply: "Handed on." });
-    script(desktopD, mate, ...work("form", "Rework the form."), ...work("trip", "Plan the trip."), ...work("buttons", "Do the buttons too."),
-      { key: "shared-rest", match: ["#Part trip"], steps: [start("Rest", "Finish the trip.")], reply: "One more part." }, { key: "part-rest", match: ["Finish the trip."], reply: "Done." });
-    script(desktopD, lead, hands("lead-form", "Keep the colours", "Form", "Rework the form."), hands("lead-trip", "Take the train", "Trip", "Plan the trip."),
-      { key: "lead-more", match: ["Round buttons"], steps: [{ tool: "list_threads", arguments: {}, capture: { form: "job (\\S+): \"Form\"" } }, { arguments: { job: "{{form}}", message: "Do the buttons too." } }], reply: "Passed on." });
-
-    for (const [said, handled] of [["Keep the colours", "shared-form"], ["Take the train", "shared-trip"], ["Round buttons", "shared-buttons"]] as const) {
-      await runControlTako(["send", "--bot", lead.id, "--task", lead.threadId, "--text", said, "--url", desktopD.url]);
-      await turnOf(desktopD, handled);
-    }
-    writeFileSync(mayEnd, "");
-    const form = received(await turnOf(desktopD, "part-form")), buttons = received(await turnOf(desktopD, "part-buttons")), rest = received(await turnOf(desktopD, "part-rest"));
-    expect(form).toContain("> Keep the colours");
-    expect(form).not.toContain("Take the train");
-    expect(buttons).toContain("> Round buttons");
-    expect(rest).toContain("> Take the train");
-    expect(rest).not.toContain("Round buttons");
-  }, 180_000);
-
   it("and a quoted yes approves nothing in the thread that reads it", async () => {
     const bot = await newBot(desktopD, "Cleaner");
     await setMode(desktopD.url, "supervised");

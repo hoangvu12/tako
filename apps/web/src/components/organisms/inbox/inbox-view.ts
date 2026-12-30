@@ -5,10 +5,7 @@ import { dismissResponse, type CardResponse } from "@/lib/card-answer";
 
 export const listedRows = (view: InboxView | null): InboxRow[] => (view?.rows ?? []).filter((row) => row.tab !== "done").sort((a, b) => b.at - a.at);
 
-export function senderLabel(row: Pick<InboxRow, "from" | "workingFor">): string {
-  const name = row.from.name;
-  return row.workingFor ? t("inbox.workingFor", { name, other: row.workingFor.name }) : name;
-}
+export const senderLabel = (row: Pick<InboxRow, "from">): string => row.from.name;
 
 export const placeOf = (row: Pick<InboxRow, "kind" | "origin">): string | null => (row.kind !== "message" && row.origin.title ? t("inbox.in", { title: row.origin.title }) : null);
 

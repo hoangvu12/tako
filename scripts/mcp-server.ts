@@ -303,14 +303,14 @@ export const TOOLS: McpToolDefinition[] = [
   },
   {
     name: "wait_for_conversation",
-    description: "Wait for a bot task, and every teammate it is waiting on, to finish, stall, fail, or require user input. The result carries the job tree.",
+    description: "Wait for a bot task, and the answer of every bot it asked, to finish, stall, fail, or require user input. The result carries the job.",
     inputSchema: {
       type: "object",
       properties: {
         bot_id: { type: "string", description: "The ID of the bot." },
         task_id: { type: "string", description: "Optional task/thread ID. Defaults to the active task." },
         timeout_seconds: { type: "integer", minimum: 1, maximum: 120, description: "Maximum wait (default: 30 seconds)." },
-        scope: { type: "string", enum: ["job", "turn"], description: "job (default): the conversation and every teammate it waits on; turn: its own turn only." },
+        scope: { type: "string", enum: ["job", "turn"], description: "job (default): the conversation and the answers it waits for; turn: its own turn only." },
         since_ms: { type: "integer", minimum: 0, description: "Optional: the job's since from an earlier result, so a repeated wait watches the same job." },
         after_version: { type: "string", description: "Optional: an earlier result's job version; answer only once the job has changed since." },
       },
@@ -472,7 +472,6 @@ function projectTask(task: Record<string, any>, activeThreadId: unknown) {
     title: task.title,
     createdAt: task.createdAt,
     ...(typeof task.busy === "boolean" ? { busy: task.busy } : {}),
-    ...(typeof task.waitingForTeammates === "boolean" ? { waitingForTeammates: task.waitingForTeammates } : {}),
     ...(task.activity ? { activity: task.activity } : {}),
     ...(typeof task.working === "boolean" ? { working: task.working } : {}),
     ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}),
@@ -495,7 +494,6 @@ function projectBot(bot: Record<string, any>) {
     chiefOfStaff: Boolean(bot.chiefOfStaff),
     modelSelection: bot.modelSelection,
     busy: Boolean(bot.busy),
-    waitingForTeammates: Boolean(bot.waitingForTeammates),
     activity: bot.activity,
     unread: Boolean(bot.unread),
     activeTaskId: bot.threadId,

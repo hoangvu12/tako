@@ -1,7 +1,8 @@
 import { use, useMemo } from "react";
-import { statusActivity, type TranscriptItem } from "@/lib/activity-runs";
+import { statusActivity } from "@/lib/activity-runs";
 import { eventOf, linesInARow, type EventLine, type LinePlace } from "@/lib/event-of";
 import { threadMail } from "@/lib/peer-message";
+import { stepsSaidByTheirLines } from "@/lib/steps-said-by-lines";
 import type { Message } from "@/state/store";
 import { useChatRows } from "./chat-rows-context";
 import { FoldedNoticesContext } from "./FailedReplyCard";
@@ -13,20 +14,24 @@ export interface LinesBetween {
   runFrom: (message: Message) => { line: EventLine; rows: Message[] } | null;
 }
 
-export function useLinesBetween(items: readonly TranscriptItem[], place: LinePlace): LinesBetween {
+export function useLinesBetween(rows: readonly Message[], place: LinePlace): LinesBetween {
   const { botId, showToolCalls } = useChatRows();
   const folded = use(FoldedNoticesContext);
   return useMemo(() => {
-    const rows = items.flatMap((item) => item.kind === "message" ? [item.message] : []);
     const opened = new Set(rows.flatMap((row) => row.opened ? [row.opened.threadId] : []));
     const isSaidByItsOpenedLine = (row: Message) => {
       const mail = threadMail(row, place);
       return mail?.kind === "result" && opened.has(mail.threadId);
     };
+    const saidByTheirLines = stepsSaidByTheirLines(rows);
     const isSaidByACard = (row: Message) => statusActivity(row)?.kind === "notice" && Boolean(row.tool?.setup || row.tool?.rescue || folded.has(row.id));
-    const drawsNothing = new Set(rows.filter((row) => hiddenChatRow(row, botId, showToolCalls) || isSaidByItsOpenedLine(row) || isSaidByACard(row)).map((row) => row.id));
+    const drawsNothing = new Set(rows.filter((row) => hiddenChatRow(row, botId, showToolCalls) || isSaidByItsOpenedLine(row) || saidByTheirLines.has(row.id) || isSaidByACard(row)).map((row) => row.id));
     const lineOf = new Map(rows.map((row) => [row.id, drawsNothing.has(row.id) ? null : eventOf(row, place)] as const));
-    const runs = linesInARow(rows, (row) => drawsNothing.has(row.id) ? "skip" : lineOf.get(row.id) ?? null);
+    const runs = linesInARow(rows, (row) => {
+      if (drawsNothing.has(row.id)) return "skip";
+      const line = lineOf.get(row.id) ?? null;
+      return showToolCalls && line?.group?.kind === "messages" ? null : line;
+    });
     for (const [row, run] of runs) if (run === "joined") drawsNothing.add(row.id);
     return {
       drawsNothing,
@@ -36,5 +41,5 @@ export function useLinesBetween(items: readonly TranscriptItem[], place: LinePla
         return run && run !== "joined" ? run : null;
       },
     };
-  }, [items, botId, showToolCalls, place, folded]);
+  }, [rows, botId, showToolCalls, place, folded]);
 }

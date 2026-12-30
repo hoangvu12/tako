@@ -15,7 +15,6 @@ export type BotDefaultsProfile = Partial<Pick<WireBot,
   browserProfile?: string | null;
   mcpServers?: string[] | null;
   toolScope?: ToolScope | null;
-  parkDirectMessages?: boolean;
   helperModel?: boolean;
   approvals?: "read-only";
 };

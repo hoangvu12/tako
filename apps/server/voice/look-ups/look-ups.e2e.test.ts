@@ -196,7 +196,7 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
     const now = async () => [(await bots()).map(({ name, tasks }) => [name, tasks!.length]), (await messages(pepper.threadId)).length, (await messages(other.threadId)).length];
     const before = await now();
     try {
-      for (const [name, args] of [["send_message", { text: "hello" }], ["create_bot", { name: "Rex" }], ["memory_update", { type: "user_profile", action: "write", content: "likes tea" }], ["coordinate_bots", { tasks: [{ bot_id: other.id, task: "Sell the hangar" }] }], ["EMAIL_SEND_MESSAGE", { to: ["a@example.com"], subject: "s", text: "t" }]] as const) {
+      for (const [name, args] of [["send_message", { text: "hello" }], ["create_bot", { name: "Rex" }], ["memory_update", { type: "user_profile", action: "write", content: "likes tea" }], ["message_bot", { bot: other.id, message: "Sell the hangar", act: true }], ["EMAIL_SEND_MESSAGE", { to: ["a@example.com"], subject: "s", text: "t" }]] as const) {
         remote.person("do it yourself");
         expect(await remote.looksUp(name, args)).toContain("goes to delegate");
       }

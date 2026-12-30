@@ -107,20 +107,16 @@ export function askLine(wait: PersonWait): string {
   return name;
 }
 
-export function jobAsk(visible: readonly Message[]): NonNullable<NonNullable<Message["botJob"]>["at"]> | undefined {
-  return visible.findLast((message) => message.botJob?.side === "received" && message.botJob.at)?.botJob?.at;
-}
-
 const untilBotsLastLine = (visible: Message[]): Message[] => visible.slice(0, visible.findLastIndex(({ role }) => role !== "user") + 1);
 
 export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   const asksElsewhere = bot.tasks?.some((task) => task.threadId === bot.threadId && task.activity !== "waiting-on-you");
-  if (asksElsewhere) return plainPreviewText(jobAsk(visible)?.label ?? "");
+  if (asksElsewhere) return "";
   const wait = openWait(bot, visible);
   const waiting = wait && visible.find(({ id }) => id === wait.messageId)?.card, card = wait?.kind === "approval" ? waiting : undefined;
   if (waiting?.script) return lowerFirst(scriptToDo(waiting));
   if (card?.computer) return t("approval.computer.use", { computer: card.computer.name });
-  return appActionLine(card) || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
+  return appActionLine(card) || (wait && askLine(wait)) || lastLine(bot, untilBotsLastLine(visible), instances);
 }
 
 type SentFile = { kind: string; mime: string; name?: string };

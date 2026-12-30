@@ -19,8 +19,6 @@ let planner: Bot;
 let narrow: Bot;
 let archivist: Bot;
 let courier: Bot;
-let helper: Bot;
-let scribe: Bot;
 const plans = new Map<LinkedServer, Record<string, { script: Entry[] }>>();
 
 async function api(server: LinkedServer, method: string, path: string, body?: unknown): Promise<any> {
@@ -57,8 +55,6 @@ beforeAll(async () => {
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   planner = await newBot(serverA, "Planner");
   narrow = await newBot(serverA, "Narrow");
-  helper = await newBot(serverA, "Helper");
-  scribe = await newBot(serverA, "Scribe");
   archivist = await newBot(serverB, "Archivist");
   courier = await newBot(serverB, "Courier");
   expect((await api(serverB, "PATCH", `/api/bots/${archivist.id}`, { soul: SOUL })).status).toBe(200);
@@ -83,7 +79,7 @@ describe("teammates on another Device", () => {
   it("keeps a bot set to talk only to certain bots to those, on any Device", async () => {
     script(serverA, narrow,
       { key: "narrow-list", match: ["Check the team 7c1b"], steps: [{ tool: "list_bots", arguments: {} }], reply: "Listed." },
-      { key: "narrow-send", match: ["Send it to the courier 3e9f"], steps: [{ arguments: { title: "Work", bot_ids: [courier.id], message: "Carry the parcel 5a2d." }, expectError: true }], reply: "Refused." });
+      { key: "narrow-send", match: ["Send it to the courier 3e9f"], steps: [{ tool: "message_bot", arguments: { bot: courier.id, message: "Carry the parcel 5a2d.", act: true }, expectError: true }], reply: "Refused." });
     const [listedText] = replies(await say(serverA, narrow, "Check the team 7c1b", "narrow-list")).map((one) => one.text);
     expect(listedText).toContain(`Archivist [id: ${archivist.id}`);
     expect(listedText).not.toContain("Courier");
@@ -93,21 +89,6 @@ describe("teammates on another Device", () => {
     expect(refused).toMatchObject({ error: true, text: expect.stringContaining("Courier is not one of the bots Narrow is set to talk to") });
     expect(turns(serverB).some((one) => one.botId === courier.id)).toBe(false);
   }, 120_000);
-
-  it("has no hand-off depth limit across Devices: a chain past four hops, back to a bot already in it, runs and reports back", async () => {
-    const hop = (key: string, match: string, to: Bot, message: string, more: Record<string, unknown> = {}): Entry =>
-      ({ key, match: [match], steps: [{ arguments: { bot_ids: [to.id], message, title: "Chain" }, ...more }], reply: `${key} handed on.` });
-    script(serverA, planner, hop("hop0", "Start the chain 6b1d", archivist, "Chain hop one 1a1a."), { key: "chain-back", match: ["@Archivist (bot) · report on job"], reply: "The chain is done." });
-    script(serverB, archivist, hop("hop1", "Chain hop one 1a1a.", helper, "Chain hop two 2b2b."), { key: "hop5", match: ["Chain hop five 5e5e."], reply: "Chain hop five done." });
-    script(serverA, helper, hop("hop2", "Chain hop two 2b2b.", courier, "Chain hop three 3c3c."));
-    script(serverB, courier, hop("hop3", "Chain hop three 3c3c.", scribe, "Chain hop four 4d4d."));
-    script(serverA, scribe, hop("hop4", "Chain hop four 4d4d.", archivist, "Chain hop five 5e5e."));
-
-    await say(serverA, planner, "Start the chain 6b1d", "hop0");
-    await vi.waitFor(() => { if (!turn(serverB, "hop5")) throw new Error("the chain has not reached its fifth hop"); }, { ...POLL, timeout: 60_000 });
-    for (const key of ["hop1", "hop2", "hop3", "hop4"]) expect(replies(turn(key === "hop2" || key === "hop4" ? serverA : serverB, key)!)[0]!.error, key).toBe(false);
-    await vi.waitFor(() => { if (!turn(serverA, "chain-back")) throw new Error("the chain's results have not come back to the Planner"); }, { ...POLL, timeout: 90_000 });
-  }, 180_000);
 
   it("with that Device stopped, lists its bots as offline with when it was last seen", async () => {
     await serverB.stop();

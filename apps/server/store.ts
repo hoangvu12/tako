@@ -36,7 +36,7 @@ import type {
 import { taskCountsAsBotUnread } from "./bot-unread.ts";
 import { mainThread, staysLastAsked } from "./main-thread.ts";
 import { withAnswerKept } from "../../packages/shared/declined-sends.ts";
-import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
+import { apartThread, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -334,7 +334,6 @@ export class Store {
       if (existsSync(legacyFile)) mdb.readThread(threadId, legacyFile);
     }
     this.repairThreadUpdatedAts();
-    this.markThreadsBetweenBots();
     this.registeringInitialSections = false;
   }
 
@@ -368,23 +367,23 @@ export class Store {
     if (botsDirty) this.saveBots();
   }
 
-  private markThreadsBetweenBots(): void {
+  archiveChatsBetweenBots(title: (opener: TaskOpenedBy) => string): void {
     let changed = false;
     for (const bot of this.bots) {
-      const tasks = bot.tasks!, mainId = mainThread(tasks, bot.threadId, bot.mainThreadChoice), halves = new Set<string>();
-      for (const task of tasks.toSorted((a, b) => a.createdAt - b.createdAt)) {
-        const opener = task.openedBy;
-        if (!opener || opener.kind === "work" || opener.botId === bot.id || task.threadId === mainId || task.threadId === bot.mainThreadChoice) continue;
-        const half = JSON.stringify([opener.botId, Boolean(task.outside)]);
-        if (opener.kind === "pair" && !halves.has(half)) { halves.add(half); continue; }
-        opener.kind = "work";
+      const tasks = bot.tasks!, mainId = mainThread(tasks, bot.threadId, bot.mainThreadChoice);
+      for (const task of tasks) {
+        const openedBy: (TaskOpenedBy & { kind?: "pair" | "work"; delegationId?: string }) | undefined = task.openedBy;
+        if (openedBy?.delegationId) delete openedBy.delegationId;
+        if (!openedBy || openedBy.botId === bot.id || (!openedBy.kind && task.background)) continue;
         changed = true;
+        delete task.openedBy;
+        if (task.threadId === mainId) continue;
+        if (openedBy.kind === "pair") task.title = `${title(openedBy)}${task.outside ? ", from outside" : ""}`;
+        task.archivedAt ??= Date.now();
+        task.unread = false;
       }
-      const main = tasks.find((task) => task.threadId === mainId);
-      if (main && betweenBots(this.taskByThread(bot.id, bot.threadId)!)) {
-        this.mirrorActiveTask(bot, main);
-        changed = true;
-      }
+      const main = tasks.find(({ threadId }) => threadId === mainId);
+      if (main && this.taskByThread(bot.id, bot.threadId)?.archivedAt !== undefined) this.mirrorActiveTask(bot, main);
       bot.unread = tasks.some(taskCountsAsBotUnread);
     }
     if (changed) this.saveBots();
@@ -1415,19 +1414,6 @@ export class Store {
       bot.tasks = [task, ...(bot.tasks ?? [])];
       if (activate) this.mirrorActiveTask(bot, task);
     });
-    this.emit({ type: "bot", botId });
-    return task;
-  }
-
-  pairThread(botId: string, withBot: { botId: string; name: string }, outside: boolean): TaskRecord | null {
-    const bot = this.bot(botId);
-    if (!bot) return null;
-    const half = bot.tasks!.find(({ openedBy, outside: fromOutside }) =>
-      openedBy?.kind === "pair" && openedBy.botId === withBot.botId && Boolean(fromOutside) === outside);
-    if (half) return half;
-    const task = this.buildTask(bot, `@${withBot.name}`, { ...withBot, kind: "pair", at: Date.now() });
-    if (outside) task.outside = true;
-    this.commitBotChange(bot, "the conversation between the two bots", () => { bot.tasks = [task, ...bot.tasks!]; });
     this.emit({ type: "bot", botId });
     return task;
   }

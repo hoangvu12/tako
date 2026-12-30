@@ -175,6 +175,7 @@ export interface FollowupPayload {
   peerAsk?: Message["peerAsk"];
   runsAlone?: true;
   passedOn?: Message["passedOn"];
+  forModel?: true;
   mode?: "chat" | "goal";
   via?: Message["via"];
   callId?: string;
@@ -317,6 +318,10 @@ export function settleChatFollowups(ids: string[], status: FollowupStatus | null
       else statement.run(status, id);
     }
   });
+}
+
+export function moveChatFollowups(fromThreadId: string, toThreadId: string): void {
+  writeFollowups((connection) => connection.prepare("UPDATE chat_followups SET thread_id = ? WHERE kind = 'bot' AND thread_id = ? AND status = 'pending'").run(toThreadId, fromThreadId));
 }
 
 export function chatFollowups(kind?: ChatFollowup["kind"]): ChatFollowup[] {

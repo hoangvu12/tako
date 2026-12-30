@@ -2,14 +2,13 @@ import { type ConnectableInstance, instanceReady } from "../../../packages/share
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";
 import { newSendId, readMessage, resolveTarget, type Target, type VerbContext, type VerbOutcome } from "./context.ts";
 import { oneLine, shortId } from "./output.ts";
-import { stopConversation } from "./run.ts";
 
 type Rec = Record<string, any>;
 
 const dryRun = (ctx: VerbContext, tool: string, args: Rec, extra: Rec = {}): VerbOutcome | undefined =>
   ctx.flags["dry-run"] === true
     ? { result: { ok: true, dryRun: true, command: ctx.verb, tool, arguments: args, ...extra }, exitCode: EXIT.done,
-      human: [`Would call ${tool} with ${JSON.stringify(args)}${extra.tree ? ", then stop every teammate still working on it" : ""}. Nothing was sent.`] }
+      human: [`Would call ${tool} with ${JSON.stringify(args)}. Nothing was sent.`] }
     : undefined;
 
 const targetArgs = (target: Target): Rec => ({ bot_id: target.id, ...(target.taskId ? { task_id: target.taskId } : {}) });
@@ -102,7 +101,7 @@ export async function list(ctx: VerbContext): Promise<VerbOutcome> {
   const tool = ctx.verb === "bots" ? "list_bots" : "list_available_models";
   const result = await (await ctx.client()).tool(tool, {});
   const human = ctx.verb === "bots"
-    ? (result.bots as Rec[]).map((bot) => `${bot.name}${bot.title ? `: ${bot.title}` : ""} · ${bot.section ? `team ${bot.section}` : "no team"}${bot.chiefOfStaff ? " · Chief of Staff" : ""} · ${bot.activity === "waiting-on-you" ? "waiting on you" : bot.busy ? "working" : bot.waitingForTeammates ? "waiting on teammates" : "idle"} · id ${bot.id}`)
+    ? (result.bots as Rec[]).map((bot) => `${bot.name}${bot.title ? `: ${bot.title}` : ""} · ${bot.section ? `team ${bot.section}` : "no team"}${bot.chiefOfStaff ? " · Chief of Staff" : ""} · ${bot.activity === "waiting-on-you" ? "waiting on you" : bot.busy ? "working" : "idle"} · id ${bot.id}`)
     : (result.instances as Rec[]).map((instance) => `${instance.instanceId} · ${instance.snapshot?.state ?? "unknown"}${instance.models?.default ? ` · default ${instance.models.default}` : ""}${Array.isArray(instance.models?.options) ? ` · ${instance.models.options.length} models` : ""}`);
   return { result, exitCode: EXIT.done, human: human.length ? human : [`No ${ctx.verb === "models" ? "engines" : ctx.verb} yet.`] };
 }
@@ -138,17 +137,12 @@ export async function send(ctx: VerbContext): Promise<VerbOutcome> {
 }
 
 export async function interrupt(ctx: VerbContext): Promise<VerbOutcome> {
-  const tree = ctx.flags.tree === true;
   const target = await resolveTarget(ctx, ctx.positionals[0]);
   const args = targetArgs(target);
-  const preview = dryRun(ctx, "interrupt_conversation", args, tree ? { tree } : {});
+  const preview = dryRun(ctx, "interrupt_conversation", args);
   if (preview) return preview;
-  const { result, stopped } = await stopConversation(await ctx.client(), target, tree);
-  return {
-    result: tree ? { ...result, teammates: stopped } : result, exitCode: EXIT.done,
-    human: [`Stopped ${target.name ?? target.id}'s turn in thread ${result.taskId}.`,
-      ...(tree ? [stopped.length ? `Also stopped ${stopped.length} teammate task${stopped.length === 1 ? "" : "s"}: ${stopped.map((node) => node.botName).join(", ")}.` : "No teammate was still working on it."] : [])],
-  };
+  const result = await (await ctx.client()).tool("interrupt_conversation", args);
+  return { result, exitCode: EXIT.done, human: [`Stopped ${target.name ?? target.id}'s turn in thread ${result.taskId}.`] };
 }
 
 function modelArgs(ctx: VerbContext, required: boolean): Rec {

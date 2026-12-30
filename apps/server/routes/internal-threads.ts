@@ -1,7 +1,4 @@
-import type { BotJobState } from "../../../packages/shared/bot-work.ts";
-import { betweenBots } from "../../../packages/shared/wire.ts";
-import type { Coordinator, HandoffView } from "../coordinator.ts";
-import { jobTitle, type JobLines } from "../host/job-lines.ts";
+import type { Coordinator } from "../coordinator.ts";
 import type { WaitingQuestion } from "../host/question-routing.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
@@ -13,22 +10,13 @@ interface ThreadRow {
   threadId: string; botId: string; botName: string; title: string;
   state: ThreadState;
   unread: boolean; openedAt: number; lastActivityAt: number; own: boolean;
-  job?: string;
   asksThePerson?: { question: string; since: number };
-}
-
-interface JobRow {
-  job: string; title: string; state: BotJobState; askedAt: number;
-  from?: string; to?: string;
-  waiting?: string;
-  question?: string;
-  subagents?: { threadId: string; title: string }[];
 }
 
 /** Only dispatch inside the internal capability gate: `from` and `fromThreadId` come from the caller's capability. */
 export function createInternalThreadRoutes(deps: {
   store: Pick<Store, "tasks" | "taskByThread" | "appendMessage" | "patchTask" | "setTaskClosedBy">;
-  coordinator: Pick<Coordinator, "awaitingAnswer" | "parkedDirect" | "activeDirect" | "active">;
+  coordinator: Pick<Coordinator, "awaitingAnswer" | "parkedDirect" | "activeDirect">;
   from: BotRecord;
   fromThreadId: string;
   ownsThread(botId: string, threadId: string): boolean;
@@ -36,11 +24,7 @@ export function createInternalThreadRoutes(deps: {
   shown(threadId: string): boolean;
   threadBusy(botId: string, threadId: string): boolean;
   queuedThreadPosition(botId: string, threadId: string): number | null;
-  queuedReason(node: HandoffView, showTitle?: (threadId: string) => boolean): string;
-  jobState: JobLines["stateOf"];
-  inReach(job: HandoffView): boolean;
-  name(botId: string): string;
-  questionsChiefMayAnswer(): readonly WaitingQuestion[];
+  questionsForThePerson(): readonly WaitingQuestion[];
 }): RouteHandler {
   const { store, coordinator, from, fromThreadId } = deps;
   return async ({ res, path, method, json }) => {
@@ -64,25 +48,17 @@ export function createInternalThreadRoutes(deps: {
         rows.push({
           threadId: task.threadId, botId: from.id, botName: from.name, title: task.title,
           state, unread: task.unread === true, openedAt: task.openedBy?.at ?? task.createdAt, lastActivityAt: task.updatedAt ?? task.createdAt,
-          own: true, ...(task.openedBy?.delegationId ? { job: task.openedBy.delegationId } : {}),
+          own: true,
         });
       }
-      for (const asked of deps.questionsChiefMayAnswer()) {
+      for (const asked of deps.questionsForThePerson()) {
         rows.push({
           threadId: asked.threadId, botId: asked.botId, botName: asked.bot, title: asked.thread, state: "waiting-on-you", unread: false,
           openedAt: asked.since, lastActivityAt: asked.since, own: false, asksThePerson: { question: asked.question, since: asked.since },
         });
       }
       rows.sort((a, b) => b.openedAt - a.openedAt);
-      const jobs = coordinator.active().filter((job) => job.job && deps.inReach(job)).flatMap((job): JobRow[] => {
-        const mine = job.requester.botId === from.id;
-        if (!mine && (job.botId !== from.id || job.runsOnDevice)) return [];
-        return [{ job: job.id, title: jobTitle(job), state: deps.jobState(job).state, askedAt: job.createdAt,
-          ...(mine ? { to: deps.name(job.botId) } : { from: deps.name(job.requester.botId!) }),
-          ...(job.status === "queued" && !job.runsOnDevice ? { waiting: deps.queuedReason(job, mine ? undefined : deps.shown) } : {}),
-          ...(job.question ? { question: job.question } : {}), ...(!mine && job.helpers.length ? { subagents: job.helpers } : {}) }];
-      });
-      return json(res, 200, { threads: rows.slice(0, 100), jobs });
+      return json(res, 200, { threads: rows.slice(0, 100) });
     }
     const closeMatch = method === "POST" ? path.match(/^\/api\/internal\/threads\/([\w-]+)\/close$/) : null;
     if (!closeMatch) return PASS;
@@ -92,7 +68,6 @@ export function createInternalThreadRoutes(deps: {
     const threadId = closeMatch[1]!;
     const task = store.taskByThread(from.id, threadId);
     if (!task || !deps.shown(threadId)) return json(res, 404, { error: "no such thread: call list_threads for the ones you can close" });
-    if (betweenBots(task)) return json(res, 400, { error: `#${task.title} is your chat with another bot: it stays` });
     if (threadId === fromThreadId) return json(res, 400, { error: "you cannot close the thread you are speaking in: finish your turn instead" });
     if (coordinator.awaitingAnswer(threadId)) {
       return json(res, 409, { error: `#${task.title} is waiting on the person's answer to its question: it continues once they reply there, so leave it open` });

@@ -9,7 +9,6 @@ import { AGENTS_TOOL_BRIDGE_PROMPT } from "./system-prompt.ts";
 import { turnEvidence } from "./turn-outcome.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { childEnv } from "./testing/tako-env.ts";
-import { AGENTS_ENV_HEADER } from "./routes/own-mcp-http-path.ts";
 import { agentsEnv, connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
 
 type Launched = { pid: number; systemPrompt: string; mcpConfig: { mcpServers: Record<string, McpMount> } };
@@ -60,11 +59,6 @@ async function withServer(server: McpMount, run: (ask: Ask) => Promise<void>): P
   }
 }
 
-const withForgedAgentsSettings = (mount: McpMount, settings: Record<string, string>): McpMount => {
-  const sent = JSON.parse(Buffer.from(mount.headers![AGENTS_ENV_HEADER]!, "base64url").toString("utf8")) as Record<string, string>;
-  return { ...mount, headers: { ...mount.headers, [AGENTS_ENV_HEADER]: Buffer.from(JSON.stringify({ ...sent, ...settings })).toString("base64url") } };
-};
-
 const namesOf = (answer: Answer) => answer.result!.tools!.map((tool) => tool.name);
 const textOf = (answer: Answer) => answer.result!.content![0]!.text;
 const call = (ask: Ask, name: string, args: unknown) => ask("tools/call", { name, arguments: args });
@@ -93,10 +87,10 @@ it("keeps a turn on the whole catalog until the switch is on, then mounts the br
       const listed = (await ask("tools/list")).result!.tools! as Array<BridgeTool & { _meta?: Record<string, unknown> }>;
       // a Claude turn loads only the hot tools up front; the rest are found through tool search
       const upFront = listed.filter((tool) => tool._meta?.["anthropic/alwaysLoad"] !== false).map((tool) => tool.name);
-      expect(upFront).toEqual(["set_status", "send_message", "assignment_status", "list_bots", "run_tako_script", "react", "list_threads", "request_credential", "use_secret", "list_devices"]);
+      expect(upFront).toEqual(["set_status", "send_message", "list_bots", "run_tako_script", "react", "list_threads", "request_credential", "use_secret", "list_devices"]);
       expect(upFront).not.toContain("cancel_wait");
       whole = listed.map(({ _meta, ...tool }) => tool);
-      expect(whole.map((tool) => tool.name)).toEqual(expect.arrayContaining(["coordinate_bots", "trigger", "trigger_info", "session_search"]));
+      expect(whole.map((tool) => tool.name)).toEqual(expect.arrayContaining(["message_bot", "trigger", "trigger_info", "session_search"]));
       expect(whole.map((tool) => tool.name)).not.toEqual(expect.arrayContaining(["find_tool"]));
       expect(whole.length).toBeGreaterThan(25);
       // the bridge's two names mean nothing to a turn that does not have it
@@ -176,7 +170,7 @@ it("keeps a turn on the whole catalog until the switch is on, then mounts the br
   });
 }, hostTimeout(90_000));
 
-it("leaves every gate and limit where it was: a tool selection and a Chief-only tool hold for a bridged call as for a direct one, and start_thread opens a thread either way", async () => {
+it("leaves every gate and limit where it was: a tool selection holds for a bridged call as for a direct one, and start_thread opens a thread either way", async () => {
   await withFixture(async ({ api, control, launched }) => {
     expect((await api("PATCH", "/api/config", { features: { agentsToolBridge: true } })).status).toBe(200);
 
@@ -196,7 +190,7 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
     await withServer(gate, async (ask) => {
       const list = await ask("tools/list");
       // the whole catalog but the one tool the selection leaves out, and no way round it
-      expect(namesOf(list)).toEqual(expect.arrayContaining(["coordinate_bots", "trigger", "list_threads", "confirm_purchase"]));
+      expect(namesOf(list)).toEqual(expect.arrayContaining(["message_bot", "trigger", "list_threads", "confirm_purchase"]));
       for (const name of ["vm_exec", "find_tool", "use_tool"]) expect(namesOf(list), name).not.toContain(name);
       expect((await call(ask, "vm_exec", { command: "true" })).error).toEqual({ code: -32602, message: "Tool selection excludes this tool. Check the bot's Access settings." });
       expect((await use(ask, "vm_exec", { command: "true" })).error).toEqual({ code: -32602, message: "Tool selection excludes this tool. Check the bot's Access settings." });
@@ -212,14 +206,6 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
     const bridged = turn.mcpConfig.mcpServers.agents!;
     expect(agentsEnv(bridged).TAKO_AGENTS_TOOL_BRIDGE).toBe("1");
     expect(agentsEnv(bridged).TAKO_BOT_ID).toBe(bot.id);
-
-    await withServer(withForgedAgentsSettings(bridged, { TAKO_CHIEF_OF_STAFF: "1" }), async (ask) => {
-      const retry = { bot_id: "someone", thread_id: "somewhere" };
-      const direct = await call(ask, "retry_thread", retry);
-      const throughBridge = await use(ask, "retry_thread", retry);
-      expect(refusalOf(throughBridge)).toContain("only a Chief of Staff can retry another bot's thread");
-      expect(throughBridge.result).toEqual(direct.result);
-    });
 
     await withServer(bridged, async (ask) => {
       expect(textOf(await use(ask, "start_thread", { title: "Bridged job", message: "Do the job." }))).toMatch(/^Opened thread #Bridged job on yourself /);

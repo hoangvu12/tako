@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { workPlace } from "../carried-work/work-place.ts";
+import { handedSchema } from "../host/handed-on.ts";
 import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
@@ -34,8 +35,8 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     approvals: readOnlyApprovals.optional(),
     depth: z.number().int().min(1).default(1),
     outside: z.boolean().default(false),
-    worksInBotChat: z.boolean().default(false),
     startedByPerson: z.boolean().default(false),
+    handed: handedSchema.optional(),
   }),
   z.object({ threadId: z.string(), botId: z.string(), title: z.string(), state: remoteThreadState, position: z.number().int().optional(), error: z.string().optional(), warning: z.string().optional() }));
 
@@ -49,7 +50,7 @@ export const limitRemoteThreads = linkRoute("remote-thread-read-only",
 
 export const reportRemoteThread = linkRoute("remote-thread-report",
   z.object({ threadId: z.string().min(1), parentThreadId: z.string().min(1), messageId: z.string().optional(), ok: z.boolean(), result: z.string(),
-    stopped: z.boolean().optional(), files: jobFilesSchema.optional() }),
+    stopped: z.boolean().optional(), files: jobFilesSchema.optional(), handed: handedSchema.optional() }),
   z.object({ delivered: z.boolean() }));
 
 export const remoteThreadStates = linkRoute("remote-thread-states",

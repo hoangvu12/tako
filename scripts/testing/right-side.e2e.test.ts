@@ -104,6 +104,7 @@ describe.skipIf(!enabled)("the right side", () => {
       research = bots.find((bot: { name: string }) => bot.name === "Research");
       const made = await send("POST", `/api/bots/${app.botId}/tasks`, { title: "Build the trip app", select: false });
       work = made.task?.threadId ?? made.threadId;
+      await send("PUT", "/api/config", { features: { advancedMode: true, advancedSteps: true, showToolCalls: true } });
       await app.reload();
     }
     await say();

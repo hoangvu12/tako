@@ -182,6 +182,54 @@ export const MAP = {
       "B5.3": ["A few letters of one message are damaged on the disk: Tako still starts, and the other messages are shown", "The end of the file is missing: the messages before it are shown"],
     },
   },
+  "T-D8": {
+    says: "Bots write straight into each other's chats",
+    code: ["apps/server/host/bot-messages.ts", "apps/server/host/bot-message-arrival.ts", "apps/server/host/handed-on.ts", "apps/server/routes/internal-message-bot.ts", "apps/server/drivers/agents-message-bot.ts", "apps/server/steer-queue.ts", "apps/server/peer-provenance.ts"],
+    cases: {
+      "D7.1": ["What one bot writes stands in the other's own chat, and the answer comes back once"],
+      "D7.3": ["Stopping the first bot also stops what it asked of others, and what those passed on, but not the person's own work there"],
+      "D7.14": ["The person is notified when the answer is back, not when the first bot has only asked"],
+      "D7.15": ["Typing stop to a bot that only waits for another one stops that one, also after talking about something else"],
+      "D7.10": ["Two bots may write to each other as often as the work needs, and Stop at the first one ends it at once"],
+      "D7.4": ["News wakes nobody and shows nowhere in that bot's chat, and the bot reads it when it works again"],
+      "D7.5": ["A bot at work reads another bot's message in the middle of it", "A message that may not join the work waits, says so, and lets the person go first"],
+      "D7.6": ["A message that still waited when Tako was cut arrives, once"],
+      "D7.8": ["The line in the first bot's chat says that the other bot works, also after mere news from it, and that it was stopped"],
+      "D7.7": ["Work that began outside stays out of the other bot's own chat, which shows only its result"],
+    },
+  },
+  "T-D9": {
+    says: "A bot that may not reach another really can't",
+    code: ["apps/server/host/bot-messages.ts", "apps/server/host/bot-message-arrival.ts", "apps/server/host/handed-on.ts", "apps/server/peer-roster.ts"],
+    cases: {
+      "D7.2": ["A bot that may not write to another gets nothing there", "A message still waiting when that right is taken away is not delivered, and the bot that wrote it hears so"],
+      "D7.11": [
+        "What a bot that may only read asks for gets no further through the other bot's helper",
+        "It does not slip into the person's own work either, when the person adds words to that",
+      ],
+    },
+  },
+  "T-D10": {
+    says: "Bots on two computers write to each other",
+    code: ["apps/server/host/bot-messages.ts", "apps/server/host/bot-message-arrival.ts", "apps/server/host/job-files.ts", "apps/server/device-link"],
+    cases: {
+      "D7.9": [
+        "A message and its file reach a bot on another computer, and the answer comes back once",
+        "While that computer is off the message waits and the bot that wrote it hears so, and it arrives once when the computer is on again",
+      ],
+      "D7.12": ["Stopping the first bot also stops what it asked of a bot on another computer"],
+    },
+  },
+  "T-D11": {
+    says: "What bots had written to each other before the change is not lost",
+    code: ["apps/server/host/chats-between-bots.ts", "apps/server/store.ts"],
+    cases: {
+      "D7.13": [
+        "Work that was still open between them is finished, and an answer nobody had read arrives, once",
+        "Their old chat stands among the archived ones with every word and its old date, search finds it, and the old line opens it",
+      ],
+    },
+  },
   "T-G1": {
     says: "What can do harm asks where it must, and a bot that may not do something cannot",
     code: [

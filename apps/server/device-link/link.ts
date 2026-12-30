@@ -27,6 +27,7 @@ const GONE_AFTER_MS = 60 * 60_000;
 const UNWATCHED_MS = 5 * 60_000;
 const CALLER_HEADER = "x-tako-device";
 const RECIPIENT_HEADER = "x-tako-for-device";
+export const NO_SUCH_ROUTE = "No such device link route.";
 const NOT_THE_RECIPIENT = 421;
 
 const identity = linkRoute("identity", z.object({}), deviceIdentity);
@@ -178,7 +179,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (req.headers[RECIPIENT_HEADER] !== undefined && req.headers[RECIPIENT_HEADER] !== id) return json(res, NOT_THE_RECIPIENT, { error: "This request is for another device." });
     const name = /^\/link\/([\w-]+)$/.exec(new URL(req.url ?? "/", "http://link").pathname)?.[1];
     const entry = name && req.method === "POST" ? handlers.get(name) ?? rawHandlers.get(name) : undefined;
-    if (!entry) return json(res, 404, { error: "No such device link route." });
+    if (!entry) return json(res, 404, { error: NO_SUCH_ROUTE });
     if (typeof caller !== "string" || !caller) return json(res, 400, { error: `Send the calling device's id in ${CALLER_HEADER}.` });
     if (typeof entry === "function") return entry(req, res, { id: caller, address, ownAddress });
     const answer = await answerFrom(entry, () => readBody(req, LINK_BODY_MAX), { id: caller, address, ownAddress });
@@ -198,7 +199,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   function answerHere(route: string, input: unknown): Promise<{ status: number; body: unknown }> {
     const entry = handlers.get(route), address = tailnet?.self.address ?? "";
-    if (!entry) throw new DeviceLinkError(404, "No such device link route.");
+    if (!entry) throw new DeviceLinkError(404, NO_SUCH_ROUTE);
     return answerFrom(entry, async () => input, { id, address, ownAddress: address });
   }
 

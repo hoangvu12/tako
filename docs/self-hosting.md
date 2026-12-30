@@ -823,24 +823,13 @@ TAKO_HARNESS_URL=http://127.0.0.1:8799 TAKO_BOT_ID=$BOT_ID TAKO_THREAD_ID=$THREA
 ```
 
 Scope is deliberately narrow: the token is an *agents* capability for that
-bot's pinned thread only, and the server accepts just three kinds of route
-with it — list peers (`GET /api/internal/agents`), hand work on
-(`POST /api/internal/coordinate-bots`) and read how it went
-(`GET /api/internal/assignment-status`). Opening threads, creating bots,
-skills, memory and every other internal route answer 403. The bridge
-offers the one tool surface every turn gets (docs/runtime-contract.md §9):
-`coordinate_bots` (work; a question with `consult: true`; a one-way notice
-with `reply: "none"`) and the read-only `assignment_status`. Every call from
-the standing capability is its own root on the job
-runtime with `reply: poll`: it completes without a turn once the teammates'
-work settles, and the runtime reads the results with `assignment_status`,
-long-polling `wait_ms` (at most 240 s) on the root's `rootId` or a receipt's
-`requestId` from the same long-running process, without inventing a turn end.
-A settled hand-off never wakes the bot's own engine on that thread. The
-server still enforces peer access and approval settings. A free teammate
-starts at once; a busy one is queued on the runtime until a slot frees
-(docs/runtime-contract.md §2). Regular in-app turns keep their existing
-dispatch timing.
+bot's pinned thread only, and the server accepts just two kinds of route
+with it: list bots (`GET /api/internal/agents`) and write to one
+(`POST /api/internal/message-bot`). Opening threads, creating bots,
+skills, memory and every other internal route answer 403. What it writes
+counts as coming from outside, never as your words, and runs in a background
+chat of the other bot. The answer is a message in the pinned thread. The
+server still enforces which bots it may reach and their approval settings.
 
 The credentials stay on this server and are excluded from workspace backups;
 restoring a backup preserves destination registrations. Never put this token

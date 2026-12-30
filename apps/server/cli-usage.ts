@@ -3,11 +3,11 @@ export { HEADLESS_VERBS as HEADLESS_VERB_NAMES } from "./headless/args.ts";
 export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other agents):
   tako doctor                    check the server answers and an engine is ready
   tako bots | models             your bots, the engines and their models
-  tako run BOT "do this"         give a bot one job and wait until it and every teammate it asked are done
+  tako run BOT "do this"         give a bot one job and wait for it and every bot it asked
   tako send BOT "text"           send one message and return at once
   tako wait BOT                  wait on work already running
   tako messages BOT              the latest messages of a conversation
-  tako interrupt BOT [--tree]    press Stop (--tree: and every teammate on its job)
+  tako interrupt BOT             press Stop, also on what it asked other bots for
   tako export BOT --out DIR      write a job's transcripts, files and screens to DIR
   tako events [--job THREAD]     the server's live events as JSON lines
   tako team apply FILE           make the workspace match a team file (team export writes one)

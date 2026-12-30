@@ -1,6 +1,6 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
-import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentProps } from "react";
 import { MotionConfig } from "motion/react";
 import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore } from "@/state/store";
 import { Button } from "@/components/atoms/Button";
@@ -27,7 +27,6 @@ import { useSeenNotifications } from "./connection/seen-notifications";
 import { visibleNotificationThread } from "@/state/thread-navigation";
 import { NavStack } from "./NavStack";
 import { ChatScreen } from "./ChatScreen";
-import { DmScreen } from "./DmScreen";
 import { placeForTarget, readOpenChat, rememberOpenChat, rereadDue, restoredChat } from "./open-chat-restore";
 import { HomeScreen } from "./HomeScreen";
 import { lastAt } from "./home/home-entry";
@@ -240,8 +239,7 @@ function Shell() {
 
   useShortcuts({ platform, state, dispatch, place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo, openChat });
 
-  const dmOpen = state.dm !== null;
-  usePhoneBack({ platform, chatId, dmOpen, dispatch, onLeaveChat: closeChat });
+  usePhoneBack({ platform, chatId, onLeaveChat: closeChat });
 
   useEffect(() => platform.onResume?.(() => { if (chatId) dispatch({ type: "select", id: chatId }); }), [platform, chatId, dispatch]);
   const streamDown = state.hydrated === true && state.connected === false;
@@ -280,7 +278,7 @@ function Shell() {
   const [glassHeld, setGlassHeld] = useState(false);
   if (bot && !glassHeld) setGlassHeld(true);
   const pageSettled = useCallback((shown: boolean) => { if (!shown) setGlassHeld(false); releasePressed(); }, []);
-  const slideGlass = useNativeGlass(platform, rootRef, (Boolean(bot) || glassHeld) && !dmOpen);
+  const slideGlass = useNativeGlass(platform, rootRef, Boolean(bot) || glassHeld);
   useNativeHomeGlass(platform, rootRef);
   const leaveChat = useCallback(() => { if (rootRef.current) dismissKeyboard(platform, rootRef.current); }, [platform]);
 
@@ -298,16 +296,6 @@ function Shell() {
     />
   ) : null;
 
-  const closeDm = () => dispatch({ type: "closeDm" });
-  const underTheDm = (under: ReactNode) => (
-    <NavStack
-      base={under}
-      page={state.dm && <DmScreen dm={state.dm} onBack={closeDm} onMessage={(id) => { closeDm(); openChat(id, "instant"); }} />}
-      pageKey={state.dm ? "dm" : null}
-      onBack={closeDm}
-    />
-  );
-
   return (
     <div ref={rootRef} className="tako-mobile relative">
       {split ? (
@@ -315,11 +303,10 @@ function Shell() {
           <div data-split-list="" className="relative h-full shrink-0">
             <HomeScreen onOpenChat={tapChat} onOpenSheet={openSheet} activeId={chatId} />
           </div>
-          <div key={chatId ?? ""} data-split-chat="" className="relative h-full min-w-0 flex-1 bg-app">{underTheDm(page)}</div>
+          <div key={chatId ?? ""} data-split-chat="" className="relative h-full min-w-0 flex-1 bg-app">{page}</div>
         </div>
-      ) : underTheDm(
+      ) : (
         <NavStack
-          ignoresBackGesture={dmOpen}
           base={<HomeScreen onOpenChat={tapChat} onOpenSheet={openSheet} />}
           page={page}
           pageKey={page ? chatId : null}
@@ -329,7 +316,7 @@ function Shell() {
           onSettled={pageSettled}
           onSlide={slideGlass}
           onLeave={leaveChat}
-        />,
+        />
       )}
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
       <FailedAnswerToast onOpen={openTarget} />

@@ -8,7 +8,6 @@ import { Dropdown } from "@/components/molecules/Dropdown";
 import { BotRoutines } from "@/components/organisms/routines/BotRoutines";
 import { CheckInRow } from "@/components/organisms/check-in/CheckInRow";
 import { ReviewLearningsRow } from "@/components/organisms/review-learnings/ReviewLearningsRow";
-import { BotDmsCard } from "./BotDms";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
 import { Card, PanelSections } from "@/components/molecules/RowGroup";
@@ -167,7 +166,6 @@ export function DetailsTab({ bot }: { bot: Bot }) {
       <CheckInRow bot={bot} />
       <BotRoutines bot={bot} />
       <ConversationsCard bot={bot} />
-      <BotDmsCard bot={bot} />
       <OffWhileOffline><ChannelsCard bot={bot} /></OffWhileOffline>
       <OffWhileOffline><ModelCard bot={bot} /></OffWhileOffline>
     </PanelSections>

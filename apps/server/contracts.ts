@@ -2,7 +2,7 @@
 
 import type { TurnMode } from "../../packages/shared/permissions.ts";
 import type { WireCommand } from "../../packages/shared/bot-work.ts";
-import type { ToolIdentity, ToolScope } from "../../packages/shared/tool-scope.ts";
+import type { ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { EffortLevel } from "../../packages/shared/wire.ts";
 import type { ModelsProblem } from "../../packages/shared/models-problem.ts";
 import type {
@@ -162,7 +162,7 @@ export interface SendTurnInput {
     /** Loopback URL and turn-scoped bearer for the engine's hook helper; hooks observe and inject context, never decide state. */
     hooks?: { url: string; token: string };
     secretRun?: { url: string; tokenFile: string; commandDir: string };
-    /** Peer-agent MCP proxy (list_bots / coordinate_bots); the harness owns turns, permissions and recursion limits. */
+    /** Peer-agent MCP proxy (list_bots / message_bot); the harness owns turns, permissions and recursion limits. */
     agents?: { command: string; args: string[]; env: Record<string, string> };
     /** The built-in browser's MCP proxy: one tab per bot, in its own persistent partition. */
     browser?: { command: string; args: string[]; env: Record<string, string> };
@@ -283,8 +283,6 @@ export interface ProviderAdapter {
     guestTurns?: "confined";
     /** false: the engine may stream no reasoning before its first tool call, so a turn's silence is not a sign it is idle. */
     thinkingSignal?: false;
-    /** The tool the model asks the person with: its question and choices become a card they answer with a tap. */
-    askTool?: ToolIdentity;
     /** The person can cancel one in-flight tool of the live turn; the turn keeps running and the model sees the cancel. */
     cancelActiveTool?: true;
     /** sendTurn honours `compact` with the engine's own compaction (Claude's /compact, Codex's thread/compact/start, Pi's compact). */

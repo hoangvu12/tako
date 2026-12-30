@@ -116,7 +116,7 @@ export function createBackgroundReports(deps: BackgroundReportDeps) {
 }
 
 export function botMadeChat(task: TaskRecord): boolean {
-  if (task.openedBy?.kind === "pair" || task.background || task.routineRunId || task.askedAt !== undefined || task.pinned) return false;
+  if (task.background || task.routineRunId || task.askedAt !== undefined || task.pinned) return false;
   return Boolean(task.openedBy);
 }
 

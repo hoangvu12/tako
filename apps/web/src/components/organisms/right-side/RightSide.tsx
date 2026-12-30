@@ -12,7 +12,6 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { BareTab, BareTabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { IconButton } from "@/components/atoms/IconButton";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { DmFaces } from "@/components/organisms/chat/BotDm";
 import { useCaptionChrome } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { PanelPlaceholder } from "@/components/organisms/bot-panel/PanelPlaceholder";
 import { PanelShareMenu } from "@/components/organisms/bot-panel/PanelShareMenu";
@@ -201,8 +200,7 @@ function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFro
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
         onClick={(event) => { leaveCaretInComposer(event); bringToFront(); }}
         className={cn("flex h-9 min-w-0 items-center gap-2 rounded-full ps-3", closes ? "pe-7 icon-tab:w-9 icon-tab:justify-center icon-tab:px-0" : "pe-3.5")}>
-        {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
-          : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
+        {typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
         <span dir="auto" data-tip-clipped={title} className={cn("truncate group-data-[tabs-named=short]/tabs:max-w-(--longest-name)", closes ? "icon-tab:absolute icon-tab:inset-0 icon-tab:max-w-none icon-tab:px-4.5 icon-tab:opacity-0" : "crowded-tabs:max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
       </BareTab>
       {closes && (

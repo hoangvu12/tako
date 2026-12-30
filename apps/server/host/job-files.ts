@@ -4,23 +4,17 @@ import { basename, extname, join } from "node:path";
 import { escapeAttribute } from "../../web/src/lib/composer-attachments.ts";
 import type { BotAttachment } from "../bot-attachment.ts";
 import { safeFileName } from "../browser-upload.ts";
-import type { HandoffView } from "../coordinator.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
-import { mimeFor } from "../message-file.ts";
-import type { Helper, JobFile } from "../runtime/types.ts";
-import type { Message, Store } from "../store.ts";
-import { jobTitle, type JobLines } from "./job-lines.ts";
+import type { JobFile } from "../runtime/types.ts";
+import type { Message } from "../store.ts";
 
 export const RECEIVER_FETCHES_FILES_TIMEOUT_MS = 5 * 60_000;
 
 type ShownFile = Exclude<BotAttachment, { kind: "audio" }>;
 
 export interface JobFilesDeps {
-  store: Pick<Store, "messagesFor" | "patchMessage">;
-  lines: Pick<JobLines, "markAnswer">;
   attachments: string;
   botFolder(botId: string): string;
-  withheld(job: HandoffView): string | undefined;
   fetch(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">;
 }
 
@@ -32,11 +26,11 @@ const shownFiles = (row: Message): ShownFile[] => (row.attachments ?? []).filter
 const newestOfEachName = (files: readonly ShownFile[]): ShownFile[] => [...new Map(files.map((file) => [nameOfFile(file), file])).values()];
 export const filesIn = (rows: readonly Message[]): JobFile[] => newestOfEachName(rows.flatMap(shownFiles)).map(jobFile);
 
+const COPIES_NOTE = "Files that came with it, your own copies:";
+export const withoutCopies = (text: string): string => text.split(`\n\n${COPIES_NOTE}`)[0]!;
 export const withNote = (text: string, note: string | undefined): string => (note ? `${text}\n\n${note}`.trim() : text);
 
 export function createJobFiles(deps: JobFilesDeps) {
-  const { store } = deps;
-
   const isHere = ({ stored }: JobFile): boolean => existsSync(join(deps.attachments, stored));
 
   function newFolder(botId: string, title: string): string {
@@ -63,7 +57,7 @@ export function createJobFiles(deps: JobFilesDeps) {
     const came = files.filter(isHere), gone = files.filter((file) => !isHere(file)).map(({ name }) => name);
     const list = (heading: string, lines: readonly string[]) => (lines.length ? [heading, ...lines.map((line) => `- ${line}`)] : []);
     return [
-      ...list("Files that came with it, your own copies:", came.length ? copies(botId, title, came) : []),
+      ...list(COPIES_NOTE, came.length ? copies(botId, title, came) : []),
       ...list("Files that no longer exist, so they didn't come with it:", gone),
     ].join("\n") || undefined;
   }
@@ -73,8 +67,6 @@ export function createJobFiles(deps: JobFilesDeps) {
       if (!isHere(file) && await deps.fetch(deviceId, file.stored) === "unanswered") throw new DeviceLinkError(503, `${file.name} could not be fetched yet.`);
     }
   }
-
-  const attachment = ({ stored, name, image }: JobFile): ShownFile => ({ kind: image ? "image" : "file", path: join(deps.attachments, stored), name, mime: mimeFor(name) });
 
   return {
     copyToBot,
@@ -89,20 +81,6 @@ export function createJobFiles(deps: JobFilesDeps) {
 
     shown: (text: string, files: readonly JobFile[] = []): string =>
       [text, ...files.map(({ stored, name, image }) => `<attached-${image ? "image" : "file"} path="${escapeAttribute(join(deps.attachments, stored))}" name="${escapeAttribute(name)}" />`)].join("\n\n"),
-
-    handOverAnswer(job: HandoffView, subagents: readonly Pick<Helper, "threadId" | "files">[]): { files: JobFile[]; note?: string } {
-      const reply = deps.lines.markAnswer(job);
-      if (!reply) return { files: [] };
-      const own = newestOfEachName(store.messagesFor(job.threadId).filter((row) => row.jobPart?.id === job.id).flatMap(shownFiles));
-      const ownNames = new Set(own.map(nameOfFile));
-      const fromSubagents = subagents.flatMap(({ threadId, files = [] }) => newestOfEachName([...store.messagesFor(threadId).filter((row) => row.at >= job.createdAt).flatMap(shownFiles), ...files.map(attachment)]))
-        .filter((file) => !ownNames.has(nameOfFile(file)));
-      const brought = fromSubagents.filter(({ path }) => existsSync(path));
-      if (brought.length) store.patchMessage(job.threadId, reply.id, { attachments: [...(reply.attachments ?? []), ...brought] });
-      const files = [...fromSubagents, ...own].map(jobFile);
-      const goes = !job.requester.device && job.mode !== "notify" && !deps.withheld(job);
-      return { files, ...(goes ? { note: copyToBot(job.requester.botId!, jobTitle(job), files) } : {}) };
-    },
   };
 }
 

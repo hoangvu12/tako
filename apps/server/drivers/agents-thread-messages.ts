@@ -35,7 +35,7 @@ const WORKER_THREAD_TOOLS = [
   },
   {
     name: STOP_THREAD_TOOL,
-    description: "Stop a thread you or your threads started, on any device; message_thread restarts it. Asked to stop a job they name, stop its thread first; one job you gave another bot is cancelled with assignment_control; a general stop takes all: true, which stops every thread and job this chat started, and theirs.",
+    description: "Stop a thread you or your threads started, on any device; message_thread restarts it. Asked to stop a job they name, stop its thread first; to stop one thing you asked of another bot, write to it with message_bot; a general stop takes all: true, which stops every thread this chat started, theirs, and all it asked of other bots.",
     inputSchema: { type: "object", additionalProperties: false, properties: { thread_id: { type: "string", description: "From start_thread or list_threads." }, all: { type: "boolean" } } },
   },
 ].map((tool) => {

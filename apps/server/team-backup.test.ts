@@ -56,7 +56,7 @@ function file(): TeamBackup {
           chat("second", "Second conversation", [
             line("q", "user", "Current question", null),
             line("a", "bot", "Current answer", "q", { replyToId: "q" }),
-          ], { openedBy: { botId: "scout", name: "Scout", kind: "pair", at: 99 }, closedBy: { botId: "scout", name: "Scout", at: 103 } }),
+          ], { openedBy: { botId: "scout", name: "Scout", at: 99 }, closedBy: { botId: "scout", name: "Scout", at: 103 } }),
           chat("strangers", "Opened by a deleted bot", [], { openedBy: { botId: "gone", name: "Gone", at: 98 }, closedBy: { botId: "gone", name: "Gone", at: 102 } }),
           chat("first", "First conversation", [
             line("one", "user", "Original question", null), line("two", "bot", "Original answer", "one"), line("edited", "user", "Edited question", null),
@@ -167,7 +167,7 @@ describe("importing a team backup an older version saved", () => {
     expect(result.routines.every((routine) => !routine.enabled && routine.nextRunAt === null)).toBe(true);
     expect(result.routines.find((routine) => routine.target === "room-goal")).toMatchObject({ botId: importedChief.id });
     const task = (title: string) => importedChief.tasks!.find((one) => one.title === title)!;
-    expect(task("Second conversation").openedBy).toEqual({ botId: importedScout.id, name: "Scout", kind: "pair", at: 99 });
+    expect(task("Second conversation").openedBy).toEqual({ botId: importedScout.id, name: "Scout", at: 99 });
     expect(task("Second conversation").closedBy).toEqual({ botId: importedScout.id, name: "Scout", at: 103 });
     for (const title of ["Opened by a deleted bot", "First conversation"]) {
       expect(task(title)).not.toHaveProperty("openedBy");

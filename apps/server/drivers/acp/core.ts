@@ -80,9 +80,9 @@ import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limi
 const MOST_REFUSAL_NOTES = 10;
 const ENDS_A_REPLY: ReadonlySet<unknown> = new Set(["end_turn", "refusal", "cancelled"]);
 
-/** Per-CLI specifics plugged into the shared ACP runtime; `askTool` is the native tool `questionRequests` come from. */
+/** Per-CLI specifics plugged into the shared ACP runtime. */
 export interface AcpSupport {
-  questionRequests?: Readonly<Record<string, AcpQuestionRequest>>; askTool?: string;
+  questionRequests?: Readonly<Record<string, AcpQuestionRequest>>;
   selectsNativeTools?: true;
   /** A step outside the working folder asks about the folder, then about itself, under one tool call id. */
   asksTwicePerToolCall?: true;
@@ -1836,7 +1836,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             effortLevels: support.effortLevels,
             modelVariants: support.modelVariants === true,
             localComputerMcp: true,
-            ...(support.askTool ? { askTool: { kind: "native" as const, name: support.askTool } } : {}),
           },
           sendTurn,
           interruptTurn: async (threadId) => active.get(threadId)?.interrupt(),

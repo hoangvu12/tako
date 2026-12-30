@@ -1,7 +1,5 @@
 import { builtInBrowserEnabled, type FeatureFlagConfig } from "./feature-flags";
-import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 import type { Bot, Task } from "@/state/store";
-import type { LocaleKey } from "@/locales";
 
 export type Place = "cloud" | "local" | "browser";
 export type EffectivePlace = Place | "auto" | "off";
@@ -21,19 +19,4 @@ export function hasOwnComputer(bot: Pick<Bot, "vpsAlias" | "threadId" | "tasks">
 
 export function hasOwnBrowser(bot: Pick<Bot, "browser">, config: FeatureFlagConfig | null | undefined): boolean {
   return builtInBrowserEnabled(config) && bot.browser !== false;
-}
-
-export function isComputerPlace(place: EffectivePlace): place is "cloud" | "local" {
-  return place === "cloud" || place === "local";
-}
-
-export function placeLabelKey(place: EffectivePlace): LocaleKey {
-  return `place.${place}` as LocaleKey;
-}
-
-export function toolPlace(toolName: string, effective: EffectivePlace): Place | null {
-  const kind = toolSurfaceKind(toolName);
-  if (kind === "browser") return "browser";
-  if (kind === "computer") return isComputerPlace(effective) ? effective : null;
-  return null;
 }

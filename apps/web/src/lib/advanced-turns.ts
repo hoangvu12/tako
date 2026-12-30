@@ -1,15 +1,6 @@
 import type { Message } from "@/state/store";
-import { isToolStep } from "@/lib/activity-runs";
 import { traceRootId } from "../../../../packages/shared/usage-trace";
 import type { TurnDigest } from "../../../../packages/shared/digest";
-
-export function stepsSinceAsk(messages: readonly Message[]): boolean {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i]!.role === "user") return false;
-    if (isToolStep(messages[i]!)) return true;
-  }
-  return false;
-}
 
 export function turnExtras(messages: readonly Message[]): { traces: Map<string, { id: string; at: number }>; details: Map<string, TurnDigest> } {
   const traces = new Map<string, { id: string; at: number }>();

@@ -4,11 +4,12 @@ import { RefreshCw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { eventOf, type LinePlace } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
-import { peerLine, threadMail } from "@/lib/peer-message";
+import { threadMail } from "@/lib/peer-message";
 import type { Message } from "@/state/store";
 import { TextButton } from "@/components/atoms/TextButton";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { ConnectAiDialog } from "@/components/organisms/onboarding/ConnectAi";
+import { BotMessages } from "./BotMessages";
 import { SIMPLE_BOT_BUBBLE } from "./chat-bubble";
 import { useChatRows } from "./chat-rows-context";
 import { ChatMarkdown } from "./ChatMarkdown";
@@ -17,8 +18,7 @@ import { TextMessage } from "./TextMessage";
 
 function wordsBehind(message: Message, place: LinePlace): string {
   if (message.compacted) return message.compacted.summary?.trim() ?? "";
-  if (message.role !== "user") return message.text ?? "";
-  return threadMail(message, place)?.body ?? peerLine(message)?.body ?? "";
+  return threadMail(message, place)?.body ?? "";
 }
 
 function MessageBehind({ message, place, pinned }: { message: Message; place: LinePlace; pinned: boolean }) {
@@ -32,7 +32,7 @@ function MessageBehind({ message, place, pinned }: { message: Message; place: Li
   );
 }
 
-export const LineBetween = memo(function LineBetween({ message, place, pinned, onRetry }: { message: Message; place: LinePlace; pinned: boolean; onRetry?: () => void }) {
+export const LineBetween = memo(function LineBetween({ message, place, pinned, forceOpen = false, onRetry }: { message: Message; place: LinePlace; pinned: boolean; forceOpen?: boolean; onRetry?: () => void }) {
   const { botId, locale, dispatch } = useChatRows();
   const line = useMemo(() => eventOf(message, place), [message, place, locale]);
   if (!line) return null;
@@ -41,8 +41,8 @@ export const LineBetween = memo(function LineBetween({ message, place, pinned, o
     : onRetry ? <TextButton size="small" onClick={onRetry}><span className="flex items-center gap-1"><RefreshCw size={12} aria-hidden="true" /> {t("common.tryAgain")}</span></TextButton>
     : undefined;
   return (
-    <EventRow line={line} botId={botId} beside={beside} data-line-of={message.id}
-      behind={line.opens?.kind === "message" ? <MessageBehind message={message} place={place} pinned={pinned} /> : undefined} />
+    <EventRow line={line} botId={botId} beside={beside} forceOpen={forceOpen} data-line-of={message.id}
+      behind={line.opens?.kind !== "message" ? undefined : line.icon?.kind === "bot" ? <BotMessages messages={[message]} /> : <MessageBehind message={message} place={place} pinned={pinned} />} />
   );
 });
 

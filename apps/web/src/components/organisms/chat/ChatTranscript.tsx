@@ -8,6 +8,7 @@ import { usePhoneLayout } from "@/lib/use-media-query";
 import { SIMPLE_STACKED } from "./chat-bubble";
 import { useRedrawInANewLanguage } from "./chat-language";
 import { FailedReplyCard } from "./FailedReplyCard";
+import { useStartedPillShown } from "./StartedWork";
 import type { TurnLine } from "./use-turn-line";
 
 const TRAILING_GAP = 44;
@@ -78,7 +79,8 @@ export const FailedReply = memo(function FailedReply(card: Parameters<typeof Fai
   return <TranscriptCardSlot><FailedReplyCard {...card} /></TranscriptCardSlot>;
 });
 
-export const PillClearance = memo(function PillClearance({ shown }: { shown: boolean }) {
+export const PillClearance = memo(function PillClearance({ threadId, besideComputer }: { threadId: string; besideComputer: boolean }) {
+  const shown = useStartedPillShown(threadId) || besideComputer;
   return <TranscriptCardSlot>{shown && <div data-pill-clearance="" className={phoneApp() ? "h-6" : "h-3"} />}</TranscriptCardSlot>;
 });
 

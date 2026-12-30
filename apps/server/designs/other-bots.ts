@@ -21,7 +21,7 @@ export function createOtherBots({ designs, botsHere, botAnywhere, botNamed, othe
       if (refusal) return { error: refusal };
       const device = otherDeviceOf(target.id);
       return device
-        ? { error: `${target.name} lives on ${device}, and Designs there can't be read from this device yet. Ask ${target.name} for what you need, with coordinate_bots.` }
+        ? { error: `${target.name} lives on ${device}, and Designs there can't be read from this device yet. Ask ${target.name} for what you need, with message_bot.` }
         : { id: target.id, name: target.name };
     },
     toCopy(fromId: string, designId: string): Design | undefined {

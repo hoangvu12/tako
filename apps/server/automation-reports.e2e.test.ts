@@ -109,29 +109,6 @@ async function askChannelOf(threadId: string, { expect, onTestFinished }: Runnin
   return { answers, ask: (question: object) => socket.write(`${JSON.stringify({ t: "ask", ...question })}\n`) };
 }
 
-it.concurrent("does not take a person's failed turn in the main chat for the run's own while the run waits on a teammate", async ({ expect, onTestFinished }) => {
-  const s = await botOfItsOwn("Pepper", { expect, onTestFinished });
-  const { bot: sam } = await s.cli("new-bot", "--name", "Sam");
-  const samGate = join(s.dataDir, "sam-counts");
-  s.script([
-    { key: "run", match: [s.header("Stock check")], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [sam.id], message: "Count the boxes in stock." } }], reply: "Asked Sam to count the stock." },
-    { key: "person", match: ["Any news?"], reply: "never", fail: true },
-    { key: "resume", match: ["42 boxes"], reply: "We have 42 boxes in stock." },
-  ], { [sam.id]: [{ key: "count", match: ["Count the boxes in stock."], reply: "Counted 42 boxes.", gateFile: samGate }] });
-  const id = await s.runNow(await s.routine("Stock check"));
-  await s.settled(id, "waiting");
-  expect((await s.run(id)).threadId).toBe(s.main);
-  await s.cli("send", "--bot", s.bot.id, "--task", s.main, "--text", "Any news?");
-  await s.cli("wait", "--bot", s.bot.id, "--task", s.main, "--timeout", "20");
-  await expect.poll(async () => (await s.messages(s.main)).some((message) => message.kind === "activity" && message.tool?.ok === false), { timeout: 20_000 }).toBe(true);
-  expect(await s.run(id)).toMatchObject({ status: "waiting" });
-  expect((await s.run(id)).error).toBeUndefined();
-  writeFileSync(samGate, "done");
-  await s.settled(id);
-  await expect.poll(async () => (await s.messages(s.main)).filter((message) => message.role === "bot" && message.kind === "text").map((message) => message.text).at(-1), { timeout: 20_000 }).toBe("We have 42 boxes in stock.");
-  expect(await s.lines()).toEqual([]);
-}, 120_000);
-
 it.concurrent("answers each run in the main chat as the bot's own reply, with no conversation, line or card of its own", async ({ expect, onTestFinished }) => {
   const s = await botOfItsOwn("Clove", { expect, onTestFinished });
   s.script([{ key: "run", match: [s.header("Inbox watch")], reply: "Acme replied: they need the invoice by Friday." }]);

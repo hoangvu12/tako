@@ -17,7 +17,6 @@ type Checked = ThreadFields | { error: string } | { existing: { threadId: string
 export interface ThreadStartDeps {
   skillsNotInPool(bot: BotRecord, threadId: string, names: readonly string[]): string[];
   askMcpServers(bot: BotRecord, fromThreadId: string, thread: OpenedThread, names: readonly string[]): Promise<string[]>;
-  chatBetweenBots(threadId: string): boolean;
   openedThread(threadId: string): boolean;
   workerThread(botId: string, threadId: string): { title: string; state: string } | undefined;
   ledger(bot: BotRecord, threadId: string): LedgerContext;
@@ -32,9 +31,9 @@ export function createThreadStart(deps: ThreadStartDeps) {
     check(from: BotRecord, fromThreadId: string, body: Record<string, unknown>): Checked {
       const skills = names(body.skills), strayed = deps.skillsNotInPool(from, fromThreadId, skills);
       if (strayed.length) return { error: `no skill named ${strayed.join(", ")} among the ones you can read; find one with read_skill query` };
-      const forOtherBot = deps.chatBetweenBots(fromThreadId), tracks = !deps.openedThread(fromThreadId) && !forOtherBot;
+      const tracks = !deps.openedThread(fromThreadId);
       const taskKey = words(body.taskId), tracked = taskKey ? trackedTask(from.id, taskKey) : undefined;
-      if (taskKey && !tracks) return { error: forOtherBot ? "Work on another bot's job has no tracked task: leave task_id out." : WORKER_WRITE_REFUSAL };
+      if (taskKey && !tracks) return { error: WORKER_WRITE_REFUSAL };
       if (taskKey && !tracked) return { error: `You have no task ${taskKey}: create it with create_tracked_tasks or find it with list_tracked_tasks.` };
       const bound = tracked?.workerThread ? deps.workerThread(from.id, tracked.workerThread) : undefined;
       if (tracked && bound) return { existing: { threadId: tracked.workerThread!, title: bound.title, taskId: tracked.key, state: bound.state } };

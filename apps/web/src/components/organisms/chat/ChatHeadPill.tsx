@@ -35,7 +35,7 @@ export function ChatHeadPill({ bot, avatar }: ChatHeadPillProps) {
   const { shown: open, toggle } = useBotPanel();
   const shown = bot.tasks?.find((task) => task.threadId === bot.threadId);
   const title = shown?.title;
-  const conversation = !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? null
+  const conversation = !awayFromMainThread(bot) ? null
     : conversationLabel({ main: false, title: title ?? "" });
   const label = t("chat.openProfileAria", { name: bot.name });
   const conversations = botConversations(bot);

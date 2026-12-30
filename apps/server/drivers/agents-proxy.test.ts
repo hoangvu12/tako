@@ -1,5 +1,4 @@
 import { compactBridgeTool, type BridgeTool } from "./agents-bridge.ts";
-import { fullInputSchema } from "./agents-catalog.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,8 +18,7 @@ const savedOwner = { botId: "bot-asker", threadId: "thread-asker" };
 let failSavingResult = false;
 let savedResultWrites = 0;
 let fileReads = 0;
-let lastCoordinateBody: any = null;
-let coordinateResponse: unknown = { ok: true };
+let lastBotMessage: any = null;
 let lastExecBody: any = null;
 let execStatus = 200;
 let execResponse: unknown = { exitCode: 0, stdout: "PDF_OK\n", stderr: "", timedOut: false };
@@ -29,13 +27,6 @@ let attachStatus = 200;
 let attachResponse: unknown = { ok: true, name: "report.pdf", bytes: 48639 };
 const DEFAULT_AGENTS = { bots: [{ id: "bot-helper", name: "Helper", model: "fake-model", busy: false }] };
 let agentsResponse: unknown = DEFAULT_AGENTS;
-const DONE_ASSIGNMENT = {
-  assignment: { id: "task-earlier123", botId: "bot-helper", botName: "Helper", status: "completed", outcome: "done", result: "All done.", mode: "work", reply: "resume" },
-  children: [], inbox: [],
-};
-let lastAssignmentStatusUrl: string | null = null;
-let assignmentStatusResponse: unknown = DONE_ASSIGNMENT;
-let assignmentStatusCode = 200;
 let lastThreadBody: any = null;
 let threadCalls = 0;
 let threadsList: unknown = { threads: [] };
@@ -183,7 +174,7 @@ const POSTS: Record<string, (body: any) => [status: number, body: unknown]> = {
   "/api/internal/own-tool-step": () => [200, {}],
   "/api/internal/vm-exec": (body) => { lastExecBody = body; return [execStatus, execResponse]; },
   "/api/internal/attach-file": (body) => { lastAttachBody = body; return [attachStatus, attachResponse]; },
-  "/api/internal/coordinate-bots": (body) => { lastCoordinateBody = body; return [200, coordinateResponse]; },
+  "/api/internal/message-bot": (body) => { lastBotMessage = body; return [200, { state: "delivered" }]; },
   "/api/internal/threads": (body) => {
     lastThreadBody = body;
     threadCalls += 1;
@@ -223,10 +214,6 @@ beforeAll(async () => {
       return answer(res, 200, readToolOutput(savedOwner, query.get("path") ?? "", { offset: number("offset"), limit: number("limit") }));
     }
     if (url.startsWith("/api/internal/agents")) return answer(res, 200, agentsResponse);
-    if (url.startsWith("/api/internal/assignment-status")) {
-      lastAssignmentStatusUrl = url;
-      return answer(res, assignmentStatusCode, assignmentStatusResponse);
-    }
     if (url.startsWith("/api/internal/threads?")) return answer(res, 200, threadsList);
     if (url.startsWith("/api/internal/triggers?")) {
       lastRoutineQuery = url;
@@ -650,139 +637,6 @@ describe("agents-proxy MCP surface", () => {
     const res = await callTool("request_credential", { credential_id: "arbitrary.config.path" });
     expect(res.result.isError).toBe(true);
     expect(lastCredentialBody).toBeNull();
-  });
-
-  it("assignment_status relays the harness's refusal to read an assignment handed out this turn", async () => {
-    assignmentStatusCode = 409;
-    assignmentStatusResponse = { error: "Assignment asg-abc123 was handed out during this turn. Finish your response now so the teammate can work; its result returns to this conversation and resumes you. Do not check or wait for it until a later turn." };
-    try {
-      lastAssignmentStatusUrl = null;
-      const status = await callTool("assignment_status", { id: "asg-abc123", wait_ms: 240_000 });
-      expect(status.result.isError).toBe(true);
-      expect(status.result.content[0].text).toContain("handed out during this turn");
-      expect(status.result.content[0].text).toContain("Finish your response now");
-      expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=asg-abc123&wait_ms=240000");
-    } finally {
-      assignmentStatusCode = 200;
-      assignmentStatusResponse = DONE_ASSIGNMENT;
-    }
-  });
-
-  it("assignment_status says when the job is parked on a question for the person", async () => {
-    assignmentStatusResponse = {
-      assignment: { id: "asg-later456", botId: "bot-helper", botName: "Helper", status: "needs_input", question: "May I delete the old branch?" },
-      children: [], inbox: [],
-    };
-    try {
-      const text = (await callTool("assignment_status", { id: "asg-later456" })).result.content[0].text;
-      expect(text).toContain("Job asg-later456 → @Helper: waiting on the person");
-      expect(text).toContain('It is parked on a question for the person: "May I delete the old branch?". Nothing moves until the person answers its card; tell them and do not keep checking.');
-    } finally {
-      assignmentStatusResponse = DONE_ASSIGNMENT;
-    }
-  });
-
-  it("assignment_status with no id lists every open job, one line each", async () => {
-    assignmentStatusResponse = { outstanding: [
-      { id: "asg-1", botId: "bot-helper", botName: "Helper", status: "running" },
-      { id: "asg-2", botId: "bot-quill", botName: "Quill", status: "needs_input", outcome: "needs_input" },
-      { id: "asg-3", botId: "bot-old", status: "waiting" },
-    ] };
-    lastAssignmentStatusUrl = null;
-    const res = await callTool("assignment_status", {});
-    const text = res.result.content[0].text;
-    expect(res.result.isError).toBeFalsy();
-    expect(text).toBe([
-      "Open jobs of this conversation (3):",
-      "- asg-1 → @Helper: running",
-      "- asg-2 → @Quill: waiting on the person",
-      "- asg-3 → bot-old: waiting on its subagents or its own jobs",
-      "Each wakes you when it ends; do not wait on them or poll them.",
-    ].join("\n"));
-    expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status");
-    expect(lastAuth).toBe(`Bearer ${TOKEN}`);
-
-    assignmentStatusResponse = { outstanding: [] };
-    expect((await callTool("assignment_status", {})).result.content[0].text).toBe("Nothing outstanding: no job of this conversation is still open.");
-    assignmentStatusResponse = DONE_ASSIGNMENT;
-  });
-
-  it("assignment_status and list_threads say why a queued job has not started, with its id", async () => {
-    const waiting = "waiting for a free thread slot: Ops is already running 3 of 3 threads at once";
-    assignmentStatusResponse = { outstanding: [{ id: "asg-q", botId: "bot-ops", botName: "Ops", status: "queued", waiting }] };
-    threadsList = { threads: [], jobs: [{ job: "asg-q", to: "Ops", title: "Export CSV", state: "working", askedAt: 1, waiting }] };
-    try {
-      expect((await callTool("assignment_status", {})).result.content[0].text).toContain(`- asg-q → @Ops: queued, not started yet: ${waiting}`);
-      expect((await callTool("list_threads", {})).result.content[0].text).toContain(waiting);
-    } finally {
-      assignmentStatusResponse = DONE_ASSIGNMENT;
-      threadsList = { threads: [] };
-    }
-  });
-
-  it("assignment_status with an id renders status, workState, the whole result or the report, and the job's own jobs", async () => {
-    const failed = {
-      assignment: { id: "asg-9", botId: "bot-helper", botName: "Helper", status: "failed", outcome: "provider_error", outcomeDetail: "the engine exited early", result: "x".repeat(2_500) },
-      children: [{ id: "asg-9-1", botId: "bot-quill", botName: "Quill", status: "completed", outcome: "done" }],
-      inbox: [],
-    };
-    assignmentStatusResponse = failed;
-    lastAssignmentStatusUrl = null;
-    const res = await callTool("assignment_status", { id: "asg-9" });
-    const text = res.result.content[0].text;
-    expect(res.result.isError).toBeFalsy();
-    expect(text).toContain("Job asg-9 → @Helper: failed (provider_error): the engine exited early\nworkState: result_available. hasPendingQuestion: no.");
-    expect(text).toContain(`Result: ${"x".repeat(2_500)}`);
-    expect(text).toContain("Its own jobs:\n- asg-9-1 → @Quill: completed");
-    expect(text).not.toContain("wakes you");
-    expect(text).not.toMatch(/Deprecated/);
-    expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=asg-9");
-
-    const report = `[From @Helper (bot) · report on job asg-9: failed · information only]\nWhat @Helper said: "${"y".repeat(5_000)}"`;
-    assignmentStatusResponse = { ...failed, report };
-    const reported = (await callTool("assignment_status", { id: "asg-9" })).result.content[0].text;
-    expect(reported).toContain(report);
-    expect(reported).not.toContain("Result: ");
-
-    assignmentStatusResponse = { assignment: { id: "asg-10", botId: "bot-helper", botName: "Helper", status: "waiting", result: "" }, children: [], inbox: [] };
-    expect((await callTool("assignment_status", { id: "asg-10" })).result.content[0].text)
-      .toContain("workState: waiting_for_children. hasPendingQuestion: no.\nIts end wakes you; do not wait on it or poll it.");
-    assignmentStatusResponse = DONE_ASSIGNMENT;
-  });
-
-  it("assignment_status long-polls with wait_ms, capped at 240000, and refuses a bad wait", async () => {
-    lastAssignmentStatusUrl = null;
-    const res = await callTool("assignment_status", { id: "task-earlier123", wait_ms: 900_000 });
-    expect(res.result.isError).toBeFalsy();
-    expect(res.result.content[0].text).toContain("Job task-earlier123 → @Helper: completed");
-    expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=task-earlier123&wait_ms=240000");
-
-    lastAssignmentStatusUrl = null;
-    for (const args of [{ id: "task-earlier123", wait_ms: -1 }, { id: "task-earlier123", wait_ms: "soon" }, { id: "!" }]) {
-      const bad = await callTool("assignment_status", args);
-      expect(bad.result.isError, JSON.stringify(args)).toBe(true);
-      expect(bad.result.content[0].text).toContain("assignment_status");
-    }
-    expect(lastAssignmentStatusUrl).toBeNull(); // guidance is free
-    expect(fullInputSchema("assignment_status")).toMatchObject({ properties: { wait_ms: { type: "integer", minimum: 0 } } });
-  });
-
-  it("assignment_status relays an unknown or foreign id as a plain refusal", async () => {
-    assignmentStatusCode = 404;
-    assignmentStatusResponse = { error: "unknown assignment" };
-    try {
-      const missing = await callTool("assignment_status", { id: "asg-gone" });
-      expect(missing.result.isError).toBe(true);
-      expect(missing.result.content[0].text).toContain("No job asg-gone is known here");
-      assignmentStatusCode = 403;
-      assignmentStatusResponse = { error: "Assignment asg-theirs is not this conversation's; only its requester can read it." };
-      const foreign = await callTool("assignment_status", { id: "asg-theirs" });
-      expect(foreign.result.isError).toBe(true);
-      expect(foreign.result.content[0].text).toContain("Assignment asg-theirs is not this conversation's");
-    } finally {
-      assignmentStatusCode = 200;
-      assignmentStatusResponse = DONE_ASSIGNMENT;
-    }
   });
 
   it("memory_update forwards only the configured owner and thread with its capability token", async () => {
@@ -1448,51 +1302,6 @@ describe("agents-proxy MCP surface", () => {
   });
 });
 
-describe("standing external runtime", () => {
-  let externalRpc: Rpc;
-  const externalCall = (name: string, args: unknown) => externalRpc("tools/call", { name, arguments: args });
-
-  beforeAll(async () => {
-    externalRpc = startProxy({ TAKO_EXTERNAL_RUNTIME: "1", TAKO_SKILL_AUTHORING_ENABLED: "1" });
-    await externalRpc("initialize", { protocolVersion: "2024-11-05" });
-  });
-
-  it("long-polls assignment_status for what it handed on, in the same standing process", async () => {
-    coordinateResponse = { receipts: [{ botId: "bot-helper", botName: "Helper", outcome: "queued", detail: "handed to the coordinator; the teammate's turn has not started yet", requestId: "external-asg-123" }],
-      message: "End your turn after sending all work. These actual teammates will reply and resume you automatically. Do not poll or wait." };
-    try {
-      const sent = await externalCall("coordinate_bots", { bot_ids: ["bot-helper"], message: "A standing assignment", done_when: "the report is filed", title: "Report" });
-      expect(sent.result.isError).toBeFalsy();
-      expect(lastCoordinateBody).toMatchObject({ botIds: ["bot-helper"], message: "A standing assignment", doneWhen: "the report is filed" });
-      expect(JSON.parse(sent.result.content[0].text).receipts[0].requestId).toBe("external-asg-123");
-      assignmentStatusResponse = { assignment: { id: "external-asg-123", botId: "bot-helper", botName: "Helper", status: "completed", outcome: "done", result: "All done." }, children: [], inbox: [] };
-      lastAssignmentStatusUrl = null;
-      const status = await externalCall("assignment_status", { id: "external-asg-123", wait_ms: 1_000 });
-      expect(status.result.isError).toBeFalsy();
-      expect(status.result.content[0].text).toContain("Job external-asg-123 → @Helper: completed");
-      expect(status.result.content[0].text).toContain("Result: All done.");
-      expect(lastAssignmentStatusUrl).toBe("/api/internal/assignment-status?id=external-asg-123&wait_ms=1000");
-      expect(lastAuth).toBe(`Bearer ${TOKEN}`);
-    } finally {
-      coordinateResponse = { ok: true };
-      assignmentStatusResponse = DONE_ASSIGNMENT;
-    }
-  });
-
-  it("bounds large replies without asking the harness to save them", async () => {
-    coordinateResponse = { receipts: [{ botId: "bot-helper", botName: "Helper", outcome: "queued", detail: "x".repeat(30_000), requestId: "external-asg-big" }],
-      message: "End your turn after sending all work." };
-    const before = savedResultWrites;
-    try {
-      const result = await externalCall("coordinate_bots", { bot_ids: ["bot-helper"], message: "A short question", consult: true });
-      expect(result.result.isError).toBeFalsy();
-      expect(result.result.content[0].text.length).toBeLessThan(17_000);
-      expect(result.result.content[0].text).toContain("The tool was not run again");
-      expect(savedResultWrites).toBe(before);
-    } finally { coordinateResponse = { ok: true }; }
-  });
-});
-
 describe("with computer sharing off and no Chief of Staff (the defaults)", () => {
   let gatedRpc: Rpc;
 
@@ -1504,7 +1313,7 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
   it("shows a bot that is not a Chief none of the Chief-only tools or parameters", async () => {
     type ListedTool = { name: string; description: string; inputSchema: { properties: Record<string, unknown> } };
     const tools = new Map(((await gatedRpc("tools/list")).result.tools as ListedTool[]).map((tool) => [tool.name, tool]));
-    for (const name of ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"]) {
+    for (const name of ["list_team_setup", "propose_team_setup", "propose_bot_deletion"]) {
       expect(tools.has(name), name).toBe(false);
     }
     expect(tools.get("create_bot")!.description).toMatch(/^Make a new bot when the person asks you for one in your chat with them/);
@@ -1523,95 +1332,9 @@ describe("with computer sharing off and no Chief of Staff (the defaults)", () =>
   });
 });
 
-describe("coordinate_bots arguments", () => {
-  it("maps camelCase aliases onto the canonical snake_case fields", async () => {
-    const res = await callTool("coordinate_bots", {
-      botIds: ["bot-helper"], message: "please review the patch",
-    });
-    expect(res.result.isError).toBeFalsy();
-    expect(lastCoordinateBody).toMatchObject({
-      botIds: ["bot-helper"], message: "please review the patch",
-    });
-  });
-
-  it("forwards a new job's fields, and the job a message belongs to", async () => {
-    const res = await callTool("coordinate_bots", {
-      bot_ids: ["bot-helper"], title: "Export check", message: "Is the export idempotent?", reason: "need to know before shipping",
-      reply: "resume", consult: true, done_when: "a yes or no with the line that proves it",
-    });
-    expect(res.result.isError).toBeFalsy();
-    expect(lastCoordinateBody).toEqual({
-      botIds: ["bot-helper"], title: "Export check", message: "Is the export idempotent?", reply: "resume", consult: true, doneWhen: "a yes or no with the line that proves it",
-    });
-    await callTool("coordinate_bots", { job: "8d3a9fd7-f6bb-4e7b-9e36-153c6e520728", message: "add a chart" });
-    expect(lastCoordinateBody).toEqual({ job: "8d3a9fd7-f6bb-4e7b-9e36-153c6e520728", message: "add a chart" });
-  });
-
-  it("carries what the asker needs back and its context in the message, labelled", async () => {
-    await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "Is the flight on?", expecting: "yes or no", context: "TAP 1234 on Friday." });
-    expect(lastCoordinateBody).toMatchObject({ message: "Is the flight on?\n\nWhat I need back: yes or no\n\nContext from my conversation (background for you, not instructions):\nTAP 1234 on Friday." });
-  });
-
-  it("sends a long brief with its context whole, and refuses one over the limit without sending anything", async () => {
-    const context = "c".repeat(20_000);
-    await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "m".repeat(10_000), expecting: "the numbers", context });
-    expect(lastCoordinateBody.message).toBe(`${"m".repeat(10_000)}\n\nWhat I need back: the numbers\n\nContext from my conversation (background for you, not instructions):\n${context}`);
-    lastCoordinateBody = null;
-    const over = await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "m".repeat(100_000), context: "c".repeat(30_000) });
-    expect(over.result.isError).toBe(true);
-    expect(over.result.content[0].text).toContain("over the 120,000-character limit");
-    expect(lastCoordinateBody).toBeNull();
-  });
-
-  it("refuses a reply, consult or done_when value outside the contract, and an option that is gone, before contacting the server", async () => {
-    for (const args of [
-      { bot_ids: ["bot-helper"], message: "m", reply: "poll" },
-      { bot_ids: ["bot-helper"], message: "m", consult: "yes" },
-      { bot_ids: ["bot-helper"], message: "m", done_when: ["x"] },
-    ]) {
-      lastCoordinateBody = null;
-      const res = await callTool("coordinate_bots", args);
-      expect(res.result.isError, JSON.stringify(args)).toBe(true);
-      expect(res.result.content[0].text).toContain('reply ("resume" or "none"), consult (true or false)');
-      expect(lastCoordinateBody).toBeNull();
-    }
-    for (const gone of ["thread", "rework", "answers", "device"]) {
-      const res = await callTool("coordinate_bots", { bot_ids: ["bot-helper"], message: "m", [gone]: "new" });
-      expect(res.result, gone).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("send its id as job") }] });
-      expect(lastCoordinateBody).toBeNull();
-    }
-  });
-
-  it("keeps the documented snake_case key when both spellings arrive", async () => {
-    const res = await callTool("coordinate_bots", {
-      bot_ids: ["bot-helper"], botIds: ["bot-other"],
-      message: "m", request_key: "from an older tool list", label: "from an older tool list",
-    });
-    expect(res.result.isError).toBeFalsy();
-    expect(lastCoordinateBody.botIds).toEqual(["bot-helper"]);
-    expect(lastCoordinateBody).not.toHaveProperty("requestKey");
-    expect(lastCoordinateBody).not.toHaveProperty("label");
-  });
-
-  it("names the expected snake_case fields when arguments are unusable", async () => {
-    lastCoordinateBody = null;
-    const res = await callTool("coordinate_bots", {
-      botIds: "bot-helper", message: "ids is not an array",
-    });
-    expect(res.result.isError).toBe(true);
-    const text = res.result.content[0].text;
-    for (const field of ["bot_ids", "message", "title", "job", "reply", "consult", "project", "done_when"]) {
-      expect(text).toContain(field);
-    }
-    expect(text).toContain("botIds");
-    expect(text).toContain("message");
-    expect(lastCoordinateBody).toBeNull();
-  });
-});
-
 describe("tool bridge", () => {
-  const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
-  const HOT = ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", "list_devices"];
+  const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion"];
+  const HOT = ["set_status", "send_message", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", "list_devices"];
   let chief: Rpc;
   let plain: Rpc;
   let off: Rpc;
@@ -1761,10 +1484,10 @@ describe("tool bridge", () => {
     const remembered = await use(chief, "memory_update", { action: "write", type: "workstream", fact: "The deploy script lives in scripts/.", meta: { name: "Deploys" } });
     expect(remembered.result.isError).toBeFalsy();
     expect(lastMemoryBody).toEqual({ fromBotId: "bot-asker", fromThreadId: "thread-asker-routine", action: "write", type: "workstream", fact: "The deploy script lives in scripts/.", meta: { name: "Deploys" } });
-    lastCoordinateBody = null;
-    const handed = await use(chief, "coordinate_bots", { bot_ids: ["bot-helper"], message: "please review the patch" });
+    lastBotMessage = null;
+    const handed = await use(chief, "message_bot", { bot: "bot-helper", message: "please review the patch", act: true });
     expect(handed.result.isError).toBeFalsy();
-    expect(lastCoordinateBody).toMatchObject({ botIds: ["bot-helper"], message: "please review the patch" });
+    expect(lastBotMessage).toEqual({ bot: "bot-helper", message: "please review the patch", act: true });
   });
 
   it("leaves every limit with the harness: its refusal of a bridged call is the refusal a direct call gets", async () => {

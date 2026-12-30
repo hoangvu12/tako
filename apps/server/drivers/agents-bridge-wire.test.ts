@@ -16,7 +16,7 @@ const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
 const BRIDGE_ON = { TAKO_AGENTS_TOOL_BRIDGE: "1" };
 
 const PROFILES = agentsCatalogProfiles();
-const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
+const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion"];
 /** The profile that mounts the most: its bridged list is checked in whole. */
 const FULL = "skills+voice+x";
 
@@ -93,7 +93,7 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
 
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
-    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "run_tako_script", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
+    const hot = (voice: boolean) => ["set_status", "send_message", "list_bots", "run_tako_script", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
     for (const name of Object.keys(PROFILES)) expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.TAKO_VOICE_NOTES === "1"));
   });
 

@@ -30,7 +30,7 @@ async function serve(store: Store): Promise<string> {
   const deps = {
     store,
     defaultPage: DEFAULT_PAGE, pageSize, ...pages,
-    publicBotQueuedMessages: () => ({}), wireBots: (bots: BotRecord[]) => bots.map((bot) => ({ ...bot })),
+    publicBotQueuedMessages: () => ({}), wireBot: (bot: BotRecord) => ({ ...bot }),
     botComputerControlSnapshot: () => ({ held: false, helpReason: null }),
     desktopMutationToken: () => undefined, companionMutationToken: () => undefined, cliOwnerToken: () => undefined,
   } as unknown as ThreadRouteDeps;

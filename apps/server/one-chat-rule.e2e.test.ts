@@ -4,8 +4,6 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 
-const SETTLED = ". Read it with assignment_status";
-
 it("makes no chat for a routine, a wait, a webhook or a teammate's work", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const { url, dataDir } = session.info;
@@ -20,13 +18,13 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
     const waitFile = join(dataDir, "build-done");
     writeFileSync(planPath, JSON.stringify({
       [asker.id]: { script: [
-        { key: "HAND", match: ["HAND-JOB"], steps: [{ tool: "coordinate_bots", arguments: { title: "Ledgers", bot_ids: [books.id], message: "HAND-ASK: count the ledgers" } }], reply: "HAND: asked Books." },
-        { key: "HAND-DONE", match: [SETTLED, "HAND-ASK: 3 ledgers"], reply: "HAND-DONE: Books counted 3 ledgers." },
+        { key: "HAND", match: ["HAND-JOB"], steps: [{ tool: "message_bot", arguments: { bot: books.id, message: "HAND-ASK: count the ledgers", act: true } }], reply: "HAND: asked Books." },
+        { key: "HAND-DONE", match: ["HAND-ANSWER: 3 ledgers"], reply: "HAND-DONE: Books counted 3 ledgers." },
         { key: "WAIT", match: ["WAIT-JOB"], steps: [{ tool: "wait_until", arguments: { label: "the build", kind: "file_exists", path: waitFile, follow_up: "WAIT-FOLLOW: say the build is done" } }], reply: "WAIT: I'll come back when the build is done." },
         { key: "WAIT-FOLLOW", match: ["WAIT-FOLLOW"], reply: "WAIT-FOLLOW: the build is done." },
       ] },
       [books.id]: { script: [
-        { key: "HAND-ASK", match: ["HAND-ASK"], reply: "HAND-ASK: 3 ledgers." },
+        { key: "HAND-ASK", match: ["HAND-ASK"], steps: [{ delayMs: 3_000, tool: "message_bot", arguments: { bot: asker.id, message: "HAND-ANSWER: 3 ledgers", act: true } }], reply: "Counted them for Asker." },
         { key: "ROUTINE", match: ["ROUTINE-RUN"], reply: "ROUTINE: all invoices paid." },
         { key: "HOOK", match: ["HOOK-RUN"], reply: "HOOK: the deploy went out." },
       ] },
@@ -35,7 +33,7 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
       ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
     const ran = (key: string) => turns().some((turn) => turn.planKey === key);
     const bots = async () => (await api("/api/bots", undefined, "GET")).bots as any[];
-    const listed = async (botId: string) => (await bots()).find((bot) => bot.id === botId).tasks.filter((task: any) => !task.background && !task.routineRunId && task.openedBy?.kind !== "pair").map((task: any) => task.threadId);
+    const listed = async (botId: string) => (await bots()).find((bot) => bot.id === botId).tasks.filter((task: any) => !task.background && !task.routineRunId).map((task: any) => task.threadId);
     const starred = async (botId: string) => (await bots()).find((bot) => bot.id === botId).mainThreadId as string;
     const said = async (botId: string) => ((await api(`/api/threads/${await starred(botId)}/messages?limit=200`, undefined, "GET")).messages as any[])
       .filter((line) => line.role === "bot" && line.kind === "text").map((line) => line.text as string);

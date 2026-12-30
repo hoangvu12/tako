@@ -1,25 +1,18 @@
-// Real server + injected MCP tools; only the provider's planning is scripted.
-// Persisted Full grants below belong exclusively to this stopped fixture.
-import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
-import { waitForExit } from "./testing/cleanup.ts";
-import { readHandoffs } from "./testing/handoff-rows.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { setMode } from "./testing/permission-mode.ts";
 
-it("applies requested workflows at Full access through MCP without a card, in every chat, each with an Undo, and carries on after a restart", async () => {
+it("applies requested workflows at Full access through MCP without a card, in every chat, each with an Undo", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
   const { url, dataDir, logPath } = fixture.info;
   const planPath = join(dataDir, "room-plan.json");
   const plans: Record<string, { turns: any[] }> = {};
   const evidence: unknown[] = [];
   const followedRoutes = new Map<string, string>();
-  let restarted: ChildProcess | undefined;
   const providerTurns = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
   const api = async (method: string, path: string, body?: unknown, status = 200, token?: string) => {
@@ -37,20 +30,18 @@ it("applies requested workflows at Full access through MCP without a card, in ev
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
   const unanswered = async (threadId: string) => (await messages(threadId)).filter(message => message.card && !message.card.answered && !message.card.dismissed);
   const step = (tool: string, args: unknown, expectError = false) => ({ tool, arguments: args, expectError });
-  const run = async (bot: any, threadId: string, text: string, steps: any[], options: { pending?: boolean; resumeReply?: string; followed?: boolean } = {}) => {
+  const run = async (bot: any, threadId: string, text: string, steps: any[], options: { followed?: boolean } = {}) => {
     const before = providerTurns().length;
     const reply = `Fixture result ${before}: ${text}`;
     // streamTools: the engine stream shows the calls, as a real Claude turn's does, so the host's claim check sees the
     // work behind a reply like "Set up my monthly reporting..." instead of starting a carry-on turn on this thread
     (plans[bot.id] ??= { turns: [] }).turns.push({ steps, reply, streamTools: true });
-    if (options.resumeReply) plans[bot.id].turns.push({ reply: options.resumeReply });
     writeFileSync(planPath, JSON.stringify(plans));
     const followed = options.followed ? { threadId, text, sendId: randomUUID() } : undefined;
     const accepted = followed ? await api("POST", `/api/bots/${bot.id}/messages`, followed, 202)
       : await cli("send", "--bot", bot.id, "--task", threadId, "--text", text);
-    const expectedTurns = options.resumeReply ? 3 : 1; // caller, requested teammate, caller's one summary
-    await expect.poll(() => providerTurns().length, { timeout: 25_000 }).toBe(before + expectedTurns);
-    expect((await cli("wait", "--bot", bot.id, "--task", threadId, "--timeout", "25")).status).toBe(options.pending ? "needs-user" : "settled");
+    await expect.poll(() => providerTurns().length, { timeout: 25_000 }).toBe(before + 1);
+    expect((await cli("wait", "--bot", bot.id, "--task", threadId, "--timeout", "25")).status).toBe("settled");
     const turns = providerTurns().slice(before);
     const caller = turns.find(turn => turn.botId === bot.id);
     expect(caller.threadId).toBe(threadId);
@@ -59,57 +50,29 @@ it("applies requested workflows at Full access through MCP without a card, in ev
       expect(Boolean(call.response.error || call.response.result?.isError)).toBe(Boolean(steps[index].expectError));
     }
     expect((await messages(threadId)).filter(message => message.role === "bot" && message.text === reply)).toHaveLength(1);
-    if (!options.pending) expect(await unanswered(threadId)).toHaveLength(0);
+    expect(await unanswered(threadId)).toHaveLength(0);
     // A settled immediate tool result must not queue a later setup continuation.
     await new Promise(resolve => setTimeout(resolve, 150));
-    expect(providerTurns()).toHaveLength(before + expectedTurns);
+    expect(providerTurns()).toHaveLength(before + 1);
     if (followed) {
       const route = `/api/bots/${bot.id}/requests/${followed.sendId}?threadId=${threadId}`;
       followedRoutes.set(threadId, route);
       const snapshot = await api("GET", route);
-      expect(snapshot).toMatchObject({ messageId: accepted.message.id, phase: options.pending ? "waiting" : "settled" });
+      expect(snapshot).toMatchObject({ messageId: accepted.message.id, phase: "settled" });
       expect(snapshot.messages.filter((message: any) => message.turnTerminal).every((message: any) => message.requestMessageId === accepted.message.id)).toBe(true);
       expect((await api("POST", `/api/bots/${bot.id}/messages`, followed, 202)).message.id).toBe(accepted.message.id);
-      expect(providerTurns()).toHaveLength(before + expectedTurns);
+      expect(providerTurns()).toHaveLength(before + 1);
     }
     return caller;
-  };
-  const restart = async () => {
-    const env: NodeJS.ProcessEnv = {};
-    for (const [key, value] of Object.entries(process.env)) {
-      if (["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"].includes(key.toUpperCase()) && value) env[key.toUpperCase()] = value;
-    }
-    Object.assign(env, {
-      HOME: dataDir, USERPROFILE: dataDir, TAKO_DATA_DIR: dataDir,
-      APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
-      XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),
-      XDG_DATA_HOME: join(dataDir, ".local", "share"), HERMES_HOME: join(dataDir, ".hermes"),
-      TEMP: join(dataDir, "tmp"), TMP: join(dataDir, "tmp"), TMPDIR: join(dataDir, "tmp"),
-      TAKO_PORT: new URL(url).port, TAKO_WEBHOOK_PORT: String(Number(new URL(url).port) + 1), PATH: dirname(process.execPath),
-      FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: fixture.fixtureDumpPath,
-    });
-    const log = openSync(logPath, "a", 0o600);
-    restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
-      cwd: fileURLToPath(new URL("../..", import.meta.url)), env, stdio: ["ignore", log, log],
-    });
-    closeSync(log);
-    await expect.poll(async () => {
-      expect(restarted?.exitCode, `see ${logPath}`).toBeNull();
-      try { return (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1000) })).ok; }
-      catch { return false; }
-    }, { timeout: 20_000 }).toBe(true);
   };
   try {
     const chief = (await cli("new-bot", "--name", "Clive", "--section", "Operations")).bot;
     await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true });
     const second = (await api("POST", `/api/bots/${chief.id}/tasks`, { title: "Second chat" }, 201)).task;
-    const peer = (await cli("new-bot", "--name", "Ada", "--section", "Operations")).bot;
     const modelSelection = chief.modelSelection;
     await api("PATCH", "/api/config", { features: { skillAuthoring: true } });
     await setMode(url, "full");
 
-    await waitForExit(fixture.child, { signal: "SIGTERM" });
-    await restart();
     expect(providerTurns()).toHaveLength(0);
 
     const skill = (name: string, instruction: string, description = "Checks fixture totals before a report.") => `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\n${instruction}\n`;
@@ -176,18 +139,6 @@ it("applies requested workflows at Full access through MCP without a card, in ev
     expect(updatedSkills.skills).toEqual([expect.objectContaining({ name: "fixture-totals-check", enabled: true })]);
     expect(updatedSkills.staged).toHaveLength(0);
 
-    plans[peer.id] = { turns: [{ reply: "Fixture peer verified the reporting instructions." }] };
-    await run(chief, chief.activeTaskId, "Have Ada independently verify the fixture reporting instructions and return the result.", [
-      step("coordinate_bots", { title: "Work", bot_ids: [peer.id], request_key: "verify-monthly", message: "Verify the fixture reporting instructions and state your result." }),
-    ], { followed: true, resumeReply: "Ada verified the fixture reporting instructions; requested work is complete." });
-    const handoffs = readHandoffs(dataDir);
-    expect(handoffs.length).toBeGreaterThan(0);
-    expect(handoffs.every((node: any) => node.status === "completed")).toBe(true);
-    expect(providerTurns().filter(turn => turn.botId === peer.id)).toHaveLength(1);
-    const peerTurn = providerTurns().find(turn => turn.botId === peer.id)!;
-    expect(peerTurn.permissionMode).toBe("bypassPermissions");
-    expect(await unanswered(peerTurn.threadId)).toHaveLength(0);
-
     const secondTurn = await run(chief, second.threadId, "Change my own profile and routine, save a named skill, and add a specialist from this second chat.", [
       step("propose_profile", { title: "Applied in the second chat", reason: "Requested title" }),
       step("create_trigger", { when: "schedule", name: "Second chat report", instructions: "Report from the second chat.", schedule }),
@@ -214,61 +165,19 @@ it("applies requested workflows at Full access through MCP without a card, in ev
     expect((await bots()).some(bot => bot.name === "Second specialist")).toBe(false);
 
     expect(await unanswered(chief.activeTaskId)).toHaveLength(0);
-    expect(providerTurns()).toHaveLength(6);
+    expect(providerTurns()).toHaveLength(3);
     const persisted = JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8"));
     expect(persisted.find((bot: any) => bot.id === chief.id)).toMatchObject({ title: "Monthly reporting Chief" });
     expect(JSON.parse(readFileSync(join(dataDir, "routines.json"), "utf8")).routines[0]).toMatchObject({ enabled: false, schedule });
-    evidence.push({ persistedBots: persisted, routines: await api("GET", "/api/routines"), handoffs,
+    evidence.push({ persistedBots: persisted, routines: await api("GET", "/api/routines"),
       fullMessages: await messages(chief.activeTaskId), secondChatMessages: await messages(second.threadId) });
 
-    const interrupted = (await api("POST", `/api/bots/${chief.id}/tasks`, { title: "Restart while awaiting teammate" }, 201)).task;
-    const gate = join(dataDir, "restart-peer.gate");
-    const peerWorking = join(dataDir, "restart-peer.ready");
-    plans[chief.id].turns.push({ steps: [step("coordinate_bots", { title: "Work", bot_ids: [peer.id], request_key: "restart-proof", message: "Wait at the isolated fixture gate." })],
-      reply: "Assigned the restart check" }, { reply: "Reviewed the resumed check" });
-    plans[peer.id].turns.push({ gateFile: gate, readyFile: peerWorking, reply: "The gated check finished" });
-    writeFileSync(planPath, JSON.stringify(plans));
-    const pendingInput = { threadId: interrupted.threadId, text: "Coordinate the gated restart check.", sendId: randomUUID() };
-    const pendingReceipt = await api("POST", `/api/bots/${chief.id}/messages`, pendingInput, 202);
-    const pendingRoute = `/api/bots/${chief.id}/requests/${pendingInput.sendId}?threadId=${interrupted.threadId}`;
-    await expect.poll(async () => {
-      const snapshot = await api("GET", pendingRoute);
-      return snapshot.phase === "waiting" && snapshot.messages.some((message: any) => message.turnTerminal && message.turnSucceeded);
-    }, { timeout: 25_000 }).toBe(true);
-    const beforeSnapshot = await api("GET", pendingRoute);
-    expect(beforeSnapshot.messages[0]).toMatchObject({ id: pendingReceipt.message.id, requestPending: true });
-    expect(beforeSnapshot.executionId).toEqual(expect.any(String));
-    // Ada's turn is running in its engine. Ada's request can still be queued
-    // when the Chief's turn ends, and a restart then cuts nothing: it simply
-    // runs once afterwards, with nothing to say about a restart.
-    await expect.poll(() => existsSync(peerWorking), { timeout: 25_000 }).toBe(true);
-    await waitForExit(restarted, { signal: "SIGTERM" });
-    const beforeRestart = providerTurns().length;
-    await restart();
-    writeFileSync(gate, "open");
-    await expect.poll(async () => (await messages(interrupted.threadId)).some(message => message.text === "Reviewed the resumed check"), { timeout: 25_000 }).toBe(true);
-    const [rerun, review] = providerTurns().slice(beforeRestart);
-    expect(providerTurns()).toHaveLength(beforeRestart + 2);
-    expect(rerun).toMatchObject({ botId: peer.id, resumed: false, permissionMode: "bypassPermissions" });
-    expect(JSON.stringify(rerun.prompt)).toContain("this turn continues it");
-    expect(review).toMatchObject({ botId: chief.id, threadId: interrupted.threadId, resumed: true });
-    expect(JSON.stringify(review.prompt)).toContain("A restart cut these bots' turns: Ada (resumed once in place");
-    const recovered = await api("GET", pendingRoute);
-    expect(recovered).toMatchObject({ phase: "untracked", activeTurnId: null });
-    expect(recovered.executionId).not.toBe(beforeSnapshot.executionId);
-    expect(recovered.messages[0]).toMatchObject({ id: pendingReceipt.message.id, requestPending: true });
-    expect(recovered.messages.some((message: any) => message.turnTerminal && message.text === "Assigned the restart check" && message.turnSucceeded)).toBe(true);
-    expect((await api("GET", followedRoutes.get(second.threadId)!)).phase).toBe("settled");
-    await new Promise(resolve => setTimeout(resolve, 250));
-    expect(providerTurns()).toHaveLength(beforeRestart + 2);
-    evidence.push({ restartWhileAwaiting: { phase: recovered.phase, teammateRerunOnce: true, chiefResumedOnce: true, completedRequestStillSettled: true } });
     expect(readFileSync(logPath, "utf8")).not.toMatch(/ReferenceError|change listener threw|Unexpected extra fixture turn/);
   } finally {
-    await waitForExit(restarted, { signal: "SIGTERM" });
     const evidencePath = `${logPath}.full-access.json`;
     writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, evidence, providerTurns: providerTurns().map(turn => ({
       botId: turn.botId, threadId: turn.threadId, turnIndex: turn.turnIndex, permissionMode: turn.permissionMode,
-      resumed: turn.resumed, calls: turn.evidence.filter((entry: any) => entry.step),
+      calls: turn.evidence.filter((entry: any) => entry.step),
     })) }, null, 2));
     console.info(JSON.stringify({ logPath, evidencePath }));
     await fixture.close();

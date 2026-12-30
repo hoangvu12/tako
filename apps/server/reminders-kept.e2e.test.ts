@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,37 +30,11 @@ async function api(method: string, path: string, body?: unknown) {
 const newBot = async (name: string) => (await runControlTako(["new-bot", "--name", name, "--url", fixture.info.url]) as any).bot;
 const plan = (botId: string, script: unknown[]) => { plans[botId] = { script }; writeFileSync(planPath, JSON.stringify(plans)); };
 const send = (bot: any, text: string, threadId = bot.activeTaskId) => api("POST", `bots/${bot.id}/messages`, { threadId, text });
-const turnDone = (key: string) => expect.poll(() => existsSync(`${planPath}.evidence.jsonl`) && readFileSync(`${planPath}.evidence.jsonl`, "utf8").includes(`"planKey":"${key}"`), POLL).toBe(true);
 const started = (file: string) => expect.poll(() => existsSync(file), POLL).toBe(true);
 const says = async (bot: any, text: string) => (await api("GET", `threads/${bot.activeTaskId}/messages?limit=100`)).messages.filter((message: any) => message.role === "bot" && message.text === text).length;
 const remindIn = async (bot: any, ms: number) => (await api("POST", "routines", { name: "Plumber", prompt: REMIND, botId: bot.id, enabled: true, schedule: { type: "once", at: Date.now() + ms } })).routine.id as string;
 const runOf = async (reminder: string) => (await api("GET", "routines")).runs.find((run: any) => run.routineId === reminder);
 const statusOf = async (reminder: string) => (await runOf(reminder))?.status;
-
-it("keeps a reminder that waits in a chat when the person stops their own message there", async () => {
-  const asked = join(folder, "stop-asked"), answering = join(folder, "stop-answering"), never = join(folder, "stop-never");
-  const [bot, helper] = [await newBot("Tender"), await newBot("Asker")];
-  plan(helper.id, [{ key: "call", match: ["ask the plumber"], steps: [], gateFile: asked, reply: "Confirmed." }]);
-  plan(bot.id, [
-    { key: "remind-tender", match: [REMIND], steps: [{ arguments: { bot_ids: [helper.id], title: "Plumber", message: "ask the plumber" } }], reply: "I ask first." },
-    { key: "answer", match: ["what is the capital of Peru"], steps: [], readyFile: answering, gateFile: never, reply: "Lima." },
-    { key: "back", match: ["assignment_status"], repeat: true, steps: [], reply: SAID },
-  ]);
-  try {
-    const reminder = await remindIn(bot, 1_000);
-    await expect.poll(() => statusOf(reminder), POLL).toBe("waiting");
-    await send(bot, "what is the capital of Peru");
-    await started(answering);
-    await api("POST", `bots/${bot.id}/interrupt`, { threadId: bot.activeTaskId });
-    await expect.poll(async () => (await api("GET", "bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy, POLL).toBeFalsy();
-    writeFileSync(asked, "");
-    await expect.poll(() => says(bot, SAID), POLL).toBe(1);
-    await expect.poll(() => statusOf(reminder), POLL).toBe("completed");
-    expect(await says(bot, "Lima.")).toBe(0);
-  } finally {
-    for (const file of [asked, never]) writeFileSync(file, "");
-  }
-}, 120_000);
 
 it("says a reminder that came due behind the person's message once they stop that message", async () => {
   const answering = join(folder, "queue-answering"), never = join(folder, "queue-never"), bot = await newBot("Queuer");
@@ -77,29 +51,6 @@ it("says a reminder that came due behind the person's message once they stop tha
     await expect.poll(() => says(bot, SAID), POLL).toBe(1);
   } finally {
     writeFileSync(never, "");
-  }
-}, 120_000);
-
-it("keeps the work the person asked for when they cancel a reminder in the middle of its turn", async () => {
-  const mine = join(folder, "cancel-mine"), reminding = join(folder, "cancel-reminding"), never = join(folder, "cancel-never");
-  const [bot, finder] = [await newBot("Sorter"), await newBot("Finder")];
-  plan(finder.id, [{ key: "dig", match: ["find old invoices"], steps: [], gateFile: mine, reply: "Found three." }]);
-  plan(bot.id, [
-    { key: "ask-finder", match: ["look for my invoices"], steps: [{ arguments: { bot_ids: [finder.id], title: "Invoices", message: "find old invoices" } }], reply: "Finder looks for them." },
-    { key: "remind-sorter", match: [REMIND], steps: [], readyFile: reminding, gateFile: never, reply: SAID },
-    { key: "back-sorter", match: ["assignment_status"], repeat: true, steps: [], reply: "Here are your three invoices." },
-  ]);
-  try {
-    await send(bot, "look for my invoices");
-    await turnDone("ask-finder");
-    const reminder = await remindIn(bot, 1_000);
-    await started(reminding);
-    await api("POST", `routine-runs/${(await runOf(reminder)).id}/cancel`);
-    writeFileSync(mine, "");
-    await expect.poll(() => says(bot, "Here are your three invoices."), POLL).toBe(1);
-    expect([await statusOf(reminder), await says(bot, SAID)]).toEqual(["cancelled", 0]);
-  } finally {
-    for (const file of [mine, never]) writeFileSync(file, "");
   }
 }, 120_000);
 

@@ -34,7 +34,7 @@ const newBot = async (name: string): Promise<Bot> => (await api("POST", "/api/bo
 const turnsOf = (botId: string): any[] => (existsSync(`${server.planPath}.evidence.jsonl`) ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n") : [])
   .map((line) => JSON.parse(line)).filter((turn) => turn.botId === botId);
 const plan = (botId: string, steps: Step[], more: Record<string, unknown> = {}) =>
-  writeFileSync(server.planPath, JSON.stringify({ [botId]: { steps, resumeSteps: steps, reply: "Done.", resumeReply: "Done.", ...more } }));
+  writeFileSync(server.planPath, JSON.stringify({ [botId]: { steps, reply: "Done.", ...more } }));
 const settled = (bot: Bot, turns: number) => expect.poll(async () => turnsOf(bot.id).length >= turns
   && !(await api("GET", "/api/bots?messages=0")).bots.find((one: any) => one.id === bot.id).busy, { timeout: 40_000 }).toBe(true);
 const answers = (turn: any): string[] => turn.evidence.filter((entry: any) => entry.step).map((entry: any) => entry.response.result?.content[0].text ?? entry.response.error.message);

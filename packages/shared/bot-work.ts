@@ -4,32 +4,16 @@ export interface BotRef { botId: string; name: string }
 
 export type StoppedBy = { kind: "person" } | ({ kind: "bot" } & BotRef);
 
-/** withheld: the other bot answered, and what it said may not be shared with this chat. */
-export type BotJobState = "waiting" | "offline" | "working" | "needs-answer" | "needs-ok" | "replied" | "failed" | "withheld" | "stopped";
+export type SentMessageState = "waiting" | "working" | "answered" | "ended" | "stopped" | "not-delivered";
 
-/** WireMessage.botJob: the one line a job has in a chat, patched in place as its state changes. */
-export interface WireBotJob {
+export interface WireMessageToBot {
   id: string;
-  side: "asked" | "received";
-  peer: BotRef;
-  title: string;
-  state: BotJobState;
-  stoppedBy?: StoppedBy;
-  /** Where the open question or permission is, while the state is needs-answer or needs-ok. */
-  at?: { botId: string; threadId: string; messageId: string; /** What it asks, on the line in the working bot's own chat only. */ label?: string };
-  redoOf?: string;
+  to: BotRef;
+  /** The chat the message stands in; absent until it arrived there. */
+  threadId?: string;
+  text: string;
+  state: SentMessageState;
   why?: string;
-}
-
-/** What a message in the conversation between two bots is to the job with this `id`. */
-export interface WireJobPart { id: string; part: "request" | "change" | "question" | "answer" }
-
-export interface WireOpenBotJob {
-  id: string;
-  peer: BotRef;
-  title: string;
-  startedAt: number;
-  state: Extract<BotJobState, "waiting" | "offline" | "working" | "needs-answer" | "needs-ok">;
 }
 
 /** WireMessage.opened: the one line of a subagent this chat opened, patched in place. */

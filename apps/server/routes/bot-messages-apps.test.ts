@@ -93,7 +93,6 @@ async function fixture() {
     startTurn: async () => { throw new Error("not reached"); },
     threadBusy: () => false,
     botAtThreadCapacity: () => false,
-    parksBehindCoordination: () => false,
     activeGroupTurnForBot: () => null,
     phoneSecretSubmissions: { hasThread: () => false },
   } as unknown as BotMessageRouteDeps;

@@ -71,25 +71,31 @@ export function analyzeTrace(frames: readonly TraceFrame[]): TraceIssue[] {
   return dedupe([...issues, ...foldJumps(frames)]);
 }
 
+const FRAME_MS = 1000 / 60;
+
 /** A turn folding out of sight (its height dropping at once) must not move what is on screen: every row in view
- * keeps moving the way it moved the frame before (the chat may be following new rows down), within 6px: a
- * following scroll eases toward its target and may take a few px off one frame. */
+ * keeps moving the way it moved the frame before or moves the frame after (the chat may be following new rows down, and
+ * may have just begun to), within 6px a frame: a following scroll eases toward its target and may take a few px off one
+ * frame, and a busy machine leaves frames out, so a move is counted per frame of its time. */
 function foldJumps(frames: readonly TraceFrame[]): TraceIssue[] {
   const issues: TraceIssue[] = [];
   const screen = (frame: TraceFrame, key: string) => {
     const row = frame.rows.find((one) => one.key === key);
     return row && row.top - frame.scroll + row.height > 0 && row.top - frame.scroll < frame.view ? row.top - frame.scroll : undefined;
   };
+  const perFrame = (px: number, from: TraceFrame, to: TraceFrame) => px / Math.max(1, Math.round((to.t - from.t) / FRAME_MS));
   for (let i = 2; i < frames.length; i++) {
-    const [earlier, before, after] = [frames[i - 2]!, frames[i - 1]!, frames[i]!];
+    const [earlier, before, after, later] = [frames[i - 2]!, frames[i - 1]!, frames[i]!, frames[i + 1] ?? frames[i]!];
     const was = new Map(before.rows.map((row) => [row.key, row]));
     const folded = after.rows.some((row) => row.key.startsWith("turn:") && (was.get(row.key)?.height ?? 0) - row.height > 40);
     if (!folded) continue;
     for (const row of after.rows) {
       if (row.key.startsWith("turn:")) continue;
-      const [a, b, c] = [screen(earlier, row.key), screen(before, row.key), screen(after, row.key)];
+      const [a, b, c, d] = [screen(earlier, row.key), screen(before, row.key), screen(after, row.key), screen(later, row.key)];
       if (a === undefined || b === undefined || c === undefined) continue;
-      if (Math.abs((c - b) - (b - a)) > 6) issues.push({ kind: "jump", key: row.key, at: after.t, detail: `moved ${Math.round(c - b)}px on screen when a turn folded, after ${Math.round(b - a)}px the frame before` });
+      const moved = perFrame(c - b, before, after);
+      const isLikeTheNextFrame = d !== undefined && Math.abs(moved - perFrame(d - c, after, later)) <= 6;
+      if (Math.abs(moved - perFrame(b - a, earlier, before)) > 6 && !isLikeTheNextFrame) issues.push({ kind: "jump", key: row.key, at: after.t, detail: `moved ${Math.round(c - b)}px on screen when a turn folded, after ${Math.round(b - a)}px the frame before` });
     }
   }
   return issues;

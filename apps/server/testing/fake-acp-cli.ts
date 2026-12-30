@@ -17,8 +17,6 @@
 //       FAKE_ACP_ASK_PARAMS; the client's reply is written to FAKE_ACP_ASK_ANSWER. FAKE_ACP_ASK_TIMING=with-result
 //       settles the turn with the card open; after-result asks between turns)
 //     | interleave (message, tool, message, tool, message) | no-session-config (set_mode/set_model answer -32601)
-//     | ask-peer | delegate-peer | chief-delegate | create-peer (coordinate_bots through the injected agents
-//       MCP; FAKE_ACP_REDELEGATE_FILE, FAKE_ACP_TASKID_FILE; a hand-off result wake gets a fixed line)
 //     | echo-gated (echo the whole prompt; hold until FAKE_ACP_GATE_FILE exists; FAKE_ACP_ECHO_QUOTED=1 quotes each echoed
 //       line with "> ", so the host reads the echoed instructions as a quote, not as the bot saying it did them) | safe-agent-reads
 //     | stall-after-text | stall-after-tool (then silent forever) | slow-tool (silent for FAKE_ACP_TOOL_MS, or until
@@ -143,44 +141,10 @@ const variantValues = (entries: any[]): string[] => entries.flatMap((entry) => (
 const modes = (process.env.FAKE_ACP_MODES ?? "").split(",").filter(Boolean);
 let currentMode: string | null = modes[0] ?? null;
 let currentFast: string | null = null;
-const taskIdFile = process.env.FAKE_ACP_TASKID_FILE ?? "";
-const peerIdOf = (list: string): string => /id: ([\w-]+)/.exec(list)?.[1] ?? "";
-function handoffCall(message: string, options: { consult?: boolean; reason?: string; doneWhen?: string } = {}): { name: string; args: (list: string) => object } {
-  const reason = options.reason ? { reason: options.reason } : {};
-  const doneWhen = options.doneWhen ? { done_when: options.doneWhen } : {};
-  return { name: "coordinate_bots", args: (list) => ({ bot_ids: [peerIdOf(list)], title: message.split("\n")[0]!.slice(0, 80), message, ...(options.consult ? { consult: true } : {}), ...reason, ...doneWhen }) };
-}
-const handoffIdOf = (reply: string): string => /"requestId":"([\w-]+)"/.exec(reply)?.[1] ?? "";
-const statusCall = (id: string): { name: string; args: () => object } => ({ name: "assignment_status", args: () => ({ id }) });
-const logFile = process.env.FAKE_ACP_LOG_FILE ?? "";
 const rejectLiveLoadFile = process.env.FAKE_ACP_REJECT_LIVE_LOAD_FILE ?? "";
 const liveLoadError = (sessionId: string) => process.env.FAKE_ACP_REJECT_LIVE_LOAD_DSH === "1"
   ? { code: -32602, message: `Invalid params: session is already active: ${sessionId}` }
   : { code: -32000, message: "session already active in this agent" };
-function fakeLog(line: string): void {
-  if (!logFile) return;
-  try {
-    appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`);
-  } catch {}
-}
-let chiefDelegatedTaskId = "";
-function rememberDelegatedTaskId(id: string): void {
-  chiefDelegatedTaskId = id;
-  if (taskIdFile) {
-    try {
-      writeFileSync(taskIdFile, id);
-    } catch {}
-  }
-}
-function savedDelegatedTaskId(): string {
-  if (chiefDelegatedTaskId) return chiefDelegatedTaskId;
-  if (taskIdFile && existsSync(taskIdFile)) {
-    try {
-      chiefDelegatedTaskId = readFileSync(taskIdFile, "utf8").trim();
-    } catch {}
-  }
-  return chiefDelegatedTaskId;
-}
 const configOptions = () => {
   const variant = variantConfigs[currentModel ?? ""];
   const options = [
@@ -770,12 +734,6 @@ function failRpc(msg: { method: string; id: unknown }): boolean {
   return true;
 }
 
-async function readAssignments(entry: McpEntry, ids: readonly string[]): Promise<string> {
-  const seen: string[] = [];
-  const last = await driveMcp(entry, ids.map((id, i) => ({ name: "assignment_status", args: (prev: string) => { if (i > 0) seen.push(prev); return { id }; } })));
-  return [...seen, last].join("\n");
-}
-
 function driveMcp(entry: McpEntry, calls: Array<{ name: string | (() => string); args: (prev: string) => object }>, strict = false): Promise<string> {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
@@ -1064,7 +1022,7 @@ function handle(msg: any) {
       }
       const cachedLiveLoad = process.env.FAKE_ACP_CACHED_LIVE_LOAD === "1" && liveSession === msg.params?.sessionId;
       sessionAgents.set(msg.params?.sessionId, offeredAgents(msg.params?.mcpServers ?? []));
-      if ((mode === "safe-agent-reads" || mode === "chief-delegate" || mode === "create-peer") && !cachedLiveLoad) {
+      if (mode === "safe-agent-reads" && !cachedLiveLoad) {
         agentsMcp = offeredAgents(msg.params?.mcpServers ?? []);
       }
       if (mode === "list-peers") {
@@ -1406,122 +1364,7 @@ function handle(msg: any) {
         complete();
         return;
       }
-      // the teammates' work list quotes what the person said to other bots; their test keywords are not this turn's
-      const promptText = String(msg.params?.prompt?.[0]?.text ?? "").replace(/^- [^\n]* · they said: [^\n]*$/gm, "");
-      // A hand-off result wake is synthesized: the mode's usual flow would loop on an unprompted turn.
-      const pointers = [...promptText.matchAll(/ (finished|failed|stopped) job ([\w-]+)\. Read it with assignment_status/g)];
-      const wokeFromDelegation = promptText.includes("[A delegated task just completed]")
-        || promptText.includes("[A delegated task failed]")
-        || pointers.length > 0;
-      if (wokeFromDelegation) {
-        fakeLog("branch: wokeFromDelegation");
-        const respond = (reports: string) => {
-          const outcome = /report on job [^\]\n·]*?: ([a-z_]+)/.exec(reports)?.[1];
-          const failed = promptText.includes("[A delegated task failed]")
-            || pointers.some((m) => m[1] !== "finished")
-            || (outcome !== undefined && outcome !== "done" && outcome !== "completed");
-          const sawResult = promptText.includes("replied to the delegated task") || /\nWhat @\S+ said: "/.test(reports);
-          const redelegateFile = process.env.FAKE_ACP_REDELEGATE_FILE;
-          if (mode === "delegate-peer" && agentsMcp && sawResult && redelegateFile && !existsSync(redelegateFile)) {
-            writeFileSync(redelegateFile, "1");
-            void driveMcp(agentsMcp, [
-              { name: "list_bots", args: () => ({}) },
-              handoffCall("second delegated task"),
-            ])
-              .then((reply) => {
-                out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegated again: ${reply}` } } } });
-                complete();
-              })
-              .catch((e) => {
-                out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegate error: ${(e as Error).message}` } } } });
-                complete();
-              });
-            return;
-          }
-          out({
-            jsonrpc: "2.0",
-            method: "session/update",
-            params: {
-              update: {
-                sessionUpdate: "agent_message_chunk",
-                content: {
-                  text: failed
-                    ? "woke after delegation failure: will tell the user"
-                    : sawResult
-                      ? "woke after delegation: saw the result"
-                      : "woke after delegation: no result",
-                },
-              },
-            },
-          });
-          complete();
-        };
-        if (pointers.length && agentsMcp) void readAssignments(agentsMcp, pointers.map((m) => m[2]!)).then(respond, () => respond(""));
-        else respond("");
-        return;
-      }
-      if (mode === "chief-delegate" && agentsMcp && promptText.includes("CHECK_STATUS")) {
-        fakeLog(`branch: CHECK_STATUS savedTaskId=${JSON.stringify(savedDelegatedTaskId())}`);
-        const savedTaskId = savedDelegatedTaskId();
-        if (!savedTaskId) {
-          out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "status check skipped: no delegated task id" } } } });
-          complete();
-          return;
-        }
-        void driveMcp(agentsMcp, [statusCall(savedTaskId)])
-          .then((reply) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `status: ${reply}` } } } });
-            complete();
-          })
-          .catch((e) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `status error: ${(e as Error).message}` } } } });
-            complete();
-          });
-        return;
-      }
-      if (mode === "chief-delegate" && promptText.includes("CHIEF_RESULT_CONTEXT")) {
-        const sawDelegatedResult =
-          promptText.includes("@LongWorker replied to the delegated task")
-          && promptText.includes("long delegated task");
-        out({
-          jsonrpc: "2.0",
-          method: "session/update",
-          params: {
-            update: {
-              sessionUpdate: "agent_message_chunk",
-              content: {
-                text: sawDelegatedResult
-                  ? "chief saw delegated result: long delegated task"
-                  : "chief did not see delegated result",
-              },
-            },
-          },
-        });
-        complete();
-        return;
-      }
-      if (
-        mode === "chief-delegate"
-        && agentsMcp
-        && promptText.includes("ASSIGN_TO_PEER")
-        && !promptText.includes("CHIEF_FOLLOW_UP")
-      ) {
-        void driveMcp(agentsMcp, [
-          { name: "list_bots", args: () => ({}) },
-          handoffCall("long delegated task", { reason: "background assignment" }),
-        ])
-          .then((reply) => {
-            rememberDelegatedTaskId(handoffIdOf(reply));
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `assigned: ${reply}` } } } });
-            complete();
-          })
-          .catch((e) => {
-            const message = e instanceof Error ? e.message : String(e);
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegate error: ${message}` } } } });
-            complete();
-          });
-        return;
-      }
+      const promptText = String(msg.params?.prompt?.[0]?.text ?? "");
       if (mode === "list-peers" && agentsMcp) {
         void driveMcp(agentsMcp, [{ name: "list_bots", args: () => ({}) }])
           .then((list) => {
@@ -1561,55 +1404,6 @@ function handle(msg: any) {
         })().catch((error) => out({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(error) } }));
         return;
       }
-      if (mode === "ask-peer" && agentsMcp) {
-        void driveMcp(agentsMcp, [
-          { name: "list_bots", args: () => ({}) },
-          handoffCall("ping from fake", { consult: true }),
-        ])
-          .then((reply) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `peer says: ${reply}` } } } });
-            complete();
-          })
-          .catch((e) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `peer error: ${(e as Error).message}` } } } });
-            complete();
-          });
-        return;
-      }
-      if (mode === "create-peer" && agentsMcp) {
-        let listed = "";
-        void driveMcp(agentsMcp, [
-          { name: "list_bots", args: () => ({}) },
-          {
-            name: "create_bot",
-            args: (bots) => {
-              listed = bots;
-              return {
-                name: "Pixel",
-                role: "Product designer",
-                instructions: "Design and review the user experience.",
-              };
-            },
-          },
-          {
-            name: "coordinate_bots",
-            args: (created) => {
-              const id = /id: ([\w-]+)/.exec(created)?.[1] ?? /^- Pixel\b.*?\[id: ([\w-]+)/m.exec(listed)?.[1] ?? "";
-              return handoffCall("Review the new onboarding flow.", { reason: "design review" }).args(`id: ${id}`);
-            },
-          },
-        ])
-          .then((reply) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `team created: ${reply}` } } } });
-            complete();
-          })
-          .catch((e) => {
-            const message = e instanceof Error ? e.message : String(e);
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `create error: ${message}` } } } });
-            complete();
-          });
-        return;
-      }
       if (mode === "echo-gated") {
         const finish = () => {
           const echoed = process.env.FAKE_ACP_ECHO_QUOTED === "1" ? promptText.split("\n").map((line) => `> ${line}`).join("\n") : promptText;
@@ -1646,21 +1440,6 @@ function handle(msg: any) {
           return;
         }
         finish();
-        return;
-      }
-      if (mode === "delegate-peer" && agentsMcp) {
-        void driveMcp(agentsMcp, [
-          { name: "list_bots", args: () => ({}) },
-          handoffCall("delegated task", { reason: "followup", doneWhen: "the export opens in Numbers" }),
-        ])
-          .then((reply) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegated: ${reply}` } } } });
-            complete();
-          })
-          .catch((e) => {
-            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegate error: ${(e as Error).message}` } } } });
-            complete();
-          });
         return;
       }
       if (mode === "image") {

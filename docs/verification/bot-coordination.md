@@ -1,74 +1,57 @@
 # Bots working together
 
-Two bots have one conversation together, and everything they ask each other goes
-there. Each request is a job. `docs/runtime-contract.md` has the rules underneath.
+A bot writes to another with `message_bot`, straight into that bot's own chat, the
+one the person has with it. There is no chat between two bots.
 
 ## What a person sees
 
-**In the chat that asked:** one line per job, which changes in place.
+**In the chat that wrote:** one line, "Messaged Mira", which opens the other bot's
+chat. It shows that Mira is at work on it until she wrote back, was stopped, could
+not get it, or finished without writing back.
 
-| Line | When |
-|---|---|
-| Messaged Mira | The job is queued or runs |
-| Waiting for Mira to come online | Mira's computer is off |
-| Mira needs your answer, Mira needs your OK | A question or a permission waits on the person; the line opens the card |
-| Mira replied | Done; the arrow has the answer |
-| Mira couldn't finish, Mira couldn't share the answer | It failed, or the two may no longer reach each other; the arrow has the reason |
-| You stopped Mira, Stopped Mira | The person stopped it, or a bot did |
+**In the other bot's chat:** the message, with the sender's name, and the work it
+starts. A card there (a question, a permission, a sign-in) stands only there. A bot
+at work reads the message in the middle of its work; where it can't, the message
+waits and the person's own messages go first.
 
-The asking bot answers by itself once the result is there. Its chat stays usable
-meanwhile: a message to it runs straight away, and the job goes on.
+**The answer** comes the same way: the other bot writes back, and that message
+stands in the first bot's chat and starts it again. An ordinary reply is for the
+person and goes to nobody else.
 
-**In the conversation between the two:** every request, change, question and
-answer, each with its job. The person can read it and answer the cards in it, not
-write in it. It sends no notification of its own except for a card, and is never
-marked unread. Work an outside event started has a second conversation of the
-same pair.
+**News** (`act: false`) wakes nobody and shows in neither chat. The bot reads it the
+next time it works.
 
-**A change** goes to the same job by its id, also while a subagent works on it. The
-answer names a change that came too late for it. An ended job is done again as a
-new one.
+**No limit:** bots write to each other as often as the work needs. Stop ends it,
+however long it went on.
 
-**A longer job** is done by a subagent the working bot opens. The job stays open
-until the subagent has ended, and the answer is what the bot says after reading
-its result.
+**Stop** also stops what that request asked of other bots, and what those passed on.
+It does not stop work the person asked there themselves: that bot is told to leave
+the other part.
 
-**Stop** on a job ends that job and its subagents. Other jobs go on, and the bot
-that asked isn't started for it. The same work isn't sent out again for the same
-request until the person asks again. **Stop** in the asking chat ends that turn
-and every job it gave. From a chat app a bot reaches only the jobs asked in that
-same chat.
+**Files** named in a message arrive as the other bot's own copies in its folder
+`from-bots/`. Code and commits don't travel: the message names the repository and
+the branch.
 
-**Files** a bot names in a request, and those the work made, arrive as the other
-bot's own copies in `from-bots/<job title>/`. A second job with the same title
-gets a folder of its own.
+**On another computer** it is the same. When that computer is off, the message
+waits and goes out once it is back.
 
-**On another computer** the same job runs under the same id. When that computer is
-off the request waits, and the answer arrives once it is back. A change or a stop is
-sent until that computer confirms it. A job that had already ended there when the
-stop arrived keeps that ending on both computers. A bot can't move to another
-computer while a job to it or from it is open.
+**Work an outside event started** runs in a background chat of the other bot. Only
+its result reaches a main chat.
 
-**After a restart** a turn that was cut runs again once, told to check what it did
-already, and shows "Resuming after a restart". Cut a second time, the job fails and
-says why. Queued jobs, open questions and answers still owed go on.
+**A thread a bot opened** has no `message_bot`: it reports to its own bot.
 
 ## Checks
 
 All of them start servers of their own with a fake AI.
 
 ```sh
-# jobs on one computer, on two linked ones, and with subagents
-pnpm exec vp test run apps/server/bot-jobs.e2e.test.ts apps/server/bot-jobs-elsewhere.e2e.test.ts apps/server/bot-jobs-device-off.e2e.test.ts apps/server/job-subagents.e2e.test.ts
-# a chief of staff's long job: step caps, approvals, restarts, two jobs for one bot
-pnpm exec vp test run apps/server/long-running-chief.e2e.test.ts
-# who may reach whom, approvals, stop, routines, other engines
-pnpm exec vp test run apps/server/peer-allowlist.e2e.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/remembered-stop.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/comms.test.ts
-# the job record and what the bots are told
-pnpm exec vp test run apps/server/runtime/ apps/server/runtime-coordinator.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/drivers/agents-catalog-wire.test.ts
+# one computer, and two linked ones
+pnpm exec vp test run --root tests tests/integration/bots-write-to-each-other.integration.test.ts tests/integration/bots-on-two-computers.integration.test.ts
+# who may reach whom, and where a message lands
+pnpm exec vp test run apps/server/peer-allowlist.e2e.test.ts apps/server/one-chat-rule.e2e.test.ts apps/server/others-words.e2e.test.ts apps/server/teammates-elsewhere.e2e.test.ts
+# what the bots are told
+pnpm exec vp test run apps/server/drivers/agents-catalog-wire.test.ts apps/server/prompt-surface.e2e.test.ts
 ```
 
-What only a real AI shows, in a disposable home, never the running app: ask one bot
-to have a second one make a page, and to pass on a change while it is being made.
-There is one conversation between the two, one page with the change in it, and one
-answer.
+Whether a real AI writes to others only when it needs them shows only with a real
+AI, in a disposable home, never the running app.

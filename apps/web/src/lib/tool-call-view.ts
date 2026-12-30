@@ -1,6 +1,6 @@
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { computerStep, controlKind, isControlTool } from "@/lib/computer-step";
 import { toolStepLabel } from "@/lib/tool-step-label";
 import { isCancelledToolOutput } from "../../../../packages/shared/tool-cancel";
@@ -36,9 +36,6 @@ export interface CallView {
   output?: string;
 }
 
-const EXPLORE: ReadonlySet<CallKind> = new Set(["read", "search", "list", "web", "fetch"]);
-export const explores = (view: Pick<CallView, "kind">) => EXPLORE.has(view.kind);
-
 const NAMES: Record<string, CallKind> = {
   bash: "command", shell: "command", terminal: "command", run_command: "command", execute: "command", computer_exec: "command",
   vm_exec: "command", exec_command: "command", local_shell: "command", send_command_input: "command", read_terminal: "command",
@@ -60,7 +57,7 @@ const NAMES: Record<string, CallKind> = {
 };
 
 export function bareToolName(name: string): string {
-  return name.replace(/^mcp__.+?__(?=.)/, "").replace(/^agents_(?=.)/, "").toLowerCase();
+  return name.replace(/^mcp__.+?__(?=.)/, "").replace(/^agents__?(?=.)/, "").toLowerCase();
 }
 
 function kindOf(tool: Tool, bare: string, fields: Record<string, unknown> | null): CallKind {
@@ -454,55 +451,36 @@ export function foldDiff(lines: readonly DiffLine[]): DiffLine[] {
   return out;
 }
 
-export type StepGroup =
-  | { kind: "call"; message: Message; view: CallView }
-  | { kind: "explore"; id: string; items: Array<{ message: Message; view: CallView }> }
-  | { kind: "note"; message: Message; text: string };
+export type StepRow = { message: Message; view: CallView; note?: undefined } | { message: Message; view?: undefined; note: string };
 
-export function groupCalls(messages: readonly Message[], live: ReadonlySet<string>, { explore = true }: { explore?: boolean } = {}): StepGroup[] {
-  const groups: StepGroup[] = [];
-  let run: Array<{ message: Message; view: CallView }> = [];
-  const flush = () => {
-    if (run.length > 1) groups.push({ kind: "explore", id: `explore:${run[0]!.message.id}`, items: run });
-    else for (const one of run) groups.push({ kind: "call", ...one });
-    run = [];
-  };
-  for (const message of messages) {
+export function stepRows(messages: readonly Message[], live: ReadonlySet<string>): StepRow[] {
+  return messages.flatMap((message): StepRow[] => {
     const note = message.tool ? noticeLine(message.tool) : message.text?.trim();
-    if (!message.tool || note) {
-      if (note) { flush(); groups.push({ kind: "note", message, text: note }); }
-      continue;
-    }
-    const view = callView(message.tool, live.has(message.id));
-    if (explore && explores(view) && view.state !== "failed") { run.push({ message, view }); continue; }
-    flush();
-    groups.push({ kind: "call", message, view });
-  }
-  flush();
-  return groups;
+    if (note) return [{ message, note }];
+    return message.tool ? [{ message, view: callView(message.tool, live.has(message.id)) }] : [];
+  });
 }
 
-const plural = (key: "files" | "searches" | "folders" | "webSearches" | "pages" | "steps" | "failed", count: number) =>
-  t(count === 1 ? `advanced.count.${key}.one` as LocaleKey : `advanced.count.${key}` as LocaleKey, { count });
+const DID = {
+  read: "read", command: "ran", edit: "changed", write: "changed", delete: "changed", search: "searched", list: "searched", web: "searchedWeb", fetch: "opened",
+} as const satisfies Partial<Record<CallKind, string>>;
+type Did = (typeof DID)[keyof typeof DID] | "others";
+const DID_IN_ORDER: readonly Did[] = ["read", "searched", "searchedWeb", "opened", "changed", "ran", "others"];
+const countsFiles = (did: Did) => did === "read" || did === "changed";
 
-export function exploreParts(views: readonly CallView[]): string {
-  const files = new Set<string>();
-  let reads = 0, searches = 0, folders = 0, web = 0, pages = 0;
-  for (const view of views) {
-    if (view.kind === "read") { reads++; files.add(view.path ?? view.target ?? String(reads)); }
-    else if (view.kind === "search") searches++;
-    else if (view.kind === "list") folders++;
-    else if (view.kind === "web") web++;
-    else if (view.kind === "fetch") pages++;
+const plural = (key: `count.${"steps" | "failed"}` | `did.${Did}`, count: number) =>
+  t((count === 1 ? `advanced.${key}.one` : `advanced.${key}`) as LocaleKey, { count });
+
+export function summaryOfSteps(messages: readonly Message[]): string {
+  const done = new Map<Did, Set<string>>();
+  for (const { id, tool } of messages) {
+    if (!tool || noticeLine(tool)) continue;
+    const view = callView(tool), did: Did = view.kind in DID ? DID[view.kind as keyof typeof DID] : "others";
+    done.set(did, (done.get(did) ?? new Set()).add(countsFiles(did) ? view.path ?? view.target ?? id : id));
   }
-  const only = files.size === 1 && views.filter((view) => view.kind === "read").length === views.length ? views[0]?.target : undefined;
-  return [
-    only ?? (files.size ? plural("files", files.size) : ""),
-    searches ? plural("searches", searches) : "",
-    folders ? plural("folders", folders) : "",
-    web ? plural("webSearches", web) : "",
-    pages ? plural("pages", pages) : "",
-  ].filter(Boolean).join(", ");
+  const parts = DID_IN_ORDER.flatMap((did) => done.has(did) ? [did === "others" && done.size === 1 ? stepCount(done.get(did)!.size) : plural(`did.${did}`, done.get(did)!.size)] : []);
+  const words = new Intl.ListFormat(activeLocale(), { type: "unit", style: "short" }).format(parts);
+  return words.charAt(0).toLocaleUpperCase(activeLocale()) + words.slice(1);
 }
 
 export interface TurnTally { steps: number; failed: number; added: number; removed: number; running: number }
@@ -522,8 +500,8 @@ export function tallyCalls(messages: readonly Message[], live: ReadonlySet<strin
   return tally;
 }
 
-export const stepCount = (count: number) => plural("steps", count);
-export const failedCount = (count: number) => plural("failed", count);
+export const stepCount = (count: number) => plural("count.steps", count);
+export const failedCount = (count: number) => plural("count.failed", count);
 
 export function formatDuration(ms: number | undefined): string | undefined {
   if (ms === undefined || !Number.isFinite(ms) || ms < 0) return undefined;

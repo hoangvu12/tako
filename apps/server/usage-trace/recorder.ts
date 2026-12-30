@@ -76,10 +76,7 @@ interface Turn {
   contextWindow?: number;
 }
 
-type Expectation = { node: string; resumed?: boolean };
-
 const STALE_MS = 30 * 60_000;
-const EXPECT_TTL_MS = 60_000;
 
 /** Claude reports each model call; Codex a thread's running total; the OpenAI-style chat engines a turn's running total. */
 const PER_CALL = new Set(["claudeAgent"]);
@@ -126,13 +123,11 @@ function difference(now: TraceTokens, before: TraceTokens): TraceTokens | null {
 
 export type TraceRecorder = ReturnType<typeof createTraceRecorder>;
 
-export function createTraceRecorder(options: { dataDir: string; now?: () => number }) {
+export function createTraceRecorder(options: { dataDir: string; now?: () => number; startedByMessage?: (threadId: string) => string | undefined }) {
   const now = options.now ?? Date.now;
   const live = new Map<string, Turn>();
   const ended = new Map<string, { turn: Turn; timer: ReturnType<typeof setTimeout> }>();
-  const expected = new Map<string, { expectation: Expectation; at: number }>();
-  const nodeParents = new Map<string, TraceParent>();
-  const nodeTurns = new Map<string, TraceParent>();
+  const writtenIn = new Map<string, TraceParent>();
   const threadTotals = new Map<string, TraceTokens>();
   const finished = new Map<string, true>();
 
@@ -149,16 +144,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     turn.openStep = null;
   };
 
-  function parentFor(threadId: string, turnId: string): TraceParent | undefined {
-    const entry = expected.get(threadId);
-    expected.delete(threadId);
-    if (!entry || now() - entry.at > EXPECT_TTL_MS) return undefined;
-    const { expectation } = entry;
-    if (expectation.resumed) return nodeTurns.get(expectation.node);
-    if (!nodeTurns.has(expectation.node)) remember(nodeTurns, expectation.node, { threadId, turnId });
-    return nodeParents.get(expectation.node);
-  }
-
   function begin(event: RuntimeEvent, turnId: string): Turn {
     const startedAt = at(event);
     const turn: Turn = {
@@ -168,8 +153,8 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     };
     const replaced = live.get(event.threadId);
     if (replaced) close(replaced, replaced.lastEventAt, "interrupted");
-    const parent = parentFor(event.threadId, turnId);
-    if (parent && !(parent.threadId === turn.threadId && parent.turnId === turnId)) turn.parent = parent;
+    const parent = writtenIn.get(options.startedByMessage?.(event.threadId) ?? "");
+    if (parent) turn.parent = parent;
     openStep(turn, startedAt);
     live.set(event.threadId, turn);
     listChanged("usage");
@@ -445,13 +430,9 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     settle,
     tokensSoFar,
     liveTurns,
-    expect(threadId: string, expectation: Expectation): void {
-      expected.set(threadId, { expectation, at: now() });
-    },
-    link(node: string, parentNode: string | undefined, parent: TraceParent): void {
-      if (!parent.turnId) return;
-      remember(nodeParents, node, parent);
-      if (parentNode && !nodeTurns.has(parentNode)) remember(nodeTurns, parentNode, parent);
+    wrote(messageId: string, threadId: string): void {
+      const turn = live.get(threadId);
+      if (turn) remember(writtenIn, messageId, { threadId, turnId: turn.turnId });
     },
   };
 }

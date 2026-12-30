@@ -60,7 +60,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   notifications: "on unless turned off", readsOtherChats: "on unless turned off", memoryEnabled: "on unless turned off", voiceNotes: "on unless turned off",
   composio: "on unless turned off", helperModel: "on unless turned off",
   title: "off or empty at first", description: "off or empty at first", avatarUrl: "off or empty at first", modelChosen: "off or empty at first",
-  speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
+  speakReplies: "off or empty at first", xResearch: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
   section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first",
   connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", mcpServersOff: "unset at first", fallback: "unset at first", peers: "unset at first",
   approvals: "unset at first", limitMode: "unset at first", threadsUse: "unset at first", replyStyle: "unset at first", voice: "unset at first", voices: "unset at first", voiceSpeed: "unset at first", voiceLanguage: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
@@ -73,7 +73,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", vpsAlias: "not a setting",
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
   unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", lastProfileRequestId: "not a setting",
-  lastTeamSetupReceipt: "not a setting", soulHash: "not a setting", soulDrift: "not a setting", waitingForTeammates: "not a setting", mainThreadChoice: "not a setting", mainThreadId: "not a setting",
+  lastTeamSetupReceipt: "not a setting", soulHash: "not a setting", soulDrift: "not a setting", mainThreadChoice: "not a setting", mainThreadId: "not a setting",
   hidden: "not a setting", archivedAt: "not a setting", pausedByArchive: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", 
   installedPackage: "not a setting",
 };

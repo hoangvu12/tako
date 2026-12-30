@@ -80,7 +80,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
           ...(task.chatGroup ? { chatGroup: task.chatGroup } : {}),
         };
         const opener = task.openedBy && botIds.get(task.openedBy.botId);
-        if (task.openedBy && opener) record.openedBy = { botId: opener, name: task.openedBy.name, at: task.openedBy.at, ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) };
+        if (task.openedBy && opener) record.openedBy = { botId: opener, name: task.openedBy.name, at: task.openedBy.at };
         const closer = task.closedBy && botIds.get(task.closedBy.botId);
         if (task.closedBy && closer) record.closedBy = { botId: closer, name: task.closedBy.name, at: task.closedBy.at };
         if (task.pinned === true) record.pinned = true;

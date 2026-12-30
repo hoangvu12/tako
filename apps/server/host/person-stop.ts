@@ -13,7 +13,6 @@ export interface PersonStopDeps {
   interruptDirectThread(botId: string, threadId: string): Promise<void>;
   clearUnattended(threadId: string): void;
   markStopped(threadId: string, said?: string): void;
-  stopRunningJob(threadId: string): boolean;
   stopGoal(threadId: string): void;
   stopGrace?(threadId: string): void;
   working(botId: string, threadId: string): boolean;
@@ -21,6 +20,7 @@ export interface PersonStopDeps {
   language(threadId: string): string | undefined;
   cancelHeld?(threadId: string): boolean;
   stopWorkers?(botId: string, threadId: string): Promise<void>;
+  stopAskedFrom(botId: string, threadId: string): void;
 }
 
 export interface TypedStop {
@@ -38,7 +38,11 @@ export function createPersonStop(deps: PersonStopDeps) {
   const { store } = deps;
 
   async function stopThreadForPerson(botId: string, threadId: string, said?: string): Promise<void> {
-    if (deps.stopRunningJob(threadId)) return;
+    deps.stopAskedFrom(botId, threadId);
+    await stopOwnWork(botId, threadId, said);
+  }
+
+  async function stopOwnWork(botId: string, threadId: string, said?: string): Promise<void> {
     if (deps.cancelHeld?.(threadId) && !deps.working(botId, threadId)) return;
     const run = deps.runToStop(threadId);
     if (run) {
@@ -58,9 +62,10 @@ export function createPersonStop(deps: PersonStopDeps) {
     const everyone = addressesEveryone(text) && !input.row.relayed;
     if (!busy && !everyone && (input.row.via === "call" || deps.asking(threadId) || !deps.working(botId, threadId))) return null;
     if (input.personPresent) deps.clearUnattended(threadId);
-    const message = store.appendMessage(threadId, { role: "user", kind: "text", text, ...input.row });
     const stopping = (everyone ? store.tasks(botId).map((task) => task.threadId) : [threadId]).filter((id) => (id === threadId && busy) || deps.working(botId, id));
-    for (const id of stopping) await stopThreadForPerson(botId, id);
+    for (const id of stopping) deps.stopAskedFrom(botId, id);
+    const message = store.appendMessage(threadId, { role: "user", kind: "text", text, ...input.row });
+    for (const id of stopping) await stopOwnWork(botId, id);
     if (!stopping.length) store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(deps.language(threadId), "server.stop.nothingRunning"), ok: true } });
     return { ok: true as const, threadId, message };
   }

@@ -80,7 +80,7 @@ it("refuses every change to a bot from its last copy until it lives on the other
   const things = await botWithItsThings("Kestrel");
   const { bot } = things;
   const { bot: lead } = await ok(laptopC, "POST", "bots", { name: "Lead" });
-  writeFileSync(laptopC.planPath, JSON.stringify({ [lead.id]: { script: [{ key: "ask", match: ["Ask Kestrel"], reply: "Done.", steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [bot.id], message: "Count the shelves." }, expectError: true }] }] } }));
+  writeFileSync(laptopC.planPath, JSON.stringify({ [lead.id]: { script: [{ key: "ask", match: ["Ask Kestrel"], reply: "Done.", steps: [{ tool: "message_bot", arguments: { bot: bot.id, message: "Count the shelves.", act: true }, anyOutcome: true }] }] } }));
   const letDoneThrough = linked.wires[1]!.hold(({ route }) => route === "bot-move-done");
   lettingThrough.push(letDoneThrough);
   await startMove(bot.id);

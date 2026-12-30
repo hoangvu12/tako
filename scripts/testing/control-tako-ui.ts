@@ -285,7 +285,7 @@ function parseFlagPatch(raw: unknown): { features: Record<string, boolean | numb
 
 const summarizeBots = (bots: Array<Record<string, unknown>>) =>
   bots.map((bot) => ({ id: bot.id, name: bot.name, busy: bot.busy === true,
-    waitingForTeammates: bot.waitingForTeammates === true, activity: bot.activity ?? null }));
+    activity: bot.activity ?? null }));
 
 async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Record<string, unknown>> {
   const deadline = Date.now() + timeoutSeconds * 1_000;
@@ -300,7 +300,7 @@ async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Rec
     wait = await runControlTako(["wait", "--bot", handle.botId, "--timeout", String(Math.min(120, remaining())), "--url", handle.url]) as Record<string, unknown>;
     if (wait.status !== "settled") return { ok: false, ...state(), status: wait.status };
     bots = summarizeBots(((await api("GET", "/api/bots?messages=0")) as { bots: Array<Record<string, unknown>> }).bots);
-    if (!bots.some((bot) => bot.busy || bot.waitingForTeammates)) break;
+    if (!bots.some((bot) => bot.busy)) break;
     if (Date.now() >= deadline) return { ok: false, ...state() };
     await new Promise((resolve) => setTimeout(resolve, 200));
   }

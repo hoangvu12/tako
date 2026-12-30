@@ -721,7 +721,7 @@ export class CallController {
     if (!call.pendingCall.size && !call.claimNextTerminal) return;
     call.pendingCall.clear();
     call.claimNextTerminal = false;
-    if (told || this.deps.waitsForAnotherBot(call.state.threadId)) return;
+    if (told) return;
     this.say(call, "line", call.say.noAnswer());
   }
 

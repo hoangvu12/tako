@@ -1,6 +1,5 @@
 import { createRoot } from "react-dom/client";
 import { botWork } from "../../../../scripts/testing/fixtures/bot-work";
-import { BotDmsCard } from "../components/organisms/bot-panel/BotDms";
 import { ConversationsCard } from "../components/organisms/bot-panel/ConversationsCard";
 import { StartedWorkCard, StartedWorkPill } from "../components/organisms/chat/StartedWork";
 import { loadLocale } from "../lib/i18n";
@@ -32,7 +31,6 @@ function Page() {
         {bots.map((bot) => (
           <section key={bot.id} data-panel-of={bot.id} className="flex w-full max-w-[420px] flex-col gap-[22px]">
             <ConversationsCard bot={bot} />
-            <BotDmsCard bot={bot} />
           </section>
         ))}
         <section data-strip="" className="relative mt-auto pt-10">

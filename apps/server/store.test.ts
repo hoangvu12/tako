@@ -1587,11 +1587,11 @@ describe("Store change stream", () => {
     const opened = store.createTask(bot.id, "By a bot", false, { botId: opener.id, name: opener.name, at: 7 })!;
     expect(opened.openedBy).toEqual({ botId: opener.id, name: opener.name, at: 7 });
     expect(store.bot(bot.id)!.threadId).toBe(own.threadId);
-    expect(store.setTaskOpenedBy(bot.id, opened.threadId, { botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 })!.openedBy)
-      .toEqual({ botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 });
+    expect(store.setTaskOpenedBy(bot.id, opened.threadId, { botId: opener.id, name: opener.name, at: 7 })!.openedBy)
+      .toEqual({ botId: opener.id, name: opener.name, at: 7 });
     expect(store.setTaskOpenedBy(bot.id, "no-such-thread", { botId: opener.id, name: opener.name, at: 7 })).toBeNull();
     const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(bot.id, opened.threadId)?.openedBy).toMatchObject({ botId: opener.id, name: opener.name, delegationId: "d-1", at: 7 });
+    expect(reloaded.taskByThread(bot.id, opened.threadId)?.openedBy).toMatchObject({ botId: opener.id, name: opener.name, at: 7 });
     expect(reloaded.taskByThread(bot.id, own.threadId)).not.toHaveProperty("openedBy");
   });
 
@@ -1600,72 +1600,13 @@ describe("Store change stream", () => {
     const recipient = store.createBot({ name: "Scout" });
     const sender = store.createBot({ name: "Clive" });
     const brief = "Verify the export";
-    const row = store.createTask(recipient.id, undefined, false, { botId: sender.id, name: sender.name, kind: "work", at: 10 })!;
+    const row = store.createTask(recipient.id, undefined, false, { botId: sender.id, name: sender.name, at: 10 })!;
     store.appendMessage(row.threadId, { role: "bot", kind: "text", text: `@Scout ${brief}`, at: 1_000 });
     const titled = store.titleTaskFromFirstMessage(recipient.id, `@Scout ${brief}`, row.threadId);
     expect(titled?.title).toBe(`@Scout ${brief}`);
     expect(titled?.openedBy?.botId).toBe(sender.id);
     store.renameTask(recipient.id, row.threadId, "Export verification");
     expect(store.retitleTask(recipient.id, row.threadId, `@Scout ${brief}`, "Late title")).toBeNull();
-  });
-
-  it("marks what other bots opened as conversations between bots when it loads, and keeps every message in place", () => {
-    const store = new Store(selection);
-    const recipient = store.createBot({ name: "Scout" });
-    const sender = store.createBot({ name: "Clive" });
-    const own = store.bot(recipient.id)!.threadId;
-    const from = (kind?: "pair" | "work") => ({ botId: sender.id, name: "Clive", ...(kind ? { kind } : {}), at: 1_000 });
-    const open = (kind?: "pair" | "work") => store.createTask(recipient.id, "Verify the export", false, from(kind))!.threadId;
-    const job = open(), half = open("pair"), outsideHalf = open("pair"), secondHalf = open("pair");
-    [job, half, outsideHalf, secondHalf].forEach((threadId, index) => { store.taskByThread(recipient.id, threadId)!.createdAt = 1_000 + index; });
-    store.patchTask(recipient.id, outsideHalf, { outside: true });
-    const helper = store.createTask(recipient.id, "Its own helper", false, { botId: recipient.id, name: "Scout", threadId: own, at: 1_000 })!.threadId;
-    store.appendMessage(job, { role: "bot", kind: "text", text: "the export is fine", at: 1_000 });
-    store.setTaskAskedAt(recipient.id, own, 2_000);
-    store.patchTask(recipient.id, job, { unread: true });
-    store.switchTask(recipient.id, job);
-
-    for (const reloaded of [new Store(selection), new Store(selection)]) {
-      const kindOf = (threadId: string) => reloaded.taskByThread(recipient.id, threadId)?.openedBy?.kind;
-      expect([job, half, outsideHalf, secondHalf, helper].map(kindOf)).toEqual(["work", "pair", "pair", "work", undefined]);
-      expect(reloaded.taskByThread(recipient.id, job)).toMatchObject({ title: "Verify the export", openedBy: { botId: sender.id, name: "Clive", at: 1_000 } });
-      expect(reloaded.messagesFor(job).map((message) => message.text)).toEqual(["the export is fine"]);
-      expect(reloaded.bot(recipient.id)).toMatchObject({ threadId: own, unread: false });
-    }
-  });
-
-  it("gives a bot one lasting conversation with each other bot, and another one for work from outside", () => {
-    const store = new Store(selection);
-    const recipient = store.createBot({ name: "Scout" });
-    const own = store.bot(recipient.id)!.threadId;
-    const clive = { botId: store.createBot({ name: "Clive" }).id, name: "Clive" }, juno = { botId: store.createBot({ name: "Juno" }).id, name: "Juno" };
-    const half = store.pairThread(recipient.id, clive, false)!, outsideHalf = store.pairThread(recipient.id, clive, true)!, other = store.pairThread(recipient.id, juno, false)!;
-    expect(new Set([own, half.threadId, outsideHalf.threadId, other.threadId]).size).toBe(4);
-    expect(half).toMatchObject({ openedBy: { ...clive, kind: "pair" } });
-    expect(half).not.toHaveProperty("outside");
-    expect(outsideHalf).toMatchObject({ openedBy: { ...clive, kind: "pair" }, outside: true });
-
-    const reloaded = new Store(selection);
-    expect(reloaded.pairThread(recipient.id, clive, false)!.threadId).toBe(half.threadId);
-    expect(reloaded.pairThread(recipient.id, clive, true)!.threadId).toBe(outsideHalf.threadId);
-    expect(reloaded.pairThread(recipient.id, juno, false)!.threadId).toBe(other.threadId);
-    expect(reloaded.bot(recipient.id)!.threadId).toBe(own);
-    expect(reloaded.pairThread("no-such-bot", clive, false)).toBeNull();
-  });
-
-  it("leaves the only chat a bot has, or the one the person chose as its main one, alone when another bot opened it", () => {
-    const store = new Store(selection);
-    const sender = store.createBot({ name: "Clive" });
-    const opened = (botId: string) => store.createTask(botId, "Plan the week", true, { botId: sender.id, name: "Clive", at: 1_000 })!.threadId;
-    const single = store.createBot({ name: "Scout" }), chosen = store.createBot({ name: "Juno" });
-    const first = store.bot(single.id)!.threadId, only = opened(single.id), main = opened(chosen.id);
-    store.deleteTask(single.id, first);
-    store.patchBot(chosen.id, { mainThreadChoice: main });
-    store.patchTask(chosen.id, main, { archivedAt: 3_000 });
-
-    const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(single.id, only)!.openedBy).not.toHaveProperty("kind");
-    expect(reloaded.taskByThread(chosen.id, main)!.openedBy).not.toHaveProperty("kind");
   });
 
   it("setTaskClosedBy stamps who closed a thread, survives a reload, and null reopens it", () => {

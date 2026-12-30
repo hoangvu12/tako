@@ -6,7 +6,6 @@ export const API_ANSWERS = answers(
   [person({ spot: "phone-notifications" }, "the test is for the phone in the person's hand"), ["POST /api/mobile/push/test"]],
   [no("a developer tool; the installed app has no button for it"), ["POST /api/start-fresh"]],
   [no("a log that is only read; no page shows it"), ["GET /api/decisions"]],
-  [action("bot-job.stop"), [String.raw`ANY /api/bots/([\w-]+)/bot-jobs/([\w-]+)/stop`]],
   [action("notification.read"), [String.raw`ANY /api/notifications/([\w-]+)/read`]],
   [action("notification.read-all"), ["ANY /api/notifications/read-all"]],
   [action("waits.cancel"), [String.raw`ANY /api/waits/([\w-]{1,128})/cancel`]],

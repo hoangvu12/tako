@@ -222,7 +222,7 @@ export function QuestionCard({
 }
 
 export const decidedByBot = (card: NonNullable<Message["card"]>): boolean => !card.dismissed && !card.expired && !card.stopped
-  && ((card.answered === undefined && card.decider !== undefined) || (card.answered === "answer" && card.answeredBy?.kind === "bot"));
+  && card.answered === "answer" && card.answeredBy?.kind === "bot";
 
 function DecidedQuestion({ threadId, messageId, asker, card, questions }: { threadId: string; messageId: string; asker?: Asker; card: NonNullable<Message["card"]>; questions: readonly AskQuestion[] }) {
   const { dispatch } = useStore();
@@ -230,8 +230,8 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "failed">("idle");
-  const decider = { name: card.answeredBy?.kind === "bot" ? card.answeredBy.name : card.decider ?? "" };
-  const picked = card.answered ? card.answeredText : undefined;
+  const decider = { name: card.answeredBy?.kind === "bot" ? card.answeredBy.name : "" };
+  const picked = card.answeredText;
   const question = questions[0]!.question;
   const send = (text: string) => {
     if (!card.requestId) return;
@@ -246,10 +246,10 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
         wraps
         ariaLabel={t("question.aria.card")}
         action={!open ? (
-          <TextButton onClick={() => setOpen(true)}>{t(picked === undefined ? "question.decided.answer" : "question.decided.change")}</TextButton>
+          <TextButton onClick={() => setOpen(true)}>{t("question.decided.change")}</TextButton>
         ) : undefined}
       >
-        <WordsWithFaces parts={namingBots(picked === undefined ? "question.decided.deciding" : picked ? "question.decided.picked" : "question.decided.own", [decider]).parts!} />
+        <WordsWithFaces parts={namingBots(picked ? "question.decided.picked" : "question.decided.own", [decider]).parts!} />
         {picked && <> <span className="text-ink-secondary">{picked}</span></>}
       </AskSettledLine>
       {open && (

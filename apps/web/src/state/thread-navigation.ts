@@ -1,5 +1,5 @@
 import type { Action, AppState } from "./store";
-import { betweenBots, onBotRow } from "../../../../packages/shared/wire";
+import { onBotRow } from "../../../../packages/shared/wire";
 
 interface NotificationThreadOwner {
   id: string;
@@ -8,7 +8,7 @@ interface NotificationThreadOwner {
   tasks?: Array<RowThread>;
 }
 
-type RowThread = { threadId: string; openedBy?: { botId: string; kind?: unknown }; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; chatGroup?: unknown; updatedAt?: number; createdAt?: number };
+type RowThread = { threadId: string; openedBy?: { botId: string }; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; chatGroup?: unknown; updatedAt?: number; createdAt?: number };
 
 export function visibleNotificationThread(
   state: { bots: NotificationThreadOwner[] } & Pick<AppState, "activeView" | "selectedId">,
@@ -103,27 +103,10 @@ export function openThread(
     owner.threadId === target.threadId || (owner.tasks ?? []).some((task) => task.threadId === target.threadId);
   const owner = state.bots.find(owns);
   const named = state.bots.find((candidate) => candidate.id === target.botId);
-  const opener = owner?.tasks?.find((task) => task.threadId === target.threadId && betweenBots(task))?.openedBy;
-  if (owner && opener) {
-    dispatch({ type: "openDm", botId: owner.id, withBotId: opener.botId });
-    return true;
-  }
   if (owner) openBotThread(dispatch, owner, target.threadId, threadsShown);
   else if (named) openBot(dispatch, named, threadsShown);
   dispatch({ type: "revealThread", threadId: target.threadId });
   if (owner) return true;
   dispatch({ type: "notice", notice: { kind: "thread-gone", botName: named?.name ?? null } });
   return false;
-}
-
-export function openJobAsk(
-  dispatch: (action: Action) => void,
-  bot: NotificationThreadOwner & { name: string },
-  ask: { threadId: string; messageId: string } | undefined,
-): boolean {
-  if (!ask) return false;
-  openBot(dispatch, bot);
-  openThread(dispatch, { botId: bot.id, threadId: ask.threadId }, { bots: [bot] });
-  dispatch({ type: "focusMessage", threadId: ask.threadId, messageId: ask.messageId });
-  return true;
 }

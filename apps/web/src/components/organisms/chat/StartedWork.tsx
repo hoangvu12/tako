@@ -4,7 +4,8 @@ import { ChevronDown, ChevronUp, Split, SquareTerminal, type GlyphIcon } from "@
 import { cn } from "@/lib/cn";
 import { registerDockRider } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
-import { runningCount, workTree } from "@/lib/started-work";
+import { showsSteps } from "@/lib/shows-steps";
+import { onlyNeedingYou, runningCount, workTree } from "@/lib/started-work";
 import { rideFrom, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
@@ -64,14 +65,14 @@ function usePanel(threadId: string) {
   const opened = useSyncExternalStore(watch, () => openTab.get(threadId) ?? null, () => null);
   const read = useSyncExternalStore(watch, () => outputsRead.get(threadId) ?? NONE_READ, () => NONE_READ);
   return useMemo(() => {
-    const task = state.bots.flatMap((bot) => bot.tasks ?? []).find((candidate) => candidate.threadId === threadId);
-    const agents = workTree(state.bots, [threadId]), jobs = task?.botJobs ?? [], commands = task?.commands ?? [];
-    const running = { agents: runningCount(agents) + jobs.length, commands: commands.filter((command) => command.state === "running").length };
+    const bot = state.bots.find((candidate) => candidate.tasks?.some((task) => task.threadId === threadId)), task = bot?.tasks?.find((candidate) => candidate.threadId === threadId);
+    const started = workTree(state.bots, [threadId]), agents = bot && showsSteps(state.config, bot, task) ? started : onlyNeedingYou(started), commands = task?.commands ?? [];
+    const running = { agents: runningCount(agents), commands: commands.filter((command) => command.state === "running").length };
     const showsCommands = running.commands > 0 || commands.some((command) => read.has(command.id));
     const tabs: Tab[] = [...(running.agents ? ["agents" as const] : []), ...(showsCommands ? ["commands" as const] : [])];
     const tab = opened && tabs.includes(opened) ? opened : tabs[0];
-    return { agents, jobs, commands, read, tabs, tab, running, shown: opened !== null && tab !== undefined };
-  }, [state.bots, threadId, opened, read]);
+    return { agents, commands, read, tabs, tab, running, shown: opened !== null && tab !== undefined };
+  }, [state.bots, state.config, threadId, opened, read]);
 }
 
 function TabLabel({ tab, running, named = true }: { tab: Tab; running: number; named?: boolean }) {
@@ -103,7 +104,7 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
         </Pressable>
       )}
       {tab === "agents"
-        ? <AgentsTab key="agents" threadId={threadId} botId={botId} agents={panel.agents} jobs={panel.jobs} now={now} />
+        ? <AgentsTab key="agents" threadId={threadId} botId={botId} agents={panel.agents} now={now} />
         : <CommandsTab key="commands" threadId={threadId} commands={panel.commands} read={panel.read} onRead={(command, on) => readOutput(threadId, command, on)} now={now} />}
     </div>
   );
@@ -202,11 +203,16 @@ function glideFromPillThatStays(row: HTMLElement, timing: SpringTiming): () => v
   return () => observer.disconnect();
 }
 
+export function useStartedPillShown(threadId: string): boolean {
+  const panel = usePanel(threadId);
+  return useMarked(cardMounted, threadId) && panel.tabs.length > 0 && !panel.shown;
+}
+
 export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadId: string; beside?: ReactNode; jump: ReactNode; jumpShown: boolean }) {
   const panel = usePanel(threadId);
   const played = useStripMotion();
   const [pillRef, pillWidth] = useSize<HTMLDivElement>("offsetWidth");
-  const shown = useMarked(cardMounted, threadId) && panel.tabs.length > 0 && !panel.shown;
+  const shown = useStartedPillShown(threadId);
   const paired = (shown || Boolean(beside)) && jumpShown;
   const glide = played.glide ?? { duration: 0 };
   const rowRef = useCallback((row: HTMLDivElement) => played.glide ? glideFromPillThatStays(row, springTiming(played.glide.stiffness, played.glide.damping)) : undefined, [played.glide]);

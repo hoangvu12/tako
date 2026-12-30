@@ -112,7 +112,7 @@ export function parrotsAsk(ack: string, ask: string): boolean {
 }
 
 const saidByBot = (message: Message): boolean => message.role === "bot" && message.kind === "text" && !message.from && !message.automation && !message.webhookPost &&
-  !message.serverCard && !message.botJob && !message.jobPart;
+  !message.serverCard;
 
 const isShown = (message: Message): boolean => saysText(message) && !message.forModel && !message.autoSummary && !message.routineStart;
 

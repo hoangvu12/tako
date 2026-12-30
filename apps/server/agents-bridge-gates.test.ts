@@ -72,7 +72,7 @@ describe("every mount that puts a selection in front of the agents server", () =
     it("lists the whole catalog but what the selection leaves out, with no bridge tools", async () => {
       const names = await mounted(DENY_VM);
       for (const absent of ["agents_find_tool", "agents_use_tool", "agents_vm_exec"]) expect(names, absent).not.toContain(absent);
-      expect(names).toEqual(expect.arrayContaining(["agents_coordinate_bots", "agents_trigger", "agents_trigger_info", "agents_session_search"]));
+      expect(names).toEqual(expect.arrayContaining(["agents_message_bot", "agents_trigger", "agents_trigger_info", "agents_session_search"]));
       expect(names).not.toContain("agents_list_triggers");
       // still Tako's own server, which never asks
       expect(session!.view("agents_trigger_info", {})).toMatchObject({ ask: false });
@@ -109,7 +109,7 @@ describe("the gate and the proxy as processes", () => {
     await withServer(gateServer({ name: "agents", server: BRIDGED, threadId: "thread-gated", budget: 0, toolScope: DENY_VM })!, async (ask) => {
       const names = namesOf(await ask("tools/list"));
       for (const absent of ["find_tool", "use_tool", "vm_exec"]) expect(names, absent).not.toContain(absent);
-      expect(names).toEqual(expect.arrayContaining(["coordinate_bots", "trigger", "trigger_info", "confirm_purchase"]));
+      expect(names).toEqual(expect.arrayContaining(["message_bot", "trigger", "trigger_info", "confirm_purchase"]));
       expect(names.length).toBeGreaterThan(20);
       expect((await call(ask, "vm_exec", { command: "true" })).error).toEqual(EXCLUDED);
       expect((await use(ask, "vm_exec", { command: "true" })).error).toEqual(EXCLUDED);

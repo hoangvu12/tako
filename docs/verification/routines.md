@@ -127,10 +127,7 @@ conversation is silently deleted or filed.
 
 An unconfirmed proposal is not an active routine. A run marked **Waiting** is
 not necessarily asking the user for approval: its attention text can explain
-that work it handed to teammates is still open (the bot reads it with
-`assignment_status`, not from its prompt) — the job runtime has
-assignments open for the run's thread (docs/runtime-contract.md §9), and the
-run completes when their results have resumed it as a routine turn. Status,
+that a thread it opened is still at work. Status,
 result and scheduled/manual trigger must agree with the saved server record.
 
 ## Run on startup
@@ -206,20 +203,12 @@ pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/routine-cron.e
 ```
 
 ```sh
-pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
+pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
 pnpm exec vp test run apps/server/routine-concurrency.test.ts apps/server/routine-parallel-approvals.e2e.test.ts
 ```
 
-The hand-off integration tests (`apps/server/routine-delegation.e2e.test.ts`,
-`apps/server/runtime-paths.e2e.test.ts`) launch their own shared-control fixtures.
-A routine turn hands work on with `coordinate_bots`; the run's root on the
-job runtime names the run as its
-requester with routine lineage (docs/runtime-contract.md §9). They verify a
-busy peer delaying completion until its result resumes the same run as a
-routine turn, a denied hand-off refused with that outcome and no assignment
-written, a run that stays waiting through a restart while its cut teammate
-turn runs again once (§5), and saved hand-offs finishing after a restart (`apps/server/routines-startup.test.ts`). They print
-retained server-log and JSON evidence paths. These complement the scheduler,
+A routine turn writes to another bot with `message_bot` and ends. The answer comes
+as a message to the chat the run reports in. These complement the scheduler,
 proposal and renderer tests; they do not prove real-provider tool selection,
 actual desktop work, or packaged Electron behavior.
 

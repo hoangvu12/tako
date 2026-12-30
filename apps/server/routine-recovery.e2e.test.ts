@@ -142,7 +142,7 @@ it("picks a run that a restart cut off up again once on the next start, and neve
   expect(sent.filter((text) => text.includes(ROUTINE_HEADER))).toHaveLength(2);
   expect(sent.join("\n")).not.toContain("restarted while your previous turn here was running");
   expect(await s.runs()).toHaveLength(1);
-  const roots = readHandoffs(s.dataDir).filter((node) => node.threadId === threadId && !node.parentId);
+  const roots = readHandoffs(s.dataDir).filter((node) => node.threadId === threadId);
   expect(roots.map((node) => node.status)).toEqual(["cancelled", "completed"]);
 }, hostTimeout(120_000));
 

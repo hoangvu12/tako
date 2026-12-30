@@ -12,7 +12,7 @@ type RunAround = Pick<RoutineRun, "routineId" | "triggerSource" | "eventSource" 
 export interface AroundDeps {
   path(threadId: string): readonly WireMessage[];
   activeRun(threadId: string): RunAround | null;
-  handedOnByRun(turn: DecidingTurn): RunAround | null;
+  handedOnByRoutine(turn: DecidingTurn): { run?: RunAround } | null;
   savedInstructions(automationId: string): string | undefined;
   wordsPassedOn(turn: DecidingTurn): readonly { id: string }[];
   outsideDriven(threadId: string): boolean;
@@ -41,8 +41,8 @@ export function createAroundTheStep(deps: AroundDeps): (turn: DecidingTurn) => A
     if (newest?.fromApp) return { startedBy: "outside event", conversation: conversationIn(path) };
     const passedOn = deps.wordsPassedOn(turn);
     if (passedOn.length) return { startedBy: "another bot", conversation: conversationIn(path, passedOn) };
-    const handedOnBy = deps.handedOnByRun(turn);
-    return handedOnBy ? { startedBy: "another bot", conversation: [...saidBehind(handedOnBy), ...thisTurn(path)] } : { startedBy: "outside event", conversation: conversationIn(path) };
+    const handedOnBy = deps.handedOnByRoutine(turn);
+    return handedOnBy ? { startedBy: "another bot", conversation: [...(handedOnBy.run ? saidBehind(handedOnBy.run) : []), ...thisTurn(path)] } : { startedBy: "outside event", conversation: conversationIn(path) };
   };
   const readOutside = (turn: DecidingTurn): boolean => {
     const path = deps.path(turn.threadId), run = deps.activeRun(turn.threadId);
@@ -51,6 +51,6 @@ export function createAroundTheStep(deps: AroundDeps): (turn: DecidingTurn) => A
   return (turn) => ({
     ...whoAsked(turn),
     readOutsideTextSincePersonWrote: turn.script?.scheduleInstructions !== undefined || readOutside(turn) || deps.outsideDriven(turn.threadId)
-      || [deps.activeRun(turn.threadId), deps.handedOnByRun(turn)].some((run) => run?.checkKey !== undefined),
+      || [deps.activeRun(turn.threadId), deps.handedOnByRoutine(turn)?.run].some((run) => run?.checkKey !== undefined),
   });
 }

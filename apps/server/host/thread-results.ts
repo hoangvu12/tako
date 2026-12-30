@@ -13,7 +13,7 @@ export interface ThreadResultsDeps {
   hostedBots(): BotRecord[];
   answersElsewhere(threadId: string): boolean;
   busy(botId: string, threadId: string): boolean;
-  awaitsAnswerOrHandOff(threadId: string): boolean;
+  awaitsAnswer(threadId: string): boolean;
   workUnder(botId: string, threadId: string): boolean;
   deliver(bot: BotRecord, task: TaskRecord, parentThreadId: string, outcome: ThreadOutcome, accepted: () => void, origin?: WorkOrigin): void;
   lines: Pick<OpenedLines, "set" | "ended">;
@@ -54,7 +54,7 @@ export function createThreadResults(deps: ThreadResultsDeps) {
     if (deliveredThrough) unsettled.add(task.threadId);
   }
 
-  const live = (botId: string, task: TaskRecord) => starting.has(task.threadId) || task.activity === "waiting-on-you" || deps.awaitsAnswerOrHandOff(task.threadId) || deps.busy(botId, task.threadId)
+  const live = (botId: string, task: TaskRecord) => starting.has(task.threadId) || task.activity === "waiting-on-you" || deps.awaitsAnswer(task.threadId) || deps.busy(botId, task.threadId)
     || queuedThreadPosition(botId, task.threadId) !== null || hasQueuedSteeredMessages(botId, task.threadId);
 
   function quietFrom(threadId: string): number {

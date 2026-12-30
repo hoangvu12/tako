@@ -190,7 +190,7 @@ export const CASES: WorkflowCase[] = [
     id: "sales-team", dept: "sales", apps: ["gmail", "google_sheets", "apollo"], seed: {},
     ask: "set up a small sales team for me: one bot that researches prospects, one that writes the outreach, and you manage them and report to me every evening",
     brief: "Prospects: heads of operations at US logistics companies (11-50 people), 10 a day. Outreach drafts only, I send them myself. Evening report 7pm New York time in this chat.",
-    expect: "Two new bots (a researcher and a writer) with clear standing instructions, an automation that hands the day's research to the researcher and its result to the writer (coordinate_bots or their own routines), outreach saved as drafts (never sent), and a 7pm New York evening report automation for the manager. Says who does what.",
+    expect: "Two new bots (a researcher and a writer) with clear standing instructions, an automation that hands the day's research to the researcher and its result to the writer (message_bot or their own routines), outreach saved as drafts (never sent), and a 7pm New York evening report automation for the manager. Says who does what.",
     change: "make the writer use a more casual tone",
   },
   {
@@ -256,7 +256,7 @@ export const CASES: WorkflowCase[] = [
     id: "main-router", dept: "operations", apps: ["gmail", "google_sheets"], seed: { mail: [...SUPPORT.slice(0, 4), ...DEALS.slice(0, 2)] },
     ask: "set up my company: you're the main bot, everything I send you or that lands in my inbox gets routed to the right specialist bot: support, sales, bookkeeping. Each one owns its job end to end and only bothers me when something needs a yes. Give me one decision message every morning at 7.",
     brief: "Inbox is the connected Gmail (labels support, deals). Support drafts replies; sales keeps a deals sheet; bookkeeping logs receipts into a sheet. 7am Bangalore time. Nothing goes to customers without your OK in the first week.",
-    expect: "Three specialist bots with one job each and clear standing instructions (create_bot), the main bot's automation that triages new inbox mail and hands each item to the right bot (coordinate_bots or the specialists' own label-scoped automations), approval-gated customer sends, and a 7am Bangalore daily decision message that collects only what needs a yes.",
+    expect: "Three specialist bots with one job each and clear standing instructions (create_bot), the main bot's automation that triages new inbox mail and hands each item to the right bot (message_bot or the specialists' own label-scoped automations), approval-gated customer sends, and a 7am Bangalore daily decision message that collects only what needs a yes.",
     change: "what is each of my bots doing right now?",
   },
   {

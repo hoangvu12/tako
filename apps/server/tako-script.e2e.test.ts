@@ -151,12 +151,12 @@ it("gets data, not text, from the lookups that list things", async () => {
       task: (await tako("list_tracked_tasks")).open[0].title,
       device: (await tako("list_devices")).devices[0].self,
       engine: (await tako("list_engines")).engines.some((engine) => engine.id === "claude"),
-      lists: await Promise.all([["list_waits", "waits"], ["usage_limits", "accounts"], ["assignment_status", "jobs"], ["list_team_library", "bots"], ["trigger_info", "triggers"], ["skills_list", "skills"]]
+      lists: await Promise.all([["list_waits", "waits"], ["usage_limits", "accounts"], ["list_team_library", "bots"], ["trigger_info", "triggers"], ["skills_list", "skills"]]
         .map(async ([tool, key]) => Array.isArray((await tako(tool))[key]))),
       jobs: (await tako("background_job", { action: "list" })).jobs,
     };`);
   expect(ok, text).toBe(true);
-  expect(JSON.parse(/^Returned: (.*)$/m.exec(text)![1]!)).toEqual({ document: "High tide", task: "Check the tide", device: true, engine: true, lists: [true, true, true, true, true, true], jobs: [] });
+  expect(JSON.parse(/^Returned: (.*)$/m.exec(text)![1]!)).toEqual({ document: "High tide", task: "Check the tide", device: true, engine: true, lists: [true, true, true, true, true], jobs: [] });
 }, 90_000);
 
 it("ends at a call that asks for, names or carries a secret, even when the script catches errors", async () => {

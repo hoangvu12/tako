@@ -24,7 +24,6 @@ function whole(text: string, threadId: string): string {
 
 export interface JobAtHand {
   origin: WorkOrigin;
-  handoffId?: string;
   requestId?: string;
   openedForOneJob: boolean;
 }
@@ -43,7 +42,6 @@ function jobStart(rows: readonly WireMessage[], { origin, requestId }: JobAtHand
 
 function personWords(path: readonly WireMessage[], threadId: string, job: JobAtHand, newest: number): PassedOnMessage[] {
   if (job.origin.kind !== "user") return [];
-  if (job.handoffId) return passedOnIn(path.filter((row) => row.jobPart?.id === job.handoffId));
   const rows = sinceCleared(path);
   const start = job.openedForOneJob ? rows[0] : jobStart(rows, job);
   if (!start) return [];

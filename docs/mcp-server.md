@@ -130,11 +130,9 @@ small redacted transcript tail. That `status` keeps its earlier meaning: `settle
 no longer working (`failed` and `stalled` say its engine died or went silent, or its dispatch failed). The
 result also carries `state`, the job's own verdict (`completed`, `idle`, `needs-input`, `failed`, `stalled`
 or `timed-out`: a lead whose work failed or was stopped is `failed` here even when `status` is `settled`),
-and `job`: the conversation's job as the server computes it (`GET /api/threads/:id/job`), with
-every piece of work it handed to a teammate (`coordinate_bots`, an assignment on the job runtime:
-docs/runtime-contract.md §9), who is doing it, how it ended, and anyone it is waiting on. A conversation is
-not settled while that work is outstanding; it settles once their results have resumed it and that turn has
-ended. A teammate parked on a question or an approval card makes the wait end with `needs-user` at once.
+and `job`: the conversation's job as the server computes it (`GET /api/threads/:id/job`), with each of its
+turns, how it ended, and anyone it is waiting on. A bot it asked holds it open until that bot wrote back or
+ended its work: the answer is a new message in the conversation.
 Optional inputs: `scope` (`job`, the default, or `turn` for the conversation's own turn only), and
 `since_ms` and `after_version` from an earlier result's `job`, to keep watching the same job past a state
 already seen. The server holds each request until the job changes, so a wait is not a poll loop. MCP

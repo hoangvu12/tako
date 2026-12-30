@@ -18,7 +18,6 @@ interface TabContents {
   file: { threadId: string; messageId: string; path: string; name: string };
   card: { botId: string; threadId: string; messageId: string; itemId: string; name: string };
   helper: { botId: string; threadId: string; name: string };
-  dm: { botId: string; withBotId: string; name: string };
   routine: { botId: string; routineId: string; name: string };
   followUp: { botId: string; waitId: string; name: string };
   checkIn: Record<never, never>;
@@ -37,7 +36,7 @@ export const OFFER_GROUPS = ["chat", "bots", "devices", "new"] as const;
 interface Kind<Tab> {
   belongsTo: "bot" | "app";
   expands: (tab: Tab) => boolean;
-  icon: (tab: Tab) => GlyphIcon | "face" | "two-faces";
+  icon: (tab: Tab) => GlyphIcon | "face";
   title: (tab: Tab, bot: Bot | undefined) => string;
   identity: ReadonlyArray<keyof Tab & string>;
   named: boolean;
@@ -79,11 +78,6 @@ const KINDS: { [K in Exclude<TabKind, "bot">]: Kind<TabOf<K>> } & { bot: Omit<Ki
     belongsTo: "bot", expands: () => false, identity: ["botId", "threadId"], named: true,
     icon: () => "face", title: ({ name }) => name,
     Draw: lazyScreen("HelperTab", async () => (await import("@/components/organisms/chat/HelperTab")).HelperTab),
-  },
-  dm: {
-    belongsTo: "bot", expands: () => false, identity: ["botId", "withBotId"], named: true,
-    icon: () => "two-faces", title: ({ name }) => name,
-    Draw: lazyScreen("DmTab", async () => (await import("@/components/organisms/chat/DmTab")).DmTab),
   },
   routine: {
     belongsTo: "bot", expands: () => false, identity: ["botId", "routineId"], named: true,
