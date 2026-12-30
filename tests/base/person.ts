@@ -25,14 +25,14 @@ export class Person {
   readonly #url: string;
   readonly #live: LiveConnection;
   readonly #ai: PretendAi;
-  readonly #signIn: SignIn;
+  readonly signIn: SignIn;
   readonly webAi: string;
 
   constructor(url: string, live: LiveConnection, ai: PretendAi, signIn: SignIn, webAi: string) {
     this.#url = url;
     this.#live = live;
     this.#ai = ai;
-    this.#signIn = signIn;
+    this.signIn = signIn;
     this.webAi = webAi;
   }
 
@@ -70,7 +70,7 @@ export class Person {
 
   async watchesLive(): Promise<LiveConnection> {
     const live = new LiveConnection();
-    await live.open(this.#url, { ...this.#signIn });
+    await live.open(this.#url, { ...this.signIn });
     onTestFinished(() => live.close());
     return live;
   }
@@ -316,7 +316,7 @@ export class Person {
   async #reads(method: string, address: string, body?: unknown): Promise<string> {
     const response = await fetch(this.#url + address, {
       method,
-      headers: { ...this.#signIn, "content-type": "application/json" },
+      headers: { ...this.signIn, "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const answer = await response.text();

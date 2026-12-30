@@ -107,7 +107,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too. It signs in as
   the phone app does; `"in the app's window"` signs in as the desktop's window does, `"for chats only"` as somebody who may
   only chat. `const live = await otherDevice.watchesLive()` is that device's own live view: `live.shows("Good morning")` waits,
-  `live.everythingSeen` and `live.isOpen` say the rest. A second computer is a second `takoForThisFile` in the same file.
+  `live.everythingSeen` and `live.isOpen` say the rest. After `live.close()`, `live.open(tako.address, { ...otherDevice.signIn })`
+  goes on where it was, as the page does after a lost connection. A second computer is a second `takoForThisFile` in the same file.
 - **Answer a question.** A bot asks with `turn.uses("ask_user", { questions: [{ question, options: [{ label }] }] })`:
   `person.answers(bot, card, "The late one")` picks, and `person.writesMeanwhile(bot, text)` writes while the bot still waits.
   `person.isAskedOnACard(bot, old)` waits for a card other than the old one.
@@ -120,6 +121,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   8:00, 13:00 and 17:00, so start the server just before and use `clock.goesOnTo`. The person must have written to some bot
   first, else the check-in only asks what they do. `base/check-in-offers.ts` has answers for both, and
   `offered-jobs.integration.test.ts` shows it whole.
+- **Knock at every address.** `letsIn(tako.address, headers, addresses)` from `base/addresses.ts` asks each one and gives what was
+  not refused. The file lists the server's addresses under who may use them; a new address of the server gets its line there.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
 
 ## See it red once

@@ -8,10 +8,11 @@ export class LiveConnection {
   isOpen = false;
   #next = Promise.withResolvers<void>();
   #closed = new AbortController();
+  #lastId = "";
 
   async open(url: string, signIn: Record<string, string> = {}): Promise<void> {
     this.#closed = new AbortController();
-    const response = await fetch(`${url}/api/events`, { headers: { ...signIn, accept: "text/event-stream" }, signal: this.#closed.signal });
+    const response = await fetch(`${url}/api/events`, { headers: { ...signIn, accept: "text/event-stream", "last-event-id": this.#lastId }, signal: this.#closed.signal });
     if (!response.ok) throw new Error(`the live connection was refused: ${response.status}`);
     this.isOpen = true;
     const helloCame = this.#next.promise;
@@ -41,6 +42,7 @@ export class LiveConnection {
     for await (const piece of pieces) {
       const events = (unread + piece).split("\n\n");
       unread = events.pop()!;
+      this.#lastId = events.flatMap((event) => event.split("\n")).findLast((line) => line.startsWith("id: "))?.slice("id: ".length) ?? this.#lastId;
       const news = events.flatMap((event) => event.split("\n")).filter((line) => line.startsWith("data: ")).map((line) => line.slice("data: ".length));
       if (news.length === 0) continue;
       this.everythingSeen += news.join("\n");
