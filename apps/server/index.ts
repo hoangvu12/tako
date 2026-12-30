@@ -411,7 +411,7 @@ import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret
 import { gzipTunnelReplies } from "./harness/tunnel-gzip.ts"; import { json, jsonWhenReady, onJsonBody, onParsedBody, readBody } from "./harness/http.ts"; import { DECLINED_BEFORE, sendDecline } from "../../packages/shared/declined-sends.ts"; import { declinedInternalSend } from "./host/declined-sends.ts"; import { openEventStream, type EventStreamOut } from "./harness/sse-gzip.ts";
 import { createMovingBots, type MovingBot } from "./device-bots/moving-bots.ts"; import { PASS, ROUTES, dispatchRoutes } from "./routes/table.ts"; import { createOwnMcpHttpRoutes, type OwnMcpKind } from "./routes/own-mcp-http.ts"; import { createSecretCards, mcpSecretField } from "./host/secret-cards.ts"; import { createInternalCredentialRequestRoutes, createSavedSecretRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts"; import { SavedSecretStore, desktopSavedSecretsKey, fileSavedSecretsKey } from "./saved-secrets.ts"; import { createVaultCopyRoutes } from "./vault-copy.ts"; import { createInternalToolRoutes } from "./routes/internal-tools.ts"; import { createPurchaseRoutes } from "./routes/purchases.ts"; import { applyPendingStartFresh, createStartFreshRoutes } from "./start-fresh.ts"; import { assertBotHere } from "./bot-moves.ts";  import { createCardSealer, loadSealIdentity } from "./card-seal.ts"; import { createSealKeyRoutes } from "./routes/seal-key.ts";
 import { connectorDirectoryRoutes } from "./routes/connector-directory.ts"; import { withMcpSignIn as signedInMcp, withoutPendingSignIn } from "./mcp-oauth.ts"; import { harnessPort } from "./harness-port.ts"; import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
-import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createBotFilesRoutes } from "./routes/bot-files.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
+import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createBotFilesRoutes } from "./routes/bot-files.ts";
 import { createBotCreateRoutes } from "./routes/bots-create.ts";
 import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
 import { createBotPatchRoutes } from "./routes/bot-patch.ts";
@@ -8328,7 +8328,7 @@ function configStatus() {
     // partitionId is read-only routing metadata: config PATCH rejects callers that try to choose it.
     browserProfiles: cfg.browserProfiles ?? [],
     mainBotId: chosenMainBotId(),
-    membership: { authority: "local", pairingCodes: true }, workspaceBanner: workspaceBannerSummary(), references: { files: true },
+    membership: { authority: "local", pairingCodes: true }, references: { files: true },
   };
 }
 
@@ -8535,7 +8535,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(create
   if (!chat) return null;
   return { title: chat.title, lastUsedAt: chat.updatedAt ?? chat.createdAt,
     folderInUse: threadBusy(botId, chatId) || commandsOf(chatId).some((command) => command.state === "running") };
-} })); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) }));
+} }));
 const workerThreadHost = createWorkerThreadHost({ store, awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), busy: threadBusy, openAsk: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`), answerAsk: async (botId, threadId, requestId, text) => await answerRequest(threadId, botForThread(botId, threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered", canSteer: canSteerThread, steer: steerThread, startQueuedTurns: drainQueuedSends, stop: (botId, threadId) => stopThreadForPerson(botId, threadId) });
 const worksOrWaits = (botId: string, threadId: string): boolean => hasTurnToFinish(botId, threadId) || threadWorkUnder(botId, threadId) || hasQueuedSteeredMessages(botId, threadId) || turnSends.owesResume(threadId)
   || threadResults.owed(threadId) || remoteThreads.owesResult(threadId) || openWork(store.activePath(threadId)).questions.length > 0 || openPersonCard(threadId) !== undefined || coordinator.awaitingTeammateThreads().has(threadId)
@@ -8762,7 +8762,7 @@ ROUTES.push(createThreadRoutes({
   botComputerControlSnapshot, messageFileRootsForThread, referenceFileRoots: references.listRoots, coordinator,
   uploads: createUploadOwners(),
   attachmentInUse: (name) => threadsReferencing(name).length > 0 || store.bots.some((bot) => bot.avatarUrl === `/api/attachments/${name}`),
-  keptAttachments: () => { const routineFiles = routines?.attachmentPaths(); return routineFiles ? keptAttachmentNames([...store.bots.map((bot) => bot.avatarUrl), cfg.profile?.avatarUrl], [workspaceBannerStore.current()?.name, ...routineFiles,
+  keptAttachments: () => { const routineFiles = routines?.attachmentPaths(); return routineFiles ? keptAttachmentNames([...store.bots.map((bot) => bot.avatarUrl), cfg.profile?.avatarUrl], [...routineFiles,
     ...[...turnAttachmentsByTurn.values()].flat().map((file) => file.path)]) : null; },
 }));
 ROUTES.push(createBotCreateRoutes({

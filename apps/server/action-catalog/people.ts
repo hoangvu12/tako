@@ -59,6 +59,4 @@ export const PEOPLE: readonly Action[] = [
   action("live.voice-files", "GET /api/threads/:id/call-voice", "See whether the computer a chat runs on has the voice files its calls need", {}, { kind: "look" }),
   action("live.voice-files-download", "POST /api/threads/:id/call-voice", "Download the voice files calls need to the computer a chat runs on", {}, { kind: "app-upkeep" }),
   action("live.voice-files-stop", "DELETE /api/threads/:id/call-voice", "Stop downloading the voice files calls need to the computer a chat runs on", {}, { kind: "small-change" }),
-  action("workspace.set-banner", "PUT /api/workspace/banner", "Set the workspace banner picture", { base64: z.string() }, { kind: "app-upkeep", body: "base64-field" }),
-  action("workspace.remove-banner", "DELETE /api/workspace/banner", "Remove the workspace banner", {}, { kind: "app-upkeep" }),
 ];

@@ -349,7 +349,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/start-fresh", "GET /api/workspace-backup", "POST /api/workspace-backup", "GET /api/workspace-backup/", "POST /api/workspace-backup/",
       "POST /api/workspace-backup/client-state", "GET /api/workspace-backup/download/([\\w-]+)", "POST /api/workspace-backup/download/([\\w-]+)",
       "POST /api/workspace-backup/export", "POST /api/workspace-backup/preview", "POST /api/workspace-backup/restore", "GET /api/workspace-backup/status",
-      "POST /api/workspace-backup/upload", "GET /api/workspace/banner", "PUT /api/workspace/banner", "DELETE /api/workspace/banner",
+      "POST /api/workspace-backup/upload",
     ],
   },
   {

@@ -1070,7 +1070,7 @@
   "settings.threadCleanup.cap.unit": "MiB",
   "settings.threadCleanup.error": "Không thể lưu cài đặt nhật ký sự kiện. Vui lòng thử lại.",
   "settings.attachments.help": "Ảnh và tệp thêm vào cuộc trò chuyện được giữ trên máy tính này cho đến khi bạn dọn.",
-  "settings.attachments.stays": "Khi dọn, những tệp cũ hơn 10 phút bị xóa; ảnh bot và ảnh hồ sơ, ảnh bìa thanh bên và tệp mà các tác vụ định kỳ của bạn dùng được giữ lại.",
+  "settings.attachments.notCleared": "Khi dọn, những tệp cũ hơn 10 phút bị xóa; ảnh bot, ảnh hồ sơ và tệp mà các tác vụ định kỳ của bạn dùng được giữ lại.",
   "composer.queued.deleteAria": "Xóa tin nhắn trong hàng đợi {index} trên {count}",
   "composer.queued.deleteTitle": "Xóa tin nhắn này trong hàng đợi",
   "composer.queued.editAria": "Chỉnh sửa tin nhắn trong hàng đợi {index} trên {count}",

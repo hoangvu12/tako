@@ -1115,7 +1115,7 @@
   "settings.threadCleanup.cap.unit": "MiB",
   "settings.threadCleanup.error": "Nie udało się zapisać ustawień dziennika zdarzeń. Spróbuj ponownie.",
   "settings.attachments.help": "Obrazy i pliki dodane do czatów są przechowywane na tym komputerze, dopóki ich nie wyczyścisz.",
-  "settings.attachments.stays": "Czyszczenie usuwa te starsze niż 10 minut; obrazy botów i profilu, baner paska bocznego i pliki używane przez rutyny zostają.",
+  "settings.attachments.notCleared": "Czyszczenie usuwa te starsze niż 10 minut; obrazy botów i profilu oraz pliki używane przez rutyny zostają.",
   "composer.queued.deleteAria": "Usuń wiadomość w kolejce {index} z {count}",
   "composer.queued.deleteTitle": "Usuń tę wiadomość z kolejki",
   "composer.queued.editAria": "Edytuj wiadomość w kolejce {index} z {count}",

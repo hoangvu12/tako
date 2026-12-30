@@ -217,11 +217,11 @@ export function attachmentStorageUsage(): { usedBytes: number; maxBytes: number 
   return { usedBytes: committedBytes(), maxBytes: ATTACHMENTS_MAX_BYTES };
 }
 
-export function keptAttachmentNames(urls: ReadonlyArray<string | null | undefined>, paths: ReadonlyArray<string | undefined>): Set<string> {
+export function keptAttachmentNames(urls: ReadonlyArray<string | null | undefined>, paths: readonly string[]): Set<string> {
   const kept = new Set<string>();
   for (const url of urls) if (url?.startsWith("/api/attachments/")) kept.add(url.slice("/api/attachments/".length));
   for (const path of paths) {
-    const name = path?.replaceAll("\\", "/").split("/").pop();
+    const name = path.replaceAll("\\", "/").split("/").pop();
     if (name) kept.add(name);
   }
   return kept;

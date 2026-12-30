@@ -726,7 +726,7 @@ describe("clearing attachments from Settings", () => {
   it("keeps pictures by their url and files by their path, on any platform", () => {
     const kept = keptAttachmentNames(
       ["/api/attachments/bot.png", null, undefined, "https://example.com/face.png"],
-      ["banner.webp", "C:\\Users\\me\\data\\attachments\\routine.pdf", "/home/me/data/attachments/run.png", undefined],
+      ["banner.webp", "C:\\Users\\me\\data\\attachments\\routine.pdf", "/home/me/data/attachments/run.png"],
     );
     expect([...kept].sort()).toEqual(["banner.webp", "bot.png", "routine.pdf", "run.png"]);
   });

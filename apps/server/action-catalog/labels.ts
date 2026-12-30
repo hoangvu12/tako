@@ -392,8 +392,6 @@ export const ACTION_LABELS = {
   "live.voice-files-download": [["voice.services.calls", "voice.local.download"]],
   "live.voice-files-stop": [["voice.services.calls", "voice.key.cancel"]],
   "live.settings": { choices: VOICE_SETTINGS },
-  "workspace.set-banner": { noControl: "the card with the banner is no longer opened" },
-  "workspace.remove-banner": { noControl: "the card with the banner is no longer opened" },
   "desktop.set-open-at-login": ["settings.openAtLogin.title"],
   "desktop.set-app-menu-entry": ["settings.appMenuEntry.title"],
   "desktop.set-island-and-dock": ["settings.ambient.island.title", "settings.ambient.dock.title", "settings.ambient.size.title", "settings.ambient.display.title"],

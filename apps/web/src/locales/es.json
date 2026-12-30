@@ -1641,7 +1641,7 @@
   "settings.attachments.title": "Adjuntos",
   "settings.attachments.used": "{used} de {max} usados",
   "settings.attachments.help": "Las imágenes y los archivos añadidos a los chats se guardan en este ordenador hasta que los borres.",
-  "settings.attachments.stays": "Al borrar se eliminan los de más de 10 minutos; se conservan las imágenes de bots y de perfil, el banner de la barra lateral y los archivos que usan tus rutinas.",
+  "settings.attachments.notCleared": "Al borrar se eliminan los de más de 10 minutos; se conservan las imágenes de bots y de perfil y los archivos que usan tus rutinas.",
   "settings.attachments.confirmText": "Los mensajes antiguos dejarán de mostrar los archivos que tenían. Esta acción no se puede deshacer.",
   "settings.attachments.clear": "Borrar adjuntos",
   "settings.attachments.confirm": "Borrar ahora",

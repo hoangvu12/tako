@@ -1225,7 +1225,7 @@
   "settings.threadCleanup.cap.unit": "MiB",
   "settings.threadCleanup.error": "이벤트 로그 설정을 저장하지 못했어요. 다시 시도하세요.",
   "settings.attachments.help": "채팅에 추가한 사진과 파일은 지울 때까지 이 컴퓨터에 보관돼요.",
-  "settings.attachments.stays": "지우면 10분이 지난 파일이 삭제되고, 봇과 프로필 사진, 사이드바 배너, 루틴이 쓰는 파일은 남아요.",
+  "settings.attachments.notCleared": "지우면 10분이 지난 파일이 삭제되고, 봇과 프로필 사진, 루틴이 쓰는 파일은 남아요.",
   "composer.queued.deleteAria": "대기 중인 메시지 {count}개 중 {index}번째 삭제",
   "composer.queued.deleteTitle": "이 대기 중인 메시지 삭제",
   "composer.queued.editAria": "대기 중인 메시지 {count}개 중 {index}번째 수정",

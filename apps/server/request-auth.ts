@@ -429,8 +429,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   // a person's own inbox: its lines, how many wait, and one of them read or done; the handler serves the session's own alone
   { methods: ["GET"], path: /^\/api\/inbox(?:\/count)?$/ },
   { methods: ["POST"], path: /^\/api\/inbox\/[\w-]+\/(?:read|done)$/ },
-  // the workspace's banner picture: everyone signed in here sees it; changing it (PUT, DELETE) is an admin's
-  { methods: ["GET"], path: /^\/api\/workspace\/banner$/ },
 ];
 
 export function requiredScope(method: string, path: string): Scope {

@@ -152,7 +152,6 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "team.scout": () => ({ cwd: server.dataDir }), "team.scout-directory": () => ({ cwd: server.dataDir }),
   "team-library.github": { url: "https://github.com/example/sample/blob/main/team.json" },
   "config.set-tts-provider": { tts: { provider: "system" } }, "config.set-tts-server": { tts: { baseUrl: "http://127.0.0.1:9" } },
-  "workspace.set-banner": { base64: PIXEL },
 };
 
 async function onThisDevice(): Promise<{ id: string }> {

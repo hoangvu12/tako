@@ -1070,7 +1070,7 @@
   "settings.threadCleanup.cap.unit": "MiB",
   "settings.threadCleanup.error": "Etkinlik günlüğü ayarları kaydedilemedi. Lütfen tekrar deneyin.",
   "settings.attachments.help": "Sohbetlere eklenen resimler ve dosyalar sen temizleyene kadar bu bilgisayarda tutulur.",
-  "settings.attachments.stays": "Temizleme, 10 dakikadan eski olanları kaldırır; bot ve profil resimleri, kenar çubuğu afişi ve rutinlerinin kullandığı dosyalar kalır.",
+  "settings.attachments.notCleared": "Temizleme, 10 dakikadan eski olanları kaldırır; bot ve profil resimleri ile rutinlerinin kullandığı dosyalar kalır.",
   "composer.queued.deleteAria": "Sıraya alınmış {count} mesajdan {index}. olanı sil",
   "composer.queued.deleteTitle": "Sıraya alınmış bu mesajı sil",
   "composer.queued.editAria": "Sıraya alınmış {count} mesajdan {index}. olanı düzenle",

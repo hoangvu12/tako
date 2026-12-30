@@ -29,7 +29,7 @@ export function AttachmentStorageSettings() {
   return (
     <ItemRow
       title={usage ? t("settings.attachments.used", { used: formatBytes(usage.usedBytes), max: formatBytes(usage.maxBytes) }) : t("common.checking")}
-      hint={confirming ? `${t("settings.attachments.stays")} ${t("settings.attachments.confirmText")}` : t("settings.attachments.help")}
+      hint={confirming ? `${t("settings.attachments.notCleared")} ${t("settings.attachments.confirmText")}` : t("settings.attachments.help")}
       error={result?.kind === "error" && result.message}
       message={result?.kind === "success" && <span role="status" className="block text-ink-secondary">{result.message}</span>}
     >
