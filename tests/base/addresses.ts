@@ -23,6 +23,7 @@ export const FOR_EVERYBODY = listed(`
   /api/health GET
   /api/auth/pair POST
   /api/pair POST
+  /api/page-files/xx/ GET
   /api/mobile/redeem POST
   /api/app-tokens/callback GET POST
   /api/connectors/sign-in-page/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx GET POST
@@ -139,8 +140,7 @@ export const FOR_THE_OWNER = listed(`
   /api/app-tokens/device/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa GET POST DELETE
   /api/attachment-storage GET POST
   /api/attachments GET DELETE
-  /api/attachments/ GET POST PUT PATCH DELETE
-  /api/attachments/xx POST
+  /api/attachments/xx POST PUT PATCH
   /api/auth/pairing GET POST
   /api/auth/pairing/xx DELETE
   /api/auth/sessions GET
@@ -440,7 +440,7 @@ export const FOR_THE_OWNER = listed(`
   /api/link-preview POST PUT PATCH DELETE
   /api/local-computer/interrupt POST
   /api/logins GET POST
-  /api/logins/ POST PATCH DELETE
+  /api/logins/xx POST PATCH DELETE
   /api/logins/1password POST DELETE
   /api/logins/1password/ GET POST PUT PATCH DELETE
   /api/logins/1password/refresh POST
@@ -549,7 +549,7 @@ export const FOR_THE_OWNER = listed(`
   /api/usage/daily GET
   /api/usage/traces GET POST
   /api/usage/traces/xx GET
-  /api/usagexcsv GET
+  /api/usage.csv GET
   /api/v1/key GET POST PUT PATCH DELETE
   /api/v1/models GET POST PUT PATCH DELETE
   /api/vault-copy/export POST

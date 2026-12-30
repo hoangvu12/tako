@@ -11,7 +11,7 @@ const FOR_BOTS_AND_TESTS = /^\/api\/(?:internal|testing)\//;
 const takes = (route: SourceRoute, one: Doable) => route.matches.test(samplePath(one.path));
 
 const WORDS = /\((?:\?:)?([a-z0-9][a-z0-9/-]*(?:\|[a-z0-9][a-z0-9/-]*)+)\)/;
-const eachWord = (shown: string): string[] => {
+export const eachWord = (shown: string): string[] => {
   const words = WORDS.exec(shown);
   return words ? words[1]!.split("|").flatMap((word) => eachWord(shown.replace(words[0], word))) : [shown];
 };

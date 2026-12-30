@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { FOR_CHATS_ONLY, FOR_EVERYBODY, FOR_THE_OWNER } from "../../../../tests/base/addresses.ts";
 import { DOORS, type Answer, type Door } from "../../../../packages/shared/ways-in.ts";
 import { findAction } from "../../action-catalog/index.ts";
 import { fullInputSchema } from "../../drivers/agents-catalog.ts";
+import { serverRoutes } from "../server-routes.ts";
 import { botField } from "./answers-bot-fields.ts";
 import { countDoors, score, scoreTable } from "./doors.ts";
-import { addressesIn, otherAddressesIn } from "./read-addresses.ts";
+import { addressesIn, eachWord, otherAddressesIn } from "./read-addresses.ts";
 import { pageFunctionsIn, shellIn } from "./read-desktop.ts";
 import { liveIn, takenIn } from "./read-live.ts";
 import { messageBoxIn, chatAppIn, headlessIn, terminalIn } from "./read-typed.ts";
@@ -17,6 +19,14 @@ import { settingsActionsChange } from "./settings.ts";
 const counted = countDoors();
 const doors = Object.keys(DOORS) as Door[];
 const everyAnswer = doors.flatMap((door) => Object.entries(counted[door].answers).map(([way, answer]) => ({ way, answer })));
+
+const HOW_TO_LIST = `
+missing: the server answers at this address and tests/base/addresses.ts does not list it, so nobody tries it without a sign-in.
+Write it as a request would, with xx for each id, into one of its three lists:
+  FOR_THE_OWNER: a device for chats only is refused there. Nearly every new address.
+  FOR_CHATS_ONLY: such a device may use it (CLIENT_ALLOW in apps/server/request-auth.ts).
+  FOR_EVERYBODY: it answers without a sign-in, and what it says to a stranger stands in tests/integration/who-is-let-in.integration.test.ts.
+gone: the server has no such address or method any more, so take it out of the list.`;
 
 describe("every way a person can change the app", () => {
   it.each(doors)("has an answer for what a bot does about it: %s", (door) => {
@@ -41,6 +51,22 @@ describe("every way a person can change the app", () => {
       return field && !(field in action.input.shape) ? [`${way}: ${answer.action} doesn't set it`] : [];
     });
     expect(wrong).toEqual([]);
+  });
+
+  it("stands among the addresses that are tried without a sign-in, in tests/base/addresses.ts", () => {
+    const listed = [...FOR_EVERYBODY, ...FOR_CHATS_ONLY, ...FOR_THE_OWNER];
+    const routes = serverRoutes().flatMap(({ shown, matches, methods }) => {
+      const words = eachWord(shown);
+      return words.map((one) => ({ shown: one, methods, matches: words.length === 1 ? matches : new RegExp(`^${one}$`) }));
+    });
+    const missing = routes.flatMap(({ shown, matches, methods }) => {
+      const same = listed.filter(({ path }) => matches.test(path));
+      if (shown.includes("${")) return same.length ? [] : [shown];
+      return methods.filter((method) => !same.some((one) => one.method === method)).map((method) => `${method} ${shown}`);
+    });
+    const gone = listed.filter(({ method, path }) => !routes.some(({ matches, methods }) => methods.some((one) => one === method) && matches.test(path)))
+      .map(({ method, path }) => `${method} ${path}`);
+    expect({ missing, gone }, HOW_TO_LIST).toEqual({ missing: [], gone: [] });
   });
 
   it("adds up to a score", () => {
