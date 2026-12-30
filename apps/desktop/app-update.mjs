@@ -24,11 +24,9 @@ const slowUnpack = (error) => error instanceof UpdateError && error.stage === "i
 export const RELEASE_KEYS = Object.freeze([{ kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" }]);
 const CHECK_EVERY_MS = 30 * 60_000;
 const JITTER_MS = 10 * 60_000;
-const SEMVER = /^\d+\.\d+\.\d+$/;
 const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
 export const QUIET_IDLE_MS = 10 * 60_000;
-export const SKEWED_IDLE_MS = 2 * 60_000;
 
 export function verifiedRelease(body, keys = RELEASE_KEYS) {
   const parts = typeof body?.signature === "string" ? body.signature.trim().split(".") : [];
@@ -188,10 +186,9 @@ export function squirrelInstaller({ autoUpdater, timeoutMs = 15 * 60_000, longes
   }
 }
 
-export async function quietNow(signals, now = Date.now(), { skewed = false } = {}) {
+export async function quietNow(signals, now = Date.now()) {
   if (signals.busy?.()) return false;
-  const wait = skewed ? SKEWED_IDLE_MS : QUIET_IDLE_MS;
-  const away = signals.locked() || ((skewed || !signals.focused?.()) && signals.idleMs() >= wait && now - (signals.typedAt() ?? 0) >= wait);
+  const away = signals.locked() || (!signals.focused?.() && signals.idleMs() >= QUIET_IDLE_MS && now - (signals.typedAt() ?? 0) >= QUIET_IDLE_MS);
   if (!away) return false;
   try { return (await signals.work()) === null; } catch { return false; }
 }
@@ -242,7 +239,7 @@ export async function installerUrl(version, name, fetchImpl = fetch) {
 
 export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys = RELEASE_KEYS, installs = true, platform = "darwin", appImage = false, signed, blocked = async () => null,
   asset = (sums, version) => zipIn(sums, version, arch), sources = zipSources, keep = [], bases = () => [], installer, quiet, fallback, onState = () => {}, onFailed = () => {}, log = () => {}, firstDelayMs = 20_000, intervalMs = CHECK_EVERY_MS, jitterMs = JITTER_MS, random = Math.random,
-  quietEveryMs = 60_000, timers = globalThis, download = {}, awake = () => () => {}, serverRuns = () => null }) {
+  quietEveryMs = 60_000, timers = globalThis, download = {}, awake = () => () => {} }) {
   let ready = null, available = null, progress = null, timer = null, quietTimer = null, checking = null, installing = false, failed = false, retrying = false, stuck = null, manual = null, kick = null, again = false;
   const toldBlocked = new Set();
   const state = () => ({ ready, available, progress, checking: checking !== null, failed, retrying, blocked: stuck, manual });
@@ -368,9 +365,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     const look = async () => {
       quietTimer = null;
       if (installing) return;
-      const server = serverRuns();
-      const skewed = typeof server === "string" && SEMVER.test(server) && !newer(ready, server);
-      if (await quiet({ skewed }).catch(() => false)) return restart();
+      if (await quiet().catch(() => false)) return restart();
       quietTimer = timers.setTimeout(look, quietEveryMs);
       quietTimer?.unref?.();
     };
