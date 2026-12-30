@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { Notification } from "../../../packages/shared/notification.ts";
 import { mergeEventBlock } from "../app-events.ts";
+import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { botMoveRefusal } from "../bot-moves.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { buildNotification } from "../notify.ts";
@@ -116,20 +117,28 @@ export function processStamp(pid: number): string | null {
 }
 
 const TELLS_KEPT = 50;
+const tellsSchema = z.array(z.object({ botId: z.string(), threadId: z.string(), text: z.string() }));
+type Tell = z.output<typeof tellsSchema>[number];
 
 export function createJobsHost(deps: JobsHostDeps) {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.warn(line));
   const launch = createJobLauncher(deps);
-  const pendingTells: Array<{ job: JobRecord; text: string }> = [];
+  const tellsFile = join(deps.dataDir, "job-tells.json");
+  let pendingTells = readSavedStateOrEmpty(tellsFile, tellsSchema, []);
+  const keepTells = (tells: Tell[]) => {
+    pendingTells = tells;
+    try { writeFileAtomic(tellsFile, JSON.stringify(tells), { mode: 0o600 }); }
+    catch (error) { log(`jobs: could not save the waiting messages: ${error instanceof Error ? error.message : String(error)}`); }
+  };
 
-  const chatOf = (job: JobRecord) => (deps.directChat(job.botId, job.threadId) ? job.threadId : deps.mainThread(job.botId));
-  const post = (job: JobRecord, text: string): boolean => {
-    const bot = deps.store.bot(job.botId), threadId = chatOf(job);
+  const chatOf = (job: Pick<JobRecord, "botId" | "threadId">) => (deps.directChat(job.botId, job.threadId) ? job.threadId : deps.mainThread(job.botId));
+  const post = (tell: Tell): boolean => {
+    const { botId, text } = tell, bot = deps.store.bot(botId), threadId = chatOf(tell);
     if (!bot || !threadId) return true;
-    if (bot.archivedAt !== undefined || deps.threadBusy(job.botId, threadId)) return false;
+    if (bot.archivedAt !== undefined || deps.threadBusy(botId, threadId)) return false;
     deps.store.appendMessage(threadId, { role: "bot", kind: "text", text });
-    deps.store.patchTask(job.botId, threadId, { unread: true });
+    deps.store.patchTask(botId, threadId, { unread: true });
     deps.wrote(bot, threadId);
     deps.notify(buildNotification("done", bot, threadId, text, { avatarUrl: bot.avatarUrl }));
     return true;
@@ -141,24 +150,25 @@ export function createJobsHost(deps: JobsHostDeps) {
     tellTimer = null;
   };
   const flushTells = () => {
-    for (const pending of pendingTells.splice(0)) {
-      if (!post(pending.job, pending.text)) pendingTells.push(pending);
+    for (const pending of pendingTells) {
+      if (post(pending)) keepTells(pendingTells.filter((other) => other !== pending));
     }
-    if (pendingTells.length === 0) stopTellTimer();
-  };
-  const tell = (job: JobRecord, text: string) => {
-    if (post(job, text)) return;
-    pendingTells.push({ job, text });
-    if (!tellTimer) {
+    if (!pendingTells.length) stopTellTimer();
+    else if (!tellTimer) {
       tellTimer = setInterval(flushTells, 5_000);
       tellTimer.unref?.();
     }
+  };
+  const tell = ({ botId, threadId }: JobRecord, text: string) => {
+    if (post({ botId, threadId, text })) return;
+    keepTells([...pendingTells, { botId, threadId, text }]);
+    flushTells();
   };
 
   const deliver = (job: JobRecord, note: JobNote): string | undefined => {
     if (note.tell) {
       const chat = chatOf(job);
-      if (pendingTells.filter((pending) => pending.job.botId === job.botId && chatOf(pending.job) === chat).length >= TELLS_KEPT) {
+      if (pendingTells.filter((pending) => pending.botId === job.botId && chatOf(pending) === chat).length >= TELLS_KEPT) {
         return `This message was not taken: ${TELLS_KEPT} already wait for this chat to be free. Send it again later.`;
       }
       return void tell(job, note.text);
@@ -297,10 +307,11 @@ export function createJobsHost(deps: JobsHostDeps) {
       try { bringStateAlong(deps.dataDir, supervisor.list()); }
       catch (error) { log(`jobs: saved state could not be brought along: ${error instanceof Error ? error.message : String(error)}`); }
       void supervisor.restore();
+      flushTells();
     },
     /** A Cloud stays awake while a job should be running. */
     busy: () => supervisor.running() > 0,
-    tellsWaiting: (botId: string) => pendingTells.some(({ job }) => job.botId === botId),
+    tellsWaiting: (botId: string) => pendingTells.some((pending) => pending.botId === botId),
     removeForBot: (botId: string) => supervisor.removeForBot(botId),
     stop: () => { stopTellTimer(); supervisor.shutdown(); },
   };

@@ -23,9 +23,9 @@ export interface RuleEditing {
   rules: PermissionRules;
   saving: boolean;
   failed: string;
-  add(list: RuleList, rule: string): Promise<void>;
-  change(list: RuleList, from: string, to: string): Promise<void>;
-  remove(list: RuleList, rule: string): Promise<void>;
+  add(list: RuleList, rule: string): Promise<boolean>;
+  change(list: RuleList, from: string, to: string): Promise<boolean>;
+  remove(list: RuleList, rule: string): Promise<boolean>;
 }
 
 export function useRuleEditing(): RuleEditing {
@@ -33,15 +33,17 @@ export function useRuleEditing(): RuleEditing {
   const config = state.config;
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState("");
-  const send = async (method: "POST" | "PATCH", change: Record<string, string>) => {
-    if (saving) return;
+  const send = async (method: "POST" | "PATCH", change: Record<string, string>): Promise<boolean> => {
+    if (saving) return false;
     setSaving(true);
     setFailed("");
     try {
       const { rules }: { rules: PermissionRules } = await api("/api/permission-rules", { method, body: JSON.stringify(change) });
       if (config?.permissions) dispatch({ type: "configStatus", config: { ...config, permissions: { ...config.permissions, rules } } });
+      return true;
     } catch (cause) {
       setFailed(friendlyError(cause, t("permRules.error")));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -88,6 +90,7 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
   const [open, setOpen] = useState<Open>(startWith && rules.includes(startWith) ? { rule: startWith } : null);
   const full = listIsFull(rules);
   const close = () => setOpen(null);
+  const closeIfSaved = (saved: boolean) => { if (saved) close(); };
   return (
     <section data-permission-rules={list} aria-label={title}><Rows className="sm:[--row-min:40px]">
       <div className={cn(rowCls, "gap-2")}>
@@ -95,19 +98,19 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
         <h4 data-row-title="" className={rowTitleCls}>{title}</h4>
       </div>
       {rules.map((rule) => open && "rule" in open && open.rule === rule
-        ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(close)} />
+        ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(closeIfSaved)} />
         : (
           <div key={rule} data-permission-rule="" className={cn(rowCls, "group/row flex-wrap gap-x-1 gap-y-0.5")}>
             <p className={cn(textCls, "min-w-0 flex-1 wrap-break-word text-ink-secondary")}>{wishIn(rule).short}</p>
             <span className={cn(REVEALED, "-me-[7px] flex shrink-0 gap-1")}>
-              <IconButton square size="row" label={t("permCard.editRule")} onClick={() => setOpen({ rule })}><Icon name="pencil" size={14} /></IconButton>
+              <IconButton square size="row" label={t("permCard.editRule")} disabled={editing.saving} onClick={() => setOpen({ rule })}><Icon name="pencil" size={14} /></IconButton>
               <IconButton square size="row" label={t("permRules.remove")} disabled={editing.saving} onClick={() => void editing.remove(list, rule)}><Icon name="trash" size={14} /></IconButton>
             </span>
             <WishLimit limit={wishIn(rule).limit} />
           </div>
         ))}
-      {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(close)} />}
-      <Pressable look="row" disabled={full} title={full ? t("permRules.full") : undefined} onClick={() => setOpen({ adding: true })} data-permission-add-rule=""
+      {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(closeIfSaved)} />}
+      <Pressable look="row" disabled={full || editing.saving} title={full ? t("permRules.full") : undefined} onClick={() => setOpen({ adding: true })} data-permission-add-rule=""
         className={cn(rowCls, textCls, "gap-2 text-ink-secondary")}>
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center"><Icon name="plus" size={12} /></span>
         {t("permissionMode.rules.add")}

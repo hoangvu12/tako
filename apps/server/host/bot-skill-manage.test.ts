@@ -155,6 +155,17 @@ describe("Undo", () => {
     expect(uses(nova)).toEqual(["travel"]);
   });
 
+  it("changes nothing for any bot when one bot's copy was edited since, here or on another device", async () => {
+    const [laptop, server] = linkedDevices("Laptop", "Server") as [Link, Link];
+    const chief = newBot({ name: "Chief" }, ["travel"]), nova = newBot({ name: "Nova" }), quill = newBot({ name: "Quill" }), courier = newBot({ name: "Courier" });
+    conversation([courier], { link: server });
+    const { ask, undoLast } = conversation([chief, nova, quill], { link: laptop, elsewhere: elsewhere(courier) });
+    await ask(chief, { action: "enable", skills: ["travel"], bots: ["Courier", "Nova", "Quill"] });
+    replaceOwnSkill(quill.id, "travel", { skillMd: skillMd("travel", "Quill's way."), files: [] }, { by: "person" });
+    expect(await undoLast(chief)).toEqual({ error: UNDO_STALE });
+    expect([named(courier), named(nova), named(quill)]).toEqual([["travel"], ["travel"], ["travel"]]);
+  });
+
   it("changes nothing here when a bot's device can't be reached, and passes over a deleted bot", async () => {
     const [laptop, server] = linkedDevices("Laptop", "Server") as [Link, Link];
     const chief = newBot({ name: "Chief" }, ["travel"]), nova = newBot({ name: "Nova" }), courier = newBot({ name: "Courier" });

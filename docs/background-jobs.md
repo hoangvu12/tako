@@ -60,6 +60,8 @@ start, never written in the command or the job list.
   job (`done`).
 - **Server restarts.** Every job that was running starts again when the server starts (`restore`); a process an earlier
   server left behind with the same command line is ended first. On shutdown every job's process group is ended.
+- **Messages that wait.** A `--tell` text, or the line about a failing job, waits in `<data>/job-tells.json` while its
+  chat is busy or its bot is archived, also over a server restart.
 - **Caps.** 3 jobs per bot, 12 per computer. A job runs at `nice 10`; one whose process group uses more than 1 GB of
   memory, or a whole CPU on average for 5 minutes, is ended and restarted (`ps`, every 30 s). The log keeps the newest
   1 MB plus the 1 MB before it.

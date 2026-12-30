@@ -59,6 +59,17 @@ it.each(lists)("saves nothing when the cross is pressed (%s)", async (_, Lists) 
   expect(list("askFirst").querySelector("input")).toBeNull();
 });
 
+it.each(lists)("keeps the field open with what was typed when saving fails, for a new and a changed rule (%s)", async (_, Lists) => {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => { throw new TypeError("Failed to fetch"); }));
+  await show(Lists, { askFirst: ["Paying"], neverAsk: [] });
+  for (const [name, opener, words] of [["neverAsk", "Add rule", "Replying to Sam"], ["askFirst", "Edit rule", "Paying over 50"]] as const) {
+    await press(list(name), opener);
+    await type(list(name), words);
+    await press(list(name), "Save rule");
+    expect(list(name).querySelector("input")?.value).toBe(words);
+  }
+});
+
 it.each(lists)("sends only the one rule it changes or removes, so a rule added on another device stays (%s)", async (_, Lists) => {
   await show(Lists, { askFirst: ["Deleting things", "Paying"], neverAsk: [] });
   await press(list("askFirst"), "Edit rule");

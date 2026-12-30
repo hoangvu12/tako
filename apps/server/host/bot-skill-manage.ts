@@ -56,6 +56,7 @@ const orderSchema = z.discriminatedUnion("do", [
   z.object({ do: z.literal("add"), skill: newSkillSchema }),
   z.object({ do: z.literal("switch"), name: z.string().min(1), on: z.boolean(), copy: newSkillSchema.optional() }),
   z.object({ do: z.literal("remove"), name: z.string().min(1) }),
+  z.object({ do: z.literal("check-undo"), steps: z.array(undoStepSchema) }),
   z.object({ do: z.literal("undo"), steps: z.array(undoStepSchema) }),
 ]);
 type Order = z.output<typeof orderSchema>;
@@ -129,16 +130,19 @@ export function createBotSkillManage(deps: {
     return null;
   }
 
+  const undoCheckedHere = (bot: BotRecord, steps: readonly SkillUndoStep[]): Changed | Refused =>
+    steps.map((step) => whyNotUndone(bot, step)).find((why) => why !== null) ?? { name: "", undo: [] };
+
   function undoHere(bot: BotRecord, steps: readonly SkillUndoStep[]): Changed | Refused {
-    const refused = steps.map((step) => whyNotUndone(bot, step)).find((why) => why !== null);
-    if (refused) return refused;
+    const checked = undoCheckedHere(bot, steps);
+    if (isRefused(checked)) return checked;
     for (const step of steps) {
       const held = ownSkill(bot.id, step.name);
       if (step.step === "added" && held) removeOwnSkill(bot.id, step.name);
       if (step.step === "removed" && !held) putBackOwnSkill(bot.id, step.name, step.revision);
       if (step.step === "switch" && isOn(bot, step.name) !== undefined) host.setBotSkillEnabled(bot, step.name, step.was);
     }
-    return { name: "", undo: [] };
+    return checked;
   }
 
   function carryOut(from: RosterMember, botId: string, order: Order): Changed | Refused {
@@ -147,6 +151,7 @@ export function createBotSkillManage(deps: {
     host.takeInFolderSkills(bot);
     if (order.do === "add") return addHere(bot, order.skill);
     if (order.do === "remove") return removeHere(bot, order.name);
+    if (order.do === "check-undo") return undoCheckedHere(bot, order.steps);
     if (order.do === "undo") return undoHere(bot, order.steps);
     return order.on && order.copy && isOn(bot, order.name) === undefined ? addHere(bot, order.copy) : switchHere(bot, order.name, order.on);
   }
@@ -172,7 +177,7 @@ export function createBotSkillManage(deps: {
   link.handle(changeThere, async ({ botId, from, order }) => carryOut(from, botId, order));
   link.handle(listThere, async ({ botId, from, named }) => listHere(from, botId, named));
 
-  async function askThere<In extends z.ZodType, Out extends z.ZodType<object>>(target: Member, route: LinkRoute<In, Out>, input: z.input<In>): Promise<z.output<Out> | Refused> {
+  async function askThere<In extends z.ZodType, Out extends z.ZodType<object>>(target: Member, route: LinkRoute<In, Out>, input: z.input<In>, onlyLooks = false): Promise<z.output<Out> | Refused> {
     const device = link.devices().find((one) => one.id === target.owner) ?? { name: target.device, online: false };
     const unchanged = `${target.name} runs there, so nothing was changed for it.`;
     if (!device.online) return { error: `${whyNotOnline(device)} ${unchanged}` };
@@ -180,13 +185,13 @@ export function createBotSkillManage(deps: {
       return await link.call(target.owner, route, input, { timeoutMs: LINK_TIMEOUT_MS });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
-      if (error.status === 503) return { error: `${error.message} ${unchanged}` };
+      if (error.status === 503 || (error.status === 504 && onlyLooks)) return { error: `${error.message} ${unchanged}` };
       return { error: error.status === 504 ? mayHaveGoneThrough(device.name) : `${device.name}: ${error.message}` };
     }
   }
   const send = async (sender: RosterMember, target: Member, order: Order): Promise<Changed | Refused> => (target.owner === link.id
     ? carryOut(sender, target.id, order)
-    : askThere(target, changeThere, { botId: target.id, from: askerSchema.parse(sender), order }));
+    : askThere(target, changeThere, { botId: target.id, from: askerSchema.parse(sender), order }, order.do === "check-undo"));
 
   async function sendAll(sender: Member, targets: readonly Member[], orders: readonly Order[]) {
     const done: Changed[] = [], failed: string[] = [];
@@ -266,9 +271,11 @@ export function createBotSkillManage(deps: {
         orders.push({ target: member, steps: its.toReversed() });
       }
       const othersFirst = orders.sort((a, b) => Number(a.target.owner === link.id) - Number(b.target.owner === link.id));
-      for (const { target, steps: its } of othersFirst) {
-        const undone = await send(sender, target, { do: "undo", steps: its });
-        if (isRefused(undone)) return undone;
+      for (const step of ["check-undo", "undo"] as const) {
+        for (const { target, steps: its } of othersFirst) {
+          const answer = await send(sender, target, { do: step, steps: its });
+          if (isRefused(answer)) return answer;
+        }
       }
       return null;
     },

@@ -56,6 +56,7 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
 
   "webhooks.json": "named beforehand",
   "jobs.json": "named beforehand",
+  "job-tells.json": "stays: only the app uses it",
   "config.json": "named beforehand",
   "evidence/<chat>": "named beforehand",
   "agent-browser-profiles": "named beforehand",

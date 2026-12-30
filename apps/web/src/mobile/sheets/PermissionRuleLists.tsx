@@ -45,6 +45,7 @@ function RuleListCard({ list, title, heading, mark, editing, startWith }: { list
   const [open, setOpen] = useState<Open>(startWith && rules.includes(startWith) ? { rule: startWith } : null);
   const full = listIsFull(rules);
   const close = () => setOpen(null);
+  const closeIfSaved = (saved: boolean) => { if (saved) close(); };
   return (
     <Card label={heading} footnote={full && t("permRules.full")}>
       <div data-permission-rules={list} className={rowCls}>
@@ -52,16 +53,16 @@ function RuleListCard({ list, title, heading, mark, editing, startWith }: { list
         <h3 className={rowTitleCls}>{title}</h3>
       </div>
       {rules.map((rule) => open && "rule" in open && open.rule === rule
-        ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(close)} />
+        ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(closeIfSaved)} />
         : (
           <div key={rule} data-permission-rule="" className={cn(rowCls, "flex-wrap gap-x-1 gap-y-0 py-1")}>
-            <Pressable aria-label={`${t("permCard.editRule")}: ${wishIn(rule).short}`} onClick={() => { haptic("pick"); setOpen({ rule }); }} className={cn(rowTitleCls, "min-w-0 flex-1 py-2 text-left text-ink-secondary [--row-title-weight:var(--font-weight-normal)]")}>{wishIn(rule).short}</Pressable>
+            <Pressable aria-label={`${t("permCard.editRule")}: ${wishIn(rule).short}`} disabled={editing.saving} onClick={() => { haptic("pick"); setOpen({ rule }); }} className={cn(rowTitleCls, "min-w-0 flex-1 py-2 text-left text-ink-secondary [--row-title-weight:var(--font-weight-normal)]")}>{wishIn(rule).short}</Pressable>
             <IconButton label={`${t("permRules.remove")}: ${wishIn(rule).short}`} disabled={editing.saving} onClick={() => { haptic("pick"); void editing.remove(list, rule); }}><Trash2 aria-hidden size={18} /></IconButton>
             <WishLimit limit={wishIn(rule).limit} />
           </div>
         ))}
-      {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(close)} />}
-      <Pressable look="row" data-permission-add-rule="" disabled={full} onClick={() => { haptic("pick"); setOpen({ adding: true }); }} className={rowCls}>
+      {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(closeIfSaved)} />}
+      <Pressable look="row" data-permission-add-rule="" disabled={full || editing.saving} onClick={() => { haptic("pick"); setOpen({ adding: true }); }} className={rowCls}>
         <RowIcon icon={Plus} />
         <span className={rowTitleCls}>{t("permissionMode.rules.add")}</span>
       </Pressable>

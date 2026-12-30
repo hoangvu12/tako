@@ -75,6 +75,21 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     }
   }, 30_000);
 
+  it("posts a --tell line it took for a busy chat after a restart, and only once", async () => {
+    const before = await jobsFixture({ threadBusy: () => true });
+    fixtures.push(before);
+    const started = await before.call({ action: "start", label: "Deal watch", command: 'tako-notify --tell "Acme signed" && echo note-$((1+1))' });
+    await expect.poll(async () => String((await before.call({ action: "logs", id: started.body.id })).body.text), { timeout: 10_000 }).toContain("note-2");
+    before.host.stop();
+    for (const lines of [[{ threadId: "t-1", text: "Acme signed" }], []]) {
+      const after = await jobsFixture({ root: before.root, dataDir: before.dataDir });
+      fixtures.push(after);
+      after.host.start();
+      expect(after.lines).toEqual(lines);
+      after.host.stop();
+    }
+  }, 30_000);
+
   it("starts in a new bot's own folder before anything was written there", async () => {
     const fixture = await jobsFixture();
     fixtures.push(fixture);
