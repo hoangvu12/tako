@@ -22,8 +22,8 @@ const missed = new Set<string>();
 const anyListeners = new Set<() => void>();
 
 function notify(threadId: string): void {
-  for (const listener of Array.from(listeners.get(threadId) ?? [])) listener();
-  for (const listener of Array.from(anyListeners)) listener();
+  tellTogether(listeners.get(threadId));
+  tellTogether(anyListeners);
 }
 
 export function onAnyLiveReply(listener: () => void): () => void {
@@ -115,6 +115,23 @@ export function replacedLiveReply(messageId: string): boolean {
 
 export function liveReply(threadId: string | null | undefined): LiveReply | null {
   return (threadId && replies.get(threadId)) || null;
+}
+
+const toTell = new Set<() => void>();
+const nextTask = new MessageChannel();
+nextTask.port1.onmessage = tellWaiting;
+
+export function tellWaiting(): boolean {
+  const told = Array.from(toTell);
+  toTell.clear();
+  for (const listener of told) listener();
+  return told.length > 0;
+}
+
+export function tellTogether(some: Iterable<() => void> = []): void {
+  const waiting = toTell.size > 0;
+  for (const listener of some) toTell.add(listener);
+  if (!waiting && toTell.size > 0) nextTask.port2.postMessage(null);
 }
 
 export function listenTo(listeners: Map<string, Set<() => void>>, threadId: string | null | undefined, listener: () => void): () => void {

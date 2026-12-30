@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 import { progressKey, SEND_MESSAGE_TOOL, STATUS_TOOL, type TurnProgressActivity, type TurnProgressFields } from "../../../../packages/shared/turn-progress";
+import { tellTogether } from "./live-reply";
 
 export type LiveStatus =
   | ({ activity: TurnProgressActivity } & Omit<TurnProgressFields, "type" | "activity">)
@@ -34,8 +35,8 @@ function put(threadId: string, next: TurnLive): void {
   threads.delete(threadId);
   threads.set(threadId, next);
   if (threads.size > MAX_THREADS) threads.delete(threads.keys().next().value!);
-  for (const listener of Array.from(listeners.get(threadId) ?? [])) listener();
-  for (const listener of Array.from(anyListeners)) listener();
+  tellTogether(listeners.get(threadId));
+  tellTogether(anyListeners);
 }
 
 export function noteTurnEvent(event: RuntimeEvent): void {

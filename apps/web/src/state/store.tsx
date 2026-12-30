@@ -71,7 +71,7 @@ import { botDividerPending, openedBot, reopensBot } from "./open-bot";
 import { browserPartFromFrame, type BrowserPart } from "@/lib/browser-part";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { answerResponse, dismissResponse } from "@/lib/card-answer";
-import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies } from "@/state/live-reply"; import { dropContextsTheRecordReplaces, forgetLiveContexts } from "@/state/live-context";
+import { forgetLiveTurns, forgetStopPress, noteRuntimeTurn, sendStop } from "@/lib/stop-turn"; import { forgetTurnStatuses } from "@/state/turn-status"; import { forgetLiveReplies, tellWaiting } from "@/state/live-reply"; import { dropContextsTheRecordReplaces, forgetLiveContexts } from "@/state/live-context";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
 import { rememberBotSection, withLastBotSection } from "@/lib/last-bot-section";
 import { hasUnreadNotification, withdrawNotifications } from "@/lib/notify";
@@ -685,6 +685,10 @@ function closePanelAndSelectNext(state: AppState, id: string, bots: readonly Bot
   return state.selectedId === id ? { selectedId: firstShownId(bots), settingsOpen: false } : {};
 }
 const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.hidden)?.id ?? "";
+const readsDrawnState = (frame: PageFrame, openBots: readonly string[]): boolean => {
+  if (frame.kind === "bot" || frame.kind === "bot.threads") return openBots.includes(frame.bot.id);
+  return frame.kind === "notify" || frame.kind === "bot.deleted" || frame.kind === "lists.stale";
+};
 const lostRow = (row: Bot | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -2417,6 +2421,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     let hydrationFallback: ReturnType<typeof setTimeout> | undefined;
 
+    const handleArrived = (frame: PageFrame) => {
+      if (readsDrawnState(frame, [stateRef.current.selectedId, newest.current.selectedId])) flushSync(() => { if (tellWaiting()) setState(newest.current); });
+      handleFrame(frame);
+    };
     handleFrame = (frame) => {
       if ((frame as { kind: string }).kind === "ui-prefs") { void pullSyncedPrefs(); return; }
       if (frame.kind === "config") bumpPeripheralVersion("config", "instances");
@@ -2444,7 +2452,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "message": {
           rawDispatch({ type: "messageAdded", threadId: frame.threadId, message: frame.message as Message });
-          if ((frame.message as Message).event?.kind === "moved" && stateRef.current.notice?.movingThread === frame.threadId) rawDispatch({ type: "notice", notice: null });
+          if ((frame.message as Message).event?.kind === "moved" && newest.current.notice?.movingThread === frame.threadId) rawDispatch({ type: "notice", notice: null });
           if (frame.message?.role === "user" && typeof frame.message.queueId === "string") {
             rawDispatch({
               type: "consumePendingQueued",
@@ -2453,7 +2461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           }
           if (frame.message?.role === "bot" && frame.message?.kind === "text" && !saidOnACall(frame.message)) {
-            const owner = speechOwner(stateRef.current, frame.threadId);
+            const owner = speechOwner(newest.current, frame.threadId);
             spokenReplyStream.completeBotText(frame.threadId, frame.message.turnId, frame.message.text ?? "", owner, frame.message.id);
           }
           break;
@@ -2515,7 +2523,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "webhookDeleted", webhookId: frame.webhookId });
           break;
         case "runtime": {
-          spokenReplyStream.onRuntimeEvent(frame.event, speechOwner(stateRef.current, frame.event.threadId));
+          spokenReplyStream.onRuntimeEvent(frame.event, speechOwner(newest.current, frame.event.threadId));
           const action = runtimeFrameAction(frame.event);
           if (action) rawDispatch(action);
           break;
@@ -2544,7 +2552,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         case "live.call": {
           const framed = liveCallFromFrame(frame);
-          // Rendered at once: the next bot frame decides auto-speak from stateRef.
           if (framed) {
             spokenReplyStream.onLiveCall(framed.call);
             flushSync(() => rawDispatch({ type: "liveCall", call: framed.call }));
@@ -2581,7 +2588,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       onFrame: (frame) => {
         publishLiveFrame(frame as PageFrame);
-        if (hydrated) afterSendMotion(() => handleFrame(frame as PageFrame));
+        if (hydrated) afterSendMotion(() => handleArrived(frame as PageFrame));
         else pendingFrames.push(withoutScreenPixels(frame as PageFrame));
       },
     }); };

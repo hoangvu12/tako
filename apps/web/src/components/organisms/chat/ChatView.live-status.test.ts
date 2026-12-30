@@ -2,6 +2,7 @@
 import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { nextTask } from "@/testing/next-task";
 import "@/testing/quiet-canceled-animations";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../../../packages/shared/runtime-events";
@@ -47,9 +48,12 @@ const ask: Message = { id: "ask", role: "user", kind: "text", at: started, text:
 const intro: Message = { id: "intro", role: "bot", kind: "text", at: started + 5_000, text: "I'll build the dashboard now.", turnId: "t1" };
 
 let seq = 0;
-const engine = (event: Partial<RuntimeEvent>) => act(() => noteTurnEvent({
-  eventId: `e${++seq}`, provider: "claudeAgent", threadId: THREAD, createdAt: new Date().toISOString(), turnId: "t1", ...event,
-} as RuntimeEvent));
+const engine = (event: Partial<RuntimeEvent>) => act(async () => {
+  noteTurnEvent({
+    eventId: `e${++seq}`, provider: "claudeAgent", threadId: THREAD, createdAt: new Date().toISOString(), turnId: "t1", ...event,
+  } as RuntimeEvent);
+  await nextTask();
+});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -79,8 +83,8 @@ afterEach(() => {
 });
 
 describe("the working line", () => {
-  it("is the bot's mascot and one word, Thinking from the first frame: no seconds", () => {
-    engine({ type: "turn.started" });
+  it("is the bot's mascot and one word, Thinking from the first frame: no seconds", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     expect(line()).not.toBeNull();
     expect(statusLine()).toBe("Thinking");
@@ -91,23 +95,23 @@ describe("the working line", () => {
     const slot = () => host.querySelector(".turn-status-slot")!;
     expect(slot().classList).not.toContain("-mt-3");
 
-    engine({ type: "item.completed", itemType: "assistant_text", text: intro.text! } as Partial<RuntimeEvent>);
+    await engine({ type: "item.completed", itemType: "assistant_text", text: intro.text! } as Partial<RuntimeEvent>);
     render(busyBot([ask, intro]));
     expect(slot().classList, "under the bot's own bubble it sits close, as one more part of the reply").toContain("-mt-3");
     expect(line(), "the bubble takes the line's place as it lands").toBeNull();
-    engine({ type: "turn.progress", activity: "write", itemId: "toolu_write", file: "index.html", bytes: 14 * 1024 + 300 } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "write", itemId: "toolu_write", file: "index.html", bytes: 14 * 1024 + 300 } as Partial<RuntimeEvent>);
     expect(statusLine(), "a named step brings the line back under it at once, saying what it is").toBe("Writing index.html");
   });
 
-  it("gives way to a landing reply, is back under it while the turn goes on, and leaves when it ends, its words fading in 140ms", () => {
+  it("gives way to a landing reply, is back under it while the turn goes on, and leaves when it ends, its words fading in 140ms", async () => {
     const reply: Message = { id: "reply", role: "bot", kind: "text", at: started + 9_000, text: "Fair, quiet day", turnId: "t1" };
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     render(busyBot([ask, reply]));
     expect(line(), "the reply takes the line's place even before the turn's end arrives").toBeNull();
     act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));
     expect(line(), "a turn still running a while later shows the line again").not.toBeNull();
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, reply], false));
     expect(host.querySelector(".turn-status-out"), "the line fades out, its mascot with it").not.toBeNull();
     expect(host.querySelector('.turn-status-out [data-tako-mark]')).not.toBeNull();
@@ -116,9 +120,9 @@ describe("the working line", () => {
     expect(line()).toBeNull();
   });
 
-  it("comes 0.55 to 1.2 s after the send with the mascot saying Thinking at once", () => {
+  it("comes 0.55 to 1.2 s after the send with the mascot saying Thinking at once", async () => {
     vi.setSystemTime(started);
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     expect(line(), "nothing at first").toBeNull();
     act(() => void vi.advanceTimersByTime(STATUS_MOUNT_MS.min - 50));
@@ -131,7 +135,7 @@ describe("the working line", () => {
     expect(statusLine(), "words all along").not.toBe("");
   });
 
-  it("shows within 100 ms of a send from this window, and stays put when the server's turn arrives seconds later", () => {
+  it("shows within 100 ms of a send from this window, and stays put when the server's turn arrives seconds later", async () => {
     vi.setSystemTime(started);
     const sentAsk: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
     act(() => noteSentTurn(THREAD, "s1"));
@@ -141,84 +145,84 @@ describe("the working line", () => {
     act(() => void vi.advanceTimersByTime(6_800));
     const shown = line();
     expect(shown).not.toBeNull();
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     act(() => root.render(createElement(ChatView, { bot: { ...busyBot([sentAsk]), turnStartedAt: started + 6_900 } })));
     expect(line(), "no gap and no second opening when the server's turn starts").toBe(shown);
     expect(host.querySelector(".turn-status-out")).toBeNull();
   });
 
-  it("says a quiet turn's notice once, in the working row, not in the chat as well", () => {
+  it("says a quiet turn's notice once, in the working row, not in the chat as well", async () => {
     const quiet: Message = { id: "quiet", role: "bot", kind: "activity", at: started + 75_000,
       tool: { name: "notice: Waiting on the model, no reply for 75 s. Slow models can take a while.", ok: true } };
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     render(busyBot([ask, quiet]));
     expect(statusLine()).toContain("Waiting on the model");
     expect(host.textContent!.split("Waiting on the model").length - 1, "one place only").toBe(1);
   });
 
-  it("opens with the bot's own words when it set them at once, as a specific label beats Thinking", () => {
+  it("opens with the bot's own words when it set them at once, as a specific label beats Thinking", async () => {
     vi.setSystemTime(started);
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
-    engine({ type: "turn.progress", activity: "tool", tool: "set_status", label: "Comparing standing desks" } as Partial<RuntimeEvent>);
-    engine({ type: "item.started", itemType: "tool", itemId: "w1", title: "WebSearch" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "tool", tool: "set_status", label: "Comparing standing desks" } as Partial<RuntimeEvent>);
+    await engine({ type: "item.started", itemType: "tool", itemId: "w1", title: "WebSearch" } as Partial<RuntimeEvent>);
     act(() => void vi.advanceTimersByTime(STATUS_MOUNT_MS.max + 10));
     expect(statusLine()).toBe("Comparing standing desks");
   });
 
-  it("says Writing while the reply comes, by the mascot, never the dots", () => {
-    engine({ type: "turn.started" });
+  it("says Writing while the reply comes, by the mascot, never the dots", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "content.delta", streamKind: "assistant_text", delta: "Hi" } as Partial<RuntimeEvent>);
+    await engine({ type: "content.delta", streamKind: "assistant_text", delta: "Hi" } as Partial<RuntimeEvent>);
     expect(line()!.querySelector("[data-tako-mark]")).not.toBeNull();
     expect(statusLine()).toBe("Writing");
   });
 
-  it("shows the bot's own label for its phase, and keeps it until it sets another", () => {
-    engine({ type: "turn.started" });
+  it("shows the bot's own label for its phase, and keeps it until it sets another", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "turn.progress", activity: "tool", tool: "set_status", label: "Comparing keyboard reviews" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "tool", tool: "set_status", label: "Comparing keyboard reviews" } as Partial<RuntimeEvent>);
     expect(statusLine()).toBe("Comparing keyboard reviews");
-    engine({ type: "item.started", itemType: "tool", itemId: "w1", title: "WebSearch" } as Partial<RuntimeEvent>);
-    engine({ type: "item.completed", itemType: "tool", itemId: "w1", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "item.started", itemType: "tool", itemId: "w1", title: "WebSearch" } as Partial<RuntimeEvent>);
+    await engine({ type: "item.completed", itemType: "tool", itemId: "w1", ok: true } as Partial<RuntimeEvent>);
     expect(statusLine()).toBe("Comparing keyboard reviews");
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "turn.progress", activity: "tool", tool: "set_status", label: "Drafting the summary" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "tool", tool: "set_status", label: "Drafting the summary" } as Partial<RuntimeEvent>);
     expect(statusLine()).toBe("Drafting the summary");
     expect(host.querySelector("[data-turn-now]")?.classList, "a new label crossfades in place, it does not rise").not.toContain("turn-label-in");
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask], false));
     expect(host.querySelector(".turn-status-out"), "It leaves").not.toBeNull();
     expect(statusLine(), "with the bot's own words, not a stock phrase").toBe("Drafting the summary");
   });
 
-  it("says each real step as it comes, holding each one long enough to read when steps race", () => {
-    engine({ type: "turn.started" });
+  it("says each real step as it comes, holding each one long enough to read when steps race", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "turn.progress", activity: "web", itemId: "s1", target: "standing desks under 300" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "web", itemId: "s1", target: "standing desks under 300" } as Partial<RuntimeEvent>);
     expect(statusLine()).toBe("Searching the web");
-    engine({ type: "turn.progress", activity: "fetch", itemId: "f1", target: "wirecutter.com" } as Partial<RuntimeEvent>);
-    engine({ type: "turn.progress", activity: "command", itemId: "c1", target: "pnpm test" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "fetch", itemId: "f1", target: "wirecutter.com" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "command", itemId: "c1", target: "pnpm test" } as Partial<RuntimeEvent>);
     expect(statusLine(), "a step that came and went fast is never flashed").toBe("Searching the web");
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
     expect(statusLine(), "the newest step once the last has been read").toBe("Running tests");
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "turn.progress", activity: "edit", itemId: "e1", target: "App.tsx" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "edit", itemId: "e1", target: "App.tsx" } as Partial<RuntimeEvent>);
     expect(statusLine()).toBe("Editing App.tsx");
   });
 
-  it("opens the next turn with its own words, never the step the last turn ended on", () => {
+  it("opens the next turn with its own words, never the step the last turn ended on", async () => {
     const done: Message = { id: "done", role: "bot", kind: "text", at: started + 9_000, text: "Exported.", turnId: "t1" };
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    engine({ type: "turn.progress", activity: "command", tool: "Bash", target: "export_invoices.js", label: "Running export_invoices.js" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "command", tool: "Bash", target: "export_invoices.js", label: "Running export_invoices.js" } as Partial<RuntimeEvent>);
     expect(statusLine()).toBe("Running export_invoices.js");
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, done], false));
     act(() => void vi.advanceTimersByTime(STATUS_EXIT_MS));
     expect(line()).toBeNull();
@@ -240,8 +244,8 @@ const order = () => [...host.querySelectorAll("[data-mid], .turn-status-slot")].
 describe("each bubble's typing beat", () => {
   const rows = () => [...host.querySelectorAll("[data-mid]")].map((row) => row.getAttribute("data-mid"));
 
-  it("holds each bubble 500ms for its typing beat, the line staying for the turn", () => {
-    engine({ type: "turn.started" });
+  it("holds each bubble 500ms for its typing beat, the line staying for the turn", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     const ack = fresh("ack", "On it, checking reviews now.");
     render(busyBot([ask, ack]));
@@ -256,8 +260,8 @@ describe("each bubble's typing beat", () => {
     expect(line(), "and the line is back under it for the rest of the turn").not.toBeNull();
   });
 
-  it("gives two bubbles that come together a typing beat each", () => {
-    engine({ type: "turn.started" });
+  it("gives two bubbles that come together a typing beat each", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     render(busyBot([ask, fresh("one", "First."), fresh("two", "Second.")]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS));
@@ -267,11 +271,11 @@ describe("each bubble's typing beat", () => {
     expect(rows()).toEqual(["ask", "one", "two"]);
   });
 
-  it("ends a turn with the last bubble taking the line's place in the same frame, with nothing of the line under it", () => {
-    engine({ type: "turn.started" });
+  it("ends a turn with the last bubble taking the line's place in the same frame, with nothing of the line under it", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     const last = fresh("last", "It's 441, so yes.");
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, last], false));
     expect(statusLine(), "a short turn keeps its one phrase").toBe("Thinking");
     expect(rows()).toEqual(["ask"]);
@@ -285,8 +289,8 @@ describe("each bubble's typing beat", () => {
     expect(host.querySelector('[data-mid="last"] [data-chat-bubble]'), "the reply stays the same node").toBe(bubble);
   });
 
-  it("never holds back the person's own words", () => {
-    engine({ type: "turn.started" });
+  it("never holds back the person's own words", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     const mine: Message = { id: "mine", role: "user", kind: "text", at: Date.now(), text: "also flag fraud" };
     render(busyBot([ask, fresh("ack", "On it."), mine]));
@@ -298,29 +302,29 @@ describe.each(["desktop", "phone"] as const)("the reply landing where the line w
   beforeEach(() => { if (layout === "phone") document.documentElement.dataset.mobileApp = "ios"; });
   afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
-  it("thinks in the slot right under the person's message, and the reply takes that slot even before the turn's end arrives", () => {
-    engine({ type: "turn.started" });
+  it("thinks in the slot right under the person's message, and the reply takes that slot even before the turn's end arrives", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     expect(order()).toEqual(["ask", "line"]);
     render(busyBot([ask, fresh("reply", "Three flats are under budget.")]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS));
     expect(order(), "the reply in the line's place, nothing of the line under it").toEqual(["ask", "reply", "slot"]);
     expect(host.querySelector(".turn-status-out"), "no line fading on under the new bubble").toBeNull();
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, fresh("reply", "Three flats are under budget.")], false));
     expect(order()).toEqual(["ask", "reply", "slot"]);
   });
 
-  it("lets a line under an earlier bubble of the turn fade out when the turn ends", () => {
-    engine({ type: "turn.started" });
+  it("lets a line under an earlier bubble of the turn fade out when the turn ends", async () => {
+    await engine({ type: "turn.started" });
     const ack = fresh("ack", "On it.");
     render(busyBot([ask]));
     render(busyBot([ask, ack]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS));
     act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));
-    if (layout === "phone") engine({ type: "turn.progress", activity: "write", itemId: "toolu_write", file: "index.html", bytes: 2048 } as Partial<RuntimeEvent>);
+    if (layout === "phone") await engine({ type: "turn.progress", activity: "write", itemId: "toolu_write", file: "index.html", bytes: 2048 } as Partial<RuntimeEvent>);
     expect(order()).toEqual(["ask", "ack", "line"]);
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, ack], false));
     expect(host.querySelector(".turn-status-out"), "it leaves as on the desktop, not cut in one frame").not.toBeNull();
   });
@@ -330,21 +334,21 @@ describe("the line after a reply has taken its place, on the phone", () => {
   beforeEach(() => { document.documentElement.dataset.mobileApp = "ios"; });
   afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
-  it("stays away through the turn's quiet tail, so the settled list never rises and sinks back as the turn ends", () => {
-    engine({ type: "turn.started" });
+  it("stays away through the turn's quiet tail, so the settled list never rises and sinks back as the turn ends", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     const reply = fresh("reply", "Three flats are under budget.");
     render(busyBot([ask, reply]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS));
     expect(order()).toEqual(["ask", "reply", "slot"]);
-    engine({ type: "content.delta", streamKind: "assistant_text", itemId: "m1", delta: "." } as Partial<RuntimeEvent>);
+    await engine({ type: "content.delta", streamKind: "assistant_text", itemId: "m1", delta: "." } as Partial<RuntimeEvent>);
     for (let since = TYPING_MIN_MS + LINE_BACK_AFTER_REPLY_MS; since < PHONE_LINE_BACK_AFTER_REPLY_MS; since += LINE_BACK_AFTER_REPLY_MS) {
       act(() => void vi.advanceTimersByTime(LINE_BACK_AFTER_REPLY_MS));
       render(busyBot([ask, reply]));
       expect(order(), `${since}ms on, the reply still holds the line's place`).toEqual(["ask", "reply", "slot"]);
     }
     expect(host.querySelector(".turn-status-out"), "nothing of the line folding away under it").toBeNull();
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     render(busyBot([ask, reply], false));
     expect(order()).toEqual(["ask", "reply", "slot"]);
     expect(host.querySelector(".turn-status-out")).toBeNull();
@@ -364,20 +368,20 @@ describe("the line after a reply has taken its place, on the phone", () => {
     expect(host.querySelector("[data-send-room]")).toBeNull();
   });
 
-  it("shows the line at once when the server starts the turn before the send's answer arrives", () => {
+  it("shows the line at once when the server starts the turn before the send's answer arrives", async () => {
     vi.setSystemTime(started);
     const sending: Message = { ...ask, id: "optimistic-s1", sendId: "s1" };
     act(() => noteSentTurn(THREAD, "s1"));
     render(busyBot([sending], false));
     expect(line()).toBeNull();
-    engine({ type: "turn.started" });
+    await engine({ type: "turn.started" });
     render(busyBot([sending]));
     act(() => void vi.advanceTimersByTime(100));
     expect(line()).not.toBeNull();
   });
 
-  it("comes back quietly for a bot still thinking long after its first words", () => {
-    engine({ type: "turn.started" });
+  it("comes back quietly for a bot still thinking long after its first words", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     const reply = fresh("reply", "Let me think this through.");
     render(busyBot([ask, reply]));
@@ -389,13 +393,13 @@ describe("the line after a reply has taken its place, on the phone", () => {
     expect(order(), "still at work well past a wrap-up").toEqual(["ask", "reply", "line"]);
   });
 
-  it("comes back for real work: a named step after the reply", () => {
-    engine({ type: "turn.started" });
+  it("comes back for real work: a named step after the reply", async () => {
+    await engine({ type: "turn.started" });
     render(busyBot([ask]));
     render(busyBot([ask, fresh("reply", "Checking the listings now.")]));
     act(() => void vi.advanceTimersByTime(TYPING_MIN_MS + 3 * LINE_BACK_AFTER_REPLY_MS));
     expect(order()).toEqual(["ask", "reply", "slot"]);
-    engine({ type: "turn.progress", activity: "web", itemId: "toolu_web", target: "flats under 2k" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "web", itemId: "toolu_web", target: "flats under 2k" } as Partial<RuntimeEvent>);
     expect(order(), "the step is real work resuming").toEqual(["ask", "reply", "line"]);
   });
 });
@@ -433,13 +437,13 @@ describe("a native subagent's view with steps in threads off", () => {
 });
 
 describe("the mascot and its status line through a long turn", () => {
-  it("hides while the bot waits on the person, and the next turn starts clean", () => {
-    engine({ type: "turn.progress", activity: "edit", itemId: "toolu_edit", file: "app.ts", bytes: 2048 } as Partial<RuntimeEvent>);
+  it("hides while the bot waits on the person, and the next turn starts clean", async () => {
+    await engine({ type: "turn.progress", activity: "edit", itemId: "toolu_edit", file: "app.ts", bytes: 2048 } as Partial<RuntimeEvent>);
     const asking = busyBot([ask, intro]);
     render({ ...asking, activity: "waiting-on-you", tasks: asking.tasks!.map((task) => ({ ...task, activity: "waiting-on-you" })) });
     expect(line()).toBeNull();
 
-    engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     const next: Message = { id: "next", role: "user", kind: "text", at: started + 90_000, text: "Add a chart" };
     render(busyBot([ask, intro, next]));
     expect(line(), "a new prompt shows the line before the new turn's first frame").not.toBeNull();
@@ -454,10 +458,10 @@ describe("what the bot is doing right now", () => {
   const toggle = () => host.querySelector<HTMLButtonElement>(".turn-presence button[aria-expanded]");
   const steps = () => [...host.querySelectorAll("[data-now-step]")].map((step) => `${step.getAttribute("data-now-step")}: ${step.querySelector("[dir=auto]")?.textContent}`);
 
-  it("opens the bot's computer only for a bot with one of its own", () => {
+  it("opens the bot's computer only for a bot with one of its own", async () => {
     const opener = () => host.querySelector("button[aria-label=\"Open Pepper's screen\"]");
-    engine({ type: "turn.started" });
-    engine({ type: "turn.progress", activity: "tool", tool: "mcp__computer__click" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.started" });
+    await engine({ type: "turn.progress", activity: "tool", tool: "mcp__computer__click" } as Partial<RuntimeEvent>);
     const bot = busyBot([ask]);
     render({ ...bot, tasks: bot.tasks!.map((task) => ({ ...task, surface: "cloud" as const })), vpsAlias: "desk" });
     expect(opener()).not.toBeNull();
@@ -466,10 +470,10 @@ describe("what the bot is doing right now", () => {
     expect(opener()).toBeNull();
   });
 
-  it("is one calm line with no steps to unfold, as grok shows none in the chat", () => {
-    engine({ type: "turn.started" });
-    engine({ type: "item.started", itemType: "tool", itemId: "b1", title: "Bash" } as Partial<RuntimeEvent>);
-    engine({ type: "turn.progress", activity: "command", itemId: "b1", target: "scrape.py", quiet: { kind: "idle" } } as Partial<RuntimeEvent>);
+  it("is one calm line with no steps to unfold, as grok shows none in the chat", async () => {
+    await engine({ type: "turn.started" });
+    await engine({ type: "item.started", itemType: "tool", itemId: "b1", title: "Bash" } as Partial<RuntimeEvent>);
+    await engine({ type: "turn.progress", activity: "command", itemId: "b1", target: "scrape.py", quiet: { kind: "idle" } } as Partial<RuntimeEvent>);
     render(busyBot([ask, search, bash]));
     expect(statusLine(), "a chat opened mid-turn says the step at once").toBe("Running scrape.py · Idle, no output yet");
     expect(toggle(), "the step list unfolds only with tool calls shown").toBeNull();

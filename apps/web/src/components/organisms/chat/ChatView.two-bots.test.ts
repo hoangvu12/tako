@@ -2,6 +2,7 @@
 import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { nextTask } from "@/testing/next-task";
 import "@/testing/quiet-canceled-animations";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../../../packages/shared/runtime-events";
@@ -41,9 +42,12 @@ const botAt = (id: string, name: string, color: Bot["color"], startedAt: number,
 };
 
 let seq = 0;
-const engine = (bot: Bot, event: Partial<RuntimeEvent>) => act(() => noteTurnEvent({
-  eventId: `e${++seq}`, provider: "claudeAgent", threadId: bot.threadId, createdAt: new Date().toISOString(), turnId: `turn-${bot.id}`, ...event,
-} as RuntimeEvent));
+const engine = (bot: Bot, event: Partial<RuntimeEvent>) => act(async () => {
+  noteTurnEvent({
+    eventId: `e${++seq}`, provider: "claudeAgent", threadId: bot.threadId, createdAt: new Date().toISOString(), turnId: `turn-${bot.id}`, ...event,
+  } as RuntimeEvent);
+  await nextTask();
+});
 const say = (bot: Bot, label: string) => engine(bot, { type: "turn.progress", activity: "tool", tool: "set_status", label } as Partial<RuntimeEvent>);
 
 let host: HTMLDivElement;
@@ -73,15 +77,15 @@ afterEach(() => {
 });
 
 describe("two bots working at once", () => {
-  it("never shows one bot's working words in the other's chat, switching back and forth mid-turn", () => {
+  it("never shows one bot's working words in the other's chat, switching back and forth mid-turn", async () => {
     const nova = botAt("nova", "Nova", "green", started);
     const quill = botAt("quill", "Quill", "blue", started + 20_000);
-    engine(nova, { type: "turn.started" });
-    engine(quill, { type: "turn.started" });
+    await engine(nova, { type: "turn.started" });
+    await engine(quill, { type: "turn.started" });
     show(nova);
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    say(nova, "Comparing standing desks");
-    say(quill, "Drafting the invoice");
+    await say(nova, "Comparing standing desks");
+    await say(quill, "Drafting the invoice");
     expect(statusLine()).toBe("Comparing standing desks");
 
     show(quill);
@@ -89,7 +93,7 @@ describe("two bots working at once", () => {
     expect(statusLine()).toBe("Drafting the invoice");
 
     act(() => void vi.advanceTimersByTime(1_000));
-    say(nova, "Pricing the desks");
+    await say(nova, "Pricing the desks");
     expect(statusLine(), "the other bot's next step leaves this line alone").toBe("Drafting the invoice");
 
     show(nova);
@@ -97,25 +101,25 @@ describe("two bots working at once", () => {
     expect(statusLine()).toBe("Pricing the desks");
   });
 
-  it("keeps a finished bot's last words out of a busy bot's line", () => {
+  it("keeps a finished bot's last words out of a busy bot's line", async () => {
     const nova = botAt("nova", "Nova", "green", started);
     const quill = botAt("quill", "Quill", "blue", started + 20_000);
-    engine(nova, { type: "turn.started" });
-    engine(quill, { type: "turn.started" });
+    await engine(nova, { type: "turn.started" });
+    await engine(quill, { type: "turn.started" });
     show(nova);
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
-    say(nova, "Comparing standing desks");
-    engine(nova, { type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
+    await say(nova, "Comparing standing desks");
+    await engine(nova, { type: "turn.completed", ok: true } as Partial<RuntimeEvent>);
     show(botAt("nova", "Nova", "green", started, false));
     show(quill);
     expect(everyWord()).not.toContain("standing desks");
   });
 
-  it("draws the open chat's own mascot, not the one it switched from", () => {
+  it("draws the open chat's own mascot, not the one it switched from", async () => {
     const nova = botAt("nova", "Nova", "green", started);
     const quill = botAt("quill", "Quill", "blue", started + 20_000);
-    engine(nova, { type: "turn.started" });
-    engine(quill, { type: "turn.started" });
+    await engine(nova, { type: "turn.started" });
+    await engine(quill, { type: "turn.started" });
     show(nova);
     act(() => void vi.advanceTimersByTime(STATUS_HOLD_MS));
     const novaInk = host.querySelector(".turn-presence [data-tako-mark]")?.getAttribute("data-colour");

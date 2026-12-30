@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import { listenTo } from "./live-reply";
+import { listenTo, tellTogether } from "./live-reply";
 import type { TaskUsage } from "./store";
 
 type Context = NonNullable<TaskUsage["context"]>;
@@ -22,7 +22,7 @@ function settle(threadId: string): void {
 
 function show(threadId: string): void {
   settle(threadId);
-  for (const listener of Array.from(listeners.get(threadId) ?? [])) listener();
+  tellTogether(listeners.get(threadId));
 }
 
 function put(threadId: string, next: Context): void {
