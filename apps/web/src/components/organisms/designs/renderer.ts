@@ -10,6 +10,7 @@ import { bringFiles, type SizedImage } from "./renderer-files";
 import type { Tuning } from "./renderer-frames";
 import type { HeldImages, ImageSizer } from "./renderer-images";
 import type { createLayouts } from "./renderer-layouts";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 export interface DesignView { x: number; y: number; zoom: number }
 
@@ -103,7 +104,7 @@ let users = 0;
 
 function borrowEngine(): Promise<Engine> {
   users += 1;
-  engine ??= loadEngine();
+  engine ??= loadWhenServed(loadEngine);
   return engine;
 }
 

@@ -1275,6 +1275,7 @@
   "settings.deviceNotifications.hint": "Les questions et les problèmes s'affichent toujours.",
   "botAccess.tools.nativeUnsupported": "Cette IA ne peut pas limiter les outils natifs. Gardez native:* dans « Autoriser » sans exclusion native, ou choisissez une IA compatible. Cette sélection s’arrêtera avant l’envoi d’un prompt.",
   "botAccess.tools.unsupported": "Cette IA ne prend pas en charge la sélection d’outils. Cette sélection s’arrêtera avant l’envoi d’un prompt. Choisissez une IA compatible.",
+  "screenLoad.away": "Cela s’ouvrira quand la connexion sera rétablie.",
   "apiInstances.removeBody": "Son adresse et sa clé sont supprimées.",
   "mascotColor.green": "Vert",
   "mascotColor.blue": "Bleu",

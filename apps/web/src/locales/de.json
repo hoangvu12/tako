@@ -3778,6 +3778,7 @@
   "botAccess.scopes.offHint": "Dieser Bot kann sie nicht verwenden.",
   "botAccess.scopes.readHint": "Nur suchen, abrufen und auflisten.",
   "botAccess.scopes.readWriteHint": "Tool-Freigaben und Sendelimits gelten weiterhin.",
+  "screenLoad.away": "Das öffnet sich, sobald die Verbindung wieder da ist.",
   "screenLoad.failedShort": "Etwas wurde nicht geladen.",
   "screenLoad.reload": "Neu laden",
   "data.chart.failed": "Das Diagramm konnte nicht gezeichnet werden: {reason}",

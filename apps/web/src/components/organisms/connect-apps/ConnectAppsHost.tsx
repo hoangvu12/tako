@@ -24,6 +24,7 @@ export function ConnectAppsHost() {
   const [first, setFirst] = useState(false);
   const [templates, setTemplates] = useState(false);
   const [idle, setIdle] = useState(false);
+  const appsCanBeKept = AppsKeptReady.useLoaded(idle) === "ready";
   const lastOpen = useRef<ConnectAppsState | null>(null);
   const prevOpen = useRef(false);
   const phoneMode = useRef<"push" | "sheet">("sheet");
@@ -68,7 +69,7 @@ export function ConnectAppsHost() {
   const phoneWindow = <Suspense fallback={<div className="h-full w-full bg-(--m-sheet-page)" />}>{appsWindow}</Suspense>;
   return (
     <>
-      {idle && <AppsKeptReady />}
+      {idle && appsCanBeKept && <AppsKeptReady />}
       {phone ? (
         shown && (phoneMode.current === "push" ? (
           <SheetPush open={open} onClose={closeConnectApps} label={t("connectApps.title")} bare flush>

@@ -2,7 +2,7 @@ import { Component, type ReactNode } from "react";
 
 import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
-import { isStaleChunkError, reloadForStaleChunks } from "@/lib/stale-chunks";
+import { isStaleChunkError, reloadOnceServed } from "@/lib/stale-chunks";
 import { TAKO_VIEWBOX } from "@/tako/draw";
 import { stillTakoMarkup } from "@/tako/engine";
 
@@ -17,7 +17,7 @@ export class PageBoundary extends Component<{ children: ReactNode }, { error: Er
 
   componentDidCatch(error: unknown) {
     console.error(error);
-    if (isStaleChunkError(error)) { try { reloadForStaleChunks(); } catch {} }
+    if (isStaleChunkError(error)) void reloadOnceServed().catch(() => {});
   }
 
   render() {

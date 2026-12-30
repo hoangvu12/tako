@@ -1,5 +1,5 @@
 import { installTrailCapture } from "./lib/trail";
-import { watchStaleChunks } from "./lib/stale-chunks";
+import { loadWhenServed, watchStaleChunks } from "./lib/stale-chunks";
 import { WindowDragStrip } from "./components/organisms/app-frame/DesktopCapabilities";
 import { StrictMode, useLayoutEffect } from "react";
 import { HOLD_ID } from "./lib/switch-hold-key";
@@ -42,7 +42,7 @@ watchFocusNav();
 watchComposerFocus();
 
 if (!PAGES_WITHOUT_THE_APP.has(location.pathname)) startBootReads();
-const loadApp = () => Promise.all([import("./App"), import("./components/molecules/Toasts")])
+const loadApp = () => loadWhenServed(() => Promise.all([import("./App"), import("./components/molecules/Toasts")]))
   .then(([{ default: App }, { Toasts }]) => ({ default: () => <><App /><Toasts /></> }))
   .catch((error: unknown) => ({ default: (): never => { throw error; } }));
 const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();

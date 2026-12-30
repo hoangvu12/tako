@@ -2410,6 +2410,7 @@
   "botAccess.scopes.offHint": "Этот бот не может его использовать.",
   "botAccess.scopes.readHint": "Только поиск, получение и просмотр списков.",
   "botAccess.scopes.readWriteHint": "Разрешения инструментов и лимиты отправки по-прежнему действуют.",
+  "screenLoad.away": "Откроется, когда связь восстановится.",
   "screenLoad.reload": "Перезагрузить",
   "data.chart.failed": "Не удалось построить диаграмму: {reason}",
   "widget.aria.card": "Карточка от вашего бота",

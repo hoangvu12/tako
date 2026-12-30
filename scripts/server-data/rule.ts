@@ -135,6 +135,7 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/mobile/sheets/NotificationsSheet.tsx",
     "apps/web/src/state/notify-frame.ts",
   ],
+  "asks whether the server can be reached and has the version this page came from": ["apps/web/src/lib/stale-chunks.ts"],
   "asks for something to be done and saves nothing a page shows": [
     "apps/web/src/components/organisms/app-frame/FirewallNotice.tsx",
     "apps/web/src/components/organisms/onboarding/free-warmup.ts",

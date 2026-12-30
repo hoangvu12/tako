@@ -6,6 +6,7 @@ import { vegaConfig } from "../../../../../../packages/shared/vega-config";
 import { CARD_CHART_WIDTH, cardChartHeight, cardChartSpec, type CardChart as Chart } from "../../../../../../packages/shared/card-chart";
 import { friendlyError } from "@/lib/plain-error";
 import { Problem } from "@/components/molecules/Problem";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 export function ChartFailed({ reason }: { reason: string }) {
   return <Problem at="inline" className="mt-1">{t("data.chart.failed", { reason })}</Problem>;
@@ -39,7 +40,7 @@ export function CardChart({ chart }: { chart: Chart }) {
     let alive = true;
     setFailed(null);
     void (async () => {
-      const { default: embed } = await import("vega-embed");
+      const { default: embed } = await loadWhenServed(() => import("vega-embed"));
       if (!alive) return;
       const target = document.createElement("div");
       element.replaceChildren(target);

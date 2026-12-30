@@ -40,6 +40,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const serverAnswers = () => vi.stubGlobal("fetch", vi.fn(async () => new Response("<html></html>")));
+
 describe("lazyScreen", () => {
   it("renders an already fetched screen in the same commit that mounts it", async () => {
     const Screen = lazyScreen("Settings", async () => Label);
@@ -82,16 +84,14 @@ describe("lazyScreen", () => {
     expect(mounts).toBe(1);
   });
 
-  // What Chromium does: the first import() fails, and every later one rejects from the module map without fetching
-  // again.
   it("a chunk that keeps failing shows a reload notice for that screen only, and logs it", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
-    sessionStorage.setItem("tako.screenReload", String(Date.now()));
+    serverAnswers();
+    sessionStorage.setItem("tako.staleChunkReloadAt", String(Date.now()));
     const load = vi.fn((): Loaded => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
     const Screen = lazyScreen("TeamMapPage", load);
-    await expect(Screen.preload()).rejects.toThrow(TypeError);
     render(createElement("main", null, "chat", createElement(Screen, { text: "team map" })));
     await settle();
     expect(document.querySelector("main")!.outerHTML).toBe("<main>chat</main>");
@@ -106,43 +106,50 @@ describe("lazyScreen", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("reloads the window once on its own when a chunk first fails", async () => {
+  it("reloads the window once on its own when a chunk keeps failing", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
-    sessionStorage.removeItem("tako.screenReload");
+    serverAnswers();
+    sessionStorage.removeItem("tako.staleChunkReloadAt");
     const Screen = lazyScreen("InboxPanel", (): Loaded => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
-    await expect(Screen.preload()).rejects.toThrow(TypeError);
+    render(createElement(Screen, { text: "inbox" }));
+    await settle();
     expect(reload).toHaveBeenCalledTimes(1);
-    await expect(Screen.preload()).rejects.toThrow(TypeError);
+    render(createElement("p"));
+    render(createElement(Screen, { text: "inbox" }));
+    await settle();
     expect(reload, "never a reload loop").toHaveBeenCalledTimes(1);
   });
 
-  it("the next open asks once more, so a browser that fetches it again recovers", async () => {
+  it("a screen fetched ahead that fails leaves the window alone", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const load = vi.fn<() => Loaded>()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module"))
-      .mockResolvedValue(Label);
-    const Screen = lazyScreen("TriggersPage", load);
-    render(createElement(Screen, { text: "triggers" }));
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+    serverAnswers();
+    sessionStorage.removeItem("tako.staleChunkReloadAt");
+    await expect(lazyScreen("InboxPanel", (): Loaded => Promise.reject(new TypeError("Failed to fetch dynamically imported module"))).preload()).rejects.toThrow(TypeError);
     await settle();
-    expect(document.querySelector('[role="alert"]')).not.toBeNull();
-    render(createElement("p"));
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-    render(createElement(Screen, { text: "triggers" }));
-    await settle();
-    expect(document.body.textContent).toBe("triggers");
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(reload).not.toHaveBeenCalled();
   });
 
-  it("asks once per open and never polls, since a cached failure cannot recover by asking", async () => {
+  it("a screen opened while the connection is down says so, and opens by itself when it is back", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const load = vi.fn(() => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
-    const Screen = lazyScreen("ComputerPanel", load);
-    render(createElement(Screen, {}));
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+    let cut = true;
+    vi.stubGlobal("fetch", vi.fn(async () => { if (cut) throw new TypeError("Failed to fetch"); return new Response("<html></html>"); }));
+    const load = vi.fn(async () => { if (cut) throw new TypeError("Failed to fetch dynamically imported module"); return Label; });
+    const Screen = lazyScreen("Settings", load);
+    render(createElement(Screen, { text: "settings" }));
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="status"]')?.textContent).toBe("This opens when the connection is back.");
+    expect(document.querySelector("button")).toBeNull();
+    expect(load, "one fetch while it is down").toHaveBeenCalledTimes(1);
+    cut = false;
+    await vi.advanceTimersByTimeAsync(2_000);
+    vi.useRealTimers();
+    await settle();
+    expect(document.body.textContent).toBe("settings");
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("a screen closed before its chunk fails leaves nothing behind", async () => {

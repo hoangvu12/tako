@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Options as MarkdownOptions } from "react-markdown";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 type KatexPlugin = (typeof import("rehype-katex"))["default"];
 
@@ -8,7 +9,8 @@ let katexLoad: Promise<void> | null = null;
 
 export function ensureChatKatex(): Promise<void> {
   if (katexPlugin) return Promise.resolve();
-  katexLoad ??= import("rehype-katex").then(async (mod) => {
+  katexLoad ??= loadWhenServed(async () => {
+    const mod = await import("rehype-katex");
     if (typeof document !== "undefined") await import("katex/dist/katex.min.css");
     katexPlugin = mod.default;
   }).catch(error => {

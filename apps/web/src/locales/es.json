@@ -3414,6 +3414,7 @@
   "botAccess.scopes.offHint": "Este bot no puede usarla.",
   "botAccess.scopes.readHint": "Solo buscar, obtener y listar.",
   "botAccess.scopes.readWriteHint": "Los permisos de herramientas y los límites de envío siguen aplicándose.",
+  "screenLoad.away": "Se abrirá cuando vuelva la conexión.",
   "screenLoad.failedShort": "Algo no se ha cargado.",
   "screenLoad.reload": "Recargar",
   "data.chart.failed": "No se pudo dibujar el gráfico: {reason}",

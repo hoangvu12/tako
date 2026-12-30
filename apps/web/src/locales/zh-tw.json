@@ -2258,6 +2258,7 @@
   "botAccess.scopes.offHint": "這個機器人無法使用它。",
   "botAccess.scopes.readHint": "僅限搜尋、取得和列出。",
   "botAccess.scopes.readWriteHint": "工具授權和傳送限制仍然有效。",
+  "screenLoad.away": "恢復連線後就會開啟。",
   "screenLoad.reload": "重新載入",
   "apiInstances.removeBody": "它的位址和金鑰會被刪除。",
   "botSettings.sections.memory": "記憶",

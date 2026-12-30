@@ -2433,6 +2433,7 @@
   "botAccess.scopes.offHint": "このボットは使用できません。",
   "botAccess.scopes.readHint": "検索、取得、一覧表示のみ。",
   "botAccess.scopes.readWriteHint": "ツールの許可設定と送信の上限は、引き続き適用されます。",
+  "screenLoad.away": "接続が戻ると開きます。",
   "screenLoad.reload": "再読み込み",
   "data.chart.failed": "グラフを描画できませんでした: {reason}",
   "widget.aria.card": "ボットからのカード",

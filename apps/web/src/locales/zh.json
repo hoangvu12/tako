@@ -2759,6 +2759,7 @@
   "botAccess.scopes.offHint": "这个机器人无法使用它。",
   "botAccess.scopes.readHint": "仅限搜索、获取和列出。",
   "botAccess.scopes.readWriteHint": "工具授权和发送限制仍然有效。",
+  "screenLoad.away": "恢复连接后就会打开。",
   "screenLoad.reload": "重新加载",
   "data.chart.failed": "无法绘制图表：{reason}",
   "widget.aria.card": "来自你的机器人的卡片",

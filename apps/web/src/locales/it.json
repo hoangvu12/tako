@@ -2311,6 +2311,7 @@
   "botAccess.scopes.offHint": "Questo bot non può usarlo.",
   "botAccess.scopes.readHint": "Solo ricerca, recupero ed elenchi.",
   "botAccess.scopes.readWriteHint": "Restano valide le concessioni degli strumenti e i limiti di invio.",
+  "screenLoad.away": "Si aprirà quando torna la connessione.",
   "screenLoad.reload": "Ricarica",
   "data.chart.failed": "Impossibile disegnare il grafico: {reason}",
   "widget.aria.card": "Scheda dal tuo bot",

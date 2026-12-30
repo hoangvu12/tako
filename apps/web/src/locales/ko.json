@@ -2585,6 +2585,7 @@
   "botAccess.scopes.offHint": "이 봇은 쓸 수 없어요.",
   "botAccess.scopes.readHint": "검색, 가져오기, 목록만.",
   "botAccess.scopes.readWriteHint": "도구 권한과 발신 한도는 계속 적용돼요.",
+  "screenLoad.away": "연결이 돌아오면 열려요.",
   "screenLoad.reload": "새로고침",
   "data.chart.failed": "차트를 그리지 못했어요: {reason}",
   "widget.aria.card": "봇이 보낸 카드",

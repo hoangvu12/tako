@@ -10,6 +10,7 @@ import { RichTable, type TableAlign } from "@/components/molecules/RichTable";
 import { CardChart, ChartFailed } from "./CardChart";
 import type { CardChart as Chart } from "../../../../../../packages/shared/card-chart";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 const PIE_HEIGHT = 184;
 
@@ -113,7 +114,7 @@ function PieChart({ rows, xField, series }: { rows: Row[]; xField: string; serie
     let drawn: Result | undefined;
     setFailed(null);
     void (async () => {
-      const { default: embed } = await import("vega-embed");
+      const { default: embed } = await loadWhenServed(() => import("vega-embed"));
       if (!alive) return;
       const target = document.createElement("div");
       element.replaceChildren(target);

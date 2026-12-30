@@ -23,8 +23,9 @@ import { SheetGrid } from "./SheetGrid";
 import { NotRefreshed } from "@/components/molecules/LoadFailed";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { PageNotLoaded } from "@/components/molecules/LoadFailed";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
-const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
+const ChatMarkdown = lazy(() => loadWhenServed(() => import("@/components/organisms/chat/ChatMarkdown")).then((module) => ({ default: module.ChatMarkdown })));
 
 function draftOf(doc: DocumentWithContent): Draft {
   return doc.kind === "sheet" ? { grid: parseSheet(doc.content) } : { text: doc.content };

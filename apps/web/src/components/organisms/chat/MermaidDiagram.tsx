@@ -7,6 +7,7 @@ import { rememberRenderedSize, renderedSize } from "@/lib/image-cache";
 import { friendlyError } from "@/lib/plain-error";
 import { CodePlate, codeHash } from "./CodeBlock";
 import { Problem } from "@/components/molecules/Problem";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 const MermaidViewer = lazyScreen("MermaidViewer", async () => (await import("@/components/organisms/picture-viewer/MermaidViewer")).MermaidViewer);
 
@@ -68,7 +69,7 @@ export function MermaidDiagram({ code }: { code: string }) {
       return;
     }
     let alive = true;
-    import("mermaid")
+    loadWhenServed(() => import("mermaid"))
       .then((module) => {
         mermaidIdsUsedEvenByFailedRenders += 1;
         module.default.initialize({

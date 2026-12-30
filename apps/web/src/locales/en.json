@@ -4360,6 +4360,7 @@
   "botAccess.scopes.offHint": "This bot cannot use it.",
   "botAccess.scopes.readHint": "Search, fetch, and list only.",
   "botAccess.scopes.readWriteHint": "Tool grants and sending limits still apply.",
+  "screenLoad.away": "This opens when the connection is back.",
   "screenLoad.failedShort": "Something didn’t load.",
   "screenLoad.reload": "Reload",
   "data.chart.failed": "The chart could not be drawn: {reason}",

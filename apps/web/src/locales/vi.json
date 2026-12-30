@@ -2077,6 +2077,7 @@
   "botAccess.tools.nativeUnsupported": "AI này không thể giới hạn các công cụ native. Hãy giữ native:* trong danh sách Cho phép mà không có loại trừ native nào, hoặc chọn một AI được hỗ trợ. Lựa chọn này sẽ dừng trước khi gửi prompt.",
   "botAccess.tools.unsupported": "Lựa chọn công cụ không được AI này hỗ trợ. Lựa chọn này sẽ dừng trước khi gửi prompt. Hãy chọn một AI được hỗ trợ.",
   "botAccess.tools.busy": "Hãy đợi cho đến khi bot này hoàn thành tất cả nhiệm vụ đang hoạt động trước khi thay đổi lựa chọn công cụ.",
+  "screenLoad.away": "Mục này sẽ mở khi có kết nối trở lại.",
   "screenLoad.reload": "Tải lại",
   "data.chart.failed": "Không thể vẽ biểu đồ: {reason}",
   "widget.aria.card": "Thẻ từ bot của bạn",

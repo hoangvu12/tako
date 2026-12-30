@@ -12,6 +12,7 @@ import { textWidth } from "@/components/organisms/found-cards/frame/measure";
 import { BOX_SURFACE, TILE_SURFACE } from "@/components/organisms/found-cards/frame/Shell";
 import { cameraFitting, GROUP_WITHIN, grouped, leastZoom, MOST_ZOOM, onScreen, overlaps, type Camera, type Insets, type LatLon, type Point, type Rect, type Size } from "./geo";
 import type { Ground } from "./ground";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 export interface MapPin {
   id: string;
@@ -136,7 +137,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
         ground.current = undefined;
         console.warn("[cards] the map could not be drawn; its pins stay on a plain ground.", error);
       };
-      void import("./ground")
+      void loadWhenServed(() => import("./ground"))
         .then(({ mountGround }) => mountGround(host.current!, {
           scheme: dark ? "dark" : "light", camera: start.current, onMove: setMoved, onFail: plain,
           hints: { wheel: t("cards.map.zoomHint"), wheelOnMac: t("cards.map.zoomHintMac"), touch: t("cards.map.moveHint") },

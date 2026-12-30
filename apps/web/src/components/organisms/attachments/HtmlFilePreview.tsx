@@ -13,13 +13,14 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { useOptionalStoreRef } from "@/state/store-ref";
 import { Problem } from "@/components/molecules/Problem";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 export const HTML_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
 /** Security: the frame may draw what the file carries inline, and fetch nothing at all. */
 export const HTML_PREVIEW_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:";
 
-const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
+const ChatMarkdown = lazy(() => loadWhenServed(() => import("@/components/organisms/chat/ChatMarkdown")).then((module) => ({ default: module.ChatMarkdown })));
 
 function aimLinksAtPopups(page: ParentNode) {
   for (const link of page.querySelectorAll("a, area")) link.setAttribute("target", "_blank");

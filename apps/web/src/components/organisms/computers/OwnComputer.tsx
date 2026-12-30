@@ -9,9 +9,10 @@ import { queueComputerWake } from "./computer-wake-queue";
 import { computerLingering, LingeringScreen } from "./computer-linger";
 import { NoComputerHere } from "./NoComputerHere";
 import { TabBoundary } from "@/components/molecules/TabBoundary";
+import { loadWhenServed } from "@/lib/stale-chunks";
 import "./computer-tab.css";
 
-const ComputerPanel = lazy(() => import("./ComputerPanel").then((module) => ({ default: module.ComputerPanel })));
+const ComputerPanel = lazy(() => loadWhenServed(() => import("./ComputerPanel")).then((module) => ({ default: module.ComputerPanel })));
 
 export function useOnScreen(element: HTMLElement | null, goneAfterMs = 0) {
   const [onScreen, setOnScreen] = useState(true);

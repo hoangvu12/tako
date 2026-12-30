@@ -1276,6 +1276,7 @@
   "settings.deviceNotifications.hint": "सवाल और समस्याएँ हमेशा दिखती हैं।",
   "botAccess.tools.nativeUnsupported": "यह AI नेटिव टूल सीमित नहीं कर सकता। Allow में native:* रखें और कोई नेटिव टूल बाहर न करें, या कोई समर्थित AI चुनें। यह चयन प्रॉम्प्ट भेजने से पहले रुक जाएगा।",
   "botAccess.tools.unsupported": "यह AI टूल चयन का समर्थन नहीं करता। यह चयन प्रॉम्प्ट भेजने से पहले रुक जाएगा। कोई समर्थित AI चुनें।",
+  "screenLoad.away": "कनेक्शन वापस आने पर यह खुलेगा।",
   "apiInstances.removeBody": "इसका पता और कुंजी हटा दी जाएगी।",
   "mascotColor.green": "हरा",
   "mascotColor.blue": "नीला",

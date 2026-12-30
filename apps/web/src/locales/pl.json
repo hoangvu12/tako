@@ -2403,6 +2403,7 @@
   "botAccess.scopes.offHint": "Ten bot nie może z tego korzystać.",
   "botAccess.scopes.readHint": "Tylko wyszukiwanie, pobieranie i listowanie.",
   "botAccess.scopes.readWriteHint": "Uprawnienia narzędzi i limity wysyłania nadal obowiązują.",
+  "screenLoad.away": "Otworzy się, gdy wróci połączenie.",
   "screenLoad.reload": "Przeładuj",
   "data.chart.failed": "Nie udało się narysować wykresu: {reason}",
   "widget.aria.card": "Karta od twojego bota",

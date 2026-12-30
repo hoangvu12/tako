@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { requestMessageFile, type MessageAttachmentContext } from "./message-file";
 import { previewErrorOf, PreviewLoading, PreviewTrouble, type PreviewError } from "./PreviewState";
 import { t } from "@/lib/i18n";
+import { loadWhenServed } from "@/lib/stale-chunks";
 
 export const PDF_PREVIEW_MAX_BYTES = 30 * 1024 * 1024;
 const FIRST_PAGES = 2;
@@ -11,7 +12,7 @@ const LINES = { gone: "attach.gone", size: "pdf.tooLarge", load: "pdf.loadFailed
 interface OpenedPdf { loaded: Promise<PDFDocumentProxy>; close: () => void }
 
 async function openPdf(data: ArrayBuffer): Promise<OpenedPdf> {
-  const [pdfjs, { default: PdfWorker }] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]);
+  const [pdfjs, { default: PdfWorker }] = await loadWhenServed(() => Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]));
   // Capacitor 8 types each file by its extension, so the worker must be a bundled .js file.
   const port = new PdfWorker(), worker = pdfjs.PDFWorker.create({ port });
   const loading = pdfjs.getDocument({ data, worker });

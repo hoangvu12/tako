@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 beforeEach(() => {
   vi.resetModules();
-  vi.stubGlobal("document", { compatMode: "CSS1Compat" });
+  vi.stubGlobal("document", { compatMode: "CSS1Compat", querySelector: () => null });
+  vi.stubGlobal("location", { pathname: "/" });
+  vi.stubGlobal("fetch", async () => new Response("<html></html>"));
 });
 
 afterEach(() => {
@@ -29,7 +31,7 @@ it("keeps concurrent callers waiting until the stylesheet is ready", async () =>
   expect(second).toBe(first);
 });
 
-it.each(["rehype-katex", "katex/dist/katex.min.css"])("can retry a failed %s download", async moduleName => {
+it.each(["rehype-katex", "katex/dist/katex.min.css"])("can retry a failed %s download while the server answers", async moduleName => {
   vi.doMock(moduleName, () => { throw new Error("Download failed"); });
   const { ensureChatKatex } = await import("./markdown-math");
   await expect(ensureChatKatex()).rejects.toThrow();
