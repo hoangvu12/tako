@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { encodeWav } from "@/lib/fish-speech";
+import { speaker } from "@/lib/tts";
 import { MicError, openMic, type MicCapture } from "@/lib/voice-input/mic-capture";
 import { momentsIn } from "./loudness";
 
@@ -39,6 +40,7 @@ export function useRecording(microphone: string, onRecorded: (recorded: Recorded
 
   const start = async () => {
     forget();
+    speaker.stop();
     const frames: Float32Array[] = [];
     let mic: MicCapture | undefined, count: ReturnType<typeof setInterval> | undefined, isRecording = false, isOver = false;
     const letGo = () => { isOver = true; clearInterval(count); mic?.close(); };

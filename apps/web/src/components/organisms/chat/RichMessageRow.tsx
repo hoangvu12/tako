@@ -11,6 +11,7 @@ import { DesignCard } from "@/components/organisms/designs/DesignCard";
 import { pickInWords } from "@/components/organisms/designs/picks";
 import { MessageBoundary } from "./MessageBoundary";
 import { CardsMessage } from "@/components/organisms/found-cards/CardsMessage";
+import { OwnVoiceMessage } from "@/components/organisms/voice/own/in-chat/OwnVoiceMessage";
 import { UiCardMessage } from "@/components/organisms/widgets/UiCardMessage";
 
 export function richRowKind(message: Message): Message["kind"] {
@@ -20,6 +21,7 @@ export function richRowKind(message: Message): Message["kind"] {
   if (message.kind === "app" && !message.app) return "text";
   if (message.kind === "ui" && !message.ui) return "text";
   if (message.kind === "design" && !message.design) return "text";
+  if (message.kind === "own-voice" && !message.ownVoice) return "text";
   return message.kind;
 }
 
@@ -30,6 +32,8 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
         ? <CardsMessage botId={botId} threadId={threadId} messageId={message.id} card={message.cards} />
         : message.design
         ? <DesignCard design={message.design} isArriving={isArriving} />
+        : message.ownVoice && threadId
+        ? <OwnVoiceMessage card={message.ownVoice} threadId={threadId} messageId={message.id} />
         : message.kind === "goal.run"
           ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
           : message.kind === "app"

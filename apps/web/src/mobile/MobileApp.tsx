@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/Button";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { useWarmChatImages } from "@/components/organisms/attachments/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/organisms/chat/ThreadRefs";
+import { GpuFailedToast } from "@/components/organisms/voice/presets/GpuFailedToast";
 import { FailedAnswerToast } from "@/components/organisms/message-cards/FailedAnswerToast";
 import { say } from "@/components/molecules/Toasts";
 import { DesktopCapabilitiesProvider } from "@/components/organisms/app-frame/DesktopCapabilities";
@@ -332,6 +333,7 @@ function Shell() {
       )}
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
       <FailedAnswerToast onOpen={openTarget} />
+      <GpuFailedToast />
       <ConnectAppsHost />
       <ForwardHost />
       <MessageHold rootRef={rootRef} />

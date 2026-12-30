@@ -32,6 +32,7 @@ import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/componen
 import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/organisms/app-frame/desktop-screens";
 import { WorkspaceBackupRecovery } from "@/components/organisms/settings/WorkspaceBackupRecovery";
 import { AppNotices } from "@/components/organisms/app-frame/AppNotices";
+import { GpuFailedToast } from "@/components/organisms/voice/presets/GpuFailedToast";
 import { FailedAnswerToast } from "@/components/organisms/message-cards/FailedAnswerToast";
 import { ConfigFileStrip } from "@/components/organisms/app-frame/ConfigFileStrip";
 import { useInboxLoader } from "@/state/inbox";
@@ -99,7 +100,7 @@ const Settings = memo<InLanguage>(function Settings() {
 });
 
 const Hosts = memo<InLanguage>(function Hosts() {
-  return <><FailedAnswerToast /><ConnectAppsHost /><PlaceSetupHost /><ComputerLingerHost /><ForwardHost /></>;
+  return <><FailedAnswerToast /><GpuFailedToast leadsToSettings /><ConnectAppsHost /><PlaceSetupHost /><ComputerLingerHost /><ForwardHost /></>;
 });
 
 const DialogsAboveModals = memo(function DialogsAboveModals({ onPaletteOpen }: InLanguage & { onPaletteOpen: (open: boolean) => void }) {

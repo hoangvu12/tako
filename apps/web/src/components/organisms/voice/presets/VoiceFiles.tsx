@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { isACopyingModel } from "../../../../../../../packages/shared/own-voices";
+import { VOICE_LICENCES, type VoiceLicence } from "../../../../../../../packages/shared/voice-licences";
 import type { WirePreset } from "../../../../../../../packages/shared/voice-presets";
 import { AudioLines, ChevronRight, HardDrive, Mic } from "@/icons";
 import { cn } from "@/lib/cn";
@@ -12,6 +14,8 @@ import { useSubPage } from "@/components/molecules/sub-page";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
 import { PageHead, QUIET_NOTE } from "@/components/organisms/voice/choose/ServiceGroups";
 import { downloadSize, removeLocalVoice, removeModel, useLocalVoice, useModelsOnThisComputer, useVoiceSettings, type ModelOnThisComputer } from "@/components/organisms/voice/choose/services";
+import { WindowPresence } from "@/components/molecules/Window";
+import { ModelLicense } from "./ModelLicense";
 import { languagesIn } from "./hearing-languages";
 import { rememberItWasRemoved } from "./part-list";
 import { Card } from "@/components/molecules/RowGroup";
@@ -70,6 +74,7 @@ function useWhatUsesIt(): (model: ModelOnThisComputer) => string | null {
 export function VoiceFilesPage() {
   const { models, program, total } = useVoiceFiles();
   const usedBy = useWhatUsesIt();
+  const [license, setLicense] = useState<{ model: string; license: VoiceLicence } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const remove = async (theFiles: () => Promise<void>) => {
     setRefusal(null);
@@ -86,12 +91,13 @@ export function VoiceFilesPage() {
       <Card label={t("voice.local.downloaded")} data-settings-block="voice-files" footnote={refusal ? <Warning>{refusal}</Warning> : total > 0 ? t("voice.files.note") : undefined}
         action={<span className={cn("flex min-h-[18px] shrink-0 items-center tabular-nums", QUIET_NOTE)}>{total > 0 && <span data-voice-files-total="">{t("voice.files.total", { size: downloadSize(total) })}</span>}</span>}>
         {models.map((model) => {
-          const size = downloadSize(bytesHere(model)), part = t(WHAT_IT_DOES[model.part], { size }), use = usedBy(model);
+          const size = downloadSize(bytesHere(model)), part = t(WHAT_IT_DOES[model.part], { size }), use = usedBy(model), itsLicense = isACopyingModel(model.id) ? VOICE_LICENCES[model.id] : null;
           return (
             <div key={model.id} data-voice-file={model.id} className={cn(rowCls, "gap-x-3")}>
               <span className={TILE}>{model.part === "hear" ? <Mic size={15} aria-hidden="true" /> : <AudioLines size={15} aria-hidden="true" />}</span>
               <RowText title={isOneOfSeveralFiles(model) ? t("voice.files.modelLanguage", { model: model.name, language: languagesIn(model, activeLocale()) }) : model.name}
                 hint={use ? t("voice.files.partAndUse", { part, use }) : part} />
+              {itsLicense && <Button size="row" look="quiet" data-voice-file-license="" onClick={() => setLicense({ model: model.name, license: itsLicense })}>{t("voice.files.license")}</Button>}
               <Button size="row" data-voice-file-remove="" onClick={() => void remove(async () => { await removeModel(model.id); rememberItWasRemoved(model.id); })}>{t("voice.local.remove")}</Button>
             </div>
           );
@@ -105,6 +111,7 @@ export function VoiceFilesPage() {
         )}
         {total === 0 && <NoteRow>{t("voice.files.none")}</NoteRow>}
       </Card>
+      <WindowPresence>{license && <ModelLicense key={license.model} {...license} onClose={() => setLicense(null)} />}</WindowPresence>
     </>
   );
 }

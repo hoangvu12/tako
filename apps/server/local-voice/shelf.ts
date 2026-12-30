@@ -45,7 +45,7 @@ export const POKKA: LocalModel = { id: "pokka", pickedAs: "pokka", name: "Pokka"
 export const REVERB: LocalModel = { id: "reverb", pickedAs: "reverb", name: "Reverb-TTS", part: "speak", languages: ["en", "de", "es", "fr", "it", "pl", "pt"], copiesVoices: true, notForCommercialUse: true, files: REVERB_FILES, needs: [LLAMA_SERVER_FILES] };
 const copying = (id: string, name: string, files: Files, needs: readonly Files[]): LocalModel => ({ id, pickedAs: id, name, part: "copy", languages: [], files, needs });
 export const VOICE_COPYING = copying("voice-copying", "Voice copying", COPYING_PROGRAM_FILES, [SPEECH_DETECTOR, LANGUAGE_DETECTOR]);
-export const NEUTTS_VOICE_MAKER = copying("neutts-voice-maker", "NeuTTS voice maker", NEUTTS_VOICE_MAKER_FILES, []);
+export const NEUTTS_VOICE_MAKER = copying("neutts-voice-maker", "NeuTTS Mini 1, voice maker", NEUTTS_VOICE_MAKER_FILES, []);
 export const BEST_COPY_FINDER = copying("best-copy-finder", "Best copy finder", LIKENESS_FILES, [PEEL_PROGRAM_FILES]);
 const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB, VOICE_COPYING, NEUTTS_VOICE_MAKER, BEST_COPY_FINDER];
 

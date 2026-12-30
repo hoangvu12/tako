@@ -1,5 +1,6 @@
 import { forwardedAndNote } from "../../../../../../packages/shared/forwarded";
 import { approvalCardOutcome } from "@/components/organisms/message-cards/ApprovalCard";
+import { lineOfVoiceCard } from "@/components/organisms/voice/own/in-chat/line";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../../../../../packages/shared/routine-run";
 import { peerLine } from "@/lib/peer-message";
@@ -152,6 +153,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
   if (isLineOfItsOwn(last)) return eventOf(last, { botId: bot.id })?.words ?? "";
   if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances));
   if (last.kind === "connector" && last.connector) return sidebarConnectorPreview(last.connector, t);
+  if (last.ownVoice) return lineOfVoiceCard(last.ownVoice);
   if (last.kind === "routine.run" && last.routineRun) return automationRunPreview(last.routineRun);
   const peer = peerLine(last);
   if (peer) return `${peer.name}: ${plainPreviewText(peer.body)}`;

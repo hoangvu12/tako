@@ -121,7 +121,7 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
     <>
       {icon && <CardSourceIcon>{icon}</CardSourceIcon>}
       <span className={cn("flex min-w-0 gap-x-2", summaryWraps && "max-sm:flex-col")}>
-        <span className={cn("font-medium text-ink", summaryWraps ? "break-words sm:shrink-0" : "shrink-0")}>{label}</span>
+        <span className={cn("font-medium text-ink", summaryWraps ? "min-w-0 break-words sm:max-w-[50%] sm:shrink-0" : "max-w-[60%] shrink-0 truncate")}>{label}</span>
         <span dir="auto" aria-live="polite" data-settled-summary="" className={cn("min-w-0", summaryWraps ? "break-words" : "-my-1 truncate py-1", tone === "failed" ? "text-danger" : summaryWraps ? "text-ink-secondary" : "text-ink-tertiary")}>{summary}</span>
       </span>
     </>

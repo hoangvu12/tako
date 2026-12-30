@@ -15,7 +15,7 @@ export function PlayerMark({ isPlaying, size = 14 }: { isPlaying: boolean; size?
   return <Mark size={size} fill="currentColor" />;
 }
 
-export function MiniPlayer({ id, name, line, sound, player, onTryAgain, isMain = false, givesNameTheRoom = false }: { id: string; name: string; line?: ReactNode; sound: PlayableSound | null; player: Player; onTryAgain?(): void; isMain?: boolean; givesNameTheRoom?: boolean }) {
+export function MiniPlayer({ id, name, line, sound, player, onTryAgain, isMain = false, givesNameTheRoom = false, isInChat = false }: { id: string; name: string; line?: ReactNode; sound: PlayableSound | null; player: Player; onTryAgain?(): void; isMain?: boolean; givesNameTheRoom?: boolean; isInChat?: boolean }) {
   const now = player.of(id), isPlaying = now?.phase === "playing", hasFailed = now?.phase === "failed" || onTryAgain !== undefined;
   return (
     <div data-voice-player={id} className="flex items-center gap-3">
@@ -24,10 +24,10 @@ export function MiniPlayer({ id, name, line, sound, player, onTryAgain, isMain =
         <PlayerMark isPlaying={isPlaying} />
       </IconButton>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-label font-medium text-ink drawer:text-lead">{name}</span>
-        {(line || hasFailed) && <span className="text-pretty text-small text-ink-secondary drawer:text-body">{hasFailed ? t("voice.sampleFailed") : line}</span>}
+        <span className={cn("truncate font-medium text-ink", isInChat ? "text-body" : "text-label drawer:text-lead")}>{name}</span>
+        {(line || hasFailed) && <span className={cn("text-pretty text-ink-secondary", isInChat ? "text-label" : "text-small drawer:text-body")}>{hasFailed ? t("voice.sampleFailed") : line}</span>}
       </span>
-      <span className={cn("w-24 shrink-0", givesNameTheRoom && "drawer:hidden")}><Wave size="small" levels={sound?.levels ?? []} to={isPlaying ? now.heard : 1} /></span>
+      <span className={cn("w-24 shrink-0", givesNameTheRoom && (isInChat ? "max-sm:hidden" : "drawer:hidden"))}><Wave size="small" levels={sound?.levels ?? []} to={isPlaying ? now.heard : 1} /></span>
       <span className="w-7 shrink-0 text-end text-label tabular-nums text-ink-secondary">{sound && clock(sound.seconds)}</span>
     </div>
   );

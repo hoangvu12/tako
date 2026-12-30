@@ -36,11 +36,18 @@ export function createAskedByBots({ post, cardAt, change, wake, hasChat, voice }
     return at === "ready" ? asMade(voiceId) : undefined;
   }
 
-  function end({ id, askedBy }: SavedWork, ended: OwnVoiceEnd | undefined): void {
+  type Shown = Pick<Extract<OwnVoiceCard, { show: "work" }>, "making" | "ended">;
+  const shownFor = (work: SavedWork): Shown => {
+    const ended = endOf(work);
+    return ended ? { ended } : work.at === "making" ? { making: work.name } : {};
+  };
+
+  function put({ id, askedBy }: SavedWork, shown: Shown): void {
     if (!askedBy?.messageId) return;
     const card = cardAt(askedBy.threadId, askedBy.messageId);
-    if (card?.show !== "work" || JSON.stringify(card.ended) === JSON.stringify(ended)) return;
-    change(askedBy.threadId, askedBy.messageId, { show: "work", work: id, ...(ended ? { ended } : {}) });
+    const next: OwnVoiceCard = { show: "work", work: id, ...shown };
+    if (card?.show !== "work" || JSON.stringify(card) === JSON.stringify(next)) return;
+    change(askedBy.threadId, askedBy.messageId, next);
   }
 
   function newsOf(work: SavedWork): string | undefined {
@@ -56,8 +63,8 @@ export function createAskedByBots({ post, cardAt, change, wake, hasChat, voice }
     hasChat,
     show: post,
     ask: (asked: BotInChat, work: string): string => post(asked, { show: "work", work }),
-    follow: (work: SavedWork): void => end(work, endOf(work)),
-    cancelled: (work: SavedWork): void => end(work, endOf(work) ?? madeBefore(work) ?? { as: "cancelled", name: work.name }),
+    follow: (work: SavedWork): void => put(work, shownFor(work)),
+    cancelled: (work: SavedWork): void => put(work, { ended: endOf(work) ?? madeBefore(work) ?? { as: "cancelled", name: work.name } }),
     wake,
     newsOf,
   };

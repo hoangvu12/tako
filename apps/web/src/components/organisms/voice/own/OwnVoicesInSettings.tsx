@@ -15,7 +15,7 @@ import { DashedPlus, HearOwnVoice, OwnVoiceMenu, whoSpeaksWith } from "./OwnVoic
 
 export function OwnVoicesInSettings() {
   const aModelCopiesVoices = useOfferedParts().value?.speaks.some(({ models }) => models.some(({ onComputer }) => onComputer?.copiesVoices)) ?? false;
-  const { value } = useOwnVoices(aModelCopiesVoices), saidInChat = useMainBot()?.threadId;
+  const { value } = useOwnVoices({ isWanted: aModelCopiesVoices }), saidInChat = useMainBot()?.threadId;
   const [isAdding, setAdding] = useState(false);
   if (!value) return null;
   return (

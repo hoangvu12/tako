@@ -30,6 +30,7 @@ export const MessagePart = memo(function MessagePart({ place, ...text }: Compone
     case "app":
     case "ui":
     case "design":
+    case "own-voice":
       return <MessageCard message={message} />;
     case "activity":
       return <ToolStep message={message} place={place} />;

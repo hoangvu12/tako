@@ -15,7 +15,7 @@ import { modelOnThisComputer } from "./part-list";
 type Choice = Extract<RunsOn, { choice: "open" }>;
 
 const WHY_NO_CHOICE = { "no-usable-gpu": "voice.runsOn.noGpu", "model-has-no-gpu-version": "voice.runsOn.onlyCpu" } as const;
-const CPU_SPEAKS_INSTEAD = { "did-not-start": "voice.runsOn.gpuDidNotStart", "stopped-while-speaking": "voice.runsOn.gpuStopped" } as const;
+export const CPU_SPEAKS_INSTEAD = { "did-not-start": "voice.runsOn.gpuDidNotStart", "stopped-while-speaking": "voice.runsOn.gpuStopped" } as const;
 const NOW_CPU_AFTER = { "did-not-start": "voice.runsOn.nowCpuNotStarted", "stopped-while-speaking": "voice.runsOn.nowCpuStopped" } as const;
 
 function whatRunsNow({ picked, now, gpu, gpuFailed }: Choice): string {

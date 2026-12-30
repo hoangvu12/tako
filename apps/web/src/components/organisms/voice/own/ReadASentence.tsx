@@ -7,13 +7,14 @@ import { phoneApp } from "@/lib/store-app";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { Notice } from "@/components/molecules/Notice";
+import { Notice, type NoticeAction } from "@/components/molecules/Notice";
 import { InDrawer } from "@/components/molecules/Window";
 import { clock } from "@/components/organisms/voice/VoiceNoteBubble";
 import { languageNamerIn } from "../presets/hearing-languages";
 import { PlayerMark } from "./MiniPlayer";
 import type { Player } from "./player";
 import { DEFAULT_MICROPHONE, useMicrophones, type Recording } from "./recording";
+import { verdictWords, type Verdict } from "./refusals";
 import { Status } from "./Status";
 import { LiveWave, Wave } from "./Wave";
 
@@ -22,9 +23,11 @@ const isReadable = (code: string): code is LanguageToReadIn => code in SENTENCES
 
 export interface SentenceToRead { language: LanguageToReadIn; sentence: string }
 
-export function useSentence(): SentenceToRead & { another(): void; speak(language: LanguageToReadIn): void } {
-  const spoken = activeLocale().split("-")[0]!;
-  const [{ language, at }, setShown] = useState({ language: isReadable(spoken) ? spoken : "en" as const, at: 0 });
+export function useSentence(first?: { language: string; sentence: string }): SentenceToRead & { another(): void; speak(language: LanguageToReadIn): void } {
+  const [{ language, at }, setShown] = useState(() => {
+    const spoken = first?.language ?? activeLocale().split("-")[0]!, language: LanguageToReadIn = isReadable(spoken) ? spoken : "en";
+    return { language, at: Math.max(0, SENTENCES_TO_READ[language].findIndex((one) => one === first?.sentence)) };
+  });
   const sentences = SENTENCES_TO_READ[language];
   return { language, sentence: sentences[at % sentences.length]!, another: () => setShown({ language, at: at + 1 }), speak: (next) => setShown({ language: next, at: 0 }) };
 }
@@ -56,17 +59,17 @@ function Microphone({ picked, onPick, phase }: { picked: string; onPick(id: stri
   );
 }
 
-export type Verdict = { is: "short"; seconds: number } | { is: "nothing-heard" } | { is: "noisy" } | { is: "good" } | { is: "not-sent"; why: string } | null;
-
-function verdictWords(verdict: NonNullable<Verdict>): string {
-  if (verdict.is === "not-sent") return verdict.why;
-  if (verdict.is === "short") return verdict.seconds < 2 ? t("voice.own.tooShort") : t("voice.own.short", { seconds: String(Math.floor(verdict.seconds)) });
-  return t(verdict.is === "noisy" ? "voice.own.noisy" : verdict.is === "good" ? "voice.own.good" : "voice.own.heardNothing");
-}
-
 const TAKE = "take";
 const NO_MICROPHONE = { "microphone-blocked": "voice.own.micOff", "microphone-missing": "voice.own.noMic", "microphone-failed": "voice.own.micBusy" } as const;
 const micOffHint = () => (phoneApp() ? t("voice.own.micOffPhone") : t(window.takoDesktop?.platform === "win32" ? "voice.own.micOffWindows" : "voice.own.micOffHere"));
+
+export function NoMicrophone({ why, actions }: { why: Extract<Recording["take"], { phase: "no-microphone" }>["why"]; actions?: readonly NoticeAction[] }) {
+  return (
+    <Notice tone="danger" title={t(NO_MICROPHONE[why])} actions={actions}>
+      {why === "microphone-blocked" ? micOffHint() : t(why === "microphone-missing" ? "voice.own.noMicHint" : "voice.own.micBusyHint")}
+    </Notice>
+  );
+}
 
 export function Recorder({ recording: { take, start, stop }, microphone, onMicrophone, verdict, player, onUploadInstead }: {
   recording: Recording;
@@ -80,9 +83,7 @@ export function Recorder({ recording: { take, start, stop }, microphone, onMicro
   if (take.phase === "no-microphone") {
     return (
       <div className="flex min-h-[152px] flex-col justify-center drawer:min-h-[160px]">
-        <Notice tone="danger" title={t(NO_MICROPHONE[take.why])} actions={[{ label: t("common.tryAgain"), onClick: start }, { label: t("voice.own.uploadInstead"), onClick: onUploadInstead }]}>
-          {take.why === "microphone-blocked" ? micOffHint() : t(take.why === "microphone-missing" ? "voice.own.noMicHint" : "voice.own.micBusyHint")}
-        </Notice>
+        <NoMicrophone why={take.why} actions={[{ label: t("common.tryAgain"), onClick: start }, { label: t("voice.own.uploadInstead"), onClick: onUploadInstead }]} />
       </div>
     );
   }

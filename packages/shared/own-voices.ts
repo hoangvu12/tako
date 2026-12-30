@@ -106,7 +106,7 @@ export type OwnVoiceEnd =
 
 /** What a bot put in the chat: a recording on its way to a voice, or a voice to hear and use. */
 export type OwnVoiceCard =
-  | { show: "work"; work: string; ended?: OwnVoiceEnd }
+  | { show: "work"; work: string; making?: string; ended?: OwnVoiceEnd }
   | { show: "result"; voice: string; name: string; forBot: { botId: string; name: string }; used?: { before?: string; undone?: true } };
 
 export interface OwnVoicesAndWorks { voices: readonly OwnVoice[]; works: readonly OwnVoiceWork[] }

@@ -37,6 +37,7 @@ export function hiddenChatRow(message: Message, botId: string, showToolCalls: bo
     case "widget":
     case "app":
     case "design":
+    case "own-voice":
     case "routine.run":
       return false;
     default:

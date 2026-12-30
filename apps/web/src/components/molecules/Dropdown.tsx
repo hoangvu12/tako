@@ -48,7 +48,7 @@ function OptionFace({ option, chosen }: { option: DropdownOption; chosen: boolea
       {option.preview && <span data-select-preview="" className="flex shrink-0 items-center">{option.preview}</span>}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{option.label}</span>
-        {option.hint && <span data-select-hint="" className="block text-pretty text-ink-secondary">{option.hint}</span>}
+        {option.hint && <span data-select-hint="" className="block whitespace-pre-line text-pretty text-ink-secondary">{option.hint}</span>}
       </span>
       {option.note && <span className="shrink-0 text-small text-ink-tertiary">{option.note}</span>}
       <span className="flex size-3 shrink-0">{chosen && <Icon name="check" size={12} />}</span>
