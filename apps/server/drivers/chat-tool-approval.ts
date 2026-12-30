@@ -1,7 +1,8 @@
 import { newId, type RequestOutcome } from "../contracts.ts";
+import type { OwnTool } from "../../../packages/shared/mcp-name.ts";
 import type { AskQuestion } from "../../../packages/shared/ask-question.ts";
 
-interface Ask { id: string; tool: string; summary: string; grant?: string; sendKey?: string; input?: unknown; ownServer?: true }
+interface Ask { id: string; tool: string; summary: string; grant?: string; sendKey?: string; input?: unknown; ownTool?: OwnTool }
 type Source = "user" | "timeout" | "system";
 
 interface Card {

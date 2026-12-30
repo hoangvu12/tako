@@ -71,6 +71,8 @@ import { codexNativeIncomingLogMessage, codexNativeLogMessage } from "./codex-na
 import { parseProtocolAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
 import { AllowedSteps, answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
+import type { OwnServer } from "../../../packages/shared/mcp-name.ts";
+import { ownTool } from "../permissions/own-tool.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
 import { createSteeredMessages, userMessageText } from "./steered-messages.ts";
@@ -436,7 +438,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const mountedNames = new Set<string>();
         const selectedMcp = new Map<string, StdioMcpSpec>();
         const selectedApprovals = new Map<string, McpApprovalMode>();
-        const directoryMounts = new Set<string>(), takoMounts = new Set<string>(), customMounts = new Map<string, string>();
+        const directoryMounts = new Set<string>(), takoMounts = new Map<string, OwnServer>(), customMounts = new Map<string, string>();
         const literalEnvs = new Map<string, Record<string, string>>();
         const scopedServer = (name: string, mountName: string, server: McpServerSpec): StdioMcpSpec | null => {
           if (!canUseMcpServer(turn.toolScope, name)) return null;
@@ -462,9 +464,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           return { command: proxy.command, args: proxy.args ?? [], env: shared };
         };
-        const mountOwn = (...mount: Parameters<typeof mountSelected>) => {
-          takoMounts.add(mount[1]);
-          mountSelected(...mount);
+        const mountOwn = (name: OwnServer, mountName: string, server: McpServerSpec, approval: McpApprovalMode, toolTimeoutSeconds: number) => {
+          takoMounts.set(mountName, name);
+          mountSelected(name, mountName, server, approval, toolTimeoutSeconds);
         };
         const mountSelected = (name: string, mountName: string, server: McpServerSpec, approval: McpApprovalMode = "auto", toolTimeoutSeconds?: number) => {
           const selected = scopedServer(name, mountName, server);
@@ -884,6 +886,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             result: permissionResult(true),
           });
         }
+        const ownServer = takoMounts.get(params.serverName), own = ownServer && mcpTool ? ownTool(ownServer, mcpTool) : undefined;
         const requestId = newId();
         const summary =
           isAdditionalPermission
@@ -930,7 +933,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           )),
           choices,
           ...(isPermission ? { input: isMcpPermission ? { asks: params.message, arguments: params._meta?.tool_params } : whatCodexAsks(params) } : {}),
-          ...(isMcpPermission && takoMounts.has(params.serverName) ? { ownServer: true as const } : {}),
+          ...(own ? { ownTool: own } : {}),
           ...(protocolQuestions ? { questions: protocolQuestions.map((pair) => pair.question) } : {}),
           requiresExplicitApproval: requiresExplicitApproval || undefined,
         });

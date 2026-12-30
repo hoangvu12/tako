@@ -113,7 +113,10 @@ export const MAP = {
     cases: {
       "G5.1": [
         "Supervised shows a mail on a card, and Send pressed twice sends exactly that, once",
+        "Supervised asks nothing to read a mail, and asks before one is archived",
         "Auto shows it too, and Don't send sends nothing",
+        "Auto sends without a card when a Never ask rule covers the mail, or the person gave its words and who gets it",
+        "A mail the person refused is shown again, also when they gave its words and who gets it",
         "Full access sends without a card",
         "Killed after Send, before the mail server answered, Tako does not send it again",
       ],

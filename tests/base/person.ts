@@ -113,9 +113,8 @@ export class Person {
 
   async isShownTheMail(bot: WireBot): Promise<OptionCardData> {
     const asked = await this.isAskedOnACard(bot);
-    if (asked.email) return asked;
-    await this.saysYes(bot, asked);
-    return await this.isAskedOnACard(bot);
+    if (!asked.email) throw new Error(`${bot.name} asked "${asked.title}" before the mail was shown`);
+    return asked;
   }
 
   async saysYes(bot: WireBot, { requestId, revision }: OptionCardData): Promise<void> {

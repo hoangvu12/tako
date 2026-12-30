@@ -7,6 +7,7 @@ export const RESERVED_MCP_NAMES: ReadonlySet<string> = new Set([
   "composio",
   "own_apps",
   "browser",
+  "email",
   "dweb",
   "tako_apps",
   "tako_browser",
@@ -24,3 +25,6 @@ export function importedMcpServerName(raw: string): string {
   const slug = slugMcpName(raw);
   return RESERVED_MCP_NAMES.has(slug) ? `mcp-${slug}`.slice(0, 32) : slug;
 }
+
+export type OwnServer = "agents" | "apps" | "browser" | "computer" | "email";
+export type OwnTool = `mcp__${OwnServer}__${string}`;

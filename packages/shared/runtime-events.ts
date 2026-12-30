@@ -2,6 +2,7 @@
  * inspector log. */
 import type { AskQuestion } from "./ask-question.ts";
 import type { WireEvent } from "./bot-work.ts";
+import type { OwnTool } from "./mcp-name.ts";
 import type { LiveStep, TurnProgressFields } from "./turn-progress.ts";
 
 export type DriverKind = string;
@@ -176,7 +177,7 @@ export type RuntimeEvent = RuntimeEventBase &
         requiresExplicitApproval?: boolean;
         /** The tool call's full arguments, for the second AI. Never broadcast or logged. */
         input?: unknown;
-        ownServer?: true;
+        ownTool?: OwnTool;
         serverAsksPerson?: true;
         /** The provider can keep an allow for the rest of its session
          * ("Always allow this session"): Claude through its own suggested

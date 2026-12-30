@@ -196,7 +196,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
           holdForScriptEnd({ kind: "send", what: "emails", ...(app && !ownMailbox ? { app } : {}), ...(sized?.to.length ? { email: { to: sized.to.join(", "), subject: sized.subject } } : {}), title: `Send an email from ${ownMailbox ?? app ?? outboundTool}`, text: sized ? emailText(sized) : outboundCard(outboundCalls, Infinity).summary, call: outboundCalls[0]!, mail: { review: sized, ownMailbox, inReplyToId }, files, stepKey });
           return QUEUED_SEND;
         }
-        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId, ...(stopped?.rule?.askFirstRule ? { askFirstRule: stopped.rule.askFirstRule } : {}), ...(stopped?.rule?.ruleOffer ? { ruleOffer: stopped.rule.ruleOffer } : {}) }) };
+        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId, ...(stopped?.rule?.askFirstRule ? { askFirstRule: stopped.rule.askFirstRule } : {}), ...(stopped?.rule?.ruleOffer ? { ruleOffer: stopped.rule.ruleOffer } : {}), ...(stopped ? { stepKey: stopped.send.key } : {}) }) };
       }
       if (holdForScriptEnd && !(stopped && botAskedFor(stopped))) {
         const [title, text] = ask.kind === "message" ? [`${ask.message.post ? "Post" : "Send a message"} with ${app ?? outboundTool}`, messageText(ask.message)] : [`Use ${[app, calls[0]!.label].filter(Boolean).join(": ")}`, outboundCard(outboundCalls, Infinity).summary];

@@ -95,8 +95,8 @@ export function createEmailCards(deps: EmailCardsDeps) {
     waitingOf: (botId: string): string[] => emails.all().filter((email) => email.botId === botId && email.state === "waiting")
       .map(({ review, call }) => review?.subject || review?.to.join(", ") || (outboundCard([call]).app ?? call.slug)),
 
-    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string; askFirstRule?: string; ruleOffer?: string }): string {
-      const { bot, threadId, call, review, files, ownMailbox, inReplyToId, askFirstRule, ruleOffer } = input;
+    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string; askFirstRule?: string; ruleOffer?: string; stepKey?: string }): string {
+      const { bot, threadId, call, review, files, ownMailbox, inReplyToId, askFirstRule, ruleOffer, stepKey } = input;
       const key = sendKey([call]);
       const waiting = emails.all().filter((email) => email.botId === bot.id && email.state !== "settled");
       if (waiting.some((email) => email.threadId === threadId && store.messagesFor(threadId).find((message) => message.id === email.messageId)?.card?.send?.key === key)) return ALREADY_WAITS;
@@ -106,7 +106,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
       const subtitle = review ? emailText(review) : summary;
       emails.show(threadId, {
         title: serverLine(undefined, "server.emailReview.title"), subtitle, options: ["Send email", "Don't send"], ...(review ? { email: review } : {}),
-        waits: true, revision: 1, requestId, tool: call.slug, actionKind: "message", outboundRequest: { tool: call.slug, app, calls }, send: { key },
+        waits: true, revision: 1, requestId, tool: call.slug, actionKind: "message", outboundRequest: { tool: call.slug, app, calls }, send: { key, ...(stepKey ? { alsoAbout: [stepKey] } : {}) },
         held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound",
         ...(askFirstRule ? { stoppedBy: "your-rule" as const, askFirstRule } : {}),
         ...(ruleOffer ? { ruleOffer } : {}),

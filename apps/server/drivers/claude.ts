@@ -22,7 +22,7 @@ import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
 import { claudeModelExtras } from "./claude-model-extras.ts";
 import { claudeModelList } from "./claude-model-discovery.ts"; import { interruptClaudeTurn } from "./claude-interrupt.ts";
-import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
+import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts"; import { unusableBuiltIns } from "./claude-unusable-tools.ts"; import { ownToolNamed } from "../permissions/own-tool.ts"; import { EMAIL_READ_TOOL_NAMES } from "../../../packages/shared/email.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { answerElicitation, claudeElicitations } from "./claude-elicitation.ts";
 import { claudeQuickReplies } from "./claude-quick-replies.ts";
@@ -923,7 +923,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : { ...turn.integrations.browser };
         allowed.push("mcp__browser");
       }
-      if (turn.integrations?.email) { mcpServers.email = { ...turn.integrations.email }; allowed.push(...EMAIL_READ_TOOL_NAMES.map((tool) => `mcp__email__${tool}`)); } // Only its reads: a send asks as any tool of a person's own server does.
+      if (turn.integrations?.email) { mcpServers.email = { ...turn.integrations.email }; allowed.push(...EMAIL_READ_TOOL_NAMES.map((tool) => `mcp__email__${tool}`)); }
       if (turn.integrations?.dweb) {
         mcpServers.dweb = {
           command: process.execPath,
@@ -1102,13 +1102,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           timeoutMs: () => sessions.get(threadId)?.turn?.input.approvalWaitMs,
           onAsk: (ask) => {
             const eventTurnId = sessions.get(threadId)?.turn?.turnId ?? turnId;
-            const questions = askQuestions(ask);
+            const questions = askQuestions(ask), own = ask.kind === "permission" ? ownToolNamed(ask.tool, turn.integrations) : undefined;
             emit({
               ...base(threadId, eventTurnId),
               type: "request.opened",
               requestId: ask.id,
               requestType: ask.kind, ...(ask.kind === "question" && ask.tool === ASK_USER_TOOL ? { ownAsk: true as const } : {}),
-              tool: ask.tool,
+              tool: ask.tool, ...(own ? { ownTool: own } : {}),
               summary: askSummary(ask),
               ...shellRequest(ask.kind === "permission" && ask.tool === "Bash" ? ask.input.command : undefined, commandCwd), ...(ask.kind === "permission" && readToolPaths(ask.tool, ask.input) ? { reads: readToolPaths(ask.tool, ask.input) } : {}),
               ...(ask.kind === "permission" && ask.tool.startsWith("mcp__") ? { callFacts: toolCallFacts(ask.input) } : {}),

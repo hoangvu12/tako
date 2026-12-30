@@ -18,9 +18,10 @@ import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { parseProtocolAskQuestions, questionAnswersById, type ProtocolAskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { EffortLevel } from "../../../packages/shared/wire.ts";
 import { promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt, type PromptSplitReceipt } from "./prompt-split.ts";
+import { ownToolNamed } from "../permissions/own-tool.ts";
 import { turnStdioMcpServers } from "./turn-mcp.ts";
 import { createSteeredMessages } from "./steered-messages.ts";
-import { museMcpConfig, museMcpToolReferences } from "./muse-mcp.ts";
+import { museMcpConfig, museMcpToolReferences, nameBeforeMuse } from "./muse-mcp.ts";
 import { refusalNote } from "./refusal-note.ts";
 import { createHiddenTurns, type HiddenTurnRunner } from "./hidden-turn-text.ts";
 
@@ -184,6 +185,7 @@ interface Pending {
 
 interface ActiveTurn {
   turnId: string;
+  integrations: SendTurnInput["integrations"];
   /** Muse's turn id: the turn/start command id the host mints; unset until sent. */
   nativeTurnId?: string;
   items: Map<string, MuseItem>;
@@ -506,7 +508,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           }
           closeApproval(state, approval.approvalId, "allow");
           const subject = approval.subject ?? {};
-          const command = subject.command;
+          const command = subject.command, own = ownToolNamed(nameBeforeMuse(approval.toolName || subject.toolName || "", host.mcpNames), active.integrations);
           const requestId = asked ? `${approval.approvalId}:${sourceIndex}` : approval.approvalId;
           state.pending.set(requestId, { kind: "approval", sessionId: approval.sessionId, approval });
           emit({
@@ -514,7 +516,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
             tool: approval.toolName || subject.toolName || subject.kind || "tool",
             summary: redactSecretsInText(command ?? subject.path ?? subject.host ?? subject.target ?? approval.toolName ?? "Muse Code asks to continue"),
             ...(command ? { command: { command, cwd: subject.workspaceRoot ?? "" }, commandLine: command } : {}),
-            input: subject,
+            input: subject, ...(own ? { ownTool: own } : {}),
             allowSession: Boolean(museChoice(approval.availableChoices, "allow", true)?.decision.startsWith("approvedFor")
               || approval.availableChoices.some(choice => choice.scope === "session")),
           });
@@ -731,7 +733,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         const state = threadOf(turn.threadId);
         if (state.active && !state.active.finished) throw new Error("Muse Code is still working on this thread.");
         const turnId = newId();
-        const active: ActiveTurn = { turnId, items: new Map(), streamed: new Map(), approvals: new Map(), finished: false, steered: createSteeredMessages() };
+        const active: ActiveTurn = { turnId, integrations: turn.integrations, items: new Map(), streamed: new Map(), approvals: new Map(), finished: false, steered: createSteeredMessages() };
         state.active = active;
         void runTurn(state, turn, active);
         return { turnId };

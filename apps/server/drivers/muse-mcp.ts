@@ -73,3 +73,9 @@ export function museMcpToolReferences(text: string, names: ReadonlyMap<string, s
     return mounted ? `mcp__${mounted}__` : prefix;
   });
 }
+
+export function nameBeforeMuse(tool: string, names: ReadonlyMap<string, string> | undefined): string {
+  const [, server, rest] = /^mcp__(.+?)__(.+)$/.exec(tool) ?? [];
+  const [before] = [...names ?? []].find(([, mounted]) => mounted === server) ?? [];
+  return before ? `mcp__${before}__${rest}` : "";
+}

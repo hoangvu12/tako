@@ -5,6 +5,8 @@ import type { SendTurnInput } from "../contracts.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { augmentedPath } from "../env-path.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
+import type { OwnTool } from "../../../packages/shared/mcp-name.ts";
+import { ownTool } from "../permissions/own-tool.ts";
 import { AGENTS_TOOL_ALIASES } from "../../../packages/shared/agents-tool-names.ts";
 import { bridgedCallTarget, unbridgedServer } from "./agents-bridge.ts";
 import { chatImage, type ChatImagePart } from "./chat-images.ts";
@@ -36,7 +38,7 @@ export interface ChatToolDefinition {
   function: { name: string; description: string; parameters: Record<string, unknown> };
 }
 export interface ChatToolResult { text: string; ok: boolean; images?: ChatImagePart[] }
-export interface ChatToolCallView { title: string; input: Record<string, unknown>; ask: boolean; grant?: string; ownServer?: true }
+export interface ChatToolCallView { title: string; input: Record<string, unknown>; ask: boolean; grant?: string; ownTool?: OwnTool }
 export class ChatToolSessionError extends Error { override name = "ChatToolSessionError"; }
 export class ChatToolMountError extends Error {
   override name = "ChatToolMountError";
@@ -691,7 +693,8 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const runs = target(tool, args);
     if (runs === undefined || tool.asksInServer) return { title, input: args, ask: false };
     const grant = JSON.stringify([tool.server, tool.launch, runs]);
-    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant, ...(tool.builtInBrowser || tool.computer || tool.email ? { ownServer: true as const } : {}) };
+    const ownServer = tool.builtInBrowser ? "browser" : tool.computer ? "computer" : tool.email ? "email" : undefined, own = ownServer && ownTool(ownServer, tool.name);
+    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant, ...(own ? { ownTool: own } : {}) };
     return { title: chatToolName(tool.server, runs), input: isRecord(args.arguments) ? args.arguments : {}, ask: true, grant };
   };
   const view = (calledName: string, calledArgs: Record<string, unknown>): ChatToolCallView => {

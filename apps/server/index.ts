@@ -41,7 +41,7 @@ import { createBlockedSteps } from "./permissions/blocked-steps.ts"; import { cr
 import { createScriptYeses } from "./permissions/script-yeses.ts";
 import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownersNamedIn, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
 import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { createWishRules } from "./permissions/wish-rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
-import { isOwnTool } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
+import { ownToolAsksItself } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
 import { createStepGate } from "./permissions/step-gate.ts";
 import { providerMcpTool } from "./provider-tool-allow.ts";
 import { claudeAccountInfo } from "./claude-accounts.ts";
@@ -4965,10 +4965,12 @@ bus.subscribe((event: RuntimeEvent) => {
           }
         }
       };
-      if (!verdict || verdict.approve || !bot || !event.requestId || (verdict.source !== "second-ai" && mode !== "read-only")) { answerOrShowCard(verdict); break; }
+      const own = event.ownTool;
+      const isAskedByTheToolItself = own !== undefined && ownToolAsksItself(own) && mode !== "full" && !inChatAppGroup && verdict?.source !== "explicit-approval-block";
+      if (!verdict || verdict.approve || !bot || !event.requestId || (!isAskedByTheToolItself && verdict.source !== "second-ai" && mode !== "read-only")) { answerOrShowCard(verdict); break; }
       const { requestId, threadId } = event, checking = `${threadId}:${requestId}`, generation = directTurnGenerationByThread.get(threadId);
       const allowed = (): AutoVerdict => ({ approve: event.tool, source: "second-ai" });
-      if (event.ownServer || isOwnTool(event.tool) || (toolKind(event.tool) === "file-change" && (mode === "read-only" ? changesOwnWork(DATA_DIR, bot.id, threadId, event.tool, event.input) : changesOwnChatFile(DATA_DIR, bot.id, threadId, event.input)))) { answerOrShowCard(allowed()); break; }
+      if (own || (toolKind(event.tool) === "file-change" && (mode === "read-only" ? changesOwnWork(DATA_DIR, bot.id, threadId, event.tool, event.input) : changesOwnChatFile(DATA_DIR, bot.id, threadId, event.input)))) { answerOrShowCard(allowed()); break; }
       stepsBeingChecked.add(checking);
       void permissions.decide({ bot, threadId, generation, mode, cardWaitMs: engineApprovalWaitMs.get(threadId) ?? ENGINE_APPROVAL_WAIT_MS }, { ...engineStep(event, appCard?.actionKind), asked: { requestId, summary: event.summary } }).then((decided) => {
         if (!stepsBeingChecked.delete(checking) || shouldIgnoreProviderEvent(event) || directTurnGenerationByThread.get(threadId) !== generation) return;
