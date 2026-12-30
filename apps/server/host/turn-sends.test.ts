@@ -12,7 +12,7 @@ const call = (itemId: string, input: Record<string, unknown>, done = false) =>
 
 function resumed(sends: ReturnType<typeof createTurnSends>, start: (note: string) => Promise<unknown> = async () => {}): void {
   vi.useFakeTimers();
-  sends.resumeOnce(THREAD, { busy: () => false, start });
+  sends.resumeOnce(THREAD, { held: () => false, busy: () => false, settled: () => {}, start });
   vi.runAllTimers();
   vi.useRealTimers();
 }
@@ -339,7 +339,7 @@ describe("the resume after a reply that stayed private", () => {
   it("that could not start leaves the next turn's private reply owed its own resume", async () => {
     vi.useFakeTimers();
     const { sends } = fixture();
-    sends.resumeOnce(THREAD, { busy: () => false, start: () => Promise.reject(new Error("this thread is already working")) });
+    sends.resumeOnce(THREAD, { held: () => false, busy: () => false, settled: () => {}, start: () => Promise.reject(new Error("this thread is already working")) });
     await vi.runAllTimersAsync();
     vi.useRealTimers();
     sends.mark(started);
@@ -347,11 +347,11 @@ describe("the resume after a reply that stayed private", () => {
     expect(sends.endedNeedingResume(THREAD, "codex")).toBe(true);
   });
 
-  it("is owed from the moment it is scheduled until its start settles, and not when the thread was busy", async () => {
+  it("is owed from the moment it is scheduled until its start settles, and not when the person stopped it", async () => {
     vi.useFakeTimers();
     const { sends } = fixture();
     let started!: () => void;
-    sends.resumeOnce(THREAD, { busy: () => false, start: () => new Promise<void>((resolve) => { started = resolve; }) });
+    sends.resumeOnce(THREAD, { held: () => false, busy: () => false, settled: () => {}, start: () => new Promise<void>((resolve) => { started = resolve; }) });
     expect(sends.owesResume(THREAD)).toBe(true);
     vi.runAllTimers();
     expect(sends.owesResume(THREAD)).toBe(true);
@@ -359,7 +359,7 @@ describe("the resume after a reply that stayed private", () => {
     await vi.runAllTimersAsync();
     expect(sends.owesResume(THREAD)).toBe(false);
 
-    sends.resumeOnce(THREAD, { busy: () => true, start: async () => {} });
+    sends.resumeOnce(THREAD, { held: () => true, busy: () => false, settled: () => {}, start: async () => {} });
     vi.runAllTimers();
     vi.useRealTimers();
     expect(sends.owesResume(THREAD)).toBe(false);

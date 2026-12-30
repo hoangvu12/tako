@@ -1,7 +1,6 @@
 import type { RuntimeEvent } from "../contracts.ts";
 import type { WatchedTurn } from "../turn-watchdog.ts";
-
-const START_DELAY_MS = 400;
+import { startOnceFree, type Later } from "./start-once-free.ts";
 
 export function ranFor(ms: number): string {
   return ms < 90_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`;
@@ -12,10 +11,11 @@ export interface SilenceRestartDeps {
   enginePid(turn: WatchedTurn): number | undefined;
   stop(threadId: string, line: string): Promise<unknown>;
   carryOnHeld(threadId: string): boolean;
+  busy(threadId: string): boolean;
   carryOn(botId: string, threadId: string, note: string): Promise<unknown>;
   log(line: string): void;
   now?(): number;
-  later?(run: () => void, ms: number): void;
+  later?: Later;
 }
 
 export function restartedLine(silentMs: number): string {
@@ -38,8 +38,7 @@ function processState(pid: number | undefined): string {
 
 export function createSilenceRestart(deps: SilenceRestartDeps) {
   const now = deps.now ?? Date.now;
-  const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
-  const restarting = new Map<string, { botId: string; note: string; refused: boolean }>();
+  const restarting = new Map<string, { botId: string; note: string }>();
 
   return {
     restartIfOneOnOne(turn: WatchedTurn, silentMs: number): boolean {
@@ -47,25 +46,30 @@ export function createSilenceRestart(deps: SilenceRestartDeps) {
       const botId = deps.oneOnOneBot(turn.threadId);
       deps.log(`[turn] ${turn.threadId.slice(0, 8)}: engine silent for ${ranFor(silentMs)} with ${tools.join(", ")} open (last event ${new Date(now() - silentMs).toISOString()}, ${processState(deps.enginePid(turn))}); ${botId ? "restarting the turn" : "stopping it"}`);
       if (!botId) return false;
-      const next = { botId, note: silenceNote(tools, silentMs), refused: false };
+      const next = { botId, note: silenceNote(tools, silentMs) };
       restarting.set(turn.threadId, next);
       void deps.stop(turn.threadId, restartedLine(silentMs)).catch(() => {
-        next.refused = true;
         if (restarting.get(turn.threadId) === next) restarting.delete(turn.threadId);
       });
       return true;
     },
 
     onEvent(event: RuntimeEvent): void {
+      if (event.type === "turn.started") return void restarting.delete(event.threadId);
       if (event.type !== "turn.completed" && event.type !== "session.exited") return;
       const { threadId } = event;
       const next = restarting.get(threadId);
       if (!next) return;
-      restarting.delete(threadId);
-      later(() => {
-        if (next.refused || deps.carryOnHeld(threadId) || deps.oneOnOneBot(threadId) !== next.botId) return;
-        void deps.carryOn(next.botId, threadId, next.note).catch(() => {});
-      }, START_DELAY_MS);
+      const isOurs = () => restarting.get(threadId) === next;
+      startOnceFree({
+        isWanted: () => isOurs() && !deps.carryOnHeld(threadId) && deps.oneOnOneBot(threadId) === next.botId,
+        isBusy: () => deps.busy(threadId),
+        start: () => {
+          restarting.delete(threadId);
+          void deps.carryOn(next.botId, threadId, next.note).catch(() => {});
+        },
+        dropped: () => { if (isOurs()) restarting.delete(threadId); },
+      }, deps.later);
     },
   };
 }

@@ -31,7 +31,7 @@ function place(outcomeOf: (name: string) => HeldOutcome | Promise<HeldOutcome>) 
   const done: string[] = [], turns: string[] = [];
   const start = () => {
     const lists = createScriptLists({
-      store, dataDir: dir, notify: () => {}, cannotStartNow: () => false,
+      store, dataDir: dir, notify: () => {}, held: () => false, busy: () => false,
       startTurn: async (_botId, threadId) => { turns.push(threadId); },
       run: async (_by, held) => { const name = held.text.replace("bot: ", ""); done.push(name); return outcomeOf(name); },
     });

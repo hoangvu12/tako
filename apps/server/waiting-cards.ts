@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
+import { startOnceFree } from "./host/start-once-free.ts";
 import type { Store } from "./store.ts";
 
 export interface WaitingCard {
@@ -16,13 +17,12 @@ export interface WaitingCard {
 export interface WaitingCardsDeps {
   store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "onChange" | "patchMessage">;
   dataDir: string;
-  cannotStartNow(botId: string, threadId: string): boolean;
+  held(botId: string, threadId: string): boolean;
+  busy(botId: string, threadId: string): boolean;
   startTurn(botId: string, threadId: string, text: string): Promise<unknown>;
 }
 
 interface Kind { file: string; newsTurn: string; newsHeading: string }
-
-const AFTER_TURN_MS = 400;
 
 export class WaitingCards<T extends WaitingCard> {
   private readonly deps: WaitingCardsDeps;
@@ -102,14 +102,24 @@ export class WaitingCards<T extends WaitingCard> {
     if (!this.cards.has(card.requestId)) return;
     this.save(card);
     this.patchCard(card, patch);
-    this.startNewsTurn(card.threadId);
+    this.startNewsTurnOnceFree(card.threadId, 0);
   }
 
-  private startNewsTurn(threadId: string): void {
+  private newsOwed(threadId: string): T | undefined {
     const owed = this.all().find((card) => card.threadId === threadId && card.news?.wakes);
-    if (!owed || this.telling.has(threadId) || this.deps.cannotStartNow(owed.botId, threadId)) return;
-    this.telling.set(threadId, []);
-    void this.deps.startTurn(owed.botId, threadId, this.kind.newsTurn).catch(() => this.keepNewsForNextTurn(threadId));
+    return owed && !this.telling.has(threadId) && !this.deps.held(owed.botId, threadId) ? owed : undefined;
+  }
+
+  private startNewsTurnOnceFree(threadId: string, firstLookMs?: number): void {
+    startOnceFree({
+      isWanted: () => this.newsOwed(threadId) !== undefined,
+      isBusy: () => this.deps.busy(this.newsOwed(threadId)!.botId, threadId),
+      start: () => {
+        const { botId } = this.newsOwed(threadId)!;
+        this.telling.set(threadId, []);
+        void this.deps.startTurn(botId, threadId, this.kind.newsTurn).catch(() => this.keepNewsForNextTurn(threadId));
+      },
+    }, undefined, firstLookMs);
   }
 
   private keepNewsForNextTurn(threadId: string): void {
@@ -130,10 +140,10 @@ export class WaitingCards<T extends WaitingCard> {
       this.telling.delete(threadId);
       this.drop((card) => told.includes(card.requestId));
     } else if (told) this.keepNewsForNextTurn(threadId);
-    setTimeout(() => this.startNewsTurn(threadId), AFTER_TURN_MS).unref?.();
+    this.startNewsTurnOnceFree(threadId);
   }
 
   startNewsTurns(): void {
-    for (const threadId of new Set(this.all().map((card) => card.threadId))) this.startNewsTurn(threadId);
+    for (const threadId of new Set(this.all().map((card) => card.threadId))) this.startNewsTurnOnceFree(threadId, 0);
   }
 }

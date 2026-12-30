@@ -3,9 +3,9 @@
 // sign-in ("reconnect Notion in Connect apps"), or when its last words say the app needs reconnecting while the app's
 // sign-in is in fact one to redo.
 import type { RuntimeEvent } from "../contracts.ts";
+import { startOnceFree, type Later } from "./start-once-free.ts";
 
 export const RECONNECT_WAIT_MS = 24 * 60 * 60_000;
-const START_DELAY_MS = 400;
 const REFUSED = /reconnect (.{1,80}?) in Connect apps/giu;
 
 /** An app the bot's servers include whose sign-in is one to redo: its server's name and the name a person reads. */
@@ -16,14 +16,15 @@ export interface ReconnectResumeDeps {
   botOf(threadId: string): string | null;
   /** The bot's apps whose sign-in has to be redone right now. */
   needing(botId: string): readonly NeedsReconnect[];
-  /** Something waits on the person, a message of theirs is queued, or the chat is busy. */
+  /** Something waits on the person, or a message of theirs is queued. */
   held(threadId: string): boolean;
+  busy(threadId: string): boolean;
   /** Starts the next turn with a note only the bot reads. */
   carryOn(botId: string, threadId: string, note: string): Promise<unknown>;
   /** The quiet line the person sees, "Reconnected, carrying on". */
   line(threadId: string): void;
   now?(): number;
-  later?: (run: () => void, ms: number) => void;
+  later?: Later;
 }
 
 /** The app names a tool's refusal asks the person to reconnect. */
@@ -40,7 +41,6 @@ interface Wait { botId: string; servers: Map<string, string>; untold: Map<string
 
 export function createReconnectResume(deps: ReconnectResumeDeps) {
   const now = deps.now ?? Date.now;
-  const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const turns = new Map<string, Turn>();
   const waits = new Map<string, Wait>();
   const startingCarryOn = new Set<string>();
@@ -59,9 +59,15 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
     if (servers.size) waits.set(threadId, { botId, servers, untold: waits.get(threadId)?.untold ?? new Map(), at: now() });
   }
 
-  function carryOn(threadId: string): void {
-    const wait = waits.get(threadId);
-    if (!wait?.untold.size || startingCarryOn.has(threadId) || deps.held(threadId)) return;
+  function carryOnOnceFree(threadId: string): void {
+    startOnceFree({
+      isWanted: () => Boolean(waits.get(threadId)?.untold.size) && !startingCarryOn.has(threadId) && !deps.held(threadId),
+      isBusy: () => deps.busy(threadId),
+      start: () => carryOn(threadId, waits.get(threadId)!),
+    }, deps.later);
+  }
+
+  function carryOn(threadId: string, wait: Wait): void {
     if (deps.botOf(threadId) !== wait.botId || now() - wait.at > RECONNECT_WAIT_MS) return void waits.delete(threadId);
     const told = [...wait.untold];
     wait.untold.clear();
@@ -95,7 +101,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
         turns.delete(threadId);
         if (event.type === "turn.completed" && (event.stopReason === "cancelled" || event.stopReason === "interrupted")) return;
         settle(threadId, turn);
-        later(() => carryOn(threadId), START_DELAY_MS);
+        carryOnOnceFree(threadId);
       }
     },
 
@@ -105,7 +111,7 @@ export function createReconnectResume(deps: ReconnectResumeDeps) {
         if (label === undefined) continue;
         wait.servers.delete(server);
         wait.untold.set(server, label);
-        later(() => carryOn(threadId), START_DELAY_MS);
+        carryOnOnceFree(threadId);
       }
     },
 

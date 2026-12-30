@@ -1305,7 +1305,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
       const usage = Number.isSafeInteger(contextTokens) && contextTokens > 0 ? { input_tokens: contextTokens, output_tokens: 5 }
         : cacheRead ? { input_tokens: 10, cache_read_input_tokens: cacheRead, output_tokens: 5, ...cacheCreation() } : undefined;
       out({ type: "assistant", message: { content: [{ type: "text", text }], ...(usage ? { usage } : {}) } });
-      out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 }, queued_turn_count: lateSteers.length });
+      out({ type: "result", is_error: false, stop_reason: text === process.env.FAKE_CLAUDE_CUT_OFF_TEXT ? "max_tokens" : "end_turn", usage: { input_tokens: 10, output_tokens: 5 }, queued_turn_count: lateSteers.length });
     }).catch(error => {
       out({ type: "result", is_error: true, result: String(error), stop_reason: "error" });
     }).finally(() => { turnRunning = false; finishIfDone(); });

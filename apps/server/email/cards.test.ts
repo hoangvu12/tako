@@ -46,7 +46,7 @@ function place() {
   const start = () => createEmailCards({
     store, dataDir: dir,
     send: async (email, files) => { sent.push({ email, files }); return state.outcome; },
-    cannotStartNow: () => state.busy,
+    held: () => false, busy: () => state.busy,
     startTurn: async (_botId, threadId) => { turns.push(threadId); },
   });
   const ask = (cards: ReturnType<typeof start>, more: Partial<Parameters<ReturnType<typeof start>["ask"]>[0]> = {}) => cards.ask({ bot, threadId: "t1", call: call(), review: REVIEW, files: [], ...more });
@@ -249,6 +249,18 @@ describe("an email that waits on its card", () => {
     await at.settled();
     expect(at.turns).toHaveLength(1);
     expect(cards.takeNews("t1"), "kept for the next turn").toMatch(/The person sent your email/);
+  });
+  it("tells the bot once the turn before has settled, however long that takes", async () => {
+    const at = place(), cards = at.start();
+    at.ask(cards);
+    at.state.busy = true;
+    cards.onTurnEnd("t1", true);
+    at.tap(cards, "allow");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(at.turns).toEqual([]);
+    at.state.busy = false;
+    await at.settled();
+    expect(at.turns).toEqual(["t1"]);
   });
 
   it("makes one card for the same email, and one each for different ones", () => {

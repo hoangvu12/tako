@@ -17,6 +17,7 @@ function harness(needing: NeedsReconnect[] = [{ server: "notion", label: "Notion
     botOf: (threadId) => (threadId.startsWith("shared") ? null : "bot-1"),
     needing: () => needing,
     held: () => held,
+    busy: () => false,
     carryOn: async (botId, threadId, note) => {
       if (refuses) throw new Error("this provider account is being updated: try again shortly");
       if (starting) await starting;

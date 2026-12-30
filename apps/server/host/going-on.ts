@@ -1,6 +1,5 @@
 import { dispatchRefusal } from "../routine-recovery.ts";
-
-const LOOK_IF_FREE_MS = 400;
+import { startOnceFree } from "./start-once-free.ts";
 
 export interface GoingOnDeps {
   isThere(botId: string, threadId: string): boolean;
@@ -13,23 +12,22 @@ export interface GoingOnDeps {
 export function createGoingOn({ isThere, busy, stoppedByPerson, start, settled }: GoingOnDeps) {
   const owed = new Set<string>();
 
-  async function whenFree(botId: string, threadId: string, note: string): Promise<boolean> {
+  function whenFree(botId: string, threadId: string, note: string): Promise<boolean> {
     owed.add(threadId);
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, LOOK_IF_FREE_MS));
-      if (!owed.has(threadId)) return true;
-      const isWanted = isThere(botId, threadId) && !stoppedByPerson(threadId);
-      if (isWanted && busy(botId, threadId)) continue;
-      owed.delete(threadId);
-      if (!isWanted) return false;
-      try {
-        await start(botId, threadId, note);
-        return true;
-      } catch (error) {
-        if (dispatchRefusal(error).cause !== "busy") throw error;
-        owed.add(threadId);
-      }
-    }
+    return new Promise((resolve, reject) => {
+      startOnceFree({
+        isWanted: () => owed.has(threadId) && isThere(botId, threadId) && !stoppedByPerson(threadId),
+        isBusy: () => busy(botId, threadId),
+        start: () => {
+          owed.delete(threadId);
+          start(botId, threadId, note).then(() => resolve(true), (error) => {
+            if (dispatchRefusal(error).cause === "busy") resolve(whenFree(botId, threadId, note));
+            else reject(error);
+          });
+        },
+        dropped: () => resolve(!owed.delete(threadId)),
+      });
+    });
   }
 
   return {

@@ -19,6 +19,7 @@ function harness(options: { held?: () => boolean; botOf?: (threadId: string) => 
     botOf: options.botOf ?? (() => "bot1"),
     read: () => list,
     held: options.held ?? (() => false),
+    busy: () => false,
     carryOn: async (_bot, _thread, note) => { notes.push(note); },
     line: (_thread, line) => lines.push(line),
     later: (run, ms) => timers.push({ run, ms }),
@@ -125,7 +126,7 @@ describe("a list whose turn its AI's usage limit refused", () => {
     const notes: string[] = [];
     const timers: Array<() => void> = [];
     const guard = createBatchContinue({
-      botOf: () => "bot1", read: () => list, held: () => false, line: () => {},
+      botOf: () => "bot1", read: () => list, held: () => false, busy: () => false, line: () => {},
       limited: (_threadId, turnId) => turnId === "limited-turn",
       carryOn: async (_bot, _thread, note) => { notes.push(note); },
       later: (run) => timers.push(run),

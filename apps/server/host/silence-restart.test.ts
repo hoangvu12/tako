@@ -18,6 +18,7 @@ function harness(options: { oneOnOne?: boolean; held?: boolean; stopFails?: bool
       if (options.stopFails) throw new Error("the engine did not take the stop");
     },
     carryOnHeld: () => options.held === true,
+    busy: () => false,
     carryOn: async (botId, threadId, note) => { carried.push({ botId, threadId, note }); },
     log: (line) => logs.push(line),
     now: () => Date.parse("2026-01-01T00:05:00.000Z"),

@@ -3,10 +3,10 @@ import type { RuntimeEvent } from "../contracts.ts";
 import { PersonStops } from "../person-stops.ts";
 import { createCutOffContinue, MAX_CUT_CONTINUES } from "./cut-off-continue.ts";
 
-function harness(blocked = false) {
+function harness(held = false) {
   const started: string[] = [];
   const settled: string[] = [];
-  const guard = createCutOffContinue({ botOf: () => "bot-1", cannotStartNow: () => blocked, later: (run) => run(),
+  const guard = createCutOffContinue({ botOf: () => "bot-1", held: () => held, busy: () => false, deliversUnseen: () => false, later: (run) => run(),
     carryOn: async (_botId, _threadId, note) => { started.push(note); }, carryOnSettled: (threadId) => settled.push(threadId) });
   const turn = async (stopReason: string, text = "Here are the first rows of the table") => {
     for (const event of [
@@ -34,7 +34,7 @@ it("continues a reply the provider cut at its output limit, at most twice per me
   expect(guard.carryOnPending("t1")).toBe(false);
 });
 
-it("starts nothing when the chat cannot take a turn now", async () => {
+it("starts nothing when the person stopped the chat or wrote in it", async () => {
   const { started, settled, turn } = harness(true);
   await turn("length");
   expect(started).toEqual([]);
@@ -45,7 +45,7 @@ function racing() {
   const stops = new PersonStops();
   const timers: Array<() => void> = [];
   const started: string[] = [];
-  const guard = createCutOffContinue({ botOf: () => "bot-1", cannotStartNow: (threadId) => stops.holds(threadId), later: (run) => { timers.push(run); },
+  const guard = createCutOffContinue({ botOf: () => "bot-1", held: (threadId) => stops.holds(threadId), busy: () => false, deliversUnseen: () => false, later: (run) => { timers.push(run); },
     carryOn: async (_botId, _threadId, note) => { started.push(note); }, carryOnSettled: () => {} });
   const send = (event: Record<string, unknown>) => {
     if (event.type === "turn.started") stops.turnStarted("t1", event.turnId as string);

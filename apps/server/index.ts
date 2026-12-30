@@ -5043,7 +5043,7 @@ bus.subscribe((event: RuntimeEvent) => {
           .map((message) => message.text ?? "").join("\n"));
       }
       const reply = lastReply.get(event.threadId) ?? "";
-      if (event.ok && !stopped && personFacing && streamedReplies.speaksBySend(event) && turnSends.endedNeedingResume(event.threadId, event.provider) && bot) { const owedBot = bot.id, owedThread = event.threadId; turnSends.resumeOnce(owedThread, { busy: () => threadBusy(owedBot, owedThread), start: (note) => startTurn(owedBot, note, { threadId: owedThread, unattended: true, cardContinuation: true }).catch((error) => { setTimeout(drainQueuedSends); throw error; }) }); }
+      if (event.ok && !stopped && personFacing && streamedReplies.speaksBySend(event) && turnSends.endedNeedingResume(event.threadId, event.provider) && bot) { const owedBot = bot.id, owedThread = event.threadId; turnSends.resumeOnce(owedThread, { held: () => personStops.holds(owedThread) || hasQueuedPersonMessage(owedBot, owedThread), busy: () => mustWait(owedBot, owedThread), start: (note) => startTurn(owedBot, note, { threadId: owedThread, unattended: true, cardContinuation: true }), settled: carryOnSettled }); }
       if (!internal) turnActivityToPhones(event.threadId, endedTurnActivity({ ok: event.ok, stopped }), { reply });
       if (personStops.stopped(event.threadId, completedTurnId)) pushStoppedTurn(completedTurnId);
       personStops.turnEnded(event.threadId, completedTurnId);
@@ -5194,7 +5194,7 @@ function runContinuedBy(threadId: string, turn: { goalRunId?: string; coordinati
 }
 const startedByRun = (root: HandoffView, runId: string): boolean => root.requester.kind === "routine_run" && root.requester.runId === runId;
 const chatsOwnWork = (work: HandoffView): boolean => work.requester.kind !== "routine_run" || !work.requester.runId || openRun(work.threadId, work.requester.runId)?.target !== "bot";
-function interruptChatsOwnWork(botId: string, threadId: string): Promise<void> { return interruptDirectThread(botId, threadId, undefined, chatsOwnWork); }
+function interruptChatsOwnWork(botId: string, threadId: string): Promise<void> { if (!liveTurns.running(threadId)) personStops.stop(threadId, undefined, false); return interruptDirectThread(botId, threadId, undefined, chatsOwnWork); }
 function runToStop(threadId: string): RoutineRun | null {
   const run = routines?.activeBotRunInThread(threadId) ?? null, owner = store.botByThread(threadId);
   if (run?.status !== "waiting" || !owner) return run;
@@ -5411,8 +5411,12 @@ const repeats = createLoopGuard({
 });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) repeats.onEvent(event); });
 const oneOnOne = (threadId: string): string | null => { const bot = store.botByThread(threadId); return bot && !isInternalTurn(threadId) && !runBehindTurn(threadId) && !proactive.fence.confines(threadId) ? bot.id : null; };
-const batchHeld = (threadId: string): boolean => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId); };
-const batchContinue = createBatchContinue({ botOf: oneOnOne, read: (botId, threadId) => { const dir = checklistDir(TASK_WORKSPACES_DIR, botId, threadId); return dir ? readChecklist(dir) : null; }, held: (threadId) => batchHeld(threadId) || Boolean(limitHold.held(threadId)),
+const carryOnHeld = (threadId: string): boolean => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || hasQueuedSteeredMessages(botId, threadId); };
+const mustWait = (botId: string, threadId: string): boolean => threadBusy(botId, threadId) || botAtThreadCapacity(botId, threadId);
+const chatMustWait = (threadId: string): boolean => { const botId = store.botByThread(threadId)?.id; return botId !== undefined && mustWait(botId, threadId); };
+const movedOn = (botId: string, threadId: string): boolean => personStops.holds(threadId) || watchdog.waiting(threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId);
+function carryOnSettled(): void { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); }
+const batchContinue = createBatchContinue({ botOf: oneOnOne, read: (botId, threadId) => { const dir = checklistDir(TASK_WORKSPACES_DIR, botId, threadId); return dir ? readChecklist(dir) : null; }, held: (threadId) => carryOnHeld(threadId) || Boolean(limitHold.held(threadId)), busy: chatMustWait,
   limited: (threadId, turnId) => turnStops.read(threadId, turnId)?.flags?.limit !== undefined || Boolean(limitHold.held(threadId)),
   carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
   // only a pause gets a line (it explains the wait); carrying on is the bot's next message, not a "Continuing:" row
@@ -5420,7 +5424,7 @@ const batchContinue = createBatchContinue({ botOf: oneOnOne, read: (botId, threa
 const checklistRoutes = createChecklistRoutes({ taskDir: (botId, threadId) => checklistDir(TASK_WORKSPACES_DIR, botId, threadId) ?? join(TASK_WORKSPACES_DIR, "invalid"), pause: (threadId, untilMs) => batchContinue.pause(threadId, untilMs) }); const botDocuments = new BotDocuments(join(DATA_DIR, "bot-documents")); const documentRoutes = createDocumentRoutes({ exportDir: (botId) => join(workspaceDir(botId), "files"), printer: () => ({ host: chromeHost({ dataDir: DATA_DIR }), folder: join(DATA_DIR, "tmp", "document-exports") }), documents: botDocuments, bot: (id) => store.bot(id), post: (botId, threadId, text, document) => { const source = connectorThread(botId, threadId); return !source ? null : store.appendMessage(threadId, { role: "bot", kind: "text", text, document }).id; } }); ROUTES.push(documentRoutes.routes); ROUTES.push(sentThingsRoutes({ library: createLibrary({ db: conversationsDb, store, documents: botDocuments, pages: linkPreviews(), changed: () => listChanged("sent-things") }), bot: (id) => store.bot(id) }));
 
 const toolsFirst = createToolFirst(); const turnWorkers = createTurnWorkers({ generations: (threadId) => directRequestOwners.get(threadId)?.generations, stopThread: async (worker) => { if (worker.queuedId) cancelSteeredMessage(worker.botId, worker.queuedId, worker.threadId); if (threadBusy(worker.botId, worker.threadId)) await stopThreadForPerson(worker.botId, worker.threadId); }, stopJob: (worker) => { jobs.supervisor.stop(worker.jobId, worker.botId, "stopped with the chat that started it"); } }); store.onChange((change) => { if (change.type === "thread.deleted" && change.threadId) turnWorkers.forget(change.threadId); });
-const cutOffContinue = createCutOffContinue({ botOf: (threadId) => (batchContinue.active(threadId) ? null : oneOnOne(threadId)), cannotStartNow: (threadId) => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId); }, carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), carryOnSettled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); } });
+const cutOffContinue = createCutOffContinue({ deliversUnseen: turnSends.deliversUnseen, botOf: (threadId) => (batchContinue.active(threadId) ? null : oneOnOne(threadId)), held: (threadId) => { const botId = oneOnOne(threadId); return !botId || movedOn(botId, threadId); }, busy: chatMustWait, carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), carryOnSettled });
 const jobOffers = createJobOffers({ file: join(DATA_DIR, "job-offers.json"), store, chatFree: (botId, threadId) => !threadBusy(botId, threadId), onAnswered: checkIn.answered,
   startJob: (botId, threadId, job, engineRefused) => { clearUnattended(threadId); turnWordsFrom.set(threadId, "person"); return startTurn(botId, job.note, { threadId, cardContinuation: true, origin: { kind: "user", request: job.title }, onDispatchError: engineRefused }); } });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) jobOffers.onEvent(event); });
@@ -5428,7 +5432,7 @@ ROUTES.push(createJobOfferRoutes({ offers: jobOffers, refusal: (auth, threadId, 
 const browserLoops = createBrowserLoops({ stop: ({ threadId, blocker, cause }) => { const bot = store.botByThread(threadId); if (!bot) return; turnStops.stopping(threadId, liveTurnByThread.get(threadId), cause); routines?.failThread(threadId, `Stopped: ${cause}`, { cause: "cap" }); store.appendMessage(threadId, { role: "bot", kind: "activity", tool: failedTurnRow(`stopped: ${cause}`, { blocker }) }); void interruptDirectThread(bot.id, threadId, cause).catch(() => undefined); } });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) { batchContinue.onEvent(event); cutOffContinue.onEvent(event); } });
 const reconnectResume = createReconnectResume({ botOf: oneOnOne, needing: (botId) => appsToReconnect(botId),
-  held: (threadId) => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId); },
+  held: carryOnHeld, busy: chatMustWait,
   carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
   line: appLines.reconnected });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) reconnectResume.onEvent(event); });
@@ -5443,7 +5447,7 @@ function appsToReconnect(botId: string): Array<{ server: string; label: string }
 }
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.started" || event.type === "turn.completed") browserLoops.settle(event.threadId); });
 async function stopTurnForPersonsLine(threadId: string, line: string) { const bot = store.botByThread(threadId); if (!bot) return; store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: line, ok: true } }); turnStops.stopping(threadId, liveTurnByThread.get(threadId), line); await interruptDirectThread(bot.id, threadId, line); }
-const silenceRestart = createSilenceRestart({ oneOnOneBot: oneOnOne, carryOnHeld: batchHeld, stop: stopTurnForPersonsLine, log: (line) => console.warn(line), enginePid: (turn) => runningTurnInstance(botForThread(turn.botId, turn.threadId), turn.threadId)?.adapter.enginePid?.(turn.threadId),
+const silenceRestart = createSilenceRestart({ oneOnOneBot: oneOnOne, carryOnHeld: carryOnHeld, busy: chatMustWait, stop: stopTurnForPersonsLine, log: (line) => console.warn(line), enginePid: (turn) => runningTurnInstance(botForThread(turn.botId, turn.threadId), turn.threadId)?.adapter.enginePid?.(turn.threadId),
   carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }) }); bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) silenceRestart.onEvent(event); });
 // A first reply that never comes gets one notice with a way out (apps/server/first-reply-rescue.ts), on listeners of their own.
 const firstReplyRescue = createFirstReplyRescue({ store, botForThread, runningEngine: (threadId) => runningTurnEngines.get(threadId)?.instanceId,
@@ -7447,9 +7451,9 @@ const validateModelProposal = (selection: ModelSelection): string | null => {
   return null;
 };
 const outboundRequests = new OutboundRequestService();
-const waitingCardTurns: Pick<WaitingCardsDeps, "startTurn" | "cannotStartNow"> = {
+const waitingCardTurns: Pick<WaitingCardsDeps, "startTurn" | "held" | "busy"> = {
   startTurn: (botId, threadId, text) => startTurn(botId, text, { threadId, unattended: true, cardContinuation: true }),
-  cannotStartNow: (botId, threadId) => personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId),
+  held: movedOn, busy: mustWait,
 };
 const sendEmail: EmailCardsDeps["send"] = (email, files) => email.call.app ? sendThroughApp(appsHost, email, files) : emailHost.sendApproved(email, files);
 const emailCards = createEmailCards({ store, dataDir: DATA_DIR, send: sendEmail, ...waitingCardTurns });
@@ -8539,7 +8543,7 @@ const threadWorktrees = createThreadWorktrees({
 const goingOn = createGoingOn({
   isThere: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)), busy: threadBusy, stoppedByPerson: (threadId) => personStops.holds(threadId),
   start: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }),
-  settled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); },
+  settled: carryOnSettled,
 });
 const worktreeMoves = createWorktreeMoves({ dataDir: DATA_DIR, store, worktrees: threadWorktrees, mainThread: botMainThread, busy: threadBusy, goingOn }); ROUTES.push(worktreeMoves.routes);
 const jobHelpers = createJobHelpers({ coordinator, worktrees: threadWorktrees, betweenBots: chatBetweenBots, stop: async (botId, threadIds) => { const bot = store.bot(botId); if (bot) await remoteThreads.stopThreads(bot, threadIds); }, lastSender: (threadId) => { const mail = store.activePath(threadId).map((row) => threadMail(row)).findLast((one) => one?.kind === "message"); return mail?.kind === "message" ? mail.threadId : undefined; } });

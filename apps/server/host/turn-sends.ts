@@ -5,6 +5,7 @@ import { SEND_MESSAGE_PATH } from "../drivers/agents-send-message-tool.ts";
 import { endsTurn, type SentMessage } from "../harness/status-calls.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "../routes/table.ts";
+import { startOnceFree } from "./start-once-free.ts";
 
 export const UNDELIVERED_NOTE = "[Tako app: your last reply was written outside send_message, so the person never saw it. If they are owed it and your last send did not say it, send it now with send_message; otherwise send nothing.]";
 
@@ -53,7 +54,7 @@ const startsModelStep = (event: RuntimeEvent, startedItems: ReadonlySet<string>)
 export function createTurnSends(deps: TurnSendsDeps) {
   const turns = new Map<string, Turn>();
   const resuming = new Set<string>();
-  const owed = new Set<string>();
+  const owed = new Map<string, object>();
   const log = deps.log ?? ((line: string) => console.info(line));
   const turnOf = (threadId: string) => turns.get(threadId) ?? turns.set(threadId, fresh(undefined, false)).get(threadId)!;
   const take = (threadId: string, text: string): SendOutcome | undefined => {
@@ -95,6 +96,7 @@ export function createTurnSends(deps: TurnSendsDeps) {
     mark(event: RuntimeEvent): RuntimeEvent {
       const { threadId } = event;
       if (event.type === "turn.started") {
+        owed.delete(threadId);
         turns.set(threadId, fresh(event.turnId, resuming.delete(threadId)));
         return event;
       }
@@ -163,21 +165,28 @@ export function createTurnSends(deps: TurnSendsDeps) {
       if (missed) log(`reply delivery: ${engine} ended with its reply private; resuming once`);
       return missed;
     },
-    resumeOnce(threadId: string, resume: { busy: () => boolean; start: (note: string) => Promise<unknown> }): void {
-      owed.add(threadId);
-      setTimeout(() => {
-        if (resume.busy()) {
-          owed.delete(threadId);
-          return;
-        }
-        resuming.add(threadId);
-        resume.start(UNDELIVERED_NOTE).catch((error) => {
-          resuming.delete(threadId);
-          console.warn(`resume turn: ${String(error)}`);
-        }).finally(() => owed.delete(threadId));
-      }, 400).unref?.();
+    resumeOnce(threadId: string, resume: { held: () => boolean; busy: () => boolean; settled: () => void; start: (note: string) => Promise<unknown> }): void {
+      const reply = {};
+      owed.set(threadId, reply);
+      const release = () => {
+        if (owed.get(threadId) === reply) owed.delete(threadId);
+        resume.settled();
+      };
+      startOnceFree({
+        isWanted: () => owed.get(threadId) === reply && !resume.held(),
+        isBusy: resume.busy,
+        start: () => {
+          resuming.add(threadId);
+          resume.start(UNDELIVERED_NOTE).catch((error) => {
+            resuming.delete(threadId);
+            console.warn(`resume turn: ${String(error)}`);
+          }).finally(release);
+        },
+        dropped: release,
+      });
     },
     owesResume: (threadId: string) => owed.has(threadId),
+    deliversUnseen: (threadId: string) => turns.get(threadId)?.recovery === true,
     deliver,
     async route(ctx: { method: string; path: string; res: ServerResponse; json: typeof sendJson; threadId: string; readBody: () => Promise<unknown> }): Promise<typeof PASS | void> {
       if (ctx.method !== "POST" || ctx.path !== SEND_MESSAGE_PATH) return PASS;
