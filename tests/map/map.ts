@@ -63,6 +63,28 @@ export const MAP = {
       "K4.1": ["Asked to copy a voice, a bot only puts a card in the chat", "Whatever the bot sends, no voice is made without the person's own press"],
     },
   },
+  "T-G6": {
+    says: "A mail goes out once, to the people and with the words on its card",
+    code: [
+      "apps/server/email", "apps/server/routes/email.ts", "apps/server/outbound", "apps/server/waiting-cards.ts", "apps/server/permissions", "apps/server/auto-approve.ts",
+      "packages/shared/email", "packages/shared/outbound.ts", "packages/shared/declined-sends.ts", "packages/shared/action-kinds.ts",
+    ],
+    cases: {
+      "G5.1": [
+        "Supervised shows a mail on a card, and Send pressed twice sends exactly that, once",
+        "Auto shows it too, and Don't send sends nothing",
+        "Full access sends without a card",
+        "Killed after Send, before the mail server answered, Tako does not send it again",
+      ],
+      "G5.2": [
+        "Changed on another device meanwhile, the old version is not sent",
+        "The attached file changed after the card was shown: nothing goes out, and the card opens again with the file as it is",
+        "The attached file was deleted after the card was shown: nothing goes out, and the card opens again",
+      ],
+      "G5.3": ["The mail server's answer is lost: the card says that it isn't sure", "Nothing is sent a second time by itself"],
+      "H3.1": ["A mailbox is connected, and a bot reads a mail in it", "Its answer arrives in the conversation it answers"],
+    },
+  },
   "T-I1": {
     says: "A saved password or key does its work, and stands nowhere",
     code: [
