@@ -56,6 +56,14 @@
       "reason": "Red, then green on the same commit in main's run 52672914306: over its 30 seconds on a slow machine (33.5, then 16.2 when run alone). It compares thirty drawings over 2,400 frames, which is only calculation; no check in it failed.",
       "since": "2026-12-30",
       "expires": "2027-01-13"
+    },
+    {
+      "file": "scripts/testing/renders.e2e.test.ts",
+      "test": "draws no more components again than it did when each limit was set",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in the browser pass 52676806599: 1201 redraws while the open bot answers, at most 1200. Eight counts each of three versions, the last green one among them, are 1165 to 1172 most times; now and then the open chat is drawn once more as the answer comes in, which gave 1194, 1198 and 1236.",
+      "since": "2026-12-30",
+      "expires": "2027-01-13"
     }
   ]
 }
