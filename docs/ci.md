@@ -19,12 +19,12 @@
   branch, without a build and without the desktop app's own tests: `gh workflow run ready.yml --ref <branch>`.
 - `main.yml` runs the same checks and every test on every push to `main`. Pushes that arrive during a
   run wait, and only the newest of them is checked next. When the app changed since the last green commit, it also runs
-  the mail check (`pnpm test:mail`) with the desktop app's own tests in the same job, and the linked-device suites on the
-  installed server. It holds no browser job. Its `static and rules` also checks the types with `tsc`, as the build and the
+  one more job: the mail check (`pnpm test:mail`), the desktop app's own tests and the linked-device suites on the
+  installed server, each step also when the one before is red. It holds no browser job. Its `static and rules` also checks the types with `tsc`, as the build and the
   release do (`pnpm typecheck:tsc`): the quicker `tsrs` of `pnpm typecheck` lets some errors through.
   GitHub's free plan runs 20 jobs at once for the whole account; main's run leaves five of them for the checks of branches.
   `main.yml` takes the other 15 when no browser pass is running or waiting as it starts: 14 test parts, and one place for
-  `static and rules`, the mail check and the linked devices, one after the other, also when the one before is red. While a pass runs
+  `static and rules` and then that job, also when `static and rules` is red. While a pass runs
   or waits it takes ten: nine test parts and that one place. Its first job, `last green commit`, starts a browser pass when one is due and then works out the number, so
   the run that starts a pass already takes nine; both numbers are `TEST_PARTS` in `scripts/testing/browser-pass.mjs`. That job holds everything else back, so it checks nothing out: it gets that one script and
   asks GitHub which files differ. A job added to `main.yml` has to wait for another one in the same way.

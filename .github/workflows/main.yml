@@ -53,10 +53,11 @@ jobs:
       parts: ${{ needs.since.outputs.parts }}
 
   mail:
+    name: mail, then linked devices on the installed server
     needs: [since, rules]
     if: ${{ !cancelled() && needs.since.outputs.app }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,19 +69,9 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: src
         run: pnpm test:electron
-
-  linked-devices:
-    name: linked devices on the installed server
-    needs: [since, mail]
-    if: ${{ !cancelled() && needs.since.outputs.app }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-      - uses: ./src/.github/actions/install
       - name: install the package
+        id: package
+        if: ${{ !cancelled() }}
         working-directory: src
         run: |
           vp build --config vite.config.ts
@@ -91,6 +82,7 @@ jobs:
           npm install --global --prefix "$RUNNER_TEMP/prefix" "$RUNNER_TEMP"/tako-*.tgz
       - name: linked devices on the installed server
         id: linked
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         working-directory: src
         env:
           TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
