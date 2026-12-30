@@ -16,6 +16,22 @@
       "reason": "Red, then green on the same commit in main's runs 52579700540 and 52593363278: one bot's container was missing from the merged inventory. The fake docker remembers one container name per server, and the sweep 60 seconds after the start inspects other bots' containers, which overwrites it on a slow machine.",
       "since": "2026-12-29",
       "expires": "2027-01-12"
+    },
+    {
+      "file": "apps/server/bot-skill-switches.e2e.test.ts",
+      "test": "a thread the bot opens has the engine's own skills and those named for it, or the bot's own once that is chosen",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in main's run 52646242658: no new turn within 15 seconds. A finished thread's result starts a short turn in the chat just before the test closes its gate and sends the next message; most likely the gate then held that turn, and the message waited behind it.",
+      "since": "2026-12-30",
+      "expires": "2027-01-13"
+    },
+    {
+      "file": "apps/server/voice/call-elsewhere.e2e.test.ts",
+      "test": "a call to a bot on another computer > reaches a chat that runs on another computer than its bot, in the bot's own voice",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in main's run 52646242658: stopped at an ask card in another bot's chat. That bot takes one more turn 0.4 seconds after an earlier test's call, and the fake engine asks on every turn; when this test has begun by then, the card counts as its own.",
+      "since": "2026-12-30",
+      "expires": "2027-01-13"
     }
   ]
 }
