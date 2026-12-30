@@ -31,7 +31,7 @@ mappedTest("T-F1", ["F1.1", "F1.5"], async (step) => {
   await person.pausesRoutine("plants");
   await person.deletesRoutine("bins");
   await tako.isOffUntil(Date.parse(`${FIRST_SUMMER_DAY}08:57${SUMMER}`));
-  await step("9 o'clock stays 9 o'clock over a clock change", async () => {
+  await step("After a night with Tako off, 9 o'clock stays 9 o'clock over the clock change", async () => {
     const due = Date.parse(`${FIRST_SUMMER_DAY}09:00${SUMMER}`);
     await clock.goesOnTo(due);
     const { at } = await person.sees(mia, "The news is good.", 2);

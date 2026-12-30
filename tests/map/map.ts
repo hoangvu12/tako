@@ -19,7 +19,7 @@ export const MAP = {
     code: ROUTINES,
     cases: {
       "F1.1": ["A routine runs once, at its time, and its answer stands in the chat", "Paused or deleted, it never runs again"],
-      "F1.5": ["9 o'clock stays 9 o'clock over a clock change"],
+      "F1.5": ["After a night with Tako off, 9 o'clock stays 9 o'clock over the clock change"],
     },
   },
   "T-F4": {
