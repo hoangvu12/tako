@@ -28,7 +28,7 @@ describe("a bot on another computer that is asked to copy a voice", { timeout: 9
     scratch = mkdtempSync(path.join(tmpdir(), "tako-voice-there-"));
     tools = path.join(scratch, "tools.json");
     writeFileSync(tools, JSON.stringify([{ tool: "tako_action", arguments: { action: "voice.own-copy", input: { name: "Ada" } } }]));
-    linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { TAKO_NO_TEST_BOTS: "1", TAKO_FOUR_VOICES: "1", FAKE_CLAUDE_MCP_TOOLS_FILE: tools } });
+    linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { TAKO_NO_TEST_BOTS: "1", FAKE_CLAUDE_MCP_TOOLS_FILE: tools } });
     [here, there] = linked.servers as [LinkedServer, LinkedServer];
   }, 60_000);
   afterAll(async () => {

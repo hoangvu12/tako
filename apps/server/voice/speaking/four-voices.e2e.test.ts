@@ -50,12 +50,10 @@ describe.skipIf(!builds)("the four voices' real programs, downloaded by Tako int
     dir = mkdtempSync(path.join(tmpdir(), "tako-Nguyễn Thị Ánh-"));
     shelf = new LocalShelf({ dir, models: VOICES.map(([model]) => fromHere(model)) });
     await Promise.all(VOICES.map(([{ id }]) => shelf.download(id)));
-    process.env.TAKO_FOUR_VOICES = "1";
     voices = fourVoicesOn({ shelf, log: (line) => console.log(line), changed: () => {}, own: { language: async () => undefined, forModel: async () => undefined }, tell: () => {} });
   }, 600_000);
 
   afterAll(async () => {
-    delete process.env.TAKO_FOUR_VOICES;
     server?.close();
     await Promise.all(voices.map((voice) => voice.stop()));
     if (dir) rmSync(dir, { recursive: true, force: true });

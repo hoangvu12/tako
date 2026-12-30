@@ -41,16 +41,16 @@ function asHeard(spoken: Buffer): Buffer {
 }
 
 describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako, downloaded from their public addresses", { timeout: 300_000 }, () => {
-  let said: Uint8Array, home = "", models = "", base = "", output = "", heard: DictationStandIn, tako: ChildProcess, toldWithoutTheSwitch = "", runsOnWithoutTheSwitch = 0;
+  let said: Uint8Array, home = "", models = "", base = "", output = "", heard: DictationStandIn, tako: ChildProcess;
   const functions = () => path.join(home, "functions.json");
 
-  async function start(switches: NodeJS.ProcessEnv): Promise<void> {
+  async function start(): Promise<void> {
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     tako = spawn(process.execPath, [SERVER], {
       env: {
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, TEMP: tmpdir(), TMP: tmpdir() } : {}), PATH: process.env.PATH, HOME: home, USERPROFILE: home, TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DICTATION_API: heard.url, TAKO_VOICE_MODELS_DIR: models, TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_NO_TEST_BOTS: "1", ...switches,
+        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DICTATION_API: heard.url, TAKO_VOICE_MODELS_DIR: models, TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_NO_TEST_BOTS: "1",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -120,11 +120,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
       instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_VERSION: "2.1.257", FAKE_CLAUDE_REPLIES: JSON.stringify([ANSWER]), FAKE_CLAUDE_MCP_TOOLS_FILE: functions(), FAKE_CLAUDE_MCP_REPLY: "1" } } },
     }));
     heard = await startDictationStandIn();
-    await start({});
-    toldWithoutTheSwitch = (await Promise.all(["voice/local", "voice/parts", "voice/services"].map(async (place) => (await ask("GET", place)).text()))).join("\n");
-    runsOnWithoutTheSwitch = (await answerTo("PUT", "voice/local/runs-on", { model: "pokka", on: "cpu" })).status;
-    await waitForExit(tako, { signal: "SIGTERM" });
-    await start({ TAKO_FOUR_VOICES: "1" });
+    await start();
     const begun = performance.now(), wanted: readonly string[] = [WRITES_DOWN, ...COPYING_MODEL_IDS];
     await Promise.all(wanted.map((model) => ask("POST", "voice/local/prepare", { model })));
     const notReady = async () => (await read<{ models: { id: string; bytes: number; state: LocalModelState }[] }>("GET", "voice/local")).models.filter(({ id, state }) => wanted.includes(id) && state.phase !== "ready");
@@ -139,11 +135,6 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     if (tako) await waitForExit(tako, { signal: "SIGTERM" });
     await heard?.stop();
     if (home) await removeTempDir(home);
-  });
-
-  it("knows nothing of them while the switch is off", () => {
-    expect(toldWithoutTheSwitch).not.toMatch(/neutts|pokka|reverb/i);
-    expect(runsOnWithoutTheSwitch).toBe(404);
   });
 
   it("has all four ready once they are downloaded", async () => {
@@ -298,7 +289,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     await press(id, "neutts", { keepRecording: false });
     tako.kill("SIGKILL");
     await onceEvent(tako, "close");
-    await start({ TAKO_FOUR_VOICES: "1" });
+    await start();
     const { voice } = await once(id, "ready");
     expect(voice).toMatchObject({ recording: null, worksWith: ["neutts"] });
     const cancelled = await bring(said, "neutts", "never.wav");
@@ -345,7 +336,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     if ((await pokka())?.choice !== "open") return expect((await answerTo("PUT", "voice/local/runs-on", { model: "pokka-mini", on: "cpu" })).status).toBe(409);
     await ask("PUT", "voice/local/runs-on", { model: "pokka-mini", on: "cpu" });
     await waitForExit(tako, { signal: "SIGTERM" });
-    await start({ TAKO_FOUR_VOICES: "1" });
+    await start();
     expect(await pokka()).toMatchObject({ picked: "cpu", now: "cpu" });
   });
 
@@ -356,7 +347,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     tako.kill("SIGKILL");
     await ended;
     await expect.poll(alive, { timeout: 15_000 }).toBe(0);
-    await start({ TAKO_FOUR_VOICES: "1" });
+    await start();
     for (const model of [...COPYING_MODEL_IDS, "voice-copying", "neutts-voice-maker", "best-copy-finder"]) await ask("DELETE", `voice/local?model=${model}`);
     const left = readdirSync(models, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map(({ parentPath, name }) => path.relative(models, path.join(parentPath, name)));
     expect(left.filter((file) => /neutts|pokka|reverb|llama|copying|likeness|peel/i.test(file) && !file.startsWith("runs-on"))).toEqual([]);

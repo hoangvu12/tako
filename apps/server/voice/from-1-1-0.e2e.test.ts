@@ -158,7 +158,7 @@ describe.skipIf(process.platform === "win32")("a settings file saved by version 
       expect(inUse).toBe("computer");
       expect(builtIn.find(({ id }) => id === "computer")).toMatchObject({ needs: [], models: { hears: "Moonshine", speaks: "Kokoro" } });
       expect(dictation.now).toMatchObject({ name: "Moonshine", needs: [] });
-      expect([parts.hears, parts.speaks].map(([here]) => [here!.recommended.name, ...here!.models.map(({ name }) => name)])).toEqual([["Moonshine", "TinyASR", "Moonshine", "Peel"], ["Kokoro", "Phonon", "Kokoro"]]);
+      expect([parts.hears, parts.speaks].map(([here]) => [here!.recommended.name, ...here!.models.map(({ name }) => name)])).toEqual([["Moonshine", "TinyASR", "Moonshine", "Peel"], ["Kokoro", "Phonon", "Kokoro", "NeuTTS Mini 1", "Pokka Mini", "Pokka", "Reverb-TTS"]]);
       expect(await voice()).toMatchObject({ speaks: { list: "kokoro" } });
       expect(await read<{ inUse: VoicesInUse }>("/api/voice/presets/in-use/voices")).toMatchObject({ inUse: { list: "kokoro", usual: "af_heart" } });
       expect(await read<CallVoiceOnDevice>(`/api/threads/${bot.threadId}/call-voice`)).toMatchObject({ phase: "ready" });

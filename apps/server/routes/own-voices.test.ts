@@ -36,7 +36,7 @@ describe("the voices a person makes", { timeout: 60_000 }, () => {
   const yes = { name: "Ada", model: "pokka-mini", speakerAgreed: true, keepRecording: true };
 
   beforeAll(async () => {
-    server = await launchRestartableServer({ env: { TAKO_NO_TEST_BOTS: "1", TAKO_FOUR_VOICES: "1" } });
+    server = await launchRestartableServer({ env: { TAKO_NO_TEST_BOTS: "1" } });
     await server.stop();
     for (const work of [FAILED, NOBODY_SAID_YES]) keep(path.join("works", work.id), "work.json", work, "plain.wav");
     keep(path.join("voices", MADE.id), "voice.json", MADE, "recording.wav");

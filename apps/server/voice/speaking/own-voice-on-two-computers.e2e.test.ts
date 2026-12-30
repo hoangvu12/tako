@@ -56,7 +56,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL || process.platform === "darwin")("a
     heard = await startDictationStandIn();
     const parts = { hears: { from: "deepgram" }, thinks: { by: "tako", pick: { instanceId: "claude", engine: "claudeAgent", model: "claude-haiku-5-5" } }, speaks: { from: "local", model: "pokka-mini" } };
     linked = await launchLinkedServers(["desktop-d", "server-a"], {
-      env: { TAKO_NO_TEST_BOTS: "1", TAKO_FOUR_VOICES: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_VOICE_MODELS_DIR: path.join(scratch, "models"), TAKO_DICTATION_API: heard.url },
+      env: { TAKO_NO_TEST_BOTS: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_VOICE_MODELS_DIR: path.join(scratch, "models"), TAKO_DICTATION_API: heard.url },
       instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_VERSION: "2.1.257", FAKE_CLAUDE_REPLIES: JSON.stringify([ANSWER]), FAKE_CLAUDE_MCP_TOOLS_FILE: functions, FAKE_CLAUDE_MCP_REPLY: "1" } } },
     });
     [here, there] = linked.servers as [LinkedServer, LinkedServer];

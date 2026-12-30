@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ModelFile } from "../../local-voice/models.ts";
-import { LOCAL_MODELS, LocalShelf, REVERB } from "../../local-voice/shelf.ts";
+import { LOCAL_MODELS, LocalShelf } from "../../local-voice/shelf.ts";
 import { voiceHereStandIn } from "../stand-in/voice-here.ts";
 import { modelsToPick, modelUsedHere } from "./models-here.ts";
 
@@ -22,11 +22,11 @@ const namesFor = (part: "hear" | "speak", ...noBuildOf: readonly string[]) => mo
 describe("the models on this computer to pick from", () => {
   it("are listed with the best first, each once", () => {
     expect(namesFor("hear")).toEqual(["TinyASR", "Moonshine", "Peel"]);
-    expect(namesFor("speak")).toEqual(["Phonon", "Kokoro"]);
+    expect(namesFor("speak")).toEqual(["Phonon", "Kokoro", "NeuTTS Mini 1", "Pokka Mini", "Pokka", "Reverb-TTS"]);
   });
 
   it("leave out what this computer has no build of", () => {
-    expect(namesFor("speak", "phonon")).toEqual(["Kokoro"]);
+    expect(namesFor("speak", "phonon", "neutts", "pokka-mini", "pokka", "reverb")).toEqual(["Kokoro"]);
     expect(namesFor("hear", "tinyasr")).toEqual(["Moonshine", "Peel"]);
     expect(namesFor("hear", "peel")).toEqual(["TinyASR", "Moonshine"]);
     expect(namesFor("hear", "tinyasr", "moonshine", "peel")).toEqual([]);
@@ -58,7 +58,7 @@ describe("the models on this computer to pick from", () => {
     ["speaks on the processor", undefined, "phonon"],
     ["speaks on the graphics card", { choice: "open", picked: "automatic", now: "gpu", gpu: "Made-up Card" }, "reverb"],
   ] as const)("take Reverb without a pick only where it %s", (_where, runsOn, used) => {
-    const shelved = [...LOCAL_MODELS, REVERB].map((model) => ({ ...model, bytes: 1, bytesLeft: 0, runsHere: true, state: { phase: model.id === "reverb" ? "ready" as const : "missing" as const } }));
+    const shelved = LOCAL_MODELS.map((model) => ({ ...model, bytes: 1, bytesLeft: 0, runsHere: true, state: { phase: model.id === "reverb" ? "ready" as const : "missing" as const } }));
     const speak = modelsToPick("speak", shelved, { ofCalls: "auto" }, () => runsOn);
     expect(modelUsedHere("speak", undefined, { hear: [], speak, programBytesLeft: () => 0 })!.id).toBe(used);
   });

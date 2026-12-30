@@ -63,11 +63,10 @@ const readAloud = ({ read, language }: z.output<typeof received>): Read | undefi
 
 export interface OwnVoicesRouteDeps {
   own: OwnVoices;
-  isOn(): boolean;
   agreed(auth: RequestAuth, req: IncomingMessage): SpeakerAgreed | null;
 }
 
-export function createOwnVoicesRoutes({ own, isOn, agreed }: OwnVoicesRouteDeps): RouteHandler {
+export function createOwnVoicesRoutes({ own, agreed }: OwnVoicesRouteDeps): RouteHandler {
   const { works } = own;
 
   function askedBy(auth: RequestAuth): BotInChat | undefined {
@@ -172,7 +171,7 @@ export function createOwnVoicesRoutes({ own, isOn, agreed }: OwnVoicesRouteDeps)
 
   return async (context) => {
     const { res, req, path, json } = context;
-    if (!(path.startsWith("/api/voice/own") || USE.test(path) || RECORD_AGAIN.test(path)) || !isOn()) return PASS;
+    if (!(path.startsWith("/api/voice/own") || USE.test(path) || RECORD_AGAIN.test(path))) return PASS;
     try {
       return await answer(context);
     } catch (error) {

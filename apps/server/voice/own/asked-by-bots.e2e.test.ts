@@ -28,7 +28,7 @@ describe("a voice that a bot is asked to copy", { timeout: 90_000 }, () => {
   const voicePicked = async () => (await ask<{ bots: WireBot[] }>("GET", "bots")).body.bots.find(({ id }) => id === bot.id)!.voices?.own;
 
   beforeAll(async () => {
-    const env: NodeJS.ProcessEnv = { TAKO_NO_TEST_BOTS: "1", TAKO_FOUR_VOICES: "1" };
+    const env: NodeJS.ProcessEnv = { TAKO_NO_TEST_BOTS: "1" };
     server = await launchRestartableServer({ env });
     env.FAKE_CLAUDE_MCP_TOOLS_FILE = tools();
     await server.stop();

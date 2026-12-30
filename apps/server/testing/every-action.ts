@@ -136,6 +136,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "key.test": { provider: "xai" }, "provider.models": { provider: "openai" }, "provider.connect": { provider: "openai" },
   "usage": { from: DAY, to: DAY }, "usage.csv": { from: DAY, to: DAY }, "usage.traces": { from: DAY, to: DAY },
   "voice.local-prepare": { model: undefined }, "voice.local-cancel": { model: undefined }, "voice.local-remove": { model: undefined },
+  "voice.runs-on": { model: "pokka-mini", on: "cpu" },
   "live.voices": { id: "deepgram" }, "live.models": { id: "deepgram", use: "answering" },
   "live.preset-change": async () => ({ ...await savedPreset(), name: "Renamed" }), "live.preset-delete": savedPreset, "live.preset-use": { id: "deepgram" },
   "spend.set-cap": ({ bot }) => ({ id: bot }),
@@ -204,19 +205,17 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "needs an account or a key of the person's", says: /key|sign-in|Sign-in|account|login|server owner|Telegram|There is no such app|finished sign-in|bots that exist|no such session|OpenAI-compatible|Antigravity/, actions: "engine.sign-in-status engine.sign-in-cancel engine.sign-out engine.add-antigravity engine.set-config-dir engine.set-tools engine.set-reply-wait engine.leftover-files engine.leftover-files-remove provider.connect key.test login.set-bots login.delete onepassword.set-vault-bots connector.app-actions connector.sign-in connector.sign-in-finish app-token.device-start app-token.remove messenger.allow messenger.remove-access tts.add-voice tts.speak updates.apply updates.set-automatic updates.progress session.revoke live.voices live.models".split(" ") },
   { because: "only takes a request from the desktop app on its own computer", says: /Only the desktop app/, actions: "setup-import.scan setup-import.bots setup-import.grok setup-import.apply setup-import.channels setup-import.notes".split(" ") },
   { because: "needs a server reached by its address, with a sign-in", says: /reached by URL/, actions: "mcp.sign-in mcp.sign-in-status mcp.sign-in-finish mcp.sign-in-cancel mcp.sign-in-cancel-flow mcp.sign-out".split(" ") },
-  { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete secret.remove bot.soul-apply-file bot.soul-discard-file memory.forget memory.change memory.undo doc.read doc.update doc.restore doc.delete library.pin design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer kept.use kept.remove inbox.read inbox.done live.end".split(" ") },
+  { because: "needs something a bot or a person made while working", says: /[a-z]/, actions: "preset.delete secret.remove bot.soul-apply-file bot.soul-discard-file memory.forget memory.change memory.undo doc.read doc.update doc.restore doc.delete library.pin design.read design.rename design.delete msg.truncate queue.cancel queue.steer command.output card.mark connector-card.status connector-card.dismiss setup-card.pick thread.compact tracked-task.finish msg.tool-output msg.image msg.file msg.file-preview request.status request.interrupt thread.undo proactive.stop waits.cancel routine-run.cancel notification.read storage.clean-chat evidence.step limits.after-reset usage.trace offer.answer voice.own-copy voice.own-show voice.own-cancel voice.own-again voice.own-rename voice.own-delete voice.own-dictation kept.use kept.remove inbox.read inbox.done live.end".split(" ") },
   { because: "needs the browser or a voice to be installed", says: /agent-browser is not installed|no longer kept|profile|getting ready/, actions: "bot.set-browser-profile browser.recent-picture browser-sites browser-sites.sign-out voice.local-speak".split(" ") },
   { because: "saves a rule only on the person's yes on its card, or at Full access", says: /Only the person adds a rule/, actions: ["permissions.propose-rule"] },
   { because: "moves only a thread that works in a project, and to a second device", says: /main chat doesn't move/, actions: ["thread.move-to-device"] },
   { because: "needs git, which isn't among this server's programs", says: /git was not found/, actions: ["thread.move-to-worktree"] },
-  { because: "needs one of the four voices that are behind a switch", says: /No model on this computer/, actions: ["voice.runs-on"] },
   { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok".split(" ") },
 ];
 
 export const NOT_CALLED: Readonly<Record<string, string>> = {
   "engine.install": "downloads an engine from the internet",
   "custom-domain.set": "looks the domain up on the internet",
-  ...Object.fromEntries(ACTION_CATALOG.filter(({ id }) => id.startsWith("voice.own-")).map(({ id }) => [id, "is there only while TAKO_FOUR_VOICES is on"])),
 };
 
 async function putEngineBack(): Promise<void> {

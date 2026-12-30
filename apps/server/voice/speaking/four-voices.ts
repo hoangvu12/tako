@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 
 import type { CopyingModelId, VoiceGpuFailed } from "../../../../packages/shared/own-voices.ts";
 import { NEUTTS, POKKA, POKKA_MINI, REVERB, type LocalModel, type LocalShelf } from "../../local-voice/shelf.ts";
-import { fourVoices } from "../four-voices.ts";
 import { neuttsOn } from "./neutts.ts";
 import type { OwnVoices } from "../own/own-voices.ts";
 import type { OwnVoicesFor, PipedVoice } from "./piped-voice.ts";
@@ -41,7 +40,6 @@ const ownVoicesFor = ({ own }: FourVoicesParts, model: CopyingModelId): OwnVoice
 });
 
 export function fourVoicesOn(parts: FourVoicesParts): readonly PipedVoice[] {
-  if (!fourVoices()) return [];
   const { shelf, log } = parts;
   const needs = (id: CopyingModelId, model: LocalModel) => ({ shelf, log, own: ownVoicesFor(parts, id), runsOn: runsOnOf(parts, id, model) });
   return [
