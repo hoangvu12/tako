@@ -232,7 +232,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     async confirmPurchase({ bot, threadId, summary, mode, active, appOrder, decide }) {
       if (mode === "read-only") return { ok: false, text: READ_ONLY_STEP };
       if (mode === "full") {
-        purchases.grant(threadId);
+        purchases.grant(threadId, summary.total);
         return { ok: true };
       }
       const decided = await decide();
@@ -242,12 +242,12 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const order = { title: PURCHASE_TITLE, subtitle: text, purchase: summary, outboundRequest: { tool: CONFIRM_PURCHASE_TOOL, app: null, purchase: true as const } };
       if (decided.outcome === "go") {
         store.appendMessage(threadId, { role: "bot", kind: "options", card: { ...order, options: [], requestId: randomUUID(), tool: CONFIRM_PURCHASE_TOOL, answered: "allow", autoApplied: true, ...(decided.underRule ? { underRule: decided.underRule } : { notAskedBecause: "second-ai" }) } });
-        purchases.grant(threadId, decided.mayTryOnce ? { mayTryOnce: true, totalToSee: summary.total } : {});
+        purchases.grant(threadId, summary.total, { mayTryOnce: decided.mayTryOnce });
         return { ok: true };
       }
       const asked = await askOnCard(bot, threadId, CONFIRM_PURCHASE_TOOL, text, active, { ...order, options: PURCHASE_OPTIONS, send: { ...decided.send, ...(appOrder ? { alsoAbout: [appOrder] } : {}) }, ...(decided.held ? { held: decided.held } : {}), ...decided.rule });
       if (!asked.ok) return { ok: false, text: asked.text };
-      purchases.grant(threadId);
+      purchases.grant(threadId, summary.total);
       return { ok: true, approvedCardId: asked.messageId };
     },
   };

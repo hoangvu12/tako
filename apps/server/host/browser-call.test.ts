@@ -107,8 +107,8 @@ describe("a press in the browser", () => {
       liveTurn: () => null,
       ...more,
     });
-    const use = async (tool: string, args: object = {}) => {
-      const answered = await call({ ...turnIn(session), browserSession: session }, { method: "tools/call", params: { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
+    const use = async (tool: string, args: object = {}, isOneOfSeveral = false) => {
+      const answered = await call({ ...turnIn(session), browserSession: session }, { method: "tools/call", isOneOfSeveral, params: { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
       return (answered as { content: { text: string }[] }).content[0]!.text;
     };
     return { session, reached, asked, use };
@@ -135,16 +135,8 @@ describe("a press in the browser", () => {
     await use("snapshot");
     expect(await use("click", { ref: "e2" })).toBe("Show the order first.");
     expect(asked).toEqual([{ kind: "buy", button: "Pay now", page: "https://shop.example/checkout" }]);
-    purchaseGate.grant(session);
+    purchaseGate.grant(session, "$45.00");
     expect([await use("click", { ref: "e2" }), await use("click", { ref: "e2" }), await use("click", { ref: "e2" })]).toEqual(["done", "done", "Show the order first."]);
-  });
-
-  it("still asks about another button that sends beside a confirmed payment", async () => {
-    const { session, use, asked, reached } = pageAt("https://shop.example/checkout", Promise.resolve("The person said no."));
-    await use("snapshot");
-    purchaseGate.grant(session);
-    expect(await use("batch", { steps: [{ do: "click", ref: "e1" }, { do: "click", ref: "e2" }] })).toBe("The person said no.");
-    expect([asked.map(({ kind, button }) => [kind, button]), reached]).toEqual([[["browser-commit", "Send"]], ["snapshot"]]);
   });
 
   it("is refused to a Read-only bot, as is typing, ticking, picking and any other step that doesn't only look", async () => {
@@ -165,7 +157,7 @@ describe("a press in the browser", () => {
     for (const [tool, args] of looks) await use(tool, args);
     const looked = looks.map(([tool]) => tool);
     expect(reached).toEqual(looked);
-    purchaseGate.grant(session);
+    purchaseGate.grant(session, "$45.00");
     for (const [tool, args] of [
       ["click", { ref: "e1" }], ["click", { ref: "e2" }], ["click", { ref: "e3" }], ["click", { x: 1, y: 5 }], ["fill", { ref: "e4", text: "closed" }], ["type", { ref: "e4", text: "closed" }], ["press", { key: "Tab" }], ["press", { key: "Space" }],
       ["check", { selector: "#alarm" }], ["uncheck", { selector: "#alarm" }], ["select", { selector: "#status", values: ["Closed"] }], ["upload", { selector: "#file", files: ["/work/a.pdf"] }], ["hover", { ref: "e3" }],
@@ -202,7 +194,7 @@ describe("a press in the browser", () => {
       },
     });
     await use("snapshot");
-    purchaseGate.grant(session);
+    purchaseGate.grant(session, "$45.00");
     await expect(use("click", { selector: "text=Pay now" })).rejects.toThrow("stopped");
     expect(await use("click", { selector: "text=Pay now" })).toBe("Show the order first.");
   });
@@ -210,15 +202,57 @@ describe("a press in the browser", () => {
   it("takes one purchase for one yes, also in one call", async () => {
     const { session, use, reached } = pageAt("https://shop.example/checkout", YES);
     await use("snapshot");
-    purchaseGate.grant(session);
+    purchaseGate.grant(session, "$45.00");
     expect(await use("batch", { steps: [{ do: "click", ref: "e2" }, { do: "click", ref: "e2" }] })).toContain("one purchase at a time");
     expect(reached).toEqual(["snapshot"]);
+  });
+
+  function checkoutShowing(lines: () => string) {
+    const pressed: unknown[] = [];
+    const page = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), {
+      browserToolCall: async (_session, _spec, _method, params) => {
+        const { name, arguments: args } = params as { name: string; arguments: { selector?: string; script?: string } };
+        if (name === "agent_browser_click") pressed.push(args.selector);
+        const text = name === "agent_browser_get_url" ? "https://shop.example/checkout" : name === "agent_browser_eval" && args.script?.includes("innerText") ? JSON.stringify(lines()) : "done";
+        return { content: [{ type: "text", text }] };
+      },
+    });
+    return { ...page, pressed };
+  }
+  const PAY = { selector: "text=Pay now" };
+
+  it("does not pay when the page shows another total than the confirmed one, until that one is confirmed", async () => {
+    const { session, use, pressed } = checkoutShowing(() => "Steel kettle $45.00 | Total $61.00");
+    purchaseGate.grant(session, "$45.00");
+    expect(await use("click", PAY)).toContain("call confirm_purchase again");
+    expect(await use("click", PAY)).toBe("Show the order first.");
+    expect(pressed).toEqual([]);
+    purchaseGate.grant(session, "$61.00");
+    expect(await use("click", PAY)).toBe("done");
+    expect(pressed).toEqual([PAY.selector]);
+  });
+
+  it.each(["Total $45.00", "Steel kettle, 2 left", ""])("pays a confirmed purchase when the page shows %j", async (lines) => {
+    const { session, use, pressed } = checkoutShowing(() => lines);
+    purchaseGate.grant(session, "$45.00");
+    expect(await use("click", PAY)).toBe("done");
+    expect(pressed).toEqual([PAY.selector]);
+  });
+
+  it.each([{}, { mayTryOnce: true }])("does not pay together with other steps, and pays once it is asked alone: %j", async (given) => {
+    const { session, use, pressed } = checkoutShowing(() => "Total $45.00");
+    purchaseGate.grant(session, "$45.00", given);
+    expect(await use("click", PAY, true)).toContain("did not take this step");
+    expect(await use("batch", { steps: [{ do: "check", selector: "#express" }, { do: "click", ...PAY }] })).toContain("ran none of these steps");
+    expect(pressed).toEqual([]);
+    expect(await use("click", PAY)).toBe("done");
+    expect(pressed).toEqual([PAY.selector]);
   });
 
   it("still asks about Enter at the checkout after a confirmed payment", async () => {
     const { session, use, asked } = pageAt("https://shop.example/checkout", YES);
     await use("snapshot");
-    purchaseGate.grant(session);
+    purchaseGate.grant(session, "$45.00");
     await use("press", { key: "Enter" });
     expect(asked.map(({ kind, button }) => [kind, button])).toEqual([["browser-commit", "Enter"]]);
   });

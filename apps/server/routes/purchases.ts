@@ -50,7 +50,7 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     const answer = await deps.hold.confirmPurchase({ bot, threadId, summary, mode: deps.mode(bot.id, threadId), active: ctx.active ?? (() => true), ...(typeof body.order_id === "string" ? { appOrder: body.order_id } : {}), decide });
     if (!answer.ok) return void ctx.json(ctx.res, 409, { error: answer.text });
     return void ctx.json(ctx.res, 200, {
-      text: `${answer.approvedCardId ? "The person confirmed this purchase." : "This purchase is confirmed."} Take the final step now, once, then tell the person it is done with the order number if the page shows one.`,
+      text: `${answer.approvedCardId ? "The person confirmed this purchase." : "This purchase is confirmed."} Take the final step now, once, in a call of its own, then tell the person it is done with the order number if the page shows one.`,
     });
   };
 }

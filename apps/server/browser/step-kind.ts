@@ -1,4 +1,5 @@
 import type { ActionKind } from "../../../packages/shared/action-kinds.ts";
+import { BETWEEN_LINES } from "../../../packages/shared/amount.ts";
 import { buttonCommits, commitsByName, linkCommits, readableName } from "../../../packages/shared/commit-words.ts";
 import { BROWSER_TOOL_KINDS } from "../../../packages/shared/kinds-of.ts";
 import { CHECKOUT_PAGE, finishesPurchase, linkFinishesPurchase, namesPurchase } from "../../../packages/shared/purchase.ts";
@@ -146,7 +147,7 @@ function sortedWithNobodyWatching(step: BrowserStep): BrowserStep {
   return kind === "browser-move" && button && CHECKOUT_PAGE.test(page) ? { ...step, kind: "browser-commit" } : step;
 }
 
-const LINES_WITH_NUMBERS = String.raw`document.body.innerText.split("\n").filter((line) => /\d/.test(line)).join(" | ")`;
+const LINES_WITH_NUMBERS = String.raw`document.body.innerText.split(/[\n\t]/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).filter((_, index, lines) => /\d/.test(lines.slice(index, index + 4).join())).join("${BETWEEN_LINES}")`;
 
 export class BrowserPages {
   readonly #pages = new Map<string, Page>();

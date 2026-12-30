@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { blockedThenAsked } from "../../apps/server/testing/blocked-step.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
-import { startIn } from "../../apps/server/testing/permission-mode.ts";
+import { setMode, startIn } from "../../apps/server/testing/permission-mode.ts";
 import { signInAsPerson } from "../../apps/server/testing/your-computer.ts";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
@@ -25,6 +25,7 @@ const PAGES: Record<string, string> = {
   "/kettle": `<title>Steel kettle</title><button onclick="location.href='/cart'">Add to cart</button>`,
   "/cart": `<title>Cart</title><button onclick="location.href='/checkout'">Proceed to checkout</button>`,
   "/checkout": `<title>Checkout</title><form action="/order" method="post"><label>Name <input id="name" name="name"></label><label>Address <input id="address" name="address"></label><button id="pay">Pay $45.00</button></form>`,
+  "/express": `<title>Checkout</title><p>Steel kettle $45.00</p><p>Total <span id="total">$45.00</span></p><label><input id="express" type="checkbox" onchange="document.getElementById('total').textContent=this.checked?'$61.00':'$45.00'">Express</label><button onclick="fetch('/order',{method:'POST',body:'paid '+document.getElementById('total').textContent})">Place order</button>`,
   "/order": `<title>Thank you</title><p>Order 1001 is placed.</p>`,
   "/guide": `<title>Guide</title><nav><a href="/guide?p=2">The Book Thief</a> <a href="/guide?p=3">How to send money abroad</a></nav><button>Menu</button><button>Accept all</button><button>Show more</button><button>Sort by</button><input type="checkbox" aria-label="Newest first"><select aria-label="Pages"><option>10</option><option>20</option></select>`,
   "/people": `<title>People</title><button onclick="fetch('/said', { method: 'POST', body: 'to Dana' })">Send to Dana</button><button onclick="fetch('/said', { method: 'POST', body: 'arrow' })">➤</button><button onclick="fetch('/said', { method: 'POST', body: 'live' })">Go live</button>`,
@@ -135,6 +136,29 @@ describe.skipIf(!UI_E2E_ENABLED)("a bot on Auto in its own browser", { timeout: 
     expect((await second.answers()).map(({ failed }) => failed)).toEqual([false, false, false]);
     expect(orders).toHaveLength(before + 2);
     expect(await second.orderLines()).toMatchObject([{ answered: "allow", autoApplied: true, underRule: RULE }]);
+  });
+
+  it.each(["auto", "supervised"] as const)("on %s takes no payment in a list of steps, nor one whose total has changed, and pays the total that was confirmed last", async (mode) => {
+    const before = orders.length, isAsked = mode === "supervised";
+    const control = (...steps: object[]) => ({ server: "browser", tool: "control", arguments: { steps }, anyOutcome: true });
+    const confirm = (total: string) => ({ server: "agents", tool: "confirm_purchase", arguments: { summary: { ...SUMMARY, total } }, anyOutcome: true });
+    const tick = { do: "press", name: "Express" }, pay = { do: "press", name: "Place order" };
+    await setMode(fixture.info.url, mode);
+    secondAiSays({ decision: "allow", why: "You asked for the kettle." });
+    const run = await start(`Buyer on ${mode}`, "Buy the steel kettle in the shop", [control({ do: "open", url: `${origin}/express` }), confirm("$45.00"), control(tick, pay), control(pay), confirm("$61.00"), control(pay)]);
+    if (isAsked) {
+      await run.answer("allow");
+      await expect.poll(run.openCard, { timeout: 120_000 }).toMatchObject({ purchase: { total: "$61.00" } });
+      expect(orders).toHaveLength(before);
+      await run.answer("allow");
+    }
+    const answers = await run.answers();
+    await setMode(fixture.info.url, "auto");
+    expect(answers.map(({ failed }) => failed), JSON.stringify(answers, null, 1)).toEqual([false, false, true, true, false, false]);
+    expect(answers[2]!.text).toContain("has to be a call of its own");
+    expect(answers[3]!.text).toContain("another total than $45.00");
+    await expect.poll(() => orders.slice(before)).toEqual(["paid $61.00"]);
+    expect((await run.orderLines()).map(({ purchase }) => purchase!.total)).toEqual(["$45.00", "$61.00"]);
   });
 
   it("goes through pages without a check", async () => {

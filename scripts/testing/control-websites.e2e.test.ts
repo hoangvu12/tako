@@ -16,6 +16,7 @@ import { CONTROL_TOOL, type Step } from "../../apps/server/control/control-tool.
 import { createControlTools, type ControlTurn } from "../../apps/server/control/control-tools.ts";
 import { createJobStore } from "../../apps/server/control/jobs/job-store.ts";
 import { createKnownJobs } from "../../apps/server/control/jobs/known-jobs.ts";
+import { PAY_ALONE_IN_A_LIST, PURCHASE_REFUSAL } from "../../apps/server/purchase-gate.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 import { realBrowser } from "./real-browser.ts";
@@ -89,10 +90,10 @@ describe("the one tool on websites, on the real browser", () => {
   const session = `tako-ct-${randomBytes(3).toString("hex")}`;
   const ctx: StepContext = { botId: "bot-e2e", botName: "Ava", threadId: "thread-e2e", generation: "g1", turnId: () => null, record: false };
   const folder = mkdtempSync(join(tmpdir(), "tako-jobs-")), jobs = createKnownJobs(createJobStore(() => folder), () => undefined), lines: string[] = [];
-  let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity, isRoutine = false;
+  let request = { id: "r1", text: "" }, change = "", takenAfter = Infinity, isRoutine = false, whyNotPaid = "";
   const tools = createControlTools<ControlTurn>({
     isOn: () => true, isWithoutAi: () => isRoutine, goToOneOf() {}, hasBrowser: () => true, computer: async () => { throw new Error("there is no program here"); }, jobs, request: () => request, place: () => ({ computerId: "studio", computerName: "Studio PC", system: "linux" }), told: (_turn, what, { title }) => { lines.push(`${what} ${title}`); },
-    browser: async (turn, name, args) => did.length >= takenAfter ? { content: [{ type: "text", text: "The person has the browser, so this call did not run." }], isError: true, endsScript: true } : await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, { ...ctx, threadId: turn.threadId }) as ToolResult,
+    browser: async (turn, name, args) => whyNotPaid && args.do === "press" ? { content: [{ type: "text", text: whyNotPaid }], isError: true } : did.length >= takenAfter ? { content: [{ type: "text", text: "The person has the browser, so this call did not run." }], isError: true, endsScript: true } : await runtime.agentRpc(session, spec, "tools/call", { name, arguments: args }, undefined, { ...ctx, threadId: turn.threadId }) as ToolResult,
   });
   const control = (...steps: Step[]) => give({ steps });
   const give = async (asked: Record<string, unknown>): Promise<{ said: string; isError: boolean; hasPicture: boolean }> => {
@@ -530,6 +531,21 @@ describe("the one tool on websites, on the real browser", () => {
     await control(open("/news"), press("Subscribe"));
     expect((await give({ job: { name: "join-the-newsletter" } })).said).toContain("was already pressed for this request");
     expect(did).toEqual(["subscribed"]);
+  }, 60_000);
+
+  run("leaves the paying step of a job to the bot, and does not call the job broken", async () => {
+    change = ""; fresh("Pay it");
+    await learnIt("Pay the open amount", [open("/pay"), press("Pay")]);
+    try {
+      for (const why of [PURCHASE_REFUSAL, PAY_ALONE_IN_A_LIST]) {
+        fresh(); whyNotPaid = why;
+        const { said } = await give({ job: { name: "pay-the-open-amount" } });
+        expect(said).toContain("The job stopped at step 2");
+        expect(said).toContain(why);
+        expect(jobs.view("bot-e2e", "pay-the-open-amount")).toMatchObject({ title: "Pay the open amount" });
+        expect(jobs.view("bot-e2e", "pay-the-open-amount")!.stoppedLastTime).toBeUndefined();
+      }
+    } finally { whyNotPaid = ""; }
   }, 60_000);
 
   run("does two jobs asked for at the same moment one after the other", async () => {

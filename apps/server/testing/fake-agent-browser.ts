@@ -73,13 +73,13 @@ const bridge = (path, body) => fetch("http://127.0.0.1:${port}" + path, { method
 if (args[0] === "session" && args[1] === "list") say({ success: true, data: { sessions: [process.env.AGENT_BROWSER_SESSION] } });
 else if (args[0] === "close" || args[0] === "set") process.exit(0);
 else if (args[0] === "mcp") {
-  const tool = (name) => ({ name, description: name, inputSchema: { type: "object", properties: { script: { type: "string" } } } });
+  const tool = (name, ...takes) => ({ name, description: name, inputSchema: { type: "object", properties: Object.fromEntries(takes.map((one) => [one, { type: "string" }])) } });
   const answer = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, result }) + "\\n");
   require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
     const message = JSON.parse(line);
     if (message.id === undefined) return;
     if (message.method === "initialize") answer(message.id, { protocolVersion: "2024-11-05", capabilities: { tools: {} } });
-    else if (message.method === "tools/list") answer(message.id, { tools: [tool("agent_browser_get_url"), tool("agent_browser_eval"), tool("agent_browser_click")] });
+    else if (message.method === "tools/list") answer(message.id, { tools: [tool("agent_browser_get_url"), tool("agent_browser_eval", "script"), tool("agent_browser_click", "selector")] });
     else bridge("/mcp", message.params).then((text) => answer(message.id, JSON.parse(text)));
   });
 }

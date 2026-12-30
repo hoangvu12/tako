@@ -6,7 +6,7 @@ import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
-import { showsTotal } from "../../../packages/shared/amount.ts";
+import { showsAnotherTotal, showsTotal } from "../../../packages/shared/amount.ts";
 import { controlAnswer, knownCall, type ToolCall } from "../browser/control-step.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
@@ -19,7 +19,7 @@ import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page
 import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
-import { ONE_PURCHASE_A_CALL, PAY_ALONE, purchaseGate, totalNotOnPage } from "../purchase-gate.ts";
+import { anotherTotal, ONE_PURCHASE_A_CALL, PAY_ALONE, PAY_ALONE_IN_A_LIST, purchaseGate, totalNotOnPage } from "../purchase-gate.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { trailError } from "../trail.ts";
 import type { TurnOwner } from "../turn-resources.ts";
@@ -31,7 +31,8 @@ import { maskHeld } from "./vault-placeholders.ts";
 
 export interface BrowserTurn extends TurnOwner { botId: string; depth: number; sharedComputerId?: string; browserSession?: string }
 
-export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> } }
+export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> }; isOneOfSeveral?: boolean }
+type AskedCall = ToolCall & Pick<BrowserFrame, "isOneOfSeveral">;
 
 type BrowserHost = Pick<ReturnType<typeof createBrowserHost>, "browserToolCall" | "browserIntegration" | "currentBrowserSession" | "uploadPaths">;
 
@@ -95,7 +96,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return { files: uploads };
   }
 
-  async function whyStopped(turn: Turn, session: string, asked: ToolCall, callBrowserTool: CallBrowserTool, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<string | null> {
+  async function whyStopped(turn: Turn, session: string, asked: AskedCall, callBrowserTool: CallBrowserTool, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<string | null> {
     const mode = modeOf(turn);
     if (mode === "full") return null;
     const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool, asked.control, nobodyWatches(turn));
@@ -103,12 +104,17 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     if (mode === "read-only") return stopped(turn, sorted, asked, signal);
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
     if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
-    const total = sorted.kind === "buy" ? purchaseGate.totalToSee(turn.threadId) : undefined;
-    if (total !== undefined && Array.isArray(asked.args.steps) && asked.args.steps.length > 1) return PAY_ALONE;
-    if (total !== undefined && !showsTotal(await browserPages.linesWithNumbers(callBrowserTool), total)) {
-      purchaseGate.withdraw(turn.threadId);
-      notPaid(turn, sorted);
-      return totalNotOnPage(total);
+    const confirmed = sorted.kind === "buy" ? purchaseGate.confirmed(turn.threadId) : undefined;
+    if (confirmed) {
+      if (asked.isOneOfSeveral) return PAY_ALONE_IN_A_LIST;
+      if (Array.isArray(asked.args.steps) && asked.args.steps.length > 1) return PAY_ALONE;
+      const { total, mayTryOnce } = confirmed, page = await browserPages.linesWithNumbers(callBrowserTool);
+      if (mayTryOnce ? !showsTotal(page, total) : showsAnotherTotal(page, total)) {
+        purchaseGate.withdraw(turn.threadId);
+        if (!mayTryOnce) return anotherTotal(total);
+        notPaid(turn, sorted);
+        return totalNotOnPage(total);
+      }
     }
     requireActive(turn);
     const why = await purchaseGate.askBeyondYes(turn.threadId, sorted, (step) => stopped(turn, step, asked, signal));
@@ -117,7 +123,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     return why;
   }
 
-  async function onDevice(turn: Turn, target: ComputerTarget, asked: ToolCall, { name, args }: Pick<ToolCall, "name" | "args">, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<ToolResult> {
+  async function onDevice(turn: Turn, target: ComputerTarget, asked: AskedCall, { name, args }: Pick<ToolCall, "name" | "args">, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<ToolResult> {
     const session = turn.browserSession!;
     const why = await whyStopped(turn, session, asked, (tool, given) => target.call(tool, given, signal), signal, letThrough);
     if (why) return refused(why);
@@ -147,7 +153,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       : uploadPaths(allowed(askedUploads(turn, files)));
   }
 
-  async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, asked: ToolCall, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<unknown> {
+  async function atHome(turn: Turn, bot: BotRecord, frame: { method: "tools/list" | "tools/call"; params: BrowserFrame["params"] }, asked: AskedCall, signal: AbortSignal, letThrough: (step: BrowserStep) => void): Promise<unknown> {
     if (frame.method === "tools/call" && turn.browserSession) {
       const waits = await browserSeats.take(turn, turn.browserSession, signal); requireActive(turn);
       if (waits) return refused(waits);
@@ -214,7 +220,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       requireActive(internalCapability);
       if (control.held) return { isError: true, content: [{ type: "text", text: controlRefusal(control) }], endsScript: true };
     }
-    const asked = knownCall(name, frame.params?.arguments ?? {});
+    const asked = { ...knownCall(name, frame.params?.arguments ?? {}), isOneOfSeveral: frame.isOneOfSeveral };
     let result: unknown;
     const steps: BrowserStep[] = [], letThrough = (step: BrowserStep): void => { steps.push(step); };
     try {

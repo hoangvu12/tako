@@ -90,11 +90,13 @@ it("does not press when the total it was given is not on the page, and does not 
 it("does not press together with a step that could still change the total, and presses once it is asked alone", async () => {
   await allow([FILTERS]);
   secondAi(FILTERS);
+  await world.api("PATCH", "/api/config", { features: { oneControlTool: false } });
   const express = { do: "click", selector: "#express" }, both = { server: "browser", name: "agent_browser_batch", input: { steps: [express, { do: "click", selector: "#place" }] } };
   await lookThatTries([filters, both], (state) => { state.purchases = []; });
   expect(browser.page.clicked).toEqual([]);
   await lookThatTries([filters, both, press], (state) => { state.purchases = []; });
   expect(browser.page.clicked).toEqual(["#place"]);
+  await world.api("PATCH", "/api/config", { features: { oneControlTool: true } });
 }, 120_000);
 
 it("asks about a button on a checkout page that it does not know", async () => {

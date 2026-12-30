@@ -8678,7 +8678,7 @@ const controlTools = createControlTools<InternalCapability>({
   isOn: () => oneControlToolEnabled(cfg),
   hasBrowser: (turn) => serverOfTurn(turn, "browser") !== undefined,
   computer: computerTools.onComputer,
-  browser: async (turn, name, args, signal) => await browserCall(turn, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
+  browser: async (turn, name, args, signal, isOneOfSeveral) => await browserCall(turn, { method: "tools/call", params: { name, arguments: args }, isOneOfSeveral }, signal) as ToolResult,
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
 ROUTES.push(createPermissionRulesRoute({ rules: cardRules, person: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED) }));
