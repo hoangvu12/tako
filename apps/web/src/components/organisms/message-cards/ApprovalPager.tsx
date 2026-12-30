@@ -86,7 +86,7 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
       </fieldset>
     );
   }
-  const actions = { pending: shown, threadId, bot, onCancelTurn };
+  const actions = { pending: shown, threadId, bot };
   return (
     <div data-approval-dock="" className={cn("mb-2 overflow-hidden rounded-open-card shadow-[0_10px_32px_-14px_rgb(24_24_32/0.28),0_1px_3px_rgb(24_24_32/0.06)]", ELEVATED_CARD)}>
       <PendingApprovalPanel
@@ -97,10 +97,10 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
         pager={pager}
         actions={
           <fieldset disabled={running} className="flex min-w-0 grow flex-wrap items-center justify-end gap-2">
-            <PendingApprovalActions part="primary" {...actions} allowAll={allowAll} arrowSpace={arrowSpace} />
+            <PendingApprovalActions {...actions} allowAll={allowAll} arrowSpace={arrowSpace} />
           </fieldset>
         }
-        more={<PendingApprovalActions part="more" {...actions} />}
+        onCancelTurn={onCancelTurn}
       />
     </div>
   );

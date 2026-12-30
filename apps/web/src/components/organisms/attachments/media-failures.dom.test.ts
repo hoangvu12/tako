@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { AttachedFileChip } from "./AttachedFileChip";
 import { AttachmentGallery } from "./AttachmentGallery";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,4 +34,13 @@ it.each([["film.mp4", "Preview film.mp4"], ["memo.mp3", "Play memo.mp3"]])("offe
   expect(await press(name, label, () => new Response("bytes", { headers: { "content-type": "text/html" } }))).toContain("You can still save a copy.");
   expect(button(label)).not.toBeNull();
   expect(button(`Save a copy of ${name}`)).not.toBeNull();
+});
+
+it("shows under its card what is in a folder a bot sent", async () => {
+  const listing = { name: "photos", entries: [{ name: "harbour.jpg", bytes: 2048, mime: "image/jpeg" }], truncated: false };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(listing, { headers: { "x-tako-folder": "1" } })));
+  await act(async () => root.render(createElement(AttachedFileChip, { file: { path: "/work/photos", name: "photos", private: true }, message: { threadId: "t", messageId: "m" }, card: true })));
+  await act(async () => button("Save a copy of photos")!.click());
+  await vi.waitFor(() => expect(button("Save a copy of harbour.jpg")).not.toBeNull());
+  expect(document.body.textContent).toContain("Folder");
 });

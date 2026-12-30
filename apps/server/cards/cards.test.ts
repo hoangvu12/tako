@@ -43,6 +43,7 @@ describe("show_cards", () => {
     const { lines, show } = chat();
     const refused = async (fields: unknown) => (await show("shopping", fields) as { error: string }).error;
     expect(await refused({ products: [{ url: PACK.url }] })).toMatch(/^products\[0\]\.title: is required\. shopping takes fields \{products/);
+    expect(await refused({ products: [{ ...PACK, sold_out: "true" }] })).toMatch(/^products\[0\]\.sold_out: must be true or false\./);
     expect(await refused({ items: [PACK] })).toMatch(/^fields: has no field "items"\. shopping takes fields/);
     expect(await refused({ products: [{ ...PACK, url: "http://shop.example/pack" }] })).toMatch(/^products\[0\]\.url: must be an https address\./);
     expect(await refused({ products: [{ ...PACK, photo: "http://shop.example/pack.jpg" }] })).toMatch(/^products\[0\]\.photo: must be an https address\./);

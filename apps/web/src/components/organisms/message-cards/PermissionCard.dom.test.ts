@@ -34,7 +34,7 @@ const show = (element: ReturnType<typeof createElement>) => act(async () => root
 })));
 const showCard = (message: Message) => {
   const pending = pendingApprovals([message])[0]!;
-  return show(createElement(PendingApprovalPanel, { pending, botName: "Nova", actions: createElement(PendingApprovalActions, { part: "primary", pending, threadId: "t1", bot: { id: "nova", name: "Nova" } as Bot }) }));
+  return show(createElement(PendingApprovalPanel, { pending, botName: "Nova", actions: createElement(PendingApprovalActions, { pending, threadId: "t1", bot: { id: "nova", name: "Nova" } as Bot }) }));
 };
 const labelled = (label: string) => [...document.querySelectorAll<HTMLElement>("button, [role^=menuitem]")].find((one) => one.textContent?.startsWith(label) || one.getAttribute("aria-label") === label);
 const press = (label: string) => act(async () => { labelled(label)!.click(); });

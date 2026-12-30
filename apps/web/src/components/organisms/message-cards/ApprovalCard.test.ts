@@ -564,7 +564,7 @@ describe("one approval, one card", () => {
     expect(line).not.toContain("<button");
 
     const [pending] = pendingApprovals([command()]);
-    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, botName: "Dev", more: "Cancel turn" }));
+    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, botName: "Dev", onCancelTurn: () => {} }));
     const row = visibleRow(panel);
     expect(row).toContain(">Dev</span>");
     expect(row).toContain(">Wants to run a command</p>");
@@ -658,7 +658,7 @@ describe("ApprovalCard MCP server changes", () => {
     expect(strip).toContain("reached over the internet. once on, your bots can use its tools.");
     expect(strip).not.toContain("mcp server");
     const actions = renderToStaticMarkup(createElement(StoreProvider, null,
-      createElement(PendingApprovalActions, { pending: pending!, threadId: "thread-1", bot, part: "primary" })));
+      createElement(PendingApprovalActions, { pending: pending!, threadId: "thread-1", bot })));
     expect([...actions.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map(([, inside]) => inside!.replace(/<[^>]+>/g, ""))).toEqual(["Cancel", "turn on"]);
     expect(actions).not.toContain("Always allow");
   });

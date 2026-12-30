@@ -9,7 +9,7 @@ import type { Bot, Message } from "@/state/store";
 const fixture = vi.hoisted(() => ({ api: vi.fn(), dispatch: vi.fn(), bots: [] as unknown[], instances: [] as unknown[] }));
 vi.mock("@/state/store", () => ({ api: fixture.api, useStore: () => ({ state: { bots: fixture.bots, instances: fixture.instances }, dispatch: fixture.dispatch }) }));
 vi.mock("./AskCard", async (original) => ({ ...await original<typeof import("./AskCard")>(), returnFocusToComposer: vi.fn() }));
-import { SetupOffer } from "./SetupOffer";
+import { SetupOffer, SetupRequestChip } from "./SetupOffer";
 
 const FIXED = ["Research and digging into topics", "Keeping an eye on things for me", "Email, calendar and messages",
   "Bookings, shopping and errands", "Data, spreadsheets and reports"];
@@ -162,5 +162,18 @@ describe("the setup card while a rename rewrites its answers", () => {
     expect(rewriting()).toBe(false);
     expect(card()!.getAttribute("aria-busy")).toBeNull();
     expect(buttons().every((button) => button.disabled)).toBe(true);
+  });
+});
+
+describe("the line that a bot is ready to be set up", () => {
+  it("says why the setup could not be stopped, and says nothing more once it could", async () => {
+    const bot = { ...fixture.bots[0] as Bot, tasks: [{ threadId: "t1", title: "new thread", createdAt: 1, setupRequest: true }] } as unknown as Bot;
+    act(() => root!.render(createElement(SetupRequestChip, { bot, threadId: "t1" })));
+    const stop = () => act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Stop setting up Ava"]')!.click());
+    fixture.api.mockRejectedValueOnce(new Error("Ava is busy right now."));
+    await stop();
+    expect(container.querySelector("[role=alert]")?.textContent).toBe("Ava is busy right now.");
+    await stop();
+    expect(container.querySelector("[role=alert]")).toBeNull();
   });
 });

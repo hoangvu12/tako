@@ -66,16 +66,21 @@ export function createScriptLists(deps: ScriptListsDeps) {
   }
 
   async function runAll(approved: ScriptList, bot: { id: string; name: string }): Promise<void> {
-    let list = approved, shownAt = 0;
+    let list = approved, nextShow: ReturnType<typeof setTimeout> | undefined;
+    const showSoon = () => {
+      nextShow ??= setTimeout(() => {
+        nextShow = undefined;
+        lists.patchCard(list, { scriptList: { items: list.items } });
+      }, SHOW_PROGRESS_MS);
+    };
     for (const [index, call] of approved.calls.entries()) {
       list = withState(list, index, { state: "running" });
       if (lists.get(list.requestId)) lists.save(list);
-      if (Date.now() - shownAt >= SHOW_PROGRESS_MS) {
-        lists.patchCard(list, { scriptList: { items: list.items } });
-        shownAt = Date.now();
-      }
+      showSoon();
       list = withState(list, index, await deps.run({ bot, threadId: list.threadId }, call).catch(() => ({ state: "unknown" as const })));
+      showSoon();
     }
+    clearTimeout(nextShow);
     settleRun(list);
   }
 

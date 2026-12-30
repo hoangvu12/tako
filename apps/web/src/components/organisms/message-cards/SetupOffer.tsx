@@ -80,7 +80,7 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   };
   const close = () => {
     setClosed(true);
-    void api(`/api/bots/${botId}/setup-request`, { method: "DELETE", body: JSON.stringify({ threadId }) }).catch(() => setClosed(false));
+    void api(`/api/bots/${botId}/setup-request`, { method: "DELETE", body: JSON.stringify({ threadId }) }).catch((cause: unknown) => { setClosed(false); setError(friendlyError(cause)); });
   };
   const options = [...choices.map((choice) => ({ label: choice, pick: () => ask(choice) })), { label: t("chat.setupCard.other"), pick: () => ask() }];
   const byLetter = (event: KeyboardEvent<HTMLElement>) => {
@@ -142,14 +142,16 @@ export function SetupRequestChip({ bot, threadId }: { bot: Bot; threadId: string
 
 function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   const [stopping, setStopping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const stop = () => {
     setStopping(true);
+    setError(null);
     void api(`/api/bots/${bot.id}/setup-request`, { method: "DELETE", body: JSON.stringify({ threadId }) })
-      .catch(() => undefined)
+      .catch((cause: unknown) => setError(friendlyError(cause)))
       .finally(() => setStopping(false));
   };
   return (
-    <div data-setup-request className="mb-2 flex">
+    <div data-setup-request className="mb-2 flex flex-col items-start">
       <span className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2.5 pe-0.5 text-label text-ink-secondary", ELEVATED_FLOAT)}>
         <Sparkles size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
         <bdi dir="auto" className="min-w-0 truncate">{t("composer.setupRequest.waiting", { name: bot.name })}</bdi>
@@ -158,6 +160,7 @@ function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
           <X size={12} />
         </IconButton>
       </span>
+      <Problem at="inline" className="mt-1">{error}</Problem>
     </div>
   );
 }

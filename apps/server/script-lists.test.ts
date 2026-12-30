@@ -8,7 +8,7 @@ import { createScriptLists, type HeldCall, type HeldOutcome, type ScriptListsDep
 
 let dir: string;
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   dir = mkdtempSync(join(tmpdir(), "script-lists-"));
 });
 afterEach(() => {
@@ -86,4 +86,12 @@ it("does not go on after a restart in the middle, and says which one may have ha
   await at.settled();
   expect(at.done).toEqual(["One", "Two"]);
   expect(at.card().scriptList!.items.map(({ state }) => state)).toEqual(["done", "unknown", "failed"]);
+});
+
+it("counts a step that was done at once while the next one still runs", async () => {
+  const at = place((name) => (name === "Slow" ? new Promise(() => {}) : { state: "done" })), lists = at.start();
+  show(lists, ["Quick", "Slow", "Last"]);
+  at.tap(lists, "allow");
+  await at.settled();
+  expect(at.card().scriptList!.items.map(({ state }) => state)).toEqual(["done", "running", undefined]);
 });

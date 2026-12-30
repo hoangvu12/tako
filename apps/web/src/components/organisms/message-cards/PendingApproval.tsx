@@ -55,6 +55,8 @@ export function isProfileApproval(pending: Pending): boolean {
   return Boolean(pending.message.card?.profileRequest);
 }
 
+const isProposal = (pending: Pending): boolean => isRoutineApproval(pending) || isProfileApproval(pending) || titledCard(pending.message.card);
+
 const isOpen = (m: Message): boolean => Boolean(m.kind === "options" && m.card?.requestId && m.card.tool && !m.card.answered && !m.card.dismissed && !m.card.expired);
 
 export function pendingApprovals(messages: Message[]): Pending[] {
@@ -147,7 +149,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   asker,
   askerNamedAbove = false,
   actions,
-  more,
+  onCancelTurn,
   bot,
 }: {
   pending: Pending;
@@ -157,7 +159,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   asker?: Asker;
   askerNamedAbove?: boolean;
   actions?: ReactNode;
-  more?: ReactNode;
+  onCancelTurn?: () => void;
 }) {
   const [openFor, setOpenFor] = useState<string>();
   const { card } = pending.message;
@@ -180,7 +182,8 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     ? <BotAvatar bot={asker} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" />
     : <ShieldCheck size={12} aria-hidden="true" />;
   const source = asker?.name ?? botName ?? t("approval.someone");
-  const hasMore = Boolean(hidden || more) && !movesThread;
+  const cancelsTurn = Boolean(onCancelTurn) && !isProposal(pending);
+  const hasMore = Boolean(hidden || cancelsTurn) && !movesThread;
   const titled = !askerNamedAbove || hasMore;
   return (
     <div
@@ -194,13 +197,11 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       }
       data-ask-card="approval"
     >
-      {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : source} trailing={hasMore ? <>
-        {(hidden || more) && (
-          <IconButton size="tight" label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")} aria-expanded={open} aria-controls={detailsId} onClick={() => setOpenFor(open ? undefined : pending.requestId)} className="-me-1">
-            <ChevronDown size={16} className={cn(open && "rotate-180")} />
-          </IconButton>
-        )}
-      </> : undefined} />}
+      {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : source} trailing={hasMore ? (
+        <IconButton size="tight" label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")} aria-expanded={open} aria-controls={detailsId} onClick={() => setOpenFor(open ? undefined : pending.requestId)} className="-me-1">
+          <ChevronDown size={16} className={cn(open && "rotate-180")} />
+        </IconButton>
+      ) : undefined} />}
       <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className={cn("px-4 py-1", !titled && "pt-3.5")} aria-live="polite">
         {settings ? <SettingsTitle change={settings} /> : pending.message.card?.appAction && !outbound ? (
@@ -230,7 +231,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
                 <RevealedText text={hidden} />
               </pre>
             )}
-            {more}
+            {cancelsTurn && <Button look="quiet" size="card" onClick={onCancelTurn}>{t("approval.action.cancelTurn")}</Button>}
           </div>
         </div>
       )}
@@ -244,8 +245,6 @@ export function PendingApprovalActions({
   pending,
   threadId,
   bot,
-  onCancelTurn,
-  part,
   tag,
   allowAll,
   arrowSpace,
@@ -253,8 +252,6 @@ export function PendingApprovalActions({
   pending: Pending;
   threadId: string;
   bot?: Bot;
-  onCancelTurn?: () => void;
-  part: "primary" | "more";
   tag?: string;
   allowAll?: AllowAll;
   arrowSpace?: ArrowSpace;
@@ -264,8 +261,9 @@ export function PendingApprovalActions({
   const ownerOrAdmin = useOwnerOrAdmin();
   const isRoutineRequest = isRoutineApproval(pending);
   const isProfileRequest = isProfileApproval(pending);
-  const titled = titledCard(pending.message.card);
-  const durableRequest = isRoutineRequest || isProfileRequest || titled;
+  const { card } = pending.message;
+  const titled = titledCard(card);
+  const durableRequest = isProposal(pending);
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
   const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
@@ -291,12 +289,7 @@ export function PendingApprovalActions({
       : pending.allowSession
         ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", { always: true }) }
         : null;
-  if (part === "primary" && isStepCard(pending.message.card)) return <PermissionCardActions pending={pending} threadId={threadId} bot={bot} tag={tag} allowAll={allowAll} arrowSpace={arrowSpace} />;
-  if (part === "more") return durableRequest ? null : (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button look="quiet" size="card" onClick={onCancelTurn}>{t("approval.action.cancelTurn")}</Button>
-    </div>
-  );
+  if (isStepCard(pending.message.card)) return <PermissionCardActions pending={pending} threadId={threadId} bot={bot} tag={tag} allowAll={allowAll} arrowSpace={arrowSpace} />;
   const alwaysButton = always && <Button size="card" title={always.hint} onClick={always.run}>{always.name}</Button>;
   return (
     <Fragment key={pending.requestId}>
@@ -308,7 +301,7 @@ export function PendingApprovalActions({
         </DenyButton>
         {computer && alwaysButton}
         <AllowButton tag={tag} arrowSpace={arrowSpace} menu={byRule.length > 0 ? <WaysToAllow rows={byRule} /> : allowAll && <AllowAllMenu {...allowAll} />} onClick={() => decide("allow")}>
-          {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
+          {list ? list.options[0] : titled ? card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
               ? t("approval.action.confirm")
               : t(allowLabel(pending.message.card))}
         </AllowButton>

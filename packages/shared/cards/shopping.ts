@@ -1,5 +1,5 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Rating, type Source, type Sourced } from "./card.ts";
-import { moneyText, needed, withoutUndefined, readFields, readHttps, readList, readMoney, readRating, readSource, readText, SOURCE_FIELDS, withSource } from "./read.ts";
+import { isGiven, moneyText, needed, withoutUndefined, readFields, readHttps, readList, readMoney, readRating, readSource, readText, SOURCE_FIELDS, withSource } from "./read.ts";
 
 export interface Product {
   /** Names the product within its card, for the detail tab. */
@@ -29,6 +29,7 @@ function readProduct(value: unknown, index: number, cardSource: Source | undefin
   const at = `products[${index}]`;
   const fields = readFields(value, ["title", "url", "photo", "store", "note", "badge", "price", "old_price", "rating", "sold_out", "source"], at);
   const source = readSource(fields.source, `${at}.source`, now) ?? cardSource;
+  if (isGiven(fields.sold_out) && typeof fields.sold_out !== "boolean") throw new CardRefusal(`${at}.sold_out: must be true or false.`);
   const price = readMoney(fields.price, `${at}.price`);
   const oldPrice = readMoney(fields.old_price, `${at}.old_price`);
   if (oldPrice && (oldPrice.currency !== price?.currency || oldPrice.amount <= price.amount)) {

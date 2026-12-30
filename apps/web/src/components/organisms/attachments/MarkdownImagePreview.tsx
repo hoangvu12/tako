@@ -3,6 +3,7 @@ import { Button } from "@/components/atoms/Button";
 import { TextLink } from "@/components/atoms/TextButton";
 import { ImageLoading } from "@/components/organisms/attachments/ImageLoading";
 import { ImageOff } from "@/icons";
+import { cn } from "@/lib/cn";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
 import { knownImageSize, reservedAspect, type MediaSize } from "@/lib/image-cache";
@@ -99,8 +100,8 @@ export function MarkdownImagePreview({
           {!fillsTile && <LoadExternalButton sources={[src]} label={t("attach.loadImage")} />}
         </span>
       ) : filePath && !localMessageImage ? (
-        <span style={frame} className="flex items-center justify-center gap-2 rounded-xl border border-transparent bg-inset text-small leading-[inherit] text-ink-secondary" role="alert">
-          <ImageOff size={17} /> {t("attach.oldImage")}
+        <span style={fillsTile ? frame : undefined} className={cn("flex items-center gap-2 text-small leading-[inherit] text-ink-secondary", fillsTile && "justify-center rounded-xl border border-transparent bg-inset")} role="alert">
+          <ImageOff size={17} /> {t("attach.imageNotHere")}
         </span>
       ) : visibleSource && image ? (
         <AttachmentThumbnail key={visibleSource} image={{ ...image, src: visibleSource }} onPreview={viewer.open} onLoaded={viewer.onLoaded} style={frame}

@@ -88,7 +88,6 @@ describe("German approval cards", () => {
         pending,
         threadId: "thread-1",
         bot: { id: "bot-1", name: "Mochi" } as Bot,
-        part: "primary",
       }),
     ));
 

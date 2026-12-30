@@ -47,6 +47,11 @@ describe("a Markdown or text file's preview", () => {
     expect(container.querySelector('[aria-label="View formatted"]')).not.toBeNull();
   });
 
+  it("says that a picture stored beside the file cannot be shown in the preview", async () => {
+    await show("notes.md", "![The harbour](harbour.png)", true);
+    await vi.waitFor(() => expect(container.querySelector("[data-markdown-image]")?.textContent?.trim()).toBe("This picture can't be shown here"), { timeout: 10_000 });
+  });
+
   it("shows a text file as it is, in a fixed-width face, with no formatted view", async () => {
     await show("run.txt", "line one\n**not bold**", false);
     const text = container.querySelector("[data-file-preview=text]")!;

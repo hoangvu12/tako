@@ -6,13 +6,15 @@ import type { TranscriptFileAttachment } from "@/lib/composer-attachments";
 import { formatBytes } from "@/lib/format-bytes";
 import { t } from "@/lib/i18n";
 import { FileGlyph } from "./FileGlyph";
+import { MessageFolderFiles } from "./FolderFiles";
 import { chipNameAction, SaveIconButton, useFilePreview } from "./HtmlFilePreview";
 import type { MessageAttachmentContext } from "./message-file";
 import { OutsideWorkspaceFile } from "./OutsideWorkspaceFile";
 import { saveFailureText, useLocalFileSave } from "./use-file-save";
 
-function FileCard({ file, save, preview, className }: {
+function FileCard({ file, message, save, preview, className }: {
   file: TranscriptFileAttachment;
+  message: MessageAttachmentContext;
   save: ReturnType<typeof useLocalFileSave>;
   preview: ReturnType<typeof useFilePreview>;
   className?: string;
@@ -21,7 +23,7 @@ function FileCard({ file, save, preview, className }: {
   const dot = file.name.lastIndexOf(".");
   const base = dot > 0 ? file.name.slice(0, dot) : file.name;
   const ext = dot > 0 ? file.name.slice(dot) : "";
-  const kind = ext.slice(1).toUpperCase() || t("attach.file");
+  const kind = save.folder ? t("projects.folder") : ext.slice(1).toUpperCase() || t("attach.file");
   const meta = save.state === "saving" ? t("attach.downloading") : save.state === "saved" ? t("attach.downloaded") : failed ? saveFailureText(save) : file.bytes ? `${kind} · ${formatBytes(file.bytes)}` : kind;
   return <>
     <section data-file-card="" className={cn("chat-file-card relative flex min-h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-tile bg-composer px-5 py-3", className)}
@@ -38,6 +40,7 @@ function FileCard({ file, save, preview, className }: {
       {preview.dialog}
     </section>
     {failed && save.outsideWorkspace && <div className="flex max-w-full flex-wrap items-center gap-x-1.5 text-small leading-[inherit] text-ink-secondary"><OutsideWorkspaceFile filePath={file.path} /></div>}
+    {save.folder && <MessageFolderFiles folderPath={file.path} listing={save.folder} message={message} />}
   </>;
 }
 
@@ -51,7 +54,7 @@ export function AttachedFileChip({ file, message, linked = false, card = false, 
   const save = useLocalFileSave(file.path, file.name, message);
   const preview = useFilePreview(file.path, file.name, message);
   const failed = save.state === "failed";
-  if (card && message && (file.private || linked)) return <FileCard file={file} save={save} preview={preview} className={className} />;
+  if (card && message && (file.private || linked)) return <FileCard file={file} message={message} save={save} preview={preview} className={className} />;
   if (!message || (!file.private && !linked)) {
     return (
       <div title={t("attach.legacyFile", { name: file.name })} className={cn("flex max-w-[280px] items-center gap-2 overflow-hidden rounded-lg border border-transparent bg-inset/70 px-2.5 py-2 text-small leading-[inherit] text-ink-secondary", className)}>
