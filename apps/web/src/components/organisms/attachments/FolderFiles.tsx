@@ -47,7 +47,7 @@ export function MessageFolderFiles({ folderPath, listing, message }: {
       {listing.entries.length === 0 ? (
         <span className="text-ink-secondary">{t("attach.folderEmpty")}</span>
       ) : (
-        <ul aria-label={t("attach.folderFilesAria", { name: listing.name })} className="flex flex-col gap-0.5 ps-1">
+        <ul aria-label={t("attach.folderFilesAria", { name: listing.name })} className="flex flex-col gap-0.5">
           {listing.entries.map((entry) => (
             <MessageFolderFile key={entry.name} folderPath={folderPath} name={entry.name} bytes={entry.bytes} message={message} />
           ))}

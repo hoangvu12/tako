@@ -3462,7 +3462,7 @@
   "server.importNote.notIn": "Не удалось перенести: {names}.",
   "server.importNote.notConnected": "Бот {name} не подключён к {apps}. Подключите его в сведениях о боте → Каналы.",
   "bring.lookFailed": "Не удалось проверить все приложения на этом компьютере.",
-  "bring.failed": "Часть не удалось перенести. Попробуйте ещё раз: Настройки → Общие → Перенести из других приложений.",
+  "bring.failed": "Часть не удалось перенести. Попробуйте ещё раз.",
   "settings.ambient.display.dock": "Для дока ботов.",
   "settings.docs.sendKey.hint": "Клавиша отправки. {key} тоже всегда отправляет.",
   "botPanel.instructions.tooLong": "Слишком длинно, не сохранить. {count} / {limit}",

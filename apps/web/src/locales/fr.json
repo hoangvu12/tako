@@ -2032,7 +2032,7 @@
   "server.importNote.notIn": "Impossible d'importer {names}.",
   "server.importNote.notConnected": "{name} n'est pas connecté à {apps}. Connecte-le dans les détails du bot → Canaux.",
   "bring.lookFailed": "Impossible d'examiner toutes les apps de cet ordinateur.",
-  "bring.failed": "Une partie n'a pas pu être importée. Réessaie depuis Paramètres → Général → Importer depuis d'autres apps.",
+  "bring.failed": "Une partie n'a pas pu être importée. Réessaie.",
   "settings.ambient.display.dock": "Pour le dock des bots.",
   "settings.docs.sendKey.hint": "La touche qui envoie. {key} envoie toujours aussi.",
   "botPanel.backups.useAutomatic": "Choisir les IA de secours automatiquement",

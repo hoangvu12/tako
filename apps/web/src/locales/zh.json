@@ -3581,7 +3581,7 @@
   "bring.sub": "来自你其他 AI 应用的机器人、记忆和技能。这些应用中的内容不会改变。",
   "bring.subNone": "Grok bot、ChatGPT、Claude 和 Gemini 已经很了解你。只需三步即可把这些带到这里。",
   "bring.lookFailed": "无法查看这台电脑上的所有应用。",
-  "bring.failed": "有一部分未能导入。请在「设置 → 通用 → 从其他应用导入」中重试。",
+  "bring.failed": "有一部分未能导入。请重试。",
   "botPanel.page.folder": "工作文件夹",
   "botPanel.ui.taskDeleteAllConversations": "删除所有对话…",
   "botPanel.ui.botSettingsSectionsIdentity": "名称和角色",

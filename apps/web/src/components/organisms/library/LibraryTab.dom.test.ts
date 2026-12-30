@@ -125,12 +125,17 @@ it("downloads a photo that was just sent, also once its first address is gone", 
   expect(asked.at(-1)).toBe("/api/attachments/newest.jpg");
 });
 
-it("lists the files of a folder that is pressed", async () => {
+it("lists the files of a folder that is pressed, and folds them again", async () => {
   sent = [{ kind: "file", id: "plans", name: "plans", path: "/a/plans", at: START, by: "bot", place: at("plans") }];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => path.endsWith("/messages/plans/file")
     ? Response.json({ name: "plans", entries: [{ name: "route.md", bytes: 12, mime: "text/markdown" }], truncated: false }, { headers: { "x-tako-folder": "1" } })
     : answer(path, init));
   await arrives(() => {});
+  await click(row("plans").querySelector("button")!);
+  await settle();
+  expect(document.querySelector('ul[aria-label="Files in plans"]')?.textContent).toContain("route.md");
+  await click(row("plans").querySelector("button")!);
+  expect(document.querySelector('ul[aria-label="Files in plans"]')).toBeNull();
   await click(row("plans").querySelector("button")!);
   await settle();
   expect(document.querySelector('ul[aria-label="Files in plans"]')?.textContent).toContain("route.md");

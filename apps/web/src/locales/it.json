@@ -3369,7 +3369,7 @@
   "server.importNote.notIn": "Impossibile portare qui {names}.",
   "server.importNote.notConnected": "{name} non è connesso a {apps}. Connettilo nei dettagli del bot → Canali.",
   "bring.lookFailed": "Non è stato possibile controllare tutte le app su questo computer.",
-  "bring.failed": "Una parte non è arrivata. Riprova da Impostazioni → Generale → Porta da altre app.",
+  "bring.failed": "Una parte non è arrivata. Riprova.",
   "settings.ambient.display.dock": "Per il dock dei bot.",
   "settings.docs.sendKey.hint": "Il tasto che invia. Anche {key} invia sempre.",
   "botPanel.instructions.tooLong": "Troppo lungo per essere salvato. {count} / {limit}",

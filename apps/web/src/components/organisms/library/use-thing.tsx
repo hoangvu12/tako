@@ -39,6 +39,7 @@ export interface UsedThing {
   open(): void;
   menu: MenuRow[];
   problem: string | undefined;
+  isFolder: boolean;
   window: ReactNode;
 }
 
@@ -68,7 +69,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, showPi
   const save = useLocalFileSave(filePath, name, place);
   const preview = useFilePreview(filePath, name, thing.kind === "file" ? place : undefined);
   const wholeDocument = useDocumentToSave(bot.id), showDocument = useShowDocument();
-  const [problem, setProblem] = useState(""), [isWatching, setWatching] = useState(false);
+  const [problem, setProblem] = useState(""), [isWatching, setWatching] = useState(false), [isFolded, setFolded] = useState(false);
 
   const attempt = (work: () => Promise<unknown>, otherwise: string) => {
     setProblem("");
@@ -83,7 +84,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, showPi
   }));
   const download = pictureSrc ? () => attempt(() => savePicture(pictureSrc, name), t("attach.downloadFailed"))
     : thing.kind === "document" ? () => attempt(async () => downloadDocument(await wholeDocument(thing.document.id)), t("attach.downloadFailed"))
-    : filePath ? () => void save.save()
+    : filePath ? () => { setFolded(false); void save.save(); }
     : undefined;
   const copyLink = thing.kind === "link" && (async () => {
     setProblem("");
@@ -96,6 +97,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, showPi
     if (thing.kind === "video") return setWatching(true);
     if (thing.kind === "page") return showInChat?.();
     if (preview.opens) return preview.show();
+    if (save.folder && !isFolded) return setFolded(true);
     download?.();
   };
   const menu: (MenuRow | false | undefined)[] = [
@@ -109,6 +111,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, showPi
     open,
     menu: menu.filter((row) => row !== false && row !== undefined),
     problem: problem || (save.state === "failed" ? saveFailureText(save) : pinProblem),
-    window: <>{save.folder && place && <div className="pb-1.5 ps-[58px] pe-2"><MessageFolderFiles folderPath={filePath} listing={save.folder} message={place} /></div>}{preview.dialog}{isWatching && thing.kind === "video" && <Film thing={thing} onClose={() => setWatching(false)} />}</>,
+    isFolder: save.folder !== null,
+    window: <>{save.folder && !isFolded && place && <div className="pb-1.5 ps-[58px] pe-2"><MessageFolderFiles folderPath={filePath} listing={save.folder} message={place} /></div>}{preview.dialog}{isWatching && thing.kind === "video" && <Film thing={thing} onClose={() => setWatching(false)} />}</>,
   };
 }

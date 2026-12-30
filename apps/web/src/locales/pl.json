@@ -3462,7 +3462,7 @@
   "server.importNote.notIn": "Nie udało się przenieść: {names}.",
   "server.importNote.notConnected": "{name} nie ma połączenia z: {apps}. Połącz w szczegółach bota → Kanały.",
   "bring.lookFailed": "Nie udało się sprawdzić wszystkich aplikacji na tym komputerze.",
-  "bring.failed": "Części nie udało się przenieść. Spróbuj ponownie w Ustawienia → Ogólne → Przenieś z innych aplikacji.",
+  "bring.failed": "Części nie udało się przenieść. Spróbuj ponownie.",
   "settings.ambient.display.dock": "Dotyczy Docka botów.",
   "settings.docs.sendKey.hint": "Klawisz, który wysyła. {key} też zawsze wysyła.",
   "botPanel.instructions.tooLong": "Za długie, by zapisać. {count} / {limit}",

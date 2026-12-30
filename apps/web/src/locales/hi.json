@@ -2031,7 +2031,7 @@
   "server.importNote.notIn": "{names} को नहीं लाया जा सका।",
   "server.importNote.notConnected": "{name} {apps} से कनेक्ट नहीं है। इसे बॉट के विवरण → चैनल में कनेक्ट करें।",
   "bring.lookFailed": "इस कंप्यूटर के सभी ऐप नहीं देखे जा सके।",
-  "bring.failed": "कुछ चीज़ें नहीं लाई जा सकीं। सेटिंग्स → सामान्य → दूसरे ऐप से लाएँ से फिर कोशिश करें।",
+  "bring.failed": "कुछ चीज़ें नहीं लाई जा सकीं। फिर कोशिश करें।",
   "settings.ambient.display.dock": "बॉट डॉक के लिए।",
   "settings.docs.sendKey.hint": "भेजने वाली कुंजी। {key} भी हमेशा भेजता है।",
   "botPanel.backups.useAutomatic": "अपने-आप वाले बैकअप इस्तेमाल करें",

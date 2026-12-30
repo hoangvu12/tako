@@ -4466,7 +4466,7 @@
   "bring.working": "Trayendo tu configuración…",
   "bring.done": "Se importó: {list}.",
   "bring.allHere": "Ya estaba todo aquí.",
-  "bring.failed": "No se pudo traer una parte. Inténtalo de nuevo desde ajustes → general → traer de otras apps.",
+  "bring.failed": "No se pudo traer una parte. Inténtalo de nuevo.",
   "bring.routines": "{count} rutinas en pausa",
   "bring.routinesOne": "1 rutina en pausa",
   "bring.alsoCame": "También se importó: {list}.",

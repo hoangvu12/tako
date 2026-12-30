@@ -24,7 +24,7 @@ export const ThingRow = memo(function ThingRow({ thing, shelf, age, pinProblem, 
         moreAt="end-1 top-1/2 -translate-y-1/2 text-ink-secondary hover:bg-fill hover:text-ink aria-expanded:bg-fill aria-expanded:text-ink"
       >
         <span className="relative">
-          <ThingFace thing={shown} page={page} pictureSrc={pictureSrc} className="size-10 rounded-lg" />
+          <ThingFace thing={shown} page={page} pictureSrc={pictureSrc} isFolder={used.isFolder} className="size-10 rounded-lg" />
           {thing.kind === "video" && thing.stored && <span className="absolute inset-0 overflow-hidden rounded-lg"><PlaySign /></span>}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">

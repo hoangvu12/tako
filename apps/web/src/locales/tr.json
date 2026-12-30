@@ -3151,7 +3151,7 @@
   "server.importNote.notIn": "Getirilemedi: {names}.",
   "server.importNote.notConnected": "{name} şuraya bağlı değil: {apps}. Botun ayrıntıları → Kanallar bölümünden bağla.",
   "bring.lookFailed": "Bu bilgisayardaki uygulamaların hepsine bakılamadı.",
-  "bring.failed": "Bir kısmı getirilemedi. Ayarlar → Genel → Diğer uygulamalardan getir bölümünden tekrar dene.",
+  "bring.failed": "Bir kısmı getirilemedi. Tekrar dene.",
   "settings.ambient.display.dock": "Bot Dock’u için.",
   "settings.docs.sendKey.hint": "Gönderen tuş. {key} da her zaman gönderir.",
   "botPanel.backups.useAutomatic": "Otomatik yedekleri kullan",

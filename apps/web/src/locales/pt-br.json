@@ -3420,7 +3420,7 @@
   "server.importNote.notIn": "Não foi possível trazer {names}.",
   "server.importNote.notConnected": "{name} não está conectado a {apps}. Conecte nos detalhes do bot → Canais.",
   "bring.lookFailed": "Não foi possível verificar todos os apps deste computador.",
-  "bring.failed": "Uma parte não pôde ser trazida. Tente novamente em Configurações → Geral → Trazer de outros apps.",
+  "bring.failed": "Uma parte não pôde ser trazida. Tente novamente.",
   "settings.ambient.display.dock": "Para o Dock de bots.",
   "settings.docs.sendKey.hint": "A tecla que envia. {key} também sempre envia.",
   "botPanel.backups.useAutomatic": "Usar backups automáticos",

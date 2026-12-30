@@ -4887,7 +4887,7 @@
   "bring.working": "Deine Einrichtung wird übernommen…",
   "bring.done": "Übernommen: {list}.",
   "bring.allHere": "Alles war bereits hier.",
-  "bring.failed": "Einiges konnte nicht übernommen werden. Versuch es erneut unter Einstellungen → Allgemein → Aus anderen Apps übernehmen.",
+  "bring.failed": "Einiges konnte nicht übernommen werden. Versuch es erneut.",
   "bring.routines": "{count} pausierte Routinen",
   "bring.routinesOne": "1 pausierte Routine",
   "bring.alsoCame": "Außerdem übernommen: {list}.",
