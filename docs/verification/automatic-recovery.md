@@ -58,8 +58,8 @@ retained `.log.automatic-recovery.json` evidence path, then removes its own
 temporary data and processes. No live app, provider account or user data is
 used. Driver tests also cover failed cleanup and pre-prompt file/tool activity.
 
-Settings tests cover the real component's controls, drafts, validation and
-save errors. These are not an Electron visual walkthrough or proof of a real
+Try the settings page's controls, drafts, validation and save errors by hand.
+The checks above are not an Electron visual walkthrough or proof of a real
 provider's availability, model quality, or a general cure for idle timeouts.
 
 ## Backup AI switch

@@ -65,5 +65,4 @@ pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.
 
 - Not closed: a bot's shell under `service` trust can still open a thread, stop
   a request and decline a card, and read files its user owns.
-- The Settings screens and the sign-in redirect were checked by rendering and
-  unit tests, not in Electron or a browser.
+- The Settings screens and the sign-in redirect were not checked in Electron or a browser.

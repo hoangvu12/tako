@@ -1,12 +1,56 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import http from "node:http";
+import net from "node:net";
 import test from "node:test";
 
-import { freePort, portTaken, reapServer, strandedServerOn } from "./server-port.mjs";
+import { pollServerIdentity } from "./server-boot-probe.mjs";
+import { freePort, pickServerPort, portTaken, reapServer, strandedServerOn } from "./server-port.mjs";
 
 const APP = "/Applications/Tako.app/Contents/MacOS/Tako";
 const HELPER = "/Applications/Tako.app/Contents/Frameworks/Tako Helper.app/Contents/MacOS/Tako Helper --type=utility --utility-sub-type=node.mojom.NodeService";
 
+function listen(server) {
+  return new Promise((resolve) => server.listen({ host: "127.0.0.1", port: 0 }, () => resolve(server.address().port)));
+}
+const close = (server) => new Promise((resolve) => server.close(() => resolve()));
+
+test("a port another program answers on is taken; a free one is not", async (t) => {
+  const other = net.createServer();
+  const port = await listen(other);
+  t.after(() => close(other));
+  assert.equal(await portTaken(port), true);
+  assert.equal(await portTaken(await freePort()), false);
+});
+
+test("port taken by another program: the server starts on the next port and the app connects to it", async (t) => {
+  // another app's server on the first desktop port, answering health checks as if it were Tako
+  const other = http.createServer((_req, res) => res.end(JSON.stringify({ app: "tako" })));
+  const first = await listen(other);
+  t.after(() => close(other));
+  const second = await freePort();
+  const lines = [];
+  const { port, busy } = await pickServerPort([first, second], { log: (line) => lines.push(line) });
+  assert.equal(port, second);
+  assert.deepEqual(busy, [first]);
+  assert.match(lines.join("\n"), new RegExp(`port ${first} is in use by another program`));
+
+  const ours = http.createServer((_req, res) => res.end(JSON.stringify({ app: "tako", pid: process.pid, static: true })));
+  await new Promise((resolve) => ours.listen({ host: "127.0.0.1", port }, resolve));
+  t.after(() => close(ours));
+  const identity = await pollServerIdentity({ port, pid: () => process.pid, bootTimeoutMs: 5_000 });
+  assert.equal(identity.outcome, "ready");
+});
+
+test("every desktop port taken: the system picks a free one instead of giving up", async (t) => {
+  const servers = [net.createServer(), net.createServer()];
+  const ports = await Promise.all(servers.map(listen));
+  t.after(() => Promise.all(servers.map(close)));
+  const { port, busy } = await pickServerPort(ports);
+  assert.deepEqual(busy, ports);
+  assert.ok(port > 0 && !ports.includes(port));
+  assert.equal(await portTaken(port), false);
+});
 
 test("strandedServerOn reads the listener and its parent from lsof and ps", async () => {
   const calls = [];

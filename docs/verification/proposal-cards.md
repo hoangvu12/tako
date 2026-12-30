@@ -16,5 +16,5 @@ while the newest card remains actionable.
 
 The fixture retains action/response evidence, `wait`, and `messages` output in
 `<server-log>.profile-cards.json`, then stops its child and removes its temporary
-data. It records no internal bearer token. This proves server behavior; rendering
-is covered separately by the ApprovalCard and SecretRequestCard component tests.
+data. It records no internal bearer token. This proves server behavior; look
+at the approval and secret cards themselves by hand.

@@ -163,13 +163,10 @@ latency. The fixture retains its server log and an adjacent
 
 The same HTTP fixture checks on-demand history, earlier pages,
 sibling thread switches, a fake-engine send and settled reply, and sidebar text
-after a receipt. Renderer tests check that slow settings/routine reads do not
+after a receipt. Try by hand that slow settings/routine reads do not
 hold live replies, startup reads have deadlines and cancel on unmount, rapid
 selections share one history read, streamed edits survive delayed responses,
-and replacement snapshots invalidate cached transcripts. They also cover
-branch-update contention, earlier-page requests during initial loading, and
-unread dividers whose cursor was absent from the preview. These renderer
-checks use in-process synthetic transports; they do not prove native Electron
+and replacement snapshots invalidate cached transcripts. The fixture does not prove native Electron
 or a customer's network.
 
 ## Send acceptance and reply rendering

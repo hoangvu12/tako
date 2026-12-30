@@ -1,4 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
@@ -6,7 +8,7 @@ import { afterEach, expect, it } from "vite-plus/test";
 import type { AppConfig } from "../config.ts";
 import { mcpServerConfigHash } from "../mcp-app-catalog.ts";
 import type { OwnMcpServers } from "../own-mcp-servers.ts";
-import { createMcpServersHost } from "./mcp-servers-host.ts";
+import { createMcpServersHost, urlServerAnswers } from "./mcp-servers-host.ts";
 
 const NONE: OwnMcpServers = { servers: {}, entries: [] };
 const dirs: string[] = [];
@@ -131,6 +133,30 @@ it("leaves a URL server that does not answer out of turns and says so once; one 
   expect(told).toEqual([{ text: "The Down tool doesn't start, so it's off for now. It comes back on its own once it starts.", about: "paul" }]);
   await host.prepare(PAUL);
   expect(started, "a failed check is not repeated before every turn").toHaveLength(2);
+});
+
+it("counts a URL server as up when it answers, even to refuse its keys, and as down when it is unreachable or silent", async () => {
+  const servers: Server[] = [];
+  const listen = async (handler: Parameters<typeof createServer>[1]) => {
+    const server = createServer(handler);
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
+  };
+  try {
+    const refusing = await listen((_req, res) => { res.writeHead(401).end(); });
+    const silent = await listen(() => {});
+    const missing = await listen((_req, res) => { res.writeHead(404).end(); });
+    const closed = await listen(() => {});
+    await new Promise<void>((resolve) => servers.pop()!.close(() => resolve()));
+    expect(await urlServerAnswers({ type: "http", url: refusing, headers: { authorization: "Bearer wrong" } })).toEqual({ ok: true, refused: true });
+    expect(await urlServerAnswers({ type: "http", url: silent, headers: {} }, 300)).toEqual({ ok: false, error: "The server did not answer in time." });
+    expect(await urlServerAnswers({ type: "http", url: closed, headers: {} })).toEqual({ ok: false, error: "Could not reach this address. Check the URL and your network." });
+    expect(await urlServerAnswers({ type: "http", url: missing, headers: {} })).toEqual({ ok: false, error: "The server answered HTTP 404. Check the address and headers." });
+  } finally {
+    for (const server of servers) server.closeAllConnections();
+    await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+  }
 });
 
 const OWN: OwnMcpServers = {

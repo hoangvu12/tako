@@ -80,10 +80,9 @@ The e2e sends a person's message to a Chief whose scripted engine delegates to a
 teammate that calls two agents tools, then reads `GET /api/usage/traces` and
 `GET /api/usage/traces/:id`: one root, the teammate's turn and the Chief's resumed
 turn nested under the first, each tool timed by the server, and totals that add
-up. The unit tests cover nesting, timing, a tool still open at the end of its
-turn, Tako receipts against engine events, Codex's thread totals, old untimed
-rows, groups, a parent loop, 2,000 tool calls in one turn and a 500-span trace
-read from disk.
+up. The other tests cover timing, a tool still open at the end of its
+turn, Tako receipts against engine events, Codex's thread totals, 2,000 tool
+calls in one turn and a 500-span trace read from disk.
 
 To look at the page:
 

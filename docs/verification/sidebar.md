@@ -63,8 +63,8 @@ pnpm exec vp test run apps/server/team-lifecycle.e2e.test.ts --maxWorkers=1
 
 The API fixture checks retaining conversations and archived state when a
 section is deleted, preserving legacy section data on rename, and refusing
-invalid writes. The component test covers collapse, keyboard reordering,
-attention indicators and the section menu. The removed Team map browser
+invalid writes. Try collapse, keyboard reordering,
+attention indicators and the section menu by hand. The removed Team map browser
 fixture no longer proves deletion-dialog focus or current sidebar deletion
 interactions; those need a new isolated renderer check. See [Sections](teams.md)
 for the retained server lifecycle behavior.

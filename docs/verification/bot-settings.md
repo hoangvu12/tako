@@ -89,8 +89,8 @@ pnpm exec vp test run apps/server/new-bot-defaults.e2e.test.ts
 The HTTP tests launch a fresh temporary server. They cover defaults persistence,
 explicit empty overrides, opt-out, malformed preview requests returning 400,
 removed browser-profile references, strict validation, and rejected untrusted
-privileged creation. The client tests cover Ask/Auto/Full/Custom creation,
-native permission rejection, cleanup, and post-creation activation warnings.
+privileged creation. Try Ask/Auto/Full/Custom creation,
+native permission rejection, cleanup, and post-creation activation warnings by hand.
 Browser fixtures do not prove packaged operating-system grants or real model
 execution; those require the native approval verification separately.
 

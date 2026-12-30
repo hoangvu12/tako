@@ -32,6 +32,13 @@ function oldNames(base, commit) {
 
 const endingOf = (file) => TEST_ENDING.exec(file)?.[0];
 
+const namesOfTests = (text) => [...text.matchAll(/\b(?:it|test)(?:\.\w+)*\(\s*(["'`])(.+?)\1\s*,/g)].map(([, , name]) => name);
+
+function namesOfOldTests(base, commit) {
+  const touched = git("diff", "--name-only", "--no-renames", "--diff-filter=MD", "-z", base, commit).split("\0").filter(endingOf);
+  return new Set(touched.flatMap((file) => namesOfTests(git("show", `${base}:${file}`))));
+}
+
 function newTestFiles(base, commit, read) {
   const added = git("diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", base, commit).split("\0")
     .filter((file) => endingOf(file) && !WELCOME.test(file));
@@ -40,7 +47,12 @@ function newTestFiles(base, commit, read) {
   const rules = [...read(RULE_LIST).matchAll(/"([^"]+)"/g)].map(([, path]) => path);
   const isRule = (file) => rules.some((rule) => rule.endsWith("/") ? file.startsWith(rule) : file === rule);
   const isMoved = (file) => oldNameOf(file) !== file && endingOf(oldNameOf(file)) === endingOf(file);
-  return added.filter((file) => !isRule(file) && !isMoved(file))
+  const oldTests = namesOfOldTests(base, commit);
+  const isSplitOff = (file) => {
+    const names = namesOfTests(read(file));
+    return names.length > 0 && names.every((name) => oldTests.has(name));
+  };
+  return added.filter((file) => !isRule(file) && !isMoved(file) && !isSplitOff(file))
     .map((file) => `${file}: no new test here, and no new unit test anywhere; try your change for real, and only where a person would notice the fault extend or add tests/integration/<feature>.integration.test.ts or tests/whole-app/<feature>.e2e.test.ts (docs/development.md, Tests)`);
 }
 

@@ -1,6 +1,6 @@
 # MCP sign-in from another computer
 
-Run the focused unit tests and API tests:
+Run the sign-in and API tests:
 
 ```sh
 pnpm exec vp test run apps/server/mcp-oauth.test.ts apps/server/mcp-oauth-store.test.ts apps/server/mcp-probe.test.ts

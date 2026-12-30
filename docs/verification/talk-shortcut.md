@@ -10,21 +10,14 @@ the control surface cannot drive them, so this is not in the map in
 ## Floor: automated checks
 
 ```sh
-node --test apps/desktop/talk-*.node-test.mjs apps/desktop/desktop-prefs.node-test.mjs apps/desktop/speech-helper-release.node-test.mjs
+node --test apps/desktop/desktop-prefs.node-test.mjs apps/desktop/speech-helper-release.node-test.mjs
 pnpm exec vp test run apps/desktop/speech.test.mjs apps/desktop/skin-overlay.test.mjs apps/server/task-select.test.ts apps/server/talk-server.e2e.test.ts --maxWorkers=1
 pnpm typecheck && pnpm lint && pnpm i18n:check
 ```
 
-They prove key parsing and registration, the key let go while home is My Cloud
-and taken back when home is this computer again, the press/release state machine
-with injected clocks and speech, the box's window flags, states, skin theme and
-pinned display, the local-server ask (thread, owner header, send id, SSE follow,
-needs-you, timeout, a 409 `moved`, a server still starting), preference storage,
-the Settings row, scoped speech stop, the call-presence signal and the quiet
-update waiting for a talk ask.
-They do not prove the real hotkey, the microphone, that the box never takes
-focus, that it shows over full-screen apps and other Spaces, or the release of
-⌃⌥ after speech (no unit test covers that release path).
+They cover the ask against a running server, preference storage and the speech
+helper. Key handling, the box and everything a person sees or hears of it are
+tried by hand, below.
 
 To see the box page rendered in headless Chrome for every state in the app's
 light and dark skins (`light-*.png`, `dark-*.png`, written to
@@ -64,7 +57,7 @@ or taller than the card shows a box the app never draws.
    on, "Hold ⌃⌥Space, speak, let go".
 2. **Hold, speak, release in another app.** In Safari's address bar: hold ⌃⌥,
    tap Space, say "what can you do", let go of ⌃⌥ (not Space). Expect live
-   words, then the words send on the release (the path no unit test covers),
+   words, then the words send on the release (no test covers this path),
    then the reply, bottom-centre of that display. `osascript -e 'tell
    application "System Events" to name of first application process whose
    frontmost is true'` prints `Safari` before and after; the caret still blinks

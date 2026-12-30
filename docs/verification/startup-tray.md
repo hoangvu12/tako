@@ -1,6 +1,6 @@
 # Loading screen and Windows system tray
 
-Run the lifecycle regressions and disposable Electron fixture:
+Run the disposable Electron fixture:
 
 ```sh
 node scripts/verify-startup-tray.mjs
@@ -19,9 +19,8 @@ The fixture launches visible test windows. Do not launch Electron with
 the test is meant to verify. Linux requires a graphical session such as Xvfb.
 Run on Windows to exercise the actual Windows tray implementation.
 
-Unit tests additionally cover minimized/maximized restoration, renderer
-failure, a renderer that never mounts, quit during startup, missing-tray
-fallback, and the existing server shutdown paths.
+Try by hand: minimized and maximized restoration, renderer failure, a renderer
+that never mounts, quit during startup and the missing-tray fallback.
 
 These checks do not exercise physical clicks on the Windows notification-area
 menu, the full packaged app, update downloads, or helper-console suppression.

@@ -34,7 +34,7 @@ Expected:
   and Tako's answerer, and Gmail's answer reaches it as records. A later
   ordinary turn's conversation search does not find the run.
 
-## Unit tests
+## Routine engine
 
 `apps/server/routine-checks-engine.test.ts` covers the routine engine with checks:
 quiet ticks, one batched run, overlap, catch-up, wake times, backoff, the daily

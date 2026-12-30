@@ -33,11 +33,9 @@ The current offline checks are:
 pnpm exec vp test run apps/server/routes/helper-followup.test.ts
 ```
 
-They cover navigation, AI readiness and sign-in errors, talking-style saves,
-Chief assignment without replacement, replay and hosted-session gating. The helper tests cover
-first-message chips and a follow-up written once for the helper's own person.
-These use synthetic accounts and do not prove real provider authentication or
-native Electron permissions.
+They cover a follow-up written once for the helper's own person. Try navigation,
+AI readiness, sign-in errors and talking-style saves by hand, as below. Neither
+proves real provider authentication or native Electron permissions.
 
 For a manual renderer pass, launch the isolated full-app fixture following
 [Chat UI](chat-ui.md):
@@ -60,8 +58,8 @@ about 4 s, and a headless Chrome with every non-loopback request aborted. From
 opening the page to the job's result on screen, with 2 s of reading and 1 s
 before pressing Start built in: 12.5 s with a detected sign-in, 17.2 s signed
 out (Sign in, paste a code, then the job). Model time in real use is extra and
-was not measured. The free-backup state is covered by the component tests
-only; the fixture has no OpenCode free model. Stop the fixture launcher with Ctrl-C when finished.
+was not measured. The free-backup state is not covered:
+the fixture has no OpenCode free model. Stop the fixture launcher with Ctrl-C when finished.
 
 ## Providers connected after first launch
 
@@ -76,9 +74,7 @@ in persisted bot records and fake-provider arguments, settled turns and bounded
 transcripts. Existing bot choices and explicitly pinned thread models survive
 both automatic repair and a restart. Disabled and signed-out engines stay unset.
 Guarded messages recheck permissions after held provider discovery before starting.
-Pure-picker tests cover API/custom engines, empty catalogs, fallback model options
-and organization policy. Dialog tests cover blank saved new-bot templates without
-replacing deliberate choices. Real provider authentication and packaged native
+Real provider authentication and packaged native
 installation are not exercised by these offline fixtures.
 
 ## Who gets the first run

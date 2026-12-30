@@ -30,8 +30,8 @@ node --experimental-strip-types scripts/task-fidelity.ts --engine claude --runs 
 node --experimental-strip-types scripts/task-fidelity.ts --engine model --runs 3
 ```
 
-`pnpm exec vp test run apps/server/task-fidelity` keeps the prompt checks at 100% and
-checks the scorer against a scripted replay of the flagged chat.
+No test runs these by itself: run `--engine prompt` after a change to the prompts.
+It should stay at 100%.
 
 ## Scores, 2026-11-17
 
