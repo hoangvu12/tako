@@ -48,6 +48,14 @@
       "reason": "Red, then green on the same commit in main's run 52663997025: the memory import after the server's start reached the bot the test had just made, and noted where its backup lies. That path names the first device, so it differs after the move. Nothing in the app reads it.",
       "since": "2026-12-30",
       "expires": "2027-01-13"
+    },
+    {
+      "file": "apps/web/src/tako/engine-pacing.test.ts",
+      "test": "idle beats > lets no more than two of thirty idle takos move at once, and none under the pointer",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in main's run 52672914306: over its 30 seconds on a slow machine (33.5, then 16.2 when run alone). It compares thirty drawings over 2,400 frames, which is only calculation; no check in it failed.",
+      "since": "2026-12-30",
+      "expires": "2027-01-13"
     }
   ]
 }
