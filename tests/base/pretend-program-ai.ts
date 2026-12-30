@@ -7,10 +7,12 @@ import type { PretendAi, Turn } from "./pretend-ai.ts";
 import { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 
 interface ToolServer { url: string; headers: Record<string, string> }
+interface ToolServers { agents: ToolServer; browser?: ToolServer; apps?: ToolServer }
 interface Heard { type: string; uuid?: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
 
 const VERSION = "2.1.354 (Claude Code)\n";
 const USD_FOR_A_TURN = 1;
+const SERVER_OF: Readonly<Record<string, keyof ToolServers>> = { control: "browser", run_app_action: "apps" };
 const NOT_LOGGED_IN = "Not logged in · Please run /login";
 const REFUSED_AS_SIGNED_OUT = [
   { type: "assistant", message: { model: "<synthetic>", content: [{ type: "text", text: NOT_LOGGED_IN }] }, error: "authentication_failed", is_api_error_message: true },
@@ -24,13 +26,13 @@ class TurnInTheProgram implements Turn {
   static #made = 0;
   readonly signedInAs: string;
   readonly #says: (frame: Record<string, unknown>) => void;
-  readonly #tools: ToolServer;
+  readonly #tools: ToolServers;
   readonly #ai: PretendAi;
   readonly #programEnds: AbortSignal;
   readonly heard: string;
   readonly knows: string;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string, knows: string) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServers, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string, knows: string) {
     this.heard = heard;
     this.knows = knows;
     this.#ai = ai;
@@ -45,18 +47,30 @@ class TurnInTheProgram implements Turn {
   }
 
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
-    const id = `toolu-${++TurnInTheProgram.#made}`;
-    this.#says({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__agents__${tool}`, input }] } });
-    const response = await this.#ai.waitsFor(tool, fetch(this.#tools.url, {
-      method: "POST",
-      signal: this.#programEnds,
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...this.#tools.headers },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: input } }),
-    }));
-    const { result } = await response.json() as { result: { isError?: boolean; content: { text: string }[] } };
+    const id = `toolu-${++TurnInTheProgram.#made}`, server = SERVER_OF[tool] ?? "agents";
+    this.#says({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__${server}__${tool}`, input }] } });
+    const result = await this.#ai.waitsFor(tool, this.#asks<{ isError?: boolean; content: { text: string }[] }>(server, "tools/call", { name: tool, arguments: input }));
     this.#ai.everythingGiven += JSON.stringify(result);
     this.#says({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: result.isError === true, content: result.content }] } });
     return result.content.map(({ text }) => text).join("\n");
+  }
+
+  async says(text: string): Promise<void> {
+    const { tools } = await this.#asks<{ tools: { name: string }[] }>("agents", "tools/list", {});
+    if (tools.some(({ name }) => name === "send_message")) await this.uses("send_message", { text, end_turn: true });
+    else this.#says({ type: "assistant", message: { content: [{ type: "text", text }] } });
+  }
+
+  async #asks<Result>(server: keyof ToolServers, method: string, params: Record<string, unknown>): Promise<Result> {
+    const at = this.#tools[server];
+    if (!at) throw new Error(`Tako gave this turn no ${server} tools`);
+    const response = await fetch(at.url, {
+      method: "POST",
+      signal: this.#programEnds,
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...at.headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    return (await response.json() as { result: Result }).result;
   }
 }
 
@@ -103,22 +117,22 @@ export class PretendProgramAi {
       caller.end("{}");
     }
     else if (wordAfter(words, "--output-format") === "stream-json") await this.#talks(words, folder, lines, caller);
-    else if (wordAfter(words, "--output-format") === "json") await this.#writesOnce(lines, lastLine, caller);
+    else if (wordAfter(words, "--output-format") === "json") await this.#writesOnce(wordAfter(words, "--system-prompt"), lines, lastLine, caller);
     else throw new Error(`it was started in a way it does not know: ${words.join(" ").slice(0, 400)}`);
   }
 
-  async #writesOnce(lines: AsyncIterable<string>, lastLine: string, caller: Socket): Promise<void> {
+  async #writesOnce(instructions: string | undefined, lines: AsyncIterable<string>, lastLine: string, caller: Socket): Promise<void> {
     const heard: string[] = [];
     for await (const line of lines) heard.push(line);
     const wasStoppedBeforeItReadAll = heard.pop() !== lastLine;
     if (wasStoppedBeforeItReadAll) return void caller.end();
-    const prompt = heard.join("\n");
+    const prompt = [...(instructions ? [instructions] : []), ...heard].join("\n");
     caller.end(JSON.stringify({ type: "result", is_error: false, result: await this.#ai.answerToSideRequest(prompt), usage: USAGE, total_cost_usd: 0 }));
   }
 
   async #talks(words: string[], folder: string, lines: AsyncIterable<string>, caller: Socket): Promise<void> {
     const model = wordAfter(words, "--model"), config = wordAfter(words, "--mcp-config");
-    const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: { agents: ToolServer } }).mcpServers.agents;
+    const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: ToolServers }).mcpServers;
     const session = wordAfter(words, "--session-id") ?? wordAfter(words, "--resume")!;
     const says = (frame: Record<string, unknown>) => { caller.write(`${JSON.stringify({ session_id: session, ...frame })}\n`); };
     const goesWrong = Promise.withResolvers<never>(), unread: Heard[] = [], program = new AbortController();
@@ -156,15 +170,14 @@ export class PretendProgramAi {
     caller.end();
   }
 
-  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => Turn): Promise<void> {
+  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => TurnInTheProgram): Promise<void> {
     says({ type: "system", subtype: "init", model, tools: [] });
     for (let heard = unread.shift(); heard; heard = unread.shift()) {
       const { uuid, message } = heard, content = message!.content;
       if (uuid) says({ type: "user", isReplay: true, uuid, message });
       const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
       const turn = begins(said);
-      const text = await this.#ai.answerTo(model, said)(turn);
-      await turn.uses("send_message", { text, end_turn: true });
+      await turn.says(await this.#ai.answerTo(model, said)(turn));
     }
   }
 }

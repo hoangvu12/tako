@@ -262,6 +262,20 @@ export const MAP = {
       "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
     },
   },
+  "T-F11": {
+    says: "A check-in buys only what a rule allows beforehand, and never twice",
+    code: [
+      "apps/server/check-in", "apps/server/permissions", "apps/server/purchase-gate.ts", "apps/server/outbound-hold.ts", "apps/server/routes/purchases.ts", "apps/server/host/browser-call.ts", "apps/server/browser", "apps/server/control",
+      "apps/server/drivers/agents-purchase-tools.ts", "packages/shared/purchase.ts", "packages/shared/amount.ts",
+    ],
+    cases: {
+      "F5.4-no-rule": ["A check-in buys nothing that no Never ask rule covers, also in Full access"],
+      "F5.4-one-order": ["Under a rule that names the tea, the shop and the highest total it buys, once, though the bot presses twice"],
+      "F5.4-other-total": ["It buys nothing when the total that it was allowed isn't on the page"],
+      "F5.4-doubt": ["When the page doesn't change after the press, nobody knows whether it was paid: it presses no second time"],
+      "F5.4-next-check-in": ["An app takes the order of a check-in, and its answer is lost: the next check-in buys nothing again"],
+    },
+  },
   "T-G8": {
     says: "Nothing is bought without the yes that the mode asks for, and one yes pays once",
     code: [

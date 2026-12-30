@@ -17,7 +17,10 @@ const wordsOf = (value: unknown): string[] => value !== null && typeof value ===
 
 function goesByRulesAndWords(prompt: string): string {
   const { askFirstRules, neverAskRules, conversation, step } = questionIn(prompt);
-  const covers = (rule: string) => JSON.stringify(step).includes(/"(.+)"/.exec(rule)![1]!);
+  const covers = (rule: string) => {
+    const words = /"(.+)"/.exec(rule)?.[1];
+    return words !== undefined && JSON.stringify(step).includes(words);
+  };
   const askFirst = askFirstRules.find(covers), neverAsk = neverAskRules.find(covers);
   const newest = conversation.findLast(({ by }) => by === "person")?.text ?? "";
   const isWordForWord = (step.goesOutAsWritten || step.kind === PURCHASE) && wordsOf(JSON.parse(step.details!)).every((word) => newest.includes(word));

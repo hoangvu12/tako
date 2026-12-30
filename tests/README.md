@@ -103,7 +103,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   starts, because its first start on a machine takes up to 17 seconds: no test shows how a bot copes with that first one.
   Each bot's Chrome stays open until the file ends, and a pile of them makes the last tests of a file two to three times as
   slow. A file with several such tests says `botsHaveABrowser: "one for all"`: its bots share one browser, as bots with the
-  same browser profile do. That leaves out what a bot with a browser of its own would do.
+  same browser profile do. That leaves out what a bot with a browser of its own would do. When one of its tests is red, the
+  next ones can be red too, because the browser is still at work: read the first.
 - **Let a bot buy.** `const shop = new PretendShop("shop", "$5.00")`, then `await shop.opens()`, is a shop with one cart. The
   bot opens it (`shop.isVisitedBy(turn)`), has the purchase confirmed (`shop.isConfirmedBy(turn)`, which also asks the person
   when the checking AI said no) and presses "Place order" (`shop.getsPressed(turn)`, which gives back what the press said).
@@ -132,7 +133,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Connect an app.** `const notes = new PretendApp("notes", { read_notes: "reads", add_note: "changes" })` beside
   `takoForThisFile({ permissionMode, offers: notes })`. `person.signsInTo(notes, "ada")` connects her account, and a bot uses it
   with `turn.uses("run_app_action", { app: "notes", action: "add_note", input: { text } })`. `notes.got` says which account did
-  what. `notes.keyOf("bob")` is a key the app knows, and `notes.endsTheSignInOf("ada", { mayRenew: false })` signs her out there.
+  what. `notes.keyOf("bob")` is a key the app knows, `notes.endsTheSignInOf("ada", { mayRenew: false })` signs her out there,
+  and after `notes.losesItsNextAnswer()` it does what it is asked and breaks the line before it answers.
   Every pretend app also has `custom_api_call` with `{ method, path }`, a call that the bot writes by hand.
 - **Connect a mailbox.** `const certificate = certificateForThisFile()`, `takoForThisFile({ permissionMode, trusts: certificate })`,
   then `await tako.connects(new PretendMailbox("ada@example.com", certificate))`. `mailbox.receives({ id, from, subject, text, file })`
@@ -160,8 +162,11 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it
   hands in with `check_in_hand_in`) and one for `"a report from your check-in"` (it writes with `check_in_message`). It comes at
   8:00, 13:00 and 17:00, so start the server just before and use `clock.goesOnTo`. The person must have written to some bot
-  first, else the check-in only asks what they do. `base/check-in-offers.ts` has answers for both, and
-  `offered-jobs.integration.test.ts` shows it whole.
+  first, else the check-in only asks what they do. `checksIn(found, does)` in `base/check-in-offers.ts` is
+  such a pair, and `offered-jobs.integration.test.ts` shows it whole. A bot has its browser in a check-in only when a "Never
+  ask" rule stands in the settings, and uses it with the pretend Claude program: `person.turnsTheCheckInOn(answers, "program")`.
+  Two check-ins in one test cost least from 12:00 to 13:00: `person.wantsCheckIns("every two hours")` before the first and
+  `person.wantsCheckIns("three a day")` after it. Five hours of clock take over eight seconds.
 - **Knock at every address.** `letsIn(tako.address, headers, addresses)` from `base/addresses.ts` asks each one and gives what was
   not refused. The file lists the server's addresses under who may use them; a new address of the server gets its line there.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.

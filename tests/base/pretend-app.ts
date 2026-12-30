@@ -25,6 +25,7 @@ export class PretendApp {
   readonly #letsNobodyRenew = new Set<string>();
   readonly #server = createServer((request, reply) => void this.#serves(request, reply).catch((error: Error) => complain(new Error(`the pretend app "${this.name}" refused: ${error.message}`))));
   #signIns = 0;
+  #losesTheNext = false;
 
   constructor(name: string, tools: Readonly<Record<string, "reads" | "changes">>) {
     this.name = name;
@@ -61,6 +62,10 @@ export class PretendApp {
     if (!mayRenew) this.#letsNobodyRenew.add(account);
   }
 
+  losesItsNextAnswer(): void {
+    this.#losesTheNext = true;
+  }
+
   #writesItsPackage(address: string): void {
     const content = join(this.#folder, "package"), archive = join(this.#folder, "package.tgz");
     mkdirSync(content);
@@ -86,6 +91,10 @@ export class PretendApp {
     const { pathname } = new URL(request.url!, "http://app");
     if (pathname === "/package.tgz") return void reply.end(readFileSync(join(this.#folder, "package.tgz")));
     const { status, body } = request.method === "GET" ? this.#tellsItsNumber(pathname) : this.#answers(pathname, await json(request) as Record<string, string>, request.headers.authorization);
+    if (this.#losesTheNext && pathname.startsWith("/tools/")) {
+      this.#losesTheNext = false;
+      return void reply.destroy();
+    }
     reply.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   }
 

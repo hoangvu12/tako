@@ -18,6 +18,7 @@ interface MailEdits { to?: string[]; subject?: string; body?: string }
 interface OfferedJob { messageId: string; offerId: string }
 export interface Form { messageId: string; version: number; holds: unknown }
 export interface AiAccount { id: string }
+type ChosenAi = "web" | "program" | AiAccount;
 interface Wait { id: string; label: string }
 export interface Backup { file: Buffer; password: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
@@ -39,10 +40,9 @@ export class Person {
     this.webAi = webAi;
   }
 
-  async makesBot(name: string, answers: Answers, ai: "web" | "program" | AiAccount = "web"): Promise<WireBot> {
-    const instanceId = ai === "web" ? this.webAi : ai === "program" ? "claude" : ai.id;
-    const modelSelection = { instanceId, model: this.#ai.learns(answers) };
-    return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection, settings: { browserProfile: this.#sharedBrowser } })).bot;
+  async makesBot(name: string, answers: Answers, ai: ChosenAi = "web"): Promise<WireBot> {
+    const modelSelection = this.#modelThat(answers, ai), settings = { browserProfile: this.#sharedBrowser };
+    return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection, settings })).bot;
   }
 
   async sharesOneBrowserWithAllBots(): Promise<void> {
@@ -50,12 +50,21 @@ export class Person {
     await this.asks("PATCH", "/api/config", { browserProfiles: [{ id: this.#sharedBrowser, name: "Shared" }] });
   }
 
-  async turnsTheCheckInOn(answers: Answers): Promise<WireBot> {
+  #modelThat(answers: Answers, ai: ChosenAi): { instanceId: string; model: string } {
+    return { instanceId: ai === "web" ? this.webAi : ai === "program" ? "claude" : ai.id, model: this.#ai.learns(answers) };
+  }
+
+  async turnsTheCheckInOn(answers: Answers, ai: ChosenAi = "web"): Promise<WireBot> {
     const { bots } = await this.asks<{ bots: WireBot[] }>("GET", "/api/bots");
     const mainBot = bots.find(({ defaultBot }) => defaultBot)!;
-    await this.asks("PATCH", `/api/bots/${mainBot.id}`, { modelSelection: { instanceId: this.webAi, model: this.#ai.learns(answers) } });
-    await this.asks("PATCH", "/api/check-in", { enabled: true, looksPerDay: 3 });
+    await this.asks("PATCH", `/api/bots/${mainBot.id}`, { modelSelection: this.#modelThat(answers, ai) });
+    await this.asks("PATCH", "/api/check-in", { enabled: true });
+    await this.wantsCheckIns("three a day");
     return mainBot;
+  }
+
+  async wantsCheckIns(howOften: "every two hours" | "three a day"): Promise<void> {
+    await this.asks("PATCH", "/api/check-in", { looksPerDay: howOften === "every two hours" ? 12 : 3 });
   }
 
   async isOfferedAJob(bot: WireBot): Promise<OfferedJob> {
