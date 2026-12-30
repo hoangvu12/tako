@@ -3,9 +3,11 @@ import { delimiter, dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
-import { count, fixture, warmUp, leadRunning, sourceWaiting } from "./testing/delta-context-fixture.ts";
+import { count, fixture, sharedFixture, warmUp, leadRunning, sourceWaiting } from "./testing/delta-context-fixture.ts";
 
-it("offers the results again when the provider reports an API error instead of answering", () => fixture(async (f) => {
+const onSharedServer = sharedFixture();
+
+it("offers the results again when the provider reports an API error instead of answering", () => onSharedServer(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "API_ERROR_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Here is what Engineering found" }] };
@@ -51,7 +53,7 @@ it("does not hand the model a queued follow-up that a restart recovered with an 
   expect(f.prompt(next)).not.toContain("RECOVERED_FOLLOWUP");
 }), hostTimeout(90_000));
 
-it("gives a delegated return the fresh session and replay it always had when the bot's soul changed while teammates worked", () => fixture(async (f) => {
+it("gives a delegated return the fresh session and replay it always had when the bot's soul changed while teammates worked", () => onSharedServer(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "SOUL_CHANGE_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed in German" }, { reply: "Still German" }] };
@@ -75,7 +77,7 @@ it("gives a delegated return the fresh session and replay it always had when the
   expect(count(f.prompt(f.turns().at(-1)), "SOUL_CHANGE_RESULT")).toBe(0);
 }), hostTimeout(90_000));
 
-it("keeps resuming an ordinary turn after a soul change, as before", () => fixture(async (f) => {
+it("keeps resuming an ordinary turn after a soul change, as before", () => onSharedServer(async (f) => {
   await warmUp(f);
   await f.api(`/api/bots/${f.chief.id}`, { soul: "NEW_SOUL_MARK Always answer in German." }, "PATCH");
   f.plan[f.chief.id] = { reply: "Noted again." };
@@ -85,7 +87,7 @@ it("keeps resuming an ordinary turn after a soul change, as before", () => fixtu
   expect(withoutTurnClock(f.prompt(f.turns().at(-1)))).toBe("Second message.");
 }), hostTimeout(60_000));
 
-it("runs a steer written into a resume the provider then rejected as the next turn, once", () => fixture(async (f) => {
+it("runs a steer written into a resume the provider then rejected as the next turn, once", () => onSharedServer(async (f) => {
   await warmUp(f);
   await f.setMode("resume=dead-session,holdresume=1");
   f.plan[f.chief.id] = { reply: "Four." };
@@ -106,7 +108,7 @@ it("runs a steer written into a resume the provider then rejected as the next tu
   expect(asked("LOST_STEER_MARK")).toHaveLength(1);
 }), hostTimeout(90_000));
 
-it("offers a steered message again when only output of the model call already running follows it before the turn fails", () => fixture(async (f) => {
+it("offers a steered message again when only output of the model call already running follows it before the turn fails", () => onSharedServer(async (f) => {
   f.plan[f.chief.id] = { turns: [
     { reply: "Noted." },
     { progress: "Looking into it", gateFile: f.gate("turn"), progressAfterGate: "Still answering the first question", fail: true },
@@ -125,7 +127,7 @@ it("offers a steered message again when only output of the model call already ru
   expect(count(f.prompt(f.turns().at(-1)), "BUFFERED_STEER")).toBe(1);
 }), hostTimeout(60_000));
 
-it("rebuilds a delegated return whose Codex thread is gone into a new thread with today's replay", () => fixture(async (f) => {
+it("rebuilds a delegated return whose Codex thread is gone into a new thread with today's replay", () => onSharedServer(async (f) => {
   await f.useModel("codex");
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "MISSING_THREAD_RESULT", gateFile: f.gate("lead") };
@@ -151,7 +153,7 @@ it("rebuilds a delegated return whose Codex thread is gone into a new thread wit
   expect(count(f.prompt(next), "MISSING_THREAD_RESULT")).toBe(0);
 }, { codex: {} }), hostTimeout(90_000));
 
-it("replays a result that reaches an engine switched in before it arrived with today's update preamble", () => fixture(async (f) => {
+it("replays a result that reaches an engine switched in before it arrived with today's update preamble", () => onSharedServer(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "EARLY_SWITCH_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed on Codex" }] };
@@ -225,7 +227,7 @@ it.skipIf(process.platform === "win32")("gives a delegated return today's fresh 
   expect(count(f.prompt(f.turns().at(-1)), "SETUP_SOUL_RESULT")).toBe(0);
 }), hostTimeout(90_000));
 
-it("gives a Codex return the model chosen while its teammate worked", () => fixture(async (f) => {
+it("gives a Codex return the model chosen while its teammate worked", () => onSharedServer(async (f) => {
   await f.useModel("codex");
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "CODEX_MODEL_RESULT", gateFile: f.gate("lead") };
@@ -247,7 +249,7 @@ it("gives a Codex return the model chosen while its teammate worked", () => fixt
   expect(count(returned, "CODEX_MODEL_RESULT")).toBe(1);
 }, { codex: {} }), hostTimeout(90_000));
 
-it("gives a Codex return today's fresh thread when explicit effort is cleared while its teammate worked", () => fixture(async (f) => {
+it("gives a Codex return today's fresh thread when explicit effort is cleared while its teammate worked", () => onSharedServer(async (f) => {
   await f.useModel("codex");
   const [model] = await f.codexModels();
   await f.selectModel(model, { effort: "high" });
