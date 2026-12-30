@@ -148,6 +148,17 @@ export const MAP = {
       "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
     },
   },
+  "T-G9": {
+    says: "The last steps of a script wait for one yes, and each runs once",
+    code: [
+      "apps/server/script-", "apps/server/computers/code-mode", "apps/server/drivers/agents-script-tool.ts", "apps/server/routes/tako-script.ts", "apps/server/waiting-cards.ts", "apps/server/outbound-hold.ts", "apps/server/ask-first.ts",
+      "apps/server/host/tako-actions.ts", "apps/server/email", "packages/shared/script-list.ts",
+    ],
+    cases: {
+      "G7.1-each-once": ["A script's last steps stand on one card, and none has happened before the yes", "After the yes, also pressed twice, each step runs once and in order"],
+      "G7.1-killed": ["Killed in the middle of the list, the card says which steps are done, which is not known and which were not done", "None of them runs again"],
+    },
+  },
   "T-I1": {
     says: "A saved password or key does its work, and stands nowhere",
     code: [
