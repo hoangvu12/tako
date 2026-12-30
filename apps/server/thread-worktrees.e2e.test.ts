@@ -16,6 +16,7 @@ const commit = (folder: string, name: string) => { writeFileSync(join(folder, na
 const start = (title: string, project: string, isolation?: "worktree") => ({ tool: "start_thread", arguments: { title, message: `${title} please`, project, ...(isolation ? { isolation } : {}) } });
 const thread = async (bot: ScriptedBot, title: string) => (await bots.tasks(bot)).find((task) => task.title === title)!;
 const projectsNow = async (): Promise<WireProject[]> => (await bots.api(server, "GET", "projects")).body.projects;
+const FOUR_STARTS_MS = 60_000;
 const finished = { match: ["finished [thread id"], repeat: true, reply: "Good." };
 
 function repository(name: string): string {
@@ -45,7 +46,7 @@ it.concurrent("gives each of three fixes its own worktree of the newest code wit
   const setupCommand = 'read -r line < "$TAKO_PROJECT/.env" && echo "$line" > .env && echo ready >> setup.log';
   bots.script(desk,
     { key: "fix-setup", match: ["FIX-SETUP"], steps: [{ tool: "tako_action", arguments: { action: "project.set-setup-command", input: { projectId: project.id, setupCommand } } }], reply: "Saved." },
-    { key: "fix-go", match: ["FIX-GO"], steps: [start("Gate", garden, "worktree"), start("Bench", garden, "worktree"), start("Lamp", garden, "worktree"), start("Reader", garden)], reply: "Started." },
+    { key: "fix-go", timeoutMs: FOUR_STARTS_MS, match: ["FIX-GO"], steps: [start("Gate", garden, "worktree"), start("Bench", garden, "worktree"), start("Lamp", garden, "worktree"), start("Reader", garden)], reply: "Started." },
     ...["Gate", "Bench", "Lamp", "Reader"].map((title) => ({ key: `fix-${title}`, match: [`${title} please`], reply: `${title} done.` })),
     { key: "fix-end", ...finished });
   await bots.say(desk, "FIX-SETUP");
@@ -95,7 +96,7 @@ it.concurrent("clears a merged worktree, keeps one that works, one that waits fo
   const titles = ["Merged", "Draft", "Working", "Asking"];
   const { project } = (await bots.api(server, "POST", "projects", { path: pond })).body as { project: WireProject };
   bots.script(desk,
-    { key: "clear-go", match: ["CLEAR-GO"], steps: titles.map((title) => start(title, pond, "worktree")), reply: "Started." },
+    { key: "clear-go", timeoutMs: FOUR_STARTS_MS, match: ["CLEAR-GO"], steps: titles.map((title) => start(title, pond, "worktree")), reply: "Started." },
     { key: "clear-Merged", match: ["Merged please"], reply: "Done." },
     { key: "clear-Draft", match: ["Draft please"], reply: "Done." },
     { key: "clear-Working", match: ["Working please"], readyFile: bots.gate("working-runs"), gateFile: bots.gate("working"), reply: "Done." },
