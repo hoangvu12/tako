@@ -42,7 +42,7 @@ const refusalIn = (reply: Reply | undefined): string | undefined =>
 export function activepiecesSignIns(fetchImpl: typeof fetch): SignInService {
   async function ask(path: string, body?: Record<string, unknown>): Promise<{ status: number; ok: boolean; reply: Reply | undefined }> {
     try {
-      const response = await fetchImpl(`${SERVICE}${path}`, {
+      const response = await fetchImpl(`${process.env.TAKO_APP_SIGN_IN_SERVICE ?? SERVICE}${path}`, {
         ...(body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
         redirect: "error",
         signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
