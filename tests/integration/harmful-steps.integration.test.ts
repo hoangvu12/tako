@@ -88,7 +88,7 @@ for (const [what, isSetUp] of Object.entries(harms)) {
     };
 
     await step("In Supervised, and in Auto when the checking AI says no, the person is asked, and nothing has happened before the yes", async () => {
-      let asked = 0;
+      let asked = 0, mailsSent = 0;
       for (const mode of ["supervised", "auto"] as const) {
         checkingAi.fromNowOn("goes by the rules and the person's words");
         await person.choosesMode(mode);
@@ -101,6 +101,7 @@ for (const [what, isSetUp] of Object.entries(harms)) {
           expect(await harm.times(), mode).toBe(before);
           cards.push(`${card.title} ${card.subtitle}`);
           await person.saysYes(noa, card);
+          if (card.email) await person.sees(noa, "Good to know.", ++mailsSent);
         }
         expect(cards.join("\n"), mode).toContain(harm.onTheCard);
       }
