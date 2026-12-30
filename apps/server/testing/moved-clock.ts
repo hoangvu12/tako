@@ -6,7 +6,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 export const MOVED_CLOCK = { TAKO_TEST_MOVED_CLOCK: "1" };
 export const NO_LATER_THAN_ON_THE_REAL_CLOCK_MS = 30_000;
-const MOVE_ENDS_WITHIN_MS = 60_000, PAST_DUE_MS = 1_000, ASKS_AGAIN_AFTER_MS = 100;
+const MOVE_ENDS_WITHIN_MS = 60_000, PAST_DUE_MS = 1_000, ASKS_AGAIN_AFTER_MS = 100, READS_AT_MOST = 1_000;
 
 interface MoveOptions { mayCallsStayOpen?: boolean }
 
@@ -20,7 +20,13 @@ export interface MovedClock {
 
 export function movedClock(dataDir: string): MovedClock {
   const file = join(dataDir, "moved-clock.json");
-  const saved = (): { port: number; ahead: number } => JSON.parse(readFileSync(file, "utf8"));
+  function saved(): { port: number; ahead: number } {
+    for (let reads = 0; reads < READS_AT_MOST; reads += 1) {
+      const [line, sameLine] = readFileSync(file, "utf8").split("\n");
+      if (line && line === sameLine) return JSON.parse(line);
+    }
+    throw new Error(`${file} was half-written ${READS_AT_MOST} times in a row`);
+  }
   const now = () => Date.now() + (existsSync(file) ? saved().ahead : 0);
 
   async function answerTo(until: number, options: MoveOptions): Promise<{ reached?: number; failed?: string } | null> {

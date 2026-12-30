@@ -125,6 +125,20 @@ it.concurrent("never calls a move done that killed the program, which comes back
   await expect(again.clock.moveUntilItDies(again.clock.now() + 1_000)).rejects.toThrow("outlived");
 }, 30_000);
 
+it.concurrent("tells the test a time that only goes forward, and never past the move, while the program moves", async ({ expect }) => {
+  const { clock } = await program("setInterval(() => {}, 200);");
+  const until = clock.now() + HOUR, began = performance.now(), read: number[] = [];
+  let isMoving = true;
+  const move = clock.moveTo(until).finally(() => { isMoving = false; });
+  while (isMoving) {
+    read.push(clock.now());
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await move;
+  expect(read).toEqual(read.toSorted((a, b) => a - b));
+  expect(read.at(-1)).toBeLessThanOrEqual(until + performance.now() - began + 1);
+}, 30_000);
+
 it.concurrent("refuses to move past a network call that stays open, and says which", async ({ expect }) => {
   const silent = await address(HOUR);
   const { clock, words } = await program(`

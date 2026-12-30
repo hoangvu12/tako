@@ -1,6 +1,6 @@
 import { AsyncResource } from "node:async_hooks";
 import { subscribe } from "node:diagnostics_channel";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, openSync, readFileSync, writeSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ process.env.TAKO_TEST_MOVED_CLOCK = TAKEN_SO_CHILDREN_REFUSE_TO_LOAD_IT;
 const real = { Date, now: Date.now.bind(Date), setTimeout, clearTimeout, setInterval, clearInterval, setImmediate };
 const LONGEST_DELAY_MS = 2_147_483_647, WORK_ENDS_WITHIN_MS = 10_000, QUIET_TURNS = 3;
 const file = join(dataDir, "moved-clock.json");
-let ahead = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).ahead : 0;
+let ahead = existsSync(file) ? JSON.parse(readFileSync(file, "utf8").split("\n")[0]).ahead : 0;
 const now = () => real.now() + ahead;
 
 const waiting = new Set();
@@ -232,10 +232,11 @@ const door = createServer({ allowHalfOpen: true }, (socket) => {
 });
 
 function save() {
-  writeFileSync(`${file}.new`, JSON.stringify({ port: door.address().port, ahead }));
-  renameSync(`${file}.new`, file);
+  const line = `${JSON.stringify({ port: door.address().port, ahead }).padEnd(SAVED_LENGTH)}\n`;
+  writeSync(saved, line + line, 0);
 }
 
 await new Promise((resolve) => door.listen(0, "127.0.0.1", resolve));
+const saved = openSync(file, existsSync(file) ? "r+" : "w"), SAVED_LENGTH = 64;
 door.unref();
 save();
