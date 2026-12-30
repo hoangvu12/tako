@@ -8,11 +8,13 @@ import { afterAll, beforeAll, inject } from "vite-plus/test";
 import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
+import type { InstalledTako } from "./installed-tako.ts";
 import type { LastRelease } from "./last-release.ts";
 import { leavesLeftovers } from "./leftovers.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { ManyFiles } from "./many-files.ts";
 import { MessageStore } from "./message-store.ts";
+import { OUTSIDE_LEADS_NOWHERE } from "./outside-addresses.ts";
 import { Person, type AiAccount, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
 import type { PretendApp } from "./pretend-app.ts";
@@ -24,7 +26,7 @@ import { PretendProgramAi } from "./pretend-program-ai.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { serverCommand } from "./server-command.ts";
 import { startTimeLeft, withinTimeLeft } from "./time-left.ts";
-import { NO_VOICE_SERVICE, savesAFinishedVoice, type FinishedVoice } from "./voices.ts";
+import { savesAFinishedVoice, type FinishedVoice } from "./voices.ts";
 import { onRedTell } from "./witness.ts";
 
 export interface TakoSettings {
@@ -35,6 +37,7 @@ export interface TakoSettings {
   offers?: PretendApp;
   startsAs?: LastRelease;
   disk?: "nearly full";
+  installed?: InstalledTako;
 }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
@@ -74,6 +77,7 @@ export class Tako {
   #ports: number[] = [];
   #browser: Record<string, string> = {};
   #app: Record<string, string> = {};
+  #updates: Record<string, string> = {};
   #isUpdated = false;
   #server: ChildProcess | undefined;
   #log = "";
@@ -96,6 +100,7 @@ export class Tako {
     this.#ports = [await freePort(), await freePort()];
     if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
+    if (this.#settings.installed) this.#updates = await this.#settings.installed.installsInto(this.#programs);
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
     const signIn = await this.#signsAPersonIn("with a token");
@@ -145,6 +150,11 @@ export class Tako {
     await this.#goesDown("SIGKILL");
     if (!files.areHalfMoved()) throw new Error("Tako was not killed in the middle of bringing the backup back");
     await this.#comesUpAgain();
+  }
+
+  async isBackByItself(): Promise<void> {
+    await this.#isUp(this.#server!);
+    await this.person.looksAtTheAppAgain();
   }
 
   async #comesUpAgain(): Promise<void> {
@@ -203,7 +213,8 @@ export class Tako {
 
   #starts(): ChildProcess {
     const [port, webhookPort] = this.#ports;
-    const [program, ...words] = this.#isUpdated ? serverCommand() : this.#settings.startsAs?.command ?? serverCommand();
+    const { startsAs, installed } = this.#settings;
+    const [program, ...words] = installed?.command ?? (this.#isUpdated ? undefined : startsAs?.command) ?? serverCommand();
     const pageFolder = inject("pageFolder");
     const server = spawn(program!, words, {
       cwd: this.#folder,
@@ -212,7 +223,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...NO_VOICE_SERVICE, ...this.#browser, ...this.#app,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#updates,
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
@@ -225,7 +236,10 @@ export class Tako {
   }
 
   async #comesUp(): Promise<void> {
-    const server = this.#starts();
+    await this.#isUp(this.#starts());
+  }
+
+  async #isUp(server: ChildProcess): Promise<void> {
     const died = once(server, "exit").then(([code, signal]) => { throw new Error(`the server ended before it was ready: ${signal ?? code}\n${this.#log.slice(-END_OF_LOG)}`); });
     await withinTimeLeft("the server is ready", Promise.race([this.#ready(this.address), died]));
     await this.#live.open(this.address);
@@ -250,8 +264,18 @@ export class Tako {
   }
 }
 
+function startsTodaysVersionOnce(): void {
+  const tako = new Tako({ permissionMode: "full" });
+  beforeAll(async () => {
+    startTimeLeft();
+    await tako.starts();
+  });
+  beforeAll(() => tako.ends());
+}
+
 export function takoForThisFile(settings: TakoSettings): Tako {
   const tako = new Tako(settings);
+  if (settings.startsAs) startsTodaysVersionOnce();
   if (settings.botsHaveABrowser) beforeAll(startsChromeOnce, LONGEST_FIRST_START_OF_CHROME_MS);
   beforeAll(async () => {
     startTimeLeft();

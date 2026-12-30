@@ -21,10 +21,12 @@ export class Clock {
     writeFileSync(this.#file, line + line);
   }
 
-  async goesOnTo(until: number, { mayCallsStayOpen = false } = {}): Promise<void> {
+  async goesOnTo(until: number, { mayCallsStayOpen = false, mayTakoRestart = false } = {}): Promise<void> {
     const door = connect({ port: this.#saved().port, host: "127.0.0.1", allowHalfOpen: true });
     door.end(JSON.stringify({ until, mayCallsStayOpen }));
-    const answer = JSON.parse(await text(door)) as { reached?: number; failed?: string };
+    const said = await text(door).catch((error: Error) => { if (mayTakoRestart) return ""; throw error; });
+    if (!said && mayTakoRestart) return;
+    const answer = JSON.parse(said) as { reached?: number; failed?: string };
     if (answer.reached === undefined || answer.reached < until) throw new Error(`the clock did not go on to ${new Date(until).toISOString()}: ${answer.failed}`);
   }
 

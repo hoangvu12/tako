@@ -67,12 +67,19 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   has once after an installation or an update.
 - **Update from the last released version.** `takoForThisFile({ permissionMode, startsAs: lastReleaseForThisFile() })` starts the
   newest version on GitHub, which is downloaded once a file, and `tako.isUpdated()` starts today's on the same data.
-  Until then the test talks to the released version, so use only what that version already has.
+  Until then the test talks to the released version, so use only what that version already has. Today's version has started once
+  before the test begins, so its longer first start after an update is not shown.
 - **Let Tako clean up by itself.** `takoForThisFile({ permissionMode, disk: "nearly full" })` tells it to keep more room free than any
   disk has. `await tako.cleansUpByItself()` puts files in that can go (`CAN_GO`) and files that have to stay (`HAS_TO_STAY`),
   starts Tako again and lets it look at the disk.
+- **Let the server update itself.** `const releases = new PretendReleasePage()`, then
+  `takoForThisFile({ permissionMode, installed: installedTakoForThisFile(releases) })` builds today's server as a release does (about
+  eight seconds, before the test begins), installs it and runs it with `tako serve`. `releases.offers(version, { starts, signedBy })`
+  puts a tiny pretend version on the page, signed with a key made for this test. Move the clock with `{ mayTakoRestart: true }`:
+  an update restarts Tako in the middle of it. `await tako.isBackByItself()` waits until the old version runs again.
 - **Give the person a finished voice.** `tako.getsAFinishedVoice({ name, recording, copy })` puts one in while Tako is off, with your
-  words as its sound. No test makes one: that needs the real voice models. In every test the voice services' addresses lead nowhere.
+  words as its sound. No test makes one: that needs the real voice models. In every test the outside addresses that Tako can be given lead nowhere
+  (`base/outside-addresses.ts`) until a pretend service takes one over; add a new one there.
 - **Cut a page's connection.** `const page = await person.opensAPretendPage()` keeps the chats as the real page does, from
   the live connection alone. `page.isOffline()` cuts it, `await page.isOnline()` takes up what was missed and sends what was
   written meanwhile, `page.shows(bot)` is what the person would see, `page.knows(bot)` its name and

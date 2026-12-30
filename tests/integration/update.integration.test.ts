@@ -21,7 +21,7 @@ mappedTest("T-S1", ["S1.1"], async (step) => {
   const answers: Answers = {
     "Good morning": async ({ signedInAs }) => `Good morning from ${signedInAs}.`,
     "Use the Vault": async (turn) => {
-      lengths.push(await lengthOf(turn, { name: "bank.localhost", field: "password" }), await lengthOf(turn, { name: "Weather key" }));
+      lengths.push(...await Promise.all([lengthOf(turn, { name: "bank.localhost", field: "password" }), lengthOf(turn, { name: "Weather key" })]));
       return "Both work.";
     },
     "Water the roses": async (turn) => {
@@ -45,10 +45,10 @@ mappedTest("T-S1", ["S1.1"], async (step) => {
   };
   const mia = await person.makesBot("Mia", answers, await tako.hasAClaudeAccount("work"));
   const leo = await person.makesBot("Leo", answers, await person.connectsTheirOwnAi(webAi.address, AI_KEY));
-  for (const [bot, ai] of [[mia, "work"], [leo, "the web AI"]] as const) {
+  await Promise.all(([[mia, "work"], [leo, "the web AI"]] as const).map(async ([bot, ai]) => {
     await person.writes(bot, "Good morning");
     await person.seesTheEndOfTheTurn(bot, `Good morning from ${ai}.`);
-  }
+  }));
   await person.asks("PATCH", "/api/config", { profile: { name: "Ada", aboutMe: "I live in Porto." }, language: "de" });
   await person.adds(garden);
   await person.savesLogin("bank.localhost", "ada", PASSWORD, [mia]);
@@ -65,9 +65,8 @@ mappedTest("T-S1", ["S1.1"], async (step) => {
 
   await step("The bots still work with their sign-ins to the AIs", async () => {
     webAi.keysUsed.length = 0;
-    await person.writes(mia, "Good morning");
+    await Promise.all([person.writes(mia, "Good morning"), person.writes(leo, "Good morning")]);
     await person.sees(mia, "Good morning from work.", 2);
-    await person.writes(leo, "Good morning");
     await person.sees(leo, "Good morning from the web AI.", 2);
     expect(new Set(webAi.keysUsed)).toEqual(new Set([AI_KEY]));
   });
