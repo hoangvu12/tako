@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import { mapped, type CaseOf, type LineOf, type TestNumber } from "../map/map.ts";
-import { startTimeLeft } from "./time-left.ts";
+import { endsInTime, startTimeLeft } from "./time-left.ts";
 import { unlessSomebodyComplains, whatWasSeen } from "./witness.ts";
 
 export type Step<Line> = <Result>(line: Line, act: () => Promise<Result>) => Promise<Result>;
@@ -12,14 +12,14 @@ export function mappedTest<T extends TestNumber, C extends CaseOf<T>>(number: T,
     startTimeLeft(task.timeout);
     let underWay = "before the first step";
     try {
-      await unlessSomebodyComplains(() => story(async (line, act) => {
+      await unlessSomebodyComplains(() => endsInTime(story(async (line, act) => {
         underWay = `in the step "${line}"`;
         notReached.add(line as string);
         const result = await act();
         notReached.delete(line as string);
         underWay = `after the step "${line}"`;
         return result;
-      }));
+      })));
     } catch (error) {
       throw new Error(`${number} went red ${underWay}. Not shown to work: ${[...notReached].join(" | ")}\n\n${(error as Error).message}\n\n${await whatWasSeen()}\n`, { cause: error });
     }
