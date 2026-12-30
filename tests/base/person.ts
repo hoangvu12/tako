@@ -21,6 +21,7 @@ export interface AiAccount { id: string }
 type ChosenAi = "web" | "program" | AiAccount;
 interface Wait { id: string; label: string }
 interface Notified { botId: string; kind: string; body: string }
+interface PointedAt { chats?: WireBot[]; files?: string[] }
 interface Remembered { id: string; text: string }
 interface Memory { facts: Remembered[]; shared: Remembered[]; review: Remembered[] }
 export interface Backup { file: Buffer; password: string }
@@ -158,6 +159,22 @@ export class Person {
 
   async writesMeanwhile(bot: WireBot, text: string): Promise<void> {
     await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text });
+  }
+
+  async pointsAt(bot: WireBot, text: string, { chats = [], files = [] }: PointedAt): Promise<void> {
+    await this.waitsUntilFree(bot);
+    const refs = [...chats.map(({ threadId }) => ({ kind: "thread", threadId })), ...files.map((path) => ({ kind: "file", path }))];
+    await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text, refs });
+  }
+
+  async findsAFileToPointAt(bot: WireBot, name: string): Promise<string> {
+    const { files } = await this.asks<{ files: { path: string; name: string }[] }>("GET", `/api/threads/${bot.threadId}/reference-files?q=${name}`);
+    return files.find((file) => file.name === name)!.path;
+  }
+
+  async forwards(from: WireBot, message: WireMessage, to: WireBot, note: string): Promise<void> {
+    const { forwarded, attachments } = await this.asks<{ forwarded: unknown; attachments: string[] }>("POST", `/api/threads/${from.threadId}/messages/${message.id}/forward`, {});
+    await this.asks("POST", `/api/bots/${to.id}/messages`, { threadId: to.threadId, text: [note, ...attachments].join("\n\n"), forwarded });
   }
 
   async wholeChat(threadId: string): Promise<{ messages: WireMessage[]; activeLeafId: string | null }> {

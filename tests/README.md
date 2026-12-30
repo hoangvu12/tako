@@ -128,6 +128,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Send files.** `const note = await person.uploads("note.txt", "text/plain", bytes)`, then `note.line` goes into the words that
   are sent. `person.opensAFileOf(mia, message, note.path)` opens it from the chat, and `turn.knows` holds what the AI was given,
   pictures too. For the pretend Claude program that is all it heard in its session, as the real one remembers a session.
+- **Point at a chat or a file, and forward a message.** `person.pointsAt(mia, "Look here", { chats: [nova], files: [path] })` is a message
+  with an @; `person.findsAFileToPointAt(mia, "bring.txt")` is the path that the @ list offers for a file in the bot's folder.
+  `person.forwards(nova, message, mia, "For you")` is Forward, with a note.
 - **Show that a word stands nowhere.** `await tako.placesWith(password)` names each place that holds it: the server's log and
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.

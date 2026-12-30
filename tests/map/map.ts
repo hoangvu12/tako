@@ -90,6 +90,22 @@ export const MAP = {
       "A2.2": ["A damaged picture is refused with words that say so, and nothing of it is kept", "A file that is sent again after a failure lands once"],
     },
   },
+  "T-A5": {
+    says: "A bot gets what the person points at, and what they forward from another bot",
+    code: ["apps/server/references.ts", "apps/server/routes/bot-messages.ts", "apps/server/routes/forward.ts", "apps/server/forwarding", "apps/server/message-file.ts", "packages/shared/references.ts", "packages/shared/forwarded.ts"],
+    cases: {
+      "A3.1": [
+        "The bot gets the words of the chat and of the file that the message points at",
+        "Somebody who may only chat is told that they can't point at that file, and the bot gets nothing of the message",
+        "So is a person who points at a chat that is deleted",
+      ],
+      "A15.1": [
+        "The other bot gets the words, the file and the person's note, once",
+        "It is told that the words are the first bot's, and no request or permission of the person",
+        "The file still opens there after the first bot is deleted",
+      ],
+    },
+  },
   "T-A11": {
     says: "After an edit the bot answers the new words and no longer knows the old ones",
     code: ["apps/server/routes/bot-messages.ts", "apps/server/store.ts", "apps/server/turn-context.ts", "apps/server/message-db.ts"],
