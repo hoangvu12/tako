@@ -309,6 +309,19 @@ export const MAP = {
       ],
     },
   },
+  "T-N1": {
+    says: "Nobody gets in without a code, and a device for chats only stays that",
+    code: ["apps/server/sessions.ts", "apps/server/request-auth.ts", "apps/server/chat-only-copy.ts", "apps/server/index.ts", "apps/server/live", "apps/server/routes"],
+    cases: {
+      "N1.1": ["A stranger is refused at every address but the few that let one sign in", "So is a device that was signed out", "So is a website open in a browser on the same computer"],
+      "N1.2": ["A code works once", "A code no longer works after five minutes", "After ten wrong codes even the right one is refused for a minute"],
+      "N1.3": [
+        "A device for chats only writes to a bot, answers its card, makes a routine and changes how the bot looks",
+        "It is refused everywhere else, and cannot change what a bot may do",
+        "The owner's settings stand neither in what it reads nor in its live view, also after it connects again",
+      ],
+    },
+  },
   "T-N2": {
     says: "A browser linked with a code can chat until it is signed out from another device",
     code: ["apps/server/sessions.ts", "apps/server/request-auth.ts", "apps/server/index.ts", "apps/server/live"],
