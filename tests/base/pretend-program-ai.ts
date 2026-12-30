@@ -90,7 +90,7 @@ export class PretendProgramAi {
     const started = await lines.next();
     const endedAtOnce = started.done;
     if (endedAtOnce) return void caller.end();
-    const { words, folder } = JSON.parse(started.value) as { words: string[]; folder: string };
+    const { words, folder, lastLine } = JSON.parse(started.value) as { words: string[]; folder: string; lastLine: string };
     if (words[0] === "--version") caller.end(VERSION);
     else if (words[0] === "auth" && words[1] === "status") caller.end(JSON.stringify({ loggedIn: this.accounts.isSignedIn(folder), authMethod: "claude.ai", apiProvider: "firstParty" }));
     else if (words[0] === "auth" && words[1] === "logout") {
@@ -98,13 +98,16 @@ export class PretendProgramAi {
       caller.end("{}");
     }
     else if (wordAfter(words, "--output-format") === "stream-json") await this.#talks(words, folder, lines, caller);
-    else if (wordAfter(words, "--output-format") === "json") await this.#writesOnce(lines, caller);
+    else if (wordAfter(words, "--output-format") === "json") await this.#writesOnce(lines, lastLine, caller);
     else throw new Error(`it was started in a way it does not know: ${words.join(" ").slice(0, 400)}`);
   }
 
-  async #writesOnce(lines: AsyncIterable<string>, caller: Socket): Promise<void> {
-    let prompt = "";
-    for await (const line of lines) prompt += `${line}\n`;
+  async #writesOnce(lines: AsyncIterable<string>, lastLine: string, caller: Socket): Promise<void> {
+    const heard: string[] = [];
+    for await (const line of lines) heard.push(line);
+    const wasStoppedBeforeItReadAll = heard.pop() !== lastLine;
+    if (wasStoppedBeforeItReadAll) return void caller.end();
+    const prompt = heard.join("\n");
     caller.end(JSON.stringify({ type: "result", is_error: false, result: await this.#ai.answerToSideRequest(prompt), usage: USAGE, total_cost_usd: 0 }));
   }
 
