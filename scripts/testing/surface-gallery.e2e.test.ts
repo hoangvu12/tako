@@ -29,7 +29,6 @@ const DIALOGS: Record<string, string> = {
   computer: `{ type: "toggleComputer", open: true }`,
   "welcome-replay": `{ type: "toggleWelcome", open: true }`,
 };
-const ONBOARDING: readonly BeatId[] = BEAT_ORDER;
 /** Typing into the composer the way a person does, so React sees the change. */
 const TYPE = (text: string) => `(() => { const field = document.querySelector("textarea[aria-label]"); if (!field) return false; field.focus();
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(text)});
@@ -124,7 +123,7 @@ const SURFACES: Surface[] = [
   ...[...SETTINGS_PANE].map(([section, pane]) => ({ id: `settings:${section}`, shows: `#settings-panel-${pane}`, ...(section === "general" ? { phoneFirst: GENERAL_PAGE } : {}), open: `{ type: "toggleAppSettings", open: true, section: "${section}" }`, scope: DIALOG_SCOPE })),
   ...Object.entries(PANEL).map(([section, shows]) => ({ id: `panel:${section}`, shows, open: `{ type: "toggleSettings", open: true, section: "${section}", botId: window.__surfaceGallery.botId }`, scope: DIALOG_SCOPE })),
   ...Object.entries(DIALOGS).map(([id, action]) => ({ id: `dialog:${id}`, open: action, scope: id === "computer" ? "#root" : DIALOG_SCOPE })),
-  ...ONBOARDING.map((step) => ({ id: `onboarding:${step}`, open: null, onboarding: step, scope: "[data-welcome]" })),
+  ...BEAT_ORDER.map((step) => ({ id: `onboarding:${step}`, open: null, onboarding: step, scope: "[data-welcome]" })),
   ...Object.entries(CHAT).map(([id, chat]) => ({ ...chat, id: `chat:${id}`, scope: "#root" })),
   ...Object.entries(SMALL).map(([id, small]) => ({ ...small, id: `small:${id}`, ready: small.ready ?? small.hover, scope: small.scope ?? "#root" })),
   ...["available", "downloading", "ready"].map((state) => ({ id: `card:app-update-${state}`, on: COMPUTER, shows: "[data-sidebar-spot=update]", open: null, query: `card=app-update-${state}`, scope: "[data-sidebar-footer]" })),
@@ -142,7 +141,7 @@ const SURFACES: Surface[] = [
   let freshPreview: MountedPreview | undefined;
   const evidence = process.env.TAKO_GALLERY_DIR || join(process.env.TAKO_UI_EVIDENCE_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence"), "chat-gallery");
   mkdirSync(evidence, { recursive: true });
-  const report: Array<{ shot: string; opened: boolean; issues: LayoutIssue[]; probe?: unknown }> = [];
+  const report: Array<{ shot: string; opened: boolean; issues: LayoutIssue[] }> = [];
   const tabs: GalleryTab[] = [];
   const errors: string[] = [];
   const shots = VIEWPORTS.flatMap((viewport) => SKINS.flatMap((skin) => SURFACES.filter(({ on }) => !on || on.includes(viewport.id)).map((surface) => ({
@@ -221,18 +220,7 @@ const SURFACES: Surface[] = [
       if (opened) issues.push(...await evaluate(COVER_CHECK) as LayoutIssue[]);
       const { data } = await request("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(evidence, `${shot}.png`), Buffer.from(data, "base64"));
-      if (process.env.TAKO_SURFACES_ENDS === "1" && opened) {
-        const scrolled = await evaluate(`(() => { const scope = document.querySelector(${JSON.stringify(surface.scope)}); if (!scope) return false;
-          const all = [scope, ...scope.querySelectorAll("*")].filter((one) => one.scrollHeight - one.clientHeight > 40 && /auto|scroll/.test(getComputedStyle(one).overflowY));
-          const longest = all.sort((a, b) => (b.scrollHeight - b.clientHeight) - (a.scrollHeight - a.clientHeight))[0];
-          if (!longest) return false; longest.scrollTop = longest.scrollHeight; return true; })()`);
-        if (scrolled) {
-          await evaluate(`new Promise((done) => setTimeout(done, 300))`);
-          writeFileSync(join(evidence, `${shot}-end.png`), Buffer.from((await request("Page.captureScreenshot", { format: "png" })).data, "base64"));
-        }
-      }
-      const probe = process.env.TAKO_GALLERY_PROBE ? await evaluate(process.env.TAKO_GALLERY_PROBE) : undefined;
-      report[index] = { shot, opened, issues, ...(probe === undefined ? {} : { probe }) };
+      report[index] = { shot, opened, issues };
     });
     writeFileSync(join(evidence, "surfaces-report.json"), JSON.stringify(report.filter(Boolean), null, 2));
     const hard = report.flatMap(({ shot, issues }) => issues.filter((issue) => issue.hard).map((issue) => `${shot}: ${issue.kind} ${issue.where}: ${issue.detail}`));

@@ -1,6 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
-import { execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -21,7 +20,9 @@ import { startElevenLabsStandIn } from "../apps/server/voice/stand-in/elevenlabs
 import { startGeminiStandIn } from "../apps/server/voice/stand-in/gemini.ts";
 import { SETTINGS_SENT } from "../apps/server/voice/stand-in/settings-sent.ts";
 import type { ElevenLabsAgent, ElevenLabsAgentState, ModelUse, RefusedModel, VoiceModels, VoiceServiceId, VoiceServiceStatus } from "../packages/shared/voice-services.ts";
+import { answersHealth, becomesHealthy, buildApp, PAST_ONBOARDING_STORAGE, spawnServer } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
+import { pcmOf, robotVoice, wavOf } from "./testing/spoken-wav.ts";
 import { probeModel } from "./testing/voice-model-probe.ts";
 import { callTap, type CallMark, type TurnSound, type VoiceSound } from "./testing/voice-call-tap.ts";
 
@@ -70,14 +71,7 @@ for (const stream of [process.stdout, process.stderr]) {
   } as typeof write;
 }
 
-function pcmOf(wav: Buffer): { rate: number; samples: Buffer } {
-  const data = wav.indexOf("data");
-  return { rate: wav.readUInt32LE(24), samples: wav.subarray(data + 8) };
-}
-
-type PersonVoice = (words: string) => Promise<Buffer>;
-
-const robotVoice: PersonVoice = async (words) => execFileSync("espeak-ng", ["-v", "en-us", "-s", "150", "--stdout", words], { maxBuffer: 1 << 26 });
+type PersonVoice = (words: string) => Buffer | Promise<Buffer>;
 
 async function naturalVoice(modelsDir: string): Promise<PersonVoice> {
   const models = new ModelStore({ dir: modelsDir });
@@ -90,31 +84,11 @@ async function spokenWav(voice: PersonVoice, lines: ReadonlyArray<{ at: number; 
   const spoken: Array<{ at: number; rate: number; samples: Buffer }> = [];
   for (const { at, words } of lines) spoken.push({ at, ...pcmOf(await voice(words)) });
   const { rate } = spoken[0]!, last = spoken.at(-1)!;
-  const wav = Buffer.alloc(44 + last.at * rate * 2 + last.samples.length);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(wav.length - 44, 40);
-  for (const { at, samples } of spoken) samples.copy(wav, 44 + at * rate * 2);
-  return wav;
+  return wavOf(rate, last.at * rate * 2 + last.samples.length, spoken);
 }
 
 function secondsOf(wav: Buffer): number {
   return pcmOf(wav).samples.length / wav.readUInt32LE(28);
-}
-
-async function buildPage(outDir: string): Promise<string> {
-  const { build } = await import("vite");
-  await build({ configFile: join(ROOT, "vite.config.ts"), logLevel: "error", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
-  return outDir;
 }
 
 const work = mkdtempSync(join(tmpdir(), "tako-voice-call-"));
@@ -141,14 +115,10 @@ async function startServer(staticDir: string, addresses: NodeJS.ProcessEnv): Pro
     ...verificationServerEnvironment(process.env, dataDir, port), ...addresses,
     TAKO_STATIC_DIR: staticDir, TAKO_NO_TEST_BOTS: "1", TAKO_VOICE_TRACE: trace, [service!.keySetting]: key,
   };
-  const log = openSync(serverLog, "a", 0o600);
-  const child = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", log, log] });
-  closeSync(log);
+  const child = spawnServer(verificationServerArgs(env), env, serverLog);
   cleanups.unshift(() => waitForExit(child, { signal: "SIGTERM" }));
-  for (const deadline = Date.now() + 60_000; ; await sleep(100)) {
-    if (await fetch(`${url}/api/health`).then(({ ok }) => ok, () => false)) return url;
-    if (child.exitCode !== null || Date.now() > deadline) throw new Error(`the server did not start:\n${readFileSync(serverLog, "utf8").slice(-2_000)}`);
-  }
+  if (!await becomesHealthy(child, answersHealth(url), { pollMs: 100 })) throw new Error(`the server did not start:\n${readFileSync(serverLog, "utf8").slice(-2_000)}`);
+  return url;
 }
 
 async function askServer<Answer>(url: string, method: string, path: string, body?: object): Promise<Answer> {
@@ -219,8 +189,6 @@ function timesKeyWasWritten(): number {
   return [printed.join(""), ...files.map(({ parentPath, name }) => readFileSync(join(parentPath, name), "latin1"))].reduce((times, text) => times + text.split(key!).length - 1, 0);
 }
 
-const PRESET = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
-
 const TROUBLE = 'document.querySelector("[data-call-trouble]")';
 
 interface ChatMessage { kind: string; role: string; at: number; via?: string; call?: unknown }
@@ -232,7 +200,7 @@ async function holdCall(url: string, talkOver: Buffer): Promise<{ marks: CallMar
   ]);
   cleanups.unshift(() => chrome.close());
   const page = await chrome.page();
-  await page.beforeLoad(`for (const [name, value] of Object.entries(${JSON.stringify(PRESET)})) localStorage.setItem(name, value); ${callTap}`);
+  await page.beforeLoad(`for (const [name, value] of Object.entries(${JSON.stringify(PAST_ONBOARDING_STORAGE)})) localStorage.setItem(name, value); ${callTap}`);
   await page.navigate(url);
   const shows = async (look: string, seconds: number): Promise<boolean> => {
     for (const deadline = Date.now() + seconds * 1000; Date.now() < deadline; await sleep(100)) if (await page.evaluate<boolean>(`Boolean(${look})`).catch(() => false)) return true;
@@ -378,7 +346,8 @@ try {
   const voice = opts["natural-voice"] ? await naturalVoice(opts["natural-voice"]) : robotVoice;
   if (!opts.recording && !opts.probe) writeFileSync(recording, await spokenWav(voice, LINES));
   const talkOver = await spokenWav(voice, [{ at: 0, words: TALK_OVER.words }]);
-  const page = opts.ui ?? (opts.probe ? join(work, "no-page") : await buildPage(join(work, "ui")));
+  const page = opts.ui ?? join(work, "ui");
+  if (!opts.ui && !opts.probe) await buildApp(join(ROOT, "vite.config.ts"), page, { logLevel: "error" });
   const standIn = opts.real ? null : await service.startStandIn(opts.probe ? [PROBE_LINE] : [...LINES, TALK_OVER]);
   if (standIn) cleanups.unshift(() => standIn.stop());
   if (opts.refused) for (const [, id] of picks) standIn?.listedButRefused.add(id);

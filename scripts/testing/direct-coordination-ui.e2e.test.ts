@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
+import { clickByName } from "./grok-nav.ts";
 import { startUi, UI_E2E_ENABLED } from "./launched-ui.ts";
 
 (UI_E2E_ENABLED ? it : it.skip)("coordinates from the real composer and opens the job and its answer from the line that says who replied", async () => {
@@ -19,13 +20,6 @@ import { startUi, UI_E2E_ENABLED } from "./launched-ui.ts";
       const result = await response.json();
       if (!response.ok) throw new Error(JSON.stringify(result));
       return result;
-    };
-    const click = async (name: string) => {
-      const role = "button";
-      const refs = (await ui("snapshot")).refs as Record<string, { role: string; name: string }>;
-      const match = Object.entries(refs).find(([, entry]) => entry.role === role && entry.name.endsWith(name));
-      expect(match).toBeDefined();
-      return ui("click", "--ref", "@" + match![0]);
     };
     const lead = (await api("/api/bots", { name: "Engineer", title: "Implementation", section: "" })).bot;
     const gateFile = join(temporary, "finish-teammate");
@@ -45,7 +39,7 @@ import { startUi, UI_E2E_ENABLED } from "./launched-ui.ts";
     writeFileSync(gateFile, "complete fixture work");
     await ui("wait-settle", "--timeout", "60");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Engineer checked the fixture CSV export");
-    await click("Engineer replied");
+    await clickByName(ui, /Engineer replied$/, "button");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("CSV export checked in my separate task");
     expect(await snapshot()).toContain("Check the fixture CSV export");
   } finally {

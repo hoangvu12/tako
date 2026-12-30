@@ -179,7 +179,7 @@ if (!reportOnly) {
   const before = snapshot();
   log(`out: ${out}; sections ${chosen.map((section) => section.id).join(", ")}; ${parallel} at a time`);
   await runAll();
-  ownerProblems = compare(before, ["tako-smoke-srv", "tako-smoke-s2c"]);
+  ownerProblems = compare(before);
 }
 const { issues } = buildPage(ownerProblems);
 log(`page: ${join(out, "index.html")} (${issues.length} ⚠)`);

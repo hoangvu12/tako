@@ -54,9 +54,8 @@ const DATACHANNEL_TARGETS = {
   "darwin-x64": { name: "darwin-x64", format: "macho", machine: 0x01000007 },
   "win32-x64": { name: "win32-x64-msvc", format: "pe", machine: 0x8664 },
 };
-/** null where the tree does not carry it. */
 export function dataChannelPlatformPackage(platform, arch) {
-  return DATACHANNEL_TARGETS[`${platform}-${arch}`] ?? null;
+  return DATACHANNEL_TARGETS[`${platform}-${arch}`];
 }
 
 /** The addon is a single-arch binary of the target's own format and CPU (a fat Mach-O is refused). */
@@ -188,23 +187,21 @@ export async function verifyNativeModules(directory, platform, arch, resvgVersio
   }
   // Without it every screen on this server silently stays on the relay, and the desktop app's link cannot start.
   const dataChannelNative = dataChannelPlatformPackage(platform, arch);
-  if (dataChannelNative) {
-    const modules = join(directory, "node_modules");
-    const packages = [join(modules, DATACHANNEL_PACKAGE), join(modules, DATACHANNEL_SCOPE, dataChannelNative.name)];
-    for (const found of packages) {
-      requireRegularFile(join(found, "package.json"));
-      if (dataChannelVersion && packageVersion(found) !== dataChannelVersion) {
-        throw new Error(`${found} in ${directory} is ${packageVersion(found)}; package.json pins ${DATACHANNEL_PACKAGE} ${dataChannelVersion}`);
-      }
+  const modules = join(directory, "node_modules");
+  const packages = [join(modules, DATACHANNEL_PACKAGE), join(modules, DATACHANNEL_SCOPE, dataChannelNative.name)];
+  for (const found of packages) {
+    requireRegularFile(join(found, "package.json"));
+    if (dataChannelVersion && packageVersion(found) !== dataChannelVersion) {
+      throw new Error(`${found} in ${directory} is ${packageVersion(found)}; package.json pins ${DATACHANNEL_PACKAGE} ${dataChannelVersion}`);
     }
-    requireRegularFile(join(modules, DATACHANNEL_PACKAGE, "dist", "cjs", "lib", "index.cjs"));
-    requireRegularFile(join(modules, DATACHANNEL_LIBC, "package.json"));
-    const libcMain = JSON.parse(readFileSync(join(modules, DATACHANNEL_LIBC, "package.json"), "utf8")).main ?? "index.js";
-    requireRegularFile(join(modules, DATACHANNEL_LIBC, libcMain));
-    const addon = join(packages[1], "node_datachannel.node");
-    requireRegularFile(addon);
-    checkNativeMachine(addon, dataChannelNative.format, dataChannelNative.machine, arch);
   }
+  requireRegularFile(join(modules, DATACHANNEL_PACKAGE, "dist", "cjs", "lib", "index.cjs"));
+  requireRegularFile(join(modules, DATACHANNEL_LIBC, "package.json"));
+  const libcMain = JSON.parse(readFileSync(join(modules, DATACHANNEL_LIBC, "package.json"), "utf8")).main ?? "index.js";
+  requireRegularFile(join(modules, DATACHANNEL_LIBC, libcMain));
+  const addon = join(packages[1], "node_datachannel.node");
+  requireRegularFile(addon);
+  checkNativeMachine(addon, dataChannelNative.format, dataChannelNative.machine, arch);
   if (platform === "darwin") {
     const wanted = LIPO_ARCH[arch];
     if (!wanted) throw new Error(`Unsupported macOS architecture: ${arch}`);
@@ -226,7 +223,7 @@ export async function stageNativeModules({
 }) {
   const resvgVersion = pinnedResvgVersion(root);
   const onePasswordVersion = pinnedOnePasswordVersion(root);
-  const dataChannelVersion = targets.some(({ platform, arch }) => dataChannelPlatformPackage(platform, arch)) ? pinnedDataChannelVersion(root) : null;
+  const dataChannelVersion = pinnedDataChannelVersion(root);
   const staged = [];
   for (const { platform, arch } of targets) {
     const destination = join(stage, `${platform}-${arch}`);
@@ -252,34 +249,32 @@ export async function stageNativeModules({
       copyRuntimeFiles(source, join(onePasswordScope, name));
     }
     const dataChannelNative = dataChannelPlatformPackage(platform, arch);
-    if (dataChannelNative) {
-      // pnpm keeps detect-libc and the platform packages beside node-datachannel in its store
-      const modules = join(destination, "node_modules");
-      const wanted = [
-        { name: DATACHANNEL_PACKAGE, to: join(modules, DATACHANNEL_PACKAGE), pinned: true },
-        { name: DATACHANNEL_LIBC, to: join(modules, DATACHANNEL_LIBC), pinned: false },
-        { name: `${DATACHANNEL_SCOPE}/${dataChannelNative.name}`, to: join(modules, DATACHANNEL_SCOPE, dataChannelNative.name), pinned: true },
-      ];
-      for (const { name, to, pinned } of wanted) {
-        let source = installedPackage(nodeModules, name, "", [DATACHANNEL_PACKAGE]);
-        if (!source) {
-          if (!name.startsWith(`${DATACHANNEL_SCOPE}/`)) throw new Error(`${name} is not installed; run pnpm install`);
-          source = await pack(dataChannelNative.name, dataChannelVersion, cache, DATACHANNEL_SCOPE);
-        }
-        const found = packageVersion(source);
-        if (pinned && found !== dataChannelVersion) throw new Error(`${name} at ${source} is ${found}; package.json pins ${DATACHANNEL_PACKAGE} ${dataChannelVersion}`);
-        copyRuntimeFiles(source, to);
+    // pnpm keeps detect-libc and the platform packages beside node-datachannel in its store
+    const modules = join(destination, "node_modules");
+    const wanted = [
+      { name: DATACHANNEL_PACKAGE, to: join(modules, DATACHANNEL_PACKAGE), pinned: true },
+      { name: DATACHANNEL_LIBC, to: join(modules, DATACHANNEL_LIBC), pinned: false },
+      { name: `${DATACHANNEL_SCOPE}/${dataChannelNative.name}`, to: join(modules, DATACHANNEL_SCOPE, dataChannelNative.name), pinned: true },
+    ];
+    for (const { name, to, pinned } of wanted) {
+      let source = installedPackage(nodeModules, name, "", [DATACHANNEL_PACKAGE]);
+      if (!source) {
+        if (!name.startsWith(`${DATACHANNEL_SCOPE}/`)) throw new Error(`${name} is not installed; run pnpm install`);
+        source = await pack(dataChannelNative.name, dataChannelVersion, cache, DATACHANNEL_SCOPE);
       }
+      const found = packageVersion(source);
+      if (pinned && found !== dataChannelVersion) throw new Error(`${name} at ${source} is ${found}; package.json pins ${DATACHANNEL_PACKAGE} ${dataChannelVersion}`);
+      copyRuntimeFiles(source, to);
     }
     if (platform === "darwin") {
       // resvg ships one single-arch binary per package; only the signature is ours to add.
       if (sign) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(resvgScope, resvgNative.name, resvgNative.binary)]);
       // node-datachannel's mac addons are thin too, and the x64 one ships unsigned.
-      if (sign && dataChannelNative) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(destination, "node_modules", DATACHANNEL_SCOPE, dataChannelNative.name, "node_datachannel.node")]);
+      if (sign) await run("/usr/bin/codesign", ["--force", "--sign", "-", join(destination, "node_modules", DATACHANNEL_SCOPE, dataChannelNative.name, "node_datachannel.node")]);
     }
     await verifyNativeModules(destination, platform, arch, resvgVersion, onePasswordVersion, dataChannelVersion);
     staged.push(destination);
-    log?.(`Staged resvg ${resvgVersion}, 1Password ${onePasswordVersion}${dataChannelNative ? ` and ${DATACHANNEL_PACKAGE} ${dataChannelVersion}` : ""} for ${platform}-${arch} at ${destination}`);
+    log?.(`Staged resvg ${resvgVersion}, 1Password ${onePasswordVersion} and ${DATACHANNEL_PACKAGE} ${dataChannelVersion} for ${platform}-${arch} at ${destination}`);
   }
   return staged;
 }

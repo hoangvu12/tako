@@ -96,12 +96,6 @@ def sales():
             p, price = random.choice(products)
             rows.append([f"2026-10-{day:02d}", p, random.choice(regions), random.randint(1, 6), price])
     write_csv("october-sales.csv", ["date", "product", "region", "qty", "unit_price_inr"], rows)
-    by_product, by_region = {}, {}
-    for r in rows:
-        rev = r[3] * r[4]
-        by_product[r[1]] = by_product.get(r[1], 0) + rev
-        by_region[r[2]] = by_region.get(r[2], 0) + rev
-    return {"rows": len(rows), "total": sum(by_product.values()), "by_product": by_product, "by_region": by_region}
 
 def bank():
     rows = [["2026-11-01", "AWS", -8450.0], ["2026-11-02", "Client payment - Kaveri Foods", 57820.0], ["2026-11-03", "Swiggy", -640.0],
@@ -109,9 +103,6 @@ def bank():
             ["2026-11-09", "Client payment - Nimbus", 120000.0], ["2026-11-11", "Figma", -1250.0], ["2026-11-12", "Swiggy", -890.0],
             ["2026-11-14", "Freelancer - Rohan (design)", -25000.0], ["2026-11-15", "AWS", -1200.0], ["2026-11-18", "Uber", -510.0]]
     write_csv("bank-november.csv", ["date", "description", "amount_inr"], rows)
-    income = sum(r[2] for r in rows if r[2] > 0)
-    spend = sum(-r[2] for r in rows if r[2] < 0)
-    return {"income": income, "spend": spend, "net": income - spend}
 
 def leads():
     rows = [["Ananya Rao", "Kaveri Foods", "Head of Marketing", "inbound demo", "2026-11-18", "hot"],
@@ -172,6 +163,4 @@ def lead_emails():
             ["Joana", "joana@azeite.pt", "Is there a minimum order or retainer?"]]
     write_csv("lead-emails.csv", ["name", "email", "message"], rows)
 
-receipt(); whiteboard(); chart(); invoice(); cv(); leads(); more_cvs(); inbox(); receivables(); keywords(); lead_emails()
-import json
-print(json.dumps({"sales": sales(), "bank": bank()}))
+receipt(); whiteboard(); chart(); invoice(); cv(); leads(); more_cvs(); inbox(); receivables(); keywords(); lead_emails(); sales(); bank()

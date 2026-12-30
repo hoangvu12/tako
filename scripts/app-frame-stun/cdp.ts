@@ -1,29 +1,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect, type Cdp } from "../testing/chat-gallery/cdp.ts";
+import { installedChrome } from "../testing/control-tako-ui.ts";
 
 export interface CdpEvent { method: string; params: Record<string, unknown>; sessionId?: string }
-
-function findChromium(): string {
-  const fromEnv = process.env.CHROMIUM_PATH;
-  if (fromEnv) return fromEnv;
-  const cache = join(homedir(), "Library", "Caches", "ms-playwright");
-  const linuxCache = join(homedir(), ".cache", "ms-playwright");
-  for (const root of [cache, linuxCache]) {
-    if (!existsSync(root)) continue;
-    for (const dir of readdirSync(root).filter((name) => /^chromium-\d+$/.test(name)).sort().reverse()) {
-      for (const candidate of [
-        join(root, dir, "chrome-mac-arm64", "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing"),
-        join(root, dir, "chrome-mac", "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing"),
-        join(root, dir, "chrome-linux64", "chrome"),
-        join(root, dir, "chrome-linux", "chrome"),
-      ]) if (existsSync(candidate)) return candidate;
-    }
-  }
-  throw new Error("No Chromium found: set CHROMIUM_PATH, or run `npx playwright install chromium`.");
-}
 
 export class Browser {
   readonly events: CdpEvent[] = [];
@@ -34,7 +16,9 @@ export class Browser {
   static async launch(): Promise<Browser> {
     const browser = new Browser();
     browser.profile = mkdtempSync(join(tmpdir(), "tako-artifacts-e2e-"));
-    browser.child = spawn(findChromium(), [
+    const chromium = process.env.CHROMIUM_PATH || installedChrome();
+    if (!chromium) throw new Error("No Chromium found: set CHROMIUM_PATH.");
+    browser.child = spawn(chromium, [
       "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${browser.profile}`, "--no-first-run",
       "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--disable-background-networking",
       "--disable-component-update", "--disable-sync", "--metrics-recording-only", "about:blank",

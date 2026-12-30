@@ -70,11 +70,9 @@ function flatInstall({ resvgVersion = RESVG_PIN, platform = "linux", arch = "x64
   fs.writeFileSync(path.join(onePassword, "sdk", "package.json"), JSON.stringify({ name: "@1password/sdk", version: OP_PIN, dependencies: { "@1password/sdk-core": OP_PIN } }));
   writePackage(path.join(onePassword, "sdk-core"), "sdk-core", onePasswordCore, { "nodejs/core.js": "module.exports = {};", "nodejs/core_bg.wasm": Buffer.from([0, 97, 115, 109]) }, "@1password");
   const dataChannel = dataChannelPlatformPackage(platform, arch);
-  if (dataChannel) {
-    writePackage(path.join(nodeModules, "node-datachannel"), "node-datachannel", dataChannelVersion, { "dist/cjs/lib/index.cjs": "module.exports = {};" }, "");
-    writePackage(path.join(nodeModules, "detect-libc"), "detect-libc", "2.1.2", { "lib/detect-libc.js": "module.exports = {};" }, "", { main: "lib/detect-libc.js" });
-    writePackage(path.join(nodeModules, "@node-datachannel", dataChannel.name), dataChannel.name, dataChannelVersion, { "node_datachannel.node": dataChannelBinary ?? addon(dataChannel) }, "@node-datachannel");
-  }
+  writePackage(path.join(nodeModules, "node-datachannel"), "node-datachannel", dataChannelVersion, { "dist/cjs/lib/index.cjs": "module.exports = {};" }, "");
+  writePackage(path.join(nodeModules, "detect-libc"), "detect-libc", "2.1.2", { "lib/detect-libc.js": "module.exports = {};" }, "", { main: "lib/detect-libc.js" });
+  writePackage(path.join(nodeModules, "@node-datachannel", dataChannel.name), dataChannel.name, dataChannelVersion, { "node_datachannel.node": dataChannelBinary ?? addon(dataChannel) }, "@node-datachannel");
   return { root, nodeModules };
 }
 
@@ -224,7 +222,6 @@ describe("the direct screen path", () => {
     expect(dataChannelPlatformPackage("darwin", "arm64")?.name).toBe("darwin-arm64");
     expect(dataChannelPlatformPackage("darwin", "x64")?.name).toBe("darwin-x64");
     expect(dataChannelPlatformPackage("win32", "x64")?.name).toBe("win32-x64-msvc");
-    expect(dataChannelPlatformPackage("win32", "arm64")).toBeNull();
   });
 
   it.each([["darwin", "arm64"], ["darwin", "x64"], ["win32", "x64"]])("stages and verifies the %s-%s desktop addon, with the libc probe its loader requires", async (platform, arch) => {

@@ -33,16 +33,12 @@ function pick<T extends string>(params: URLSearchParams, name: string, choices: 
   return choice;
 }
 
-const readOptions = (params: URLSearchParams) => ({
-  server: pick(params, "server", SERVERS),
-  feed: pick(params, "feed", FEEDS),
-  hasChangelog: params.get("changelog") !== "0",
-  needsNewerPhoneApp: params.get("old") === "1",
-});
-
 export function installUpdateFakes(params: URLSearchParams) {
   const own = "0.2.31";
-  const { server, feed, hasChangelog, needsNewerPhoneApp } = readOptions(params);
+  const server = pick(params, "server", SERVERS);
+  const feed = pick(params, "feed", FEEDS);
+  const hasChangelog = params.get("changelog") !== "0";
+  const needsNewerPhoneApp = params.get("old") === "1";
   const check = server === "desktop" ? { current: own, install: "desktop", available: false }
     : server === "newer" ? { current: "0.2.32", install: "npm", available: false, latest: "0.2.32" }
     : server === "behind" ? { current: "0.2.29", install: "npm", available: true, latest: own, releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${own}`, command: "tako update", restart: true, automatic: true }

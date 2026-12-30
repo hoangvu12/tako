@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --experimental-strip-types
-import { execFileSync, spawn } from "node:child_process";
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -12,8 +12,10 @@ import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 import { STAND_IN_KEYS } from "../apps/server/voice/stand-in/call.ts";
 import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
+import { answersHealth, becomesHealthy, buildApp, PAST_ONBOARDING_STORAGE, spawnServer } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { directServiceStandIn } from "./testing/direct-service-stand-in.ts";
+import { pcmOf, robotVoice, wavOf } from "./testing/spoken-wav.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: opts, positionals } = parseArgs({ allowPositionals: true, options: { ui: { type: "string" }, chrome: { type: "string" } } });
@@ -22,43 +24,17 @@ if (!chromePath) throw new Error("no Chrome found: pass --chrome PATH");
 
 const QUESTION = "What is the weather like in London today?";
 const ANSWER = "It is mild and dry in London today. Take a light coat.";
-const PRESET = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
 
 const work = mkdtempSync(join(tmpdir(), "tako-voice-sound-"));
 const HEADSET = "module-null-source source_name=headset";
 
 function recording(name: string, { questionAtSecond, chatterFromSecond }: { questionAtSecond: number; chatterFromSecond?: number }): string {
-  const say = (words: string) => {
-    const wav = execFileSync("espeak-ng", ["-v", "en-us", "-s", "150", "--stdout", words], { maxBuffer: 1 << 26 });
-    return { rate: wav.readUInt32LE(24), samples: wav.subarray(wav.indexOf("data") + 8) };
-  };
-  const line = say(QUESTION), talk = say("one two three four five six seven eight nine ten ".repeat(12));
+  const line = pcmOf(robotVoice(QUESTION)), talk = pcmOf(robotVoice("one two three four five six seven eight nine ten ".repeat(12)));
   const end = chatterFromSecond ? chatterFromSecond * line.rate * 2 + talk.samples.length : (questionAtSecond + 60) * line.rate * 2;
-  const wav = Buffer.alloc(44 + end);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(line.rate, 24);
-  wav.writeUInt32LE(line.rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(end, 40);
-  line.samples.copy(wav, 44 + questionAtSecond * line.rate * 2);
-  if (chatterFromSecond) talk.samples.copy(wav, 44 + chatterFromSecond * line.rate * 2);
+  const wav = wavOf(line.rate, end, [{ at: questionAtSecond, samples: line.samples }, ...(chatterFromSecond ? [{ at: chatterFromSecond, samples: talk.samples }] : [])]);
   const file = join(work, `${name}.wav`);
   writeFileSync(file, wav);
   return file;
-}
-
-async function buildPage(): Promise<string> {
-  const { build } = await import("vite");
-  const outDir = join(work, "ui");
-  await build({ configFile: join(ROOT, "vite.config.ts"), logLevel: "error", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
-  return outDir;
 }
 
 const WATCH = `
@@ -221,13 +197,11 @@ async function startServer(dir: string, staticDir: string, onThisComputer: boole
   }));
   const port = await freePortBlock([0, 1]), url = `http://127.0.0.1:${port}`;
   const childEnv = { ...verificationServerEnvironment(process.env, dir, port), ...env, TAKO_STATIC_DIR: staticDir, TAKO_NO_TEST_BOTS: "1" };
-  const logFile = `${dir}.log`, log = openSync(logFile, "a", 0o600);
-  const child = spawn(process.execPath, verificationServerArgs(childEnv), { cwd: ROOT, env: childEnv, stdio: ["ignore", log, log] });
-  closeSync(log);
-  for (const deadline = Date.now() + 60_000; ; await sleep(100)) {
-    if (await fetch(`${url}/api/health`).then(({ ok }) => ok, () => false)) return { url, stop: () => waitForExit(child, { signal: "SIGTERM" }) };
-    if (child.exitCode !== null || Date.now() > deadline) throw new Error(`the server did not start:\n${readFileSync(logFile, "utf8").slice(-2_000)}`);
-  }
+  const logFile = `${dir}.log`, child = spawnServer(verificationServerArgs(childEnv), childEnv, logFile);
+  const stop = () => waitForExit(child, { signal: "SIGTERM" });
+  if (await becomesHealthy(child, answersHealth(url), { pollMs: 100 })) return { url, stop };
+  await stop();
+  throw new Error(`the server did not start:\n${readFileSync(logFile, "utf8").slice(-2_000)}`);
 }
 
 async function hold(name: string, situation: Situation, staticDir: string): Promise<boolean> {
@@ -246,7 +220,7 @@ async function hold(name: string, situation: Situation, staticDir: string): Prom
     const page = await chrome.page();
     if (situation.after) cleanups.push(situation.after);
     await situation.prepare?.(chrome, server.url);
-    await page.beforeLoad(`for (const [name, value] of Object.entries(${JSON.stringify(PRESET)})) localStorage.setItem(name, value); ${WATCH} ${situation.beforeLoad ?? ""}`);
+    await page.beforeLoad(`for (const [name, value] of Object.entries(${JSON.stringify(PAST_ONBOARDING_STORAGE)})) localStorage.setItem(name, value); ${WATCH} ${situation.beforeLoad ?? ""}`);
     await page.navigate(server.url);
     const phases = async () => (await page.evaluate<Array<{ phase: string }>>("shown")).map((moment) => moment.phase).filter((phase, at, all) => phase !== all[at - 1]);
     const call: Call = {
@@ -278,7 +252,8 @@ async function hold(name: string, situation: Situation, staticDir: string): Prom
 }
 
 const chosen = Object.entries(SITUATIONS).filter(([name]) => !positionals.length || positionals.some((part) => name.includes(part)));
-const ui = opts.ui ?? await buildPage();
+const ui = opts.ui ?? join(work, "ui");
+if (!opts.ui) await buildApp(join(ROOT, "vite.config.ts"), ui, { logLevel: "error" });
 const passed = await Promise.all(chosen.map(([name, situation]) => hold(name, situation, ui)));
 await removeTempDir(work);
 process.exit(passed.every(Boolean) ? 0 : 1);

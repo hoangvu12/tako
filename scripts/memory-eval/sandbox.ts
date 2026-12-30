@@ -60,8 +60,6 @@ export interface Sandbox {
 }
 
 export interface SandboxOptions {
-  /** More of config.json, merged over the eval's own. */
-  config?: Record<string, unknown>;
   /** Node flags for the server, before its entry file (a test-only --import). */
   nodeArgs?: string[];
   /** More environment for the server. */
@@ -113,7 +111,6 @@ export async function launchSandbox(repo: string, gateway: Gateway, options: San
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     features: { smartSetupChoices: false },
     instances: { gw: { driver: "openai-compat", displayName: "Eval gateway", config: { url: gateway.url, key: gateway.key, model: gateway.model } } },
-    ...options.config,
   }, null, 2), { mode: 0o600 });
   const logPath = join(root, "server.log");
   const url = `http://127.0.0.1:${port}`;

@@ -23,8 +23,7 @@ const workingLineOnceItHasWords = (click: string | null) => `new Promise((done) 
     const line = document.querySelector('.turn-presence [data-turn-status]');
     const words = line?.textContent?.trim() ?? "";
     if (words || performance.now() - start > 15000) {
-      const tip = document.querySelector('.turn-presence [title]')?.getAttribute('title') ?? "";
-      done({ ms: Math.round(performance.now() - start), words, tip });
+      done({ ms: Math.round(performance.now() - start), words });
     } else setTimeout(read, 20);
   };
   read();
@@ -94,7 +93,7 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     expect(stamp).toBeGreaterThanOrEqual(sentAt - 2_000);
     expect(stamp).toBeLessThanOrEqual(Date.now() + 2_000);
 
-    const first = await evaluate(workingLineOnceItHasWords(null)) as { ms: number; words: string; tip: string };
+    const first = await evaluate(workingLineOnceItHasWords(null)) as { ms: number; words: string };
     expect(first.words, "the working line has words").not.toBe("");
     await new Promise((done) => setTimeout(done, Math.max(0, stamp + 10_000 - Date.now())));
 
@@ -102,7 +101,7 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     await waitUntil(() => isCurrent(otherBot), 10_000, "the other bot to become current");
     await new Promise((done) => setTimeout(done, 3_000));
     // A line that restarted at the re-selection would sit through a fresh turn's quiet (1.8 s at least) first.
-    const resumed = await evaluate(workingLineOnceItHasWords(rowOf(info.botId))) as { ms: number; words: string; tip: string };
+    const resumed = await evaluate(workingLineOnceItHasWords(rowOf(info.botId))) as { ms: number; words: string };
     await waitUntil(() => isCurrent(info.botId), 10_000, "Pepper's busy conversation to become current again");
     expect((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === info.botId).threadId).toBe(busyThread);
     expect(resumed.words, "the working line has words again").not.toBe("");

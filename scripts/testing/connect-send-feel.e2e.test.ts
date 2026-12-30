@@ -4,7 +4,7 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
+import { collectPageErrors, fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 const COMPOSER = `document.querySelector('[data-tour="composer"] textarea')`;
@@ -24,11 +24,7 @@ const COMPOSER = `document.querySelector('[data-tour="composer"] textarea')`;
     preview = await mountPreview(fixture, { entry: "/scripts/testing/connect-send-feel-preview.tsx", route: "/__connect-send.html", title: "Feel", logLevel: "warn", hmr: false });
     tab = await openGalleryTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, NOTICES);
     const { request, evaluate } = tab;
-    const errors: string[] = [];
-    tab.on((method, params) => {
-      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
-      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
-    });
+    const errors = collectPageErrors(tab);
     const button = () => evaluate(`(() => {
       const send = document.querySelector("[data-composer-send]");
       return send ? send.disabled ? "Send, off" : "Send" : document.querySelector("[data-voice-mic]") ? "voice" : "none";

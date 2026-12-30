@@ -4,7 +4,7 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
+import { collectPageErrors, fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the smoothness check: set TAKO_UI_E2E=1 for isolated browser qualification");
@@ -41,11 +41,7 @@ const LINK_LEADS_TO = "https://tracker.example.net/landing?from=chat";
     tab = await openGalleryTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, NOTICES);
     const { request, evaluate } = tab;
     await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
-    const errors: string[] = [];
-    tab.on((method, params) => {
-      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
-      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
-    });
+    const errors = collectPageErrors(tab);
     const isShown = (selector: string) => evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
     const settled = () => expect.poll(() => evaluate(`document.getAnimations().some((one) => one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity)`)).toBe(false);
     const open = async (query: string, width = 900, height = 560) => {

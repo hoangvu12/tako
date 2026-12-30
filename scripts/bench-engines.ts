@@ -9,7 +9,7 @@
 //     [--keep] [--trace] [--dump-dir DIR] [--engine-args claude:--debug] [--claude-as gpt-6.2-sol]
 import { execFileSync, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
-import { createServer, request as httpRequest, Agent as HttpAgent, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { answersHealth, becomesHealthy, goesIdle, medianLow, percentile, spawnServer } from "./bench-common.ts";
+import { answersHealth, askJson, becomesHealthy, goesIdle, medianLow, percentile, spawnServer } from "./bench-common.ts";
 import { gatewayFromEnv } from "./memory-eval/sandbox.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 
@@ -249,24 +249,6 @@ async function startFixture(proxyUrl: string): Promise<Fixture> {
   return { specs, url, dataDir: root, child, stampDir, logPath };
 }
 
-const keepAlive = new HttpAgent({ keepAlive: true });
-function api(fixture: Fixture, method: string, path: string, body?: unknown): Promise<any> {
-  const text = body === undefined ? undefined : JSON.stringify(body);
-  return new Promise((resolve, reject) => {
-    const req = httpRequest(`${fixture.url}${path}`, { method, agent: keepAlive, headers: { "content-type": "application/json", origin: fixture.url, ...(text ? { "content-length": Buffer.byteLength(text) } : {}) } }, (res) => {
-      const chunks: Buffer[] = [];
-      res.on("data", (chunk: Buffer) => chunks.push(chunk));
-      res.on("end", () => {
-        const out = Buffer.concat(chunks).toString();
-        if ((res.statusCode ?? 500) >= 400) reject(new Error(`${method} ${path}: ${res.statusCode} ${out.slice(0, 300)}`));
-        else resolve(out ? JSON.parse(out) : null);
-      });
-    });
-    req.on("error", reject);
-    req.end(text);
-  });
-}
-
 type Listener = (frame: any, at: number) => void;
 function listen(fixture: Fixture): { on(listener: Listener): () => void; close(): void } {
   const listeners = new Set<Listener>();
@@ -326,7 +308,7 @@ async function runTurn(fixture: Fixture, events: ReturnType<typeof listen>, engi
   });
   const callsBefore = calls.length;
   const t0 = Date.now();
-  await api(fixture, "POST", `/api/bots/${bot.id}/messages`, { text: question, threadId });
+  await askJson(fixture.url, "POST", `/api/bots/${bot.id}/messages`, { text: question, threadId });
   marks.accepted = Date.now();
   const ok = await done;
   await sleep(300);
@@ -360,19 +342,19 @@ const modes = opts.mode!.split(",");
 console.error(`fixture ${fixture.url} data ${fixture.dataDir}`);
 try {
   await sleep(1_500);
-  const listed = await api(fixture, "GET", "/api/instances?fresh=1") as { instances: Array<{ instanceId: string; snapshot?: { state?: string; reason?: string } }> };
+  const listed = await askJson(fixture.url, "GET", "/api/instances?fresh=1") as { instances: Array<{ instanceId: string; snapshot?: { state?: string; reason?: string } }> };
   for (const row of listed.instances) {
     if (specs.some((spec) => spec.id === row.instanceId)) console.error(`engine ${row.instanceId}: ${row.snapshot?.state ?? "?"}${row.snapshot?.reason ? ` (${row.snapshot.reason})` : ""}`);
   }
   let q = 0;
   engines: for (const spec of specs) {
-    const { bot } = await api(fixture, "POST", "/api/bots", { name: `Bench ${spec.id}`, greeting: false });
-    await api(fixture, "PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: spec.id, model: spec.model, ...(opts.effort ? { effort: opts.effort } : {}) } });
+    const { bot } = await askJson(fixture.url, "POST", "/api/bots", { name: `Bench ${spec.id}`, greeting: false });
+    await askJson(fixture.url, "PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: spec.id, model: spec.model, ...(opts.effort ? { effort: opts.effort } : {}) } });
     for (const mode of modes) {
       let warmThread = "";
       for (let run = 0; run < Number(opts.runs) + (mode === "warm" || mode === "idle" ? 1 : 0); run += 1) {
         const threadId = mode === "cold" || run === 0
-          ? (await api(fixture, "POST", `/api/bots/${bot.id}/tasks`, { select: false })).task.threadId as string
+          ? (await askJson(fixture.url, "POST", `/api/bots/${bot.id}/tasks`, { select: false })).task.threadId as string
           : warmThread;
         warmThread = threadId;
         if (mode === "idle" && run > 0) {
@@ -387,7 +369,7 @@ try {
         if ((mode === "warm" || mode === "idle") && run === 0) { sample.mode = `${mode}-first`; }
         samples.push(sample);
         console.error(`${spec.id} ${sample.mode} #${run}: ${sample.ok ? "ok" : "FAILED"} ${HOPS.map((hop) => `${hop}=${sample.marks[hop] ?? "-"}`).join(" ")} calls=${sample.modelCalls} prompt=${sample.promptBytes}b cache=${sample.cacheRead}/${sample.inputTokens} "${sample.text}"`);
-        if (!await goesIdle(async () => (await api(fixture, "GET", "/api/bots?messages=0")).bots, bot.id, { pollMs: 100, reads: 300 })) {
+        if (!await goesIdle(async () => (await askJson(fixture.url, "GET", "/api/bots?messages=0")).bots, bot.id, { pollMs: 100, reads: 300 })) {
           console.error(`${spec.id}: bot ${bot.id} never went idle, its other turns are left out`);
           continue engines;
         }

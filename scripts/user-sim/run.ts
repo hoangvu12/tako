@@ -284,15 +284,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
         if (text.includes(DONE)) break;
         watcher.arm(threadId);
         const sent = Date.now();
-        const accepted = await api.call("POST", `/api/bots/${bot.id}/messages`, { text, threadId, sendId: randomUUID().replaceAll("-", ""), ...(turn === 0 && replyToId ? { replyToId } : {}) });
-        // `/new` moves the person to a fresh chat: the conversation goes on there, as it does in the app
-        if (accepted?.command === "new" && typeof accepted.threadId === "string" && accepted.threadId !== threadId) {
-          narration.push({ at: fakeNow(), text: `[${first} starts a new chat with ${botName}]` });
-          threadId = accepted.threadId;
-          lastThread = threadId;
-          record.threadId = threadId;
-          if (key !== "new" && key !== "same" && key !== "main") threads.set(key, threadId);
-        }
+        await api.call("POST", `/api/bots/${bot.id}/messages`, { text, threadId, sendId: randomUUID().replaceAll("-", ""), ...(turn === 0 && replyToId ? { replyToId } : {}) });
         personTurns += 1;
         said.push(`${localTime()} (to ${botName}): ${text.slice(0, 300)}`);
         const state = await api.waitIdle(threadId, TURN_TIMEOUT_MS, { quietPolls: 3 });

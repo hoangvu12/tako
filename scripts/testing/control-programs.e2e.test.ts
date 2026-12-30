@@ -52,12 +52,10 @@ describe("the one tool on programs, on the real desktop", () => {
   }
 
   beforeEach(() => {
-    if (!program) return;
     home = mkdtempSync(join(tmpdir(), "tako-programs-"));
-    desktop = openDesktopSession({ command: program, args: [], env: process.env, realMouse: "asked", sessionName: "tako-control-test", forget() {} });
+    desktop = openDesktopSession({ command: program!, args: [], env: process.env, realMouse: "asked", sessionName: "tako-control-test", forget() {} });
   });
   afterEach(async () => {
-    if (!program) return;
     house?.kill();
     house = undefined;
     await desktop.close();

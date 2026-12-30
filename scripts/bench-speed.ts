@@ -1,14 +1,13 @@
 // End-to-end speed of one disposable fake-engine fixture: server cold start, the UI's first paint and load requests,
 // and a reply's hops from send to the first visible text. See docs/verification/speed.md.
 import { spawn, type ChildProcess } from "node:child_process";
-import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { answersHealth, becomesHealthy, fillDataDir, goesIdle, medianLow, round, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
+import { answersHealth, askJson, becomesHealthy, fillDataDir, goesIdle, medianLow, round, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { verificationServerEnvironment } from "./control-tako.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -86,26 +85,6 @@ async function stop(fixture: Fixture, keep = false) {
   if (!keep) await removeTempDir(fixture.dataDir);
 }
 
-// node:http, not fetch: Node 26's fetch (undici) on a reused connection here sometimes waits 0.2-2 s before the server
-// sees the request, which no browser does.
-const keepAlive = new HttpAgent({ keepAlive: true });
-const api = (fixture: Fixture, path: string, init: { method?: string; body?: string } = {}) => new Promise<any>((resolve, reject) => {
-  const request = httpRequest(`${fixture.url}${path}`, {
-    method: init.method ?? "GET", agent: keepAlive,
-    headers: { "content-type": "application/json", origin: fixture.url, ...(init.body ? { "content-length": Buffer.byteLength(init.body) } : {}) },
-  }, (response) => {
-    const chunks: Buffer[] = [];
-    response.on("data", (chunk: Buffer) => chunks.push(chunk));
-    response.on("end", () => {
-      const text = Buffer.concat(chunks).toString();
-      if ((response.statusCode ?? 500) >= 400) reject(new Error(`${path}: ${response.statusCode} ${text}`));
-      else resolve(text ? JSON.parse(text) : null);
-    });
-  });
-  request.on("error", reject);
-  request.end(init.body);
-});
-
 const results: Record<string, number> = {};
 const report = (name: string, values: number[]) => {
   results[name] = round(medianLow(values));
@@ -130,9 +109,9 @@ async function coldStart() {
 }
 
 async function seedBots(fixture: Fixture, count: number) {
-  const existing = (await api(fixture, "/api/bots?messages=0")).bots.length;
+  const existing = (await askJson(fixture.url, "GET", "/api/bots?messages=0")).bots.length;
   for (let index = existing; index < count; index += 1) {
-    await api(fixture, "/api/bots", { method: "POST", body: JSON.stringify({ name: `Bench ${index}` }) });
+    await askJson(fixture.url, "POST", "/api/bots", { name: `Bench ${index}` });
   }
 }
 
@@ -144,10 +123,10 @@ async function ui() {
   const browser = await chromium.launch({ headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
   try {
     await seedBots(fixture, Number(opts.bots));
-    const fleet = (await api(fixture, "/api/bots?messages=0")).bots as Array<{ id: string; name: string; threadId: string }>;
+    const fleet = (await askJson(fixture.url, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; name: string; threadId: string }>;
     const longBot = fleet[0];
     for (let index = 0; index < 200; index += 1) {
-      await api(fixture, `/api/bots/${longBot.id}/messages`, { method: "POST", body: JSON.stringify({ text: `message ${index} ${"lorem ipsum ".repeat(index % 7 * 6)}`, threadId: longBot.threadId }) });
+      await askJson(fixture.url, "POST", `/api/bots/${longBot.id}/messages`, { text: `message ${index} ${"lorem ipsum ".repeat(index % 7 * 6)}`, threadId: longBot.threadId });
       if (index % 20 === 19) await idle(fixture, longBot.id);
     }
     await idle(fixture, longBot.id);
@@ -201,13 +180,13 @@ async function ui() {
 }
 
 async function idle(fixture: Fixture, botId: string) {
-  if (!await goesIdle(async () => (await api(fixture, "/api/bots?messages=0")).bots, botId)) throw new Error(`bot ${botId} never went idle`);
+  if (!await goesIdle(async () => (await askJson(fixture.url, "GET", "/api/bots?messages=0")).bots, botId)) throw new Error(`bot ${botId} never went idle`);
 }
 
 async function reply() {
   const fixture = await startFixture(null, phases.has("start") ? undefined : opts["cpu-prof"]);
   try {
-    const fleet = (await api(fixture, "/api/bots?messages=0")).bots as Array<{ id: string; threadId: string }>;
+    const fleet = (await askJson(fixture.url, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; threadId: string }>;
     let bot = fleet[0];
     const events = await fetch(`${fixture.url}/api/events`, { headers: { origin: fixture.url, accept: "text/event-stream" } });
     const reader = events.body!.getReader();
@@ -232,7 +211,7 @@ async function reply() {
     const accepted: number[] = [], spawned: number[] = [], firstEngineText: number[] = [], firstFrame: number[] = [], done: number[] = [], overhead: number[] = [], delivered: number[] = [];
     for (let run = 0; run < Number(opts.replies); run += 1) {
       writeFileSync(fixture.stampFile, "");
-      if (opts.cold) bot = (await api(fixture, "/api/bots", { method: "POST", body: JSON.stringify({ name: `Cold ${run}`, greeting: false }) })).bot;
+      if (opts.cold) bot = (await askJson(fixture.url, "POST", "/api/bots", { name: `Cold ${run}`, greeting: false })).bot;
       const marks: Record<string, number> = {};
       const settled = new Promise<void>((resolve) => {
         listeners[0] = (frame, at) => {
@@ -247,7 +226,7 @@ async function reply() {
       });
       const t0 = performance.now();
       const wall0 = Date.now();
-      await api(fixture, `/api/bots/${bot.id}/messages`, { method: "POST", body: JSON.stringify({ text: `ping ${run}`, threadId: bot.threadId }) });
+      await askJson(fixture.url, "POST", `/api/bots/${bot.id}/messages`, { text: `ping ${run}`, threadId: bot.threadId });
       marks.accepted = performance.now();
       await Promise.race([settled, sleep(30_000).then(() => { throw new Error(`reply ${run} did not finish in 30 s`); })]);
       const stamps = readFileSync(fixture.stampFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { event: string; at: number });
@@ -277,19 +256,19 @@ async function writes() {
   const fixture = await startFixture(null);
   try {
     await seedBots(fixture, Number(opts.bots));
-    const bot = (await api(fixture, "/api/bots?messages=0")).bots[0] as { id: string; threadId: string };
-    const other = (await api(fixture, `/api/bots/${bot.id}/tasks`, { method: "POST", body: JSON.stringify({ title: "Other" }) })).task?.threadId as string | undefined;
+    const bot = (await askJson(fixture.url, "GET", "/api/bots?messages=0")).bots[0] as { id: string; threadId: string };
+    const other = (await askJson(fixture.url, "POST", `/api/bots/${bot.id}/tasks`, { title: "Other" })).task?.threadId as string | undefined;
     const read: number[] = [], switched: number[] = [];
     for (let run = 0; run < Number(opts.runs) + 2; run += 1) {
-      await api(fixture, `/api/bots/${bot.id}/messages`, { method: "POST", body: JSON.stringify({ text: `read ${run}`, threadId: bot.threadId }) });
+      await askJson(fixture.url, "POST", `/api/bots/${bot.id}/messages`, { text: `read ${run}`, threadId: bot.threadId });
       await idle(fixture, bot.id);
       await sleep(1_200);
       let t0 = performance.now();
-      await api(fixture, `/api/bots/${bot.id}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) });
+      await askJson(fixture.url, "POST", `/api/bots/${bot.id}/read`, { threadId: bot.threadId });
       read.push(performance.now() - t0);
       if (other) {
         t0 = performance.now();
-        await api(fixture, `/api/bots/${bot.id}/tasks/${run % 2 ? bot.threadId : other}?messages=200`, { method: "POST", body: "{}" });
+        await askJson(fixture.url, "POST", `/api/bots/${bot.id}/tasks/${run % 2 ? bot.threadId : other}?messages=200`, {});
         switched.push(performance.now() - t0);
       }
     }

@@ -16,7 +16,6 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 
 const enabled = process.env.TAKO_ELECTRON_E2E === "1";
 if (!enabled) console.log("skipping the hidden desktop run: set TAKO_ELECTRON_E2E=1");
-const OWNER_PORTS = new Set([5199, 8799, 8800, 5299, 8899, 8900, 9335]);
 
 const CARD_TOOLS = [
   { tool: "request_credential", arguments: { credential_id: "login", site: "dashboard.example.com", label: "Example dashboard", reason: "Log in so I can download the payout CSV." } },
@@ -37,7 +36,6 @@ const CARD_TOOLS = [
   try {
     fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MCP_TOOLS: JSON.stringify(CARD_TOOLS), FAKE_CLAUDE_REPLIES: JSON.stringify(["I asked for what I need above."]) });
     const port = Number(new URL(fixture.info.url).port);
-    if (OWNER_PORTS.has(port)) throw new Error(`the fixture landed on the developer's port ${port}`);
     const uiPort = await freePortBlock([0]);
     process.env.TAKO_PORT = String(port);
     vite = await createServer({ root: join(REPO_ROOT, "apps", "web"), logLevel: "warn", cacheDir: join(REPO_ROOT, ".tako-scratch", "vite-electron-cards"), server: { host: "127.0.0.1", port: uiPort, strictPort: true, hmr: false, fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] } } });

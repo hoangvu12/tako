@@ -284,9 +284,8 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
   const waitsFile = join(srv.dataDir, "waits.json");
   let waits: unknown[] = [];
   try {
-    const raw = JSON.parse(readFileSync(waitsFile, "utf8"));
-    const list = Array.isArray(raw) ? raw : Object.values(raw?.waits ?? raw ?? {});
-    waits = (list as Array<Record<string, unknown>>).filter((w) => JSON.stringify(w).includes(bot.id)).map((w) => ({ label: w.label, kind: w.kind, state: w.state ?? w.status }));
+    const saved = JSON.parse(readFileSync(waitsFile, "utf8")) as { waits: Array<Record<string, unknown>> };
+    waits = saved.waits.filter((w) => JSON.stringify(w).includes(bot.id)).map((w) => ({ label: w.label, kind: w.kind, state: w.state ?? w.status }));
   } catch { /* no waits */ }
   const jobFacts = jobsOf(srv.dataDir, bot.id);
   const compactions = threadLogs.flatMap((t) => t.messages).filter((m) => m.kind === "compaction").length;

@@ -24,24 +24,6 @@ export async function clickByName(ui: Ui, name: string | RegExp, role?: string, 
   await ui("click", "--ref", `@${matches[0]![0]}`);
 }
 
-export async function refWithin(ui: Ui, container: string, name: string, role = "button", timeout = 10_000): Promise<string> {
-  let refs: string[] = [];
-  await expect.poll(async () => {
-    const lines = ((await ui("snapshot")).snapshot as string).split("\n");
-    const at = lines.findIndex((line) => line.includes(container));
-    refs = [];
-    if (at < 0) return 0;
-    const depth = lines[at]!.search(/\S/);
-    for (const line of lines.slice(at + 1)) {
-      if (line.search(/\S/) <= depth) break;
-      const ref = line.includes(`${role} ${JSON.stringify(name)}`) ? line.match(/ref=(e\d+)/)?.[1] : undefined;
-      if (ref) refs.push(ref);
-    }
-    return refs.length;
-  }, { timeout, message: `one ${role} named ${name} in ${container}` }).toBe(1);
-  return `@${refs[0]}`;
-}
-
 export async function dismissNotices(ui: Ui): Promise<void> {
   for (let round = 0; round < 3; round++) {
     const label = (await ui("eval", "--js", "document.querySelector('aside[data-notice] button[aria-label]')?.getAttribute('aria-label') ?? null")).result as string | null;
@@ -65,12 +47,6 @@ export async function openSettings(ui: Ui, pane?: string): Promise<void> {
 export async function openAdvancedSettings(ui: Ui, page: string): Promise<void> {
   await openSettings(ui, "Advanced");
   await clickByName(ui, new RegExp(`^${page.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`), "button");
-}
-
-export async function openTeamMap(ui: Ui): Promise<void> {
-  await openSettings(ui, "Advanced");
-  await clickByName(ui, "Team map", "button");
-  await expect.poll(async () => (await ui("eval", "--js", "Boolean(document.querySelector('[data-team-canvas]'))")).result, { timeout: 10_000 }).toBe(true);
 }
 
 export async function openTemplates(ui: Ui): Promise<void> {

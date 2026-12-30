@@ -51,17 +51,16 @@ try {
   const raw = new DatabaseSync(join(process.env.TAKO_DATA_DIR, "messages.db"));
   console.log(JSON.stringify({ bytes: (raw.prepare("SELECT page_count * page_size AS bytes FROM pragma_page_count(), pragma_page_size()").get() as { bytes: number }).bytes }));
   const sources = { bots, routines: null, engines: [], parked: [] };
-  const viewer = { admin: true, thread: () => true, routine: () => true };
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
   const week = new Date(midnight);
   week.setDate(week.getDate() - 6);
   const measure = (label: string, since: number) => {
-    todayReport(sources, viewer, since, now);
+    todayReport(sources, true, since, now);
     const samples: number[] = [];
     for (let i = 0; i < 15; i++) {
       const at = performance.now();
-      todayReport(sources, viewer, since, now);
+      todayReport(sources, true, since, now);
       samples.push(performance.now() - at);
     }
     samples.sort((a, b) => a - b);

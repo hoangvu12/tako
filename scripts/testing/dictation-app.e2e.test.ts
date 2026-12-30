@@ -4,7 +4,7 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
+import { collectPageErrors, fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping dictation in the whole app: set TAKO_UI_E2E=1 for isolated browser qualification");
@@ -35,10 +35,7 @@ const wayToSettings = (trouble: string) => `[data-dictation-trouble="${trouble}"
     await api("PATCH", `/api/bots/${starter.id}`, { welcomed: true });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/dictation-app-preview.tsx", route: "/__dictation-app.html", title: "Dictation in the whole app", logLevel: "warn", hmr: false });
     tab = await openGalleryTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, NOTICES);
-    tab.on((method, params) => {
-      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
-      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
-    });
+    collectPageErrors(tab, errors);
     await tab.request("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   }, 240_000);
 

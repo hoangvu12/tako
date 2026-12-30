@@ -19,7 +19,6 @@ const LEVEL_WEIGHT = { error: 3, warn: 2, info: 1 };
  */
 export const KNOWN = Object.freeze([
   { re: /local ui: could not answer \S+ \(Invalid InterceptionId/, note: "a reload cancelled the request: quiet since 2026-11-14" },
-  { re: /egress: the home's public address is unknown/, note: "asked over a bare fetch: fixed 2026-11-14, asks the tunnel's node" },
   { re: /computer update: .* could not update yet/, note: "image tag shipped before it was published: guarded since f4a6e70bf" },
   { re: /startup HTTP cache cleared \(no-persisted-version/, note: "another app copy shares this userData and rewrites last-run-version.json: not the app" },
 ]);

@@ -22,7 +22,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { becomesHealthy, buildApp, goesIdle, medianLow, newDataDir, spawnServer, PAST_ONBOARDING_STORAGE, type BotRow } from "./bench-common.ts";
+import { answersHealth, askJson, becomesHealthy, buildApp, goesIdle, medianLow, newDataDir, spawnServer, PAST_ONBOARDING_STORAGE, type BotRow } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { launchChrome, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
@@ -69,19 +69,6 @@ async function distFor(flag: string | undefined, config: string, name: string) {
 type FixtureBot = BotRow & { messages: Array<{ id: string; role: string }> };
 interface Fixture { url: string; stop(): Promise<void>; bots(withMessages?: boolean): Promise<FixtureBot[]>; api(method: string, path: string, body?: unknown): Promise<unknown> }
 
-function request(method: string, url: string, body?: unknown): Promise<{ status: number; text: string }> {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? undefined : JSON.stringify(body);
-    const req = httpRequest(url, { method, headers: { origin: new URL(url).origin, ...(payload ? { "content-type": "application/json", "content-length": Buffer.byteLength(payload) } : {}) } }, (res) => {
-      const chunks: Buffer[] = [];
-      res.on("data", (chunk: Buffer) => chunks.push(chunk));
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString() }));
-    });
-    req.on("error", reject);
-    req.end(payload);
-  });
-}
-
 async function startFixture(staticDir: string): Promise<Fixture> {
   const dataDir = newDataDir(tmpdir());
   const port = await freePortBlock([0, 1]);
@@ -93,13 +80,8 @@ async function startFixture(staticDir: string): Promise<Fixture> {
   const url = `http://127.0.0.1:${port}`;
   const stop = async () => { await waitForExit(child, { signal: "SIGTERM" }); await removeTempDir(dataDir); };
   cleanups.push(stop);
-  const answers = () => request("GET", `${url}/api/health`).then((res) => res.status === 200, () => false);
-  if (!await becomesHealthy(child, answers, { pollMs: 50 })) throw new Error(child.exitCode === null ? "the fixture server never answered /api/health" : `the fixture server exited; see ${logPath}`);
-  const api = async (method: string, path: string, body?: unknown) => {
-    const res = await request(method, `${url}${path}`, body);
-    if (res.status >= 400) throw new Error(`${method} ${path}: ${res.status} ${res.text.slice(0, 200)}`);
-    return res.text ? JSON.parse(res.text) as unknown : null;
-  };
+  if (!await becomesHealthy(child, answersHealth(url), { pollMs: 50 })) throw new Error(child.exitCode === null ? "the fixture server never answered /api/health" : `the fixture server exited; see ${logPath}`);
+  const api = (method: string, path: string, body?: unknown) => askJson(url, method, path, body);
   const bots = async (withMessages = true) => ((await api("GET", `/api/bots${withMessages ? "" : "?messages=0"}`)) as { bots: FixtureBot[] }).bots;
   return { url, stop, bots, api };
 }

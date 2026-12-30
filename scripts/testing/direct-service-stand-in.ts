@@ -5,7 +5,6 @@ export interface DirectStandIn {
   heard(): Promise<{ packets: number; loudnessSum: number }>;
   say(who: "person" | "bot", words: string): void;
   speak(on: boolean): void;
-  hangUp(): void;
 }
 
 function selfContainedPageScript(): void {
@@ -79,7 +78,6 @@ function selfContainedPageScript(): void {
     },
     say: (who, words) => tell({ type: `session.${who === "person" ? "input" : "output"}_transcript.delta`, delta: words }),
     speak: (on) => { loudness.gain.value = on ? 0.3 : 0; },
-    hangUp: () => tell({ type: "session.closed" }),
   };
   Object.assign(window, { directService: service });
 }

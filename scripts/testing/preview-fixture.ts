@@ -6,9 +6,19 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
+import type { GalleryTab } from "./chat-gallery/cdp.ts";
+
 export const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const WORKER_THE_SCAN_MISSES = "apps/web/src/components/organisms/chat/shiki-worker.ts";
+
+export function collectPageErrors(tab: Pick<GalleryTab, "on">, errors: string[] = []): string[] {
+  tab.on((method, params) => {
+    const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
+    if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
+  });
+  return errors;
+}
 
 export interface PreviewRoute {
   path: string | RegExp;

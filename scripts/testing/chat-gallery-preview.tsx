@@ -42,10 +42,7 @@ function Gallery() {
     const timer = setTimeout(() => setRound((value) => value + 1), 400);
     return () => clearTimeout(timer);
   }, [churn, round]);
-  const all = useMemo(() => {
-    const messages = base ? scenario.messages(base.id, base.threadId) : [];
-    return messages;
-  }, [base?.id, round]);
+  const all = useMemo(() => base ? scenario.messages(base.id, base.threadId) : [], [base?.id, round]);
   // ?arrive=1: the chat opens on the first rows, then the rest land one by one while it follows, as a live turn's do
   const live = params.has("arrive") || Boolean(scenario.stream);
   const [count, setCount] = useState(live ? 2 : Infinity);

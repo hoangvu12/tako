@@ -1,11 +1,7 @@
+import { bot, next } from "./draft-samples.ts";
 import type { GalleryScenario } from "./fixtures.ts";
-import type { Message } from "../../../apps/web/src/state/store";
 import { JOB_OFFER_ICONS, type JobOffer } from "../../../packages/shared/check-in";
 
-const base = Date.UTC(2026, 10, 14, 13, 32, 0);
-let n = 0;
-const next = (extra: Partial<Message>): Message => ({ id: `job-offer-sample-${++n}`, role: "bot", kind: "text", at: base + n * 30_000, ...extra } as Message);
-const bot = (text: string) => next({ text, turnTerminal: true });
 const card = (...offers: JobOffer[]) =>
   next({ kind: "options", card: { title: offers[0]!.title, subtitle: offers[0]!.reason, options: [], jobOffer: { offers } } });
 

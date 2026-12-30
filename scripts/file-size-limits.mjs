@@ -14,7 +14,6 @@ const MAX_LINES = {
   "scripts/mcp-server.ts": 1161,
   "apps/server/browser-runtime.ts": 1132,
   "apps/server/drivers/acp/core.ts": 1914,
-  "apps/web/src/components/organisms/composer/Composer.tsx": 1151,
   "apps/server/browser-live.ts": 1100,
   "apps/server/store.ts": 1935,
 };

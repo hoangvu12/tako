@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { runnerImport } from "vite";
 
 import { buildApp, PAST_ONBOARDING_STORAGE } from "../../bench-common.ts";
-import { MOUSE_POINTER, NO_SCROLLBARS, openChromeTab, seeNotices } from "../chat-gallery/cdp.ts";
+import { openGalleryTab } from "../chat-gallery/cdp.ts";
 import { ensureUiBrowser } from "../control-tako-ui.ts";
 import { REPO_ROOT } from "../preview-fixture.ts";
 import { measureWith, type Measure } from "./measure.ts";
@@ -32,12 +32,10 @@ export async function chromeToUse(): Promise<string> {
 
 export async function openApp({ workspace: { url, opens, shorten }, chrome, slowMs }: { workspace: Workspace; chrome: string; slowMs: number }): Promise<OpenedApp> {
   const profile = mkdtempSync(join(tmpdir(), "tako-open-twice-chrome-"));
-  const tab = await openChromeTab(chrome, join(profile, "chrome"), profile, [NO_SCROLLBARS, MOUSE_POINTER]);
+  const tab = await openGalleryTab(chrome, join(profile, "chrome"), profile, await noticesOfThePage());
   const close = async () => { await tab.close(); rmSync(profile, { recursive: true, force: true }); };
   try {
-    await seeNotices(tab, await noticesOfThePage());
     await tab.request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const [key, value] of ${JSON.stringify(Object.entries(PAST_ONBOARDING_STORAGE))}) localStorage.setItem(key, value); } catch {}` });
-    await tab.request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await tab.request("Emulation.setDeviceMetricsOverride", WINDOW);
     const measure = await measureWith(tab, { slowMs, shorten });
     await tab.request("Network.setBlockedURLs", { urls: ["https://*"] });

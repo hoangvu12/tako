@@ -48,19 +48,11 @@ export function parseWhen(value, now = Date.now()) {
 export function defaultLogDirs(env = process.env, platform = process.platform, home = os.homedir()) {
   if (env.TAKO_TRAIL_DIR) return [env.TAKO_TRAIL_DIR];
   if (env.TAKO_LOG_DIR) return [env.TAKO_LOG_DIR];
-  const names = ["tako"];
-  const bases = platform === "darwin" ? [path.join(home, "Library", "Logs")]
-    : platform === "win32" ? [env.APPDATA ?? path.join(home, "AppData", "Roaming")]
-      : [path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"))];
-  const found = [];
-  for (const base of bases) for (const name of names) {
-    const dir = platform === "darwin" ? path.join(base, name) : path.join(base, name, "logs");
-    if (fs.existsSync(dir)) found.push(dir);
-  }
+  const app = platform === "darwin" ? path.join(home, "Library", "Logs", "tako")
+    : platform === "win32" ? path.join(env.APPDATA ?? path.join(home, "AppData", "Roaming"), "tako", "logs")
+      : path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"), "tako", "logs");
   // a server with no desktop app writes beside its data
-  const data = path.join(env.TAKO_DATA_DIR ?? path.join(home, ".tako"), "logs");
-  if (fs.existsSync(data)) found.push(data);
-  return found;
+  return [app, path.join(env.TAKO_DATA_DIR ?? path.join(home, ".tako"), "logs")].filter((dir) => fs.existsSync(dir));
 }
 
 const has = (event, needle) => Object.values(event).some((value) => value === needle || (value && typeof value === "object" && Object.values(value).includes(needle)));

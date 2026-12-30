@@ -434,19 +434,18 @@ function Marks() {
   );
 }
 
-const noop = () => {};
 const BOT_ROWS = menuGroups([
-  [{ key: "new", label: "New chat", icon: <Plus size={16} />, onSelect: noop }, { key: "copy", label: "Copy link", icon: <Copy size={16} />, end: "Ctrl L", onSelect: noop }],
+  [{ key: "new", label: "New chat", icon: <Plus size={16} />, onSelect: nothing }, { key: "copy", label: "Copy link", icon: <Copy size={16} />, end: "Ctrl L", onSelect: nothing }],
   [
-    { key: "move", label: "Move to section", icon: <Settings size={16} />, submenu: [{ key: "work", label: "Work", checked: true, onSelect: noop }, { key: "home", label: "Home", checked: false, onSelect: noop }, { key: "none", label: "No section", checked: false, onSelect: noop }] },
-    { key: "find", label: "Search its chats", note: "Also reads its files", icon: <Search size={16} />, onSelect: noop },
-    { key: "off", label: "Not possible now", icon: <X size={16} />, disabled: true, onSelect: noop },
+    { key: "move", label: "Move to section", icon: <Settings size={16} />, submenu: [{ key: "work", label: "Work", checked: true, onSelect: nothing }, { key: "home", label: "Home", checked: false, onSelect: nothing }, { key: "none", label: "No section", checked: false, onSelect: nothing }] },
+    { key: "find", label: "Search its chats", note: "Also reads its files", icon: <Search size={16} />, onSelect: nothing },
+    { key: "off", label: "Not possible now", icon: <X size={16} />, disabled: true, onSelect: nothing },
   ],
-  [{ key: "delete", label: "Delete", icon: <Trash2 size={16} />, danger: true, onSelect: noop }],
+  [{ key: "delete", label: "Delete", icon: <Trash2 size={16} />, danger: true, onSelect: nothing }],
 ]);
 const SORT_ROWS = menuGroups([
-  [{ key: "name", label: "Name", heading: "Sort by", checked: true, onSelect: noop }, { key: "age", label: "Last used", checked: false, onSelect: noop }],
-  [{ key: "small", label: "Small", heading: "Size", checked: false, onSelect: noop }, { key: "large", label: "Large", checked: true, onSelect: noop }],
+  [{ key: "name", label: "Name", heading: "Sort by", checked: true, onSelect: nothing }, { key: "age", label: "Last used", checked: false, onSelect: nothing }],
+  [{ key: "small", label: "Small", heading: "Size", checked: false, onSelect: nothing }, { key: "large", label: "Large", checked: true, onSelect: nothing }],
 ]);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => ({ value: day, label: day }));
 const MODELS: DropdownOption[] = [
@@ -466,8 +465,8 @@ function Picks() {
       <Dropdown label="Day" value={day} options={DAYS} onValueChange={setDay} />
       <Dropdown label="Thinking" value={model} options={MODELS} onValueChange={setModel} />
       <Dropdown label="Voice" value={voice} options={VOICES} onValueChange={setVoice} />
-      <Dropdown label="Nothing yet" value="" placeholder="Choose…" options={DAYS} onValueChange={noop} />
-      <Dropdown label="Off" value="Monday" options={DAYS} disabled onValueChange={noop} />
+      <Dropdown label="Nothing yet" value="" placeholder="Choose…" options={DAYS} onValueChange={nothing} />
+      <Dropdown label="Off" value="Monday" options={DAYS} disabled onValueChange={nothing} />
       <span className="w-60"><Dropdown look="field" label="Day in a form" value={day} options={DAYS} onValueChange={setDay} /></span>
     </Line>
   );
@@ -544,7 +543,7 @@ function Finding() {
   return (
     <Line name="Search list" nameAtTop>
       <div className="flex h-60 w-full max-w-96 flex-col rounded-card bg-menu">
-        <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setPicked} onPick={noop} onEscape={() => setQuery("")}>
+        <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setPicked} onPick={nothing} onEscape={() => setQuery("")}>
           <div className="p-4 pb-2"><SearchListField label="Search everything" className="w-full text-body" /></div>
           <SearchListRows label="Found">
             {rows.map(({ name, detail }) => <SearchListRow key={name} value={name} leading={<Search size={14} />} title={name} detail={detail} kind="Example" />)}
@@ -560,11 +559,11 @@ const WALKED = ["apps", "docs", "scripts"];
 function WalkingThroughFolders() {
   const [query, setQuery] = useState("");
   const [marked, setMarked] = useState<string | null>("this");
-  const step = (name: string) => ({ name, label: `${name}, back`, onLeave: noop });
+  const step = (name: string) => ({ name, label: `${name}, back`, onLeave: nothing });
   return (
     <Line name="Search list with levels" nameAtTop>
       <div className="flex h-72 w-full max-w-xl flex-col rounded-card bg-menu max-sm:overflow-y-auto">
-        <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setMarked} onPick={noop} onEscape={() => setQuery("")}>
+        <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setMarked} onPick={nothing} onEscape={() => setQuery("")}>
           <SearchListBar label="Search folders" steps={["Laptop", "Home", "garden"].map(step)} />
           <SearchListGroups label="Folders in garden">
             <SearchListGroup label="Add"><SearchListDenseRow value="this" icon={<Search size={12} />} title="Add this folder" where={{ short: "~/garden", whole: "/home/sample/garden" }} /></SearchListGroup>

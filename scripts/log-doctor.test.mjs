@@ -54,19 +54,19 @@ describe("scripts/log-doctor.mjs", () => {
   it("groups by source and signature, ranks errors and counts first, says what is known, and marks what is new", () => {
     const at = (minute) => Date.parse("2026-11-13T00:00:00Z") + minute * 60_000;
     const lines = [
-      ...Array.from({ length: 5 }, (_, i) => ({ at: at(i), source: "mac:server.log", text: `egress: the home's public address is unknown (timeout); asking again in ${30 + i} s` })),
+      ...Array.from({ length: 5 }, (_, i) => ({ at: at(i), source: "mac:server.log", text: `computer update: Ada could not update yet, the old one is kept; asking again in ${30 + i} s` })),
       { at: at(9), source: "mac:server.log", text: "two places: this computer was not told where the other bots live (fetch failed)" },
       { at: at(3), source: "mac:server.log", text: "startup: ready 200ms" },
       { at: at(4), source: "contabo:x", text: "    at foo (file.ts:1:2)" },
     ];
     const groups = group(lines);
     expect(groups.map((entry) => entry.count)).toEqual([5, 1, 1]);
-    const egress = groups.find((entry) => entry.signature.startsWith("egress"));
-    expect([egress.first, egress.last]).toEqual([at(0), at(4)]);
-    const seen = new Map([[egress.key, 1]]);
+    const update = groups.find((entry) => entry.signature.startsWith("computer update"));
+    expect([update.first, update.last]).toEqual([at(0), at(4)]);
+    const seen = new Map([[update.key, 1]]);
     const ranked = rank(groups, seen);
-    expect(ranked.map((entry) => entry.signature.slice(0, 10))).toEqual(["egress: th", "two places", "startup: r"]);
-    expect(ranked[0].known).toMatch(/fixed/);
+    expect(ranked.map((entry) => entry.signature.slice(0, 10))).toEqual(["computer u", "two places", "startup: r"]);
+    expect(ranked[0].known).toMatch(/guarded/);
     expect(ranked.map((entry) => entry.new)).toEqual([false, true, true]);
     expect(rank(group(lines), null).every((entry) => !entry.new)).toBe(true);
   });

@@ -10,7 +10,7 @@ import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { tripsPictureRoute } from "./chat-gallery/design-picture-route.ts";
 import { DESIGN_ID, tripsCard, tripsDesign } from "./chat-gallery/design-samples.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
+import { collectPageErrors, fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 
 const BOTS = { Pepper: "orange", Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral", Notes: "green", Ledger: "purple" };
 const WIDTH_WITH_BOT_LIST = 1440;
@@ -121,17 +121,14 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     await request("Animation.enable");
     let rate = 1;
     let page = 0;
-    let reduced = false;
     let card = { id: "design", design: tripsCard(pepper.id, "done") };
-    const errors: string[] = [];
+    const errors = collectPageErrors(tab);
     let requests: string[] = [];
     let talked: "asked" | "answered" = "answered";
     let lastSaid: string | null = null;
     await request("Network.enable");
     tab.on((method, params) => {
       if (method === "Network.requestWillBeSent") requests.push(params.request.url);
-      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
-      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
     });
 
     const until = async (expression: string, what: string) => {
@@ -187,10 +184,9 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
       async load({ width = 1440, height = 900, sidebar = "comfortable", reducedMotion = false, phone = false, graphics = false, talk: said = "answered" } = {}) {
-        reduced = reducedMotion;
         talked = said;
         app.design = tripsDesign(pepper.id);
-        await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
+        await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reducedMotion ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
         page += 1;
         await request("Page.navigate", { url: `${preview!.previewUrl}?skin=grok${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });

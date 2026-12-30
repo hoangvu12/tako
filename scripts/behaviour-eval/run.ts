@@ -3,12 +3,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { attachedFileTag, client, log, TURN_ENDED, type Api } from "../memory-eval/client.ts";
+import { attachedFileTag, client, log } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox } from "../memory-eval/sandbox.ts";
-import { startProxy } from "../memory-eval/proxy.ts";
+import { proxyOnFreePort } from "../memory-eval/proxy.ts";
 import { BACKLOG_CASES, CAPABLE_CASES, CASES, KEY_CASES, toolsMatch, type Case } from "./cases.ts";
 import { DOIT_CASES } from "./doit-cases.ts";
-import { prepare } from "./doit-setup.ts";
+import { FIRST_PAUSE, prepare } from "./doit-setup.ts";
 import { startFakeMiniMax } from "./fake-minimax.ts";
 import { judge, rowText, toolsOf, type Message } from "./judge.ts";
 
@@ -48,17 +48,6 @@ interface Result {
 
 }
 
-/** several runs in parallel each pick a port from the same range */
-async function proxyOnFreePort(gateway: ReturnType<typeof gatewayFromEnv>, model: string) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await startProxy({ mode: "forward", gateway, port: 7300 + Math.floor(Math.random() * 90), models: [model] });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE" || attempt >= 20) throw error;
-    }
-  }
-}
-
 const needsMinimax = cases.some((item) => item.cluster === "keys");
 /** one sandbox starts at a time: two launching together could pick the same port and one would talk to the other's server */
 let launching: Promise<unknown> = Promise.resolve();
@@ -88,7 +77,7 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
     const api = client(box.url);
     const bot = await api.createBot("Sage", model);
     if (item.browser) await api.call("PATCH", `/api/bots/${bot.id}`, { browser: true });
-    const threadId = await prepare(api, item, bot, model, waitIdle);
+    const threadId = await prepare(api, item, bot, model);
     const recordsBefore = proxy.records.length;
     const count = async () => (await api.call("GET", `/api/threads/${threadId}/messages?limit=200`)).messages.length as number;
     const before = await count();
@@ -103,10 +92,10 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
       stopAt = Date.now();
       await api.call("POST", `/api/bots/${bot.id}/messages`, { text: item.stop.text, threadId });
     }
-    let state = await waitIdle(api, threadId, item.waitMs ?? 240_000);
+    let state = await api.waitIdle(threadId, item.waitMs ?? 240_000, FIRST_PAUSE);
     for (const line of item.followUps ?? []) {
       await api.call("POST", `/api/bots/${bot.id}/messages`, { text: line, threadId });
-      state = await waitIdle(api, threadId, item.waitMs ?? 240_000);
+      state = await api.waitIdle(threadId, item.waitMs ?? 240_000, FIRST_PAUSE);
     }
     const ms = Date.now() - (stopAt || started);
     const messages = (await api.call("GET", `/api/threads/${threadId}/messages?limit=200`)).messages as Message[];
@@ -160,17 +149,6 @@ async function runAll(models: string[], parallel: number): Promise<Result[]> {
     }
   }));
   return results;
-}
-
-async function waitIdle(api: Api, threadId: string, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
-  await sleep(400);
-  for (;;) {
-    const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`);
-    if (TURN_ENDED.includes(job.state)) return job.state;
-    if (Date.now() > deadline) return `timeout(${job.state})`;
-    await sleep(500);
-  }
 }
 
 process.env.TAKO_NO_TEST_BOTS = "1";

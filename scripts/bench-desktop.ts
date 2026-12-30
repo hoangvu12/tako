@@ -196,7 +196,6 @@ async function serveDist(dir: string, target: string): Promise<{ url: string; cl
 interface ChunkInfo { fileName: string; isEntry: boolean; isDynamicEntry: boolean; imports: string[]; dynamicImports: string[]; bytes: number; gzip: number; modules: Record<string, number>; css: string[] }
 const HEAVY: Record<string, RegExp> = {
   vega: /node_modules\/(vega|vega-[\w-]+)\//,
-  codemirror: /node_modules\/(@codemirror\/|codemirror\/|@lezer\/)/,
   mermaid: /node_modules\/(mermaid|@mermaid-js|cytoscape|dagre|d3-|d3\/|khroma|elkjs)/,
   katex: /node_modules\/(katex|rehype-katex|remark-math)\//,
   shiki: /node_modules\/(shiki|@shikijs)\//,

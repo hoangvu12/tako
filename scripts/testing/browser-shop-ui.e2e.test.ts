@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { blockedThenAsked } from "../../apps/server/testing/blocked-step.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { startIn } from "../../apps/server/testing/permission-mode.ts";
@@ -15,10 +14,10 @@ import { signInAsPerson } from "../../apps/server/testing/your-computer.ts";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { UI_E2E_ENABLED } from "./launched-ui.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-if (!enabled) console.log("skipping the shop run: no agent-browser binary resolves; set TAKO_UI_E2E=1 to install the pinned release");
+if (!UI_E2E_ENABLED) console.log("skipping the shop run: no agent-browser binary resolves; set TAKO_UI_E2E=1 to install the pinned release");
 
 const PAGES: Record<string, string> = {
   "/": `<title>Shop</title><form action="/results"><input id="q" name="q" type="search" aria-label="Search the shop"></form><div style="height:3000px"></div>`,
@@ -36,7 +35,7 @@ const PAGES: Record<string, string> = {
 const SUMMARY = { merchant: "Shop", items: [{ name: "Steel kettle", quantity: 1, price: "$45.00" }], total: "$45.00", payment_method: "Visa ending 4242" };
 const browser = (tool: string, args: object = {}) => ({ server: "browser", tool: `agent_browser_${tool}`, arguments: args, anyOutcome: true });
 
-describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000 }, () => {
+describe.skipIf(!UI_E2E_ENABLED)("a bot on Auto in its own browser", { timeout: 240_000 }, () => {
   let scratch: string, shop: Server, origin: string, fixture: VerificationServer, binary: string;
   const orders: string[] = [], said: string[] = [];
   const file = (name: string) => join(scratch, name);

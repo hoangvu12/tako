@@ -205,3 +205,13 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
     close: () => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); }),
   };
 }
+
+export async function proxyOnFreePort(gateway: Gateway, model: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await startProxy({ mode: "forward", gateway, port: 7300 + Math.floor(Math.random() * 600), models: [model] });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE" || attempt >= 20) throw error;
+    }
+  }
+}

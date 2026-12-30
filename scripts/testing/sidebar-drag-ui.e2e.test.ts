@@ -3,44 +3,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlTako } from "../control-tako.ts";
-import { CHROME_PATH, openHeadlessChrome } from "./headless-chrome.ts";
-import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
-import { sidebarDrag } from "./sidebar-drag.ts";
+import { CHROME_PATH } from "./headless-chrome.ts";
+import { openSidebarOfFive, sidebarDrag } from "./sidebar-drag.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping sidebar drag UI e2e: no Chrome at TAKO_CDP_CHROME");
-const NAMES = ["Atlas", "Bea", "Cleo", "Dodo", "Echo"];
 const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
 
 (enabled ? it : it.skip)("reorders bots by dragging, Discord's way", async () => {
-  const fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_PORTS: process.env.TAKO_TEST_PORTS ?? "19700-19790" });
-  let ui: MountedPreview | undefined;
   const profile = mkdtempSync(join(tmpdir(), "tako-drag-chrome-"));
-  let page: Awaited<ReturnType<typeof openHeadlessChrome>> | undefined;
+  let opened: Awaited<ReturnType<typeof openSidebarOfFive>> | undefined;
   try {
-    const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
-    for (const name of NAMES) await runControlTako(["new-bot", "--name", name, "--url", fixture.info.url]);
-    await api("PATCH", "/api/config", { language: "en" });
-    const wire = async () => (await api("GET", "/api/bots?messages=0") as { bots: Array<{ id: string; name: string; section?: string }> }).bots;
-    const all = await wire();
-    const ids = Object.fromEntries(NAMES.map((name) => [name, all.find((bot) => bot.name === name)!.id]));
+    opened = await openSidebarOfFive({ ports: "19700-19790", profile, order: "custom" });
+    const { wire, ids, page } = opened, { send, evaluate, until } = page;
     const names = Object.fromEntries(Object.entries(ids).map(([name, id]) => [id, name]));
-    await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [ids.Dodo, ids.Echo] });
-    await api("PUT", "/api/bots/order", { botIds: [...NAMES.map((name) => ids[name]!), ...all.filter((bot) => !names[bot.id]).map((bot) => bot.id)] });
     const saved = async () => (await wire()).filter((bot) => names[bot.id]).map((bot) => `${names[bot.id]}${bot.section ? `@${bot.section}` : ""}`);
     const savedLists = async () => { const all = await saved(); return [all.filter((name) => !name.includes("@")), all.filter((name) => name.endsWith("@Work"))]; };
     expect(await saved()).toEqual(["Atlas", "Bea", "Cleo", "Dodo@Work", "Echo@Work"]);
-
-    ui = await mountPreview(fixture, { entry: "/scripts/testing/sidebar-groups-preview.tsx", route: "/__sidebar-groups.html", title: "Isolated sidebar drag", logLevel: "warn" });
-    page = await openHeadlessChrome(profile);
-    const { send, evaluate, until } = page;
-    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
-    await send("Page.navigate", { url: `${ui.previewUrl}?skin=daylight` });
-    await until(`document.querySelector('[data-sidebar-bot-row="${ids.Echo}"]')`);
-    await evaluate(`localStorage.setItem("tako.sidebarBotOrder", "custom"); window.dispatchEvent(new Event("tako-sidebar-bot-order"))`);
-    await until(`document.querySelector('[data-bot-reorder-row="${ids.Echo}"]')`);
-    await delay(800);
 
     const { centre, mouse, lifted, photograph, dragAndHold } = sidebarDrag(page, ids);
     const shown = async () => await evaluate(`[...document.querySelectorAll('[data-sidebar-bot-row]')].map((row) => row.dataset.sidebarBotRow)`) as string[];
@@ -125,10 +104,7 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
       writeFileSync(strip, await page.capture({ x: 0, y: 0, width: size.width, height: size.height }));
     }
   } finally {
-    page?.close();
-    await ui?.close();
-    await fixture.close();
-    await delay(300);
+    await opened?.close();
     rmSync(profile, { recursive: true, force: true });
   }
 }, 300_000);

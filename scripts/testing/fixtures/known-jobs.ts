@@ -86,14 +86,6 @@ export function onTwoSystems(job: KnownJob): KnownJob {
 
 export const stoppedAtStep = (job: KnownJob, step: number): KnownJob => ({ ...job, stoppedLastTime: { system: job.ways[0]!.system, step } });
 
-export const withVeryLongName = (job: KnownJob): KnownJob => ({
-  ...job,
-  id: `${job.id}-long`,
-  title: "Move every unpaid invoice of the last three months into the shared folder and write the totals into the yearly overview",
-  where: "Northern Lights Accounting and Bookkeeping Services",
-  on: "website",
-});
-
 export function manyJobs(count: number, now = Date.now()): KnownJob[] {
   const four = approvedJobs(now);
   return Array.from({ length: count }, (_, index) => {

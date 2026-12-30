@@ -4,9 +4,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { client, log, TURN_ENDED, type Api } from "../memory-eval/client.ts";
+import { client, log, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox, type Sandbox } from "../memory-eval/sandbox.ts";
-import { startProxy, type Proxy } from "../memory-eval/proxy.ts";
+import { proxyOnFreePort, type Proxy } from "../memory-eval/proxy.ts";
 import { toolsOf, type Message } from "./judge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -133,21 +133,10 @@ async function snapshot(api: Api, botId: string): Promise<Snapshot> {
   return { routines: (routines as Routine[]).filter((one) => one.botId === botId), waits: (waits as Wait[]).filter((one) => one.botId === botId) };
 }
 
-async function idle(api: Api, threadId: string): Promise<string> {
-  let state = "";
-  for (let quiet = 0, tries = 0; quiet < 3 && tries < 90; tries++) {
-    const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`);
-    state = job.state;
-    quiet = TURN_ENDED.includes(state) ? quiet + 1 : 0;
-    await sleep(2_000);
-  }
-  return state;
-}
-
 async function say(api: Api, botId: string, threadId: string, text: string): Promise<Turn> {
   const before = (await api.call("GET", `/api/threads/${threadId}/messages?limit=300`)).messages.length as number;
   const first = await api.say(botId, threadId, text);
-  const state = first.state === "needs-input" ? first.state : await idle(api, threadId);
+  const state = first.state === "needs-input" ? first.state : await api.waitIdle(threadId, 180_000, { quietPolls: 3, pollMs: 2_000 });
   const messages = ((await api.call("GET", `/api/threads/${threadId}/messages?limit=300`)).messages as Message[]).slice(before);
   const reply = messages.filter((m) => m.role !== "user" && m.kind !== "activity" && m.kind !== "digest" && m.text).map((m) => m.text).join("\n\n");
   return { said: text, reply, state, tools: toolsOf(messages) };
@@ -242,9 +231,7 @@ async function worker(): Promise<void> {
   try {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { model, run, scenario } = job;
-      // another eval on this machine may hold the port picked: pick again
-      const proxyOn = () => startProxy({ mode: "forward", gateway: { ...gateway, model }, port: 7300 + Math.floor(Math.random() * 600), models: [model] });
-      if (!proxies.has(model)) proxies.set(model, await proxyOn().catch(proxyOn).catch(proxyOn));
+      if (!proxies.has(model)) proxies.set(model, await proxyOnFreePort({ ...gateway, model }, model));
       const proxy = proxies.get(model)!;
       const launch = () => launchSandbox(values.repo!, { ...gateway, model, url: proxy.url });
       const box = await launch().catch(launch).catch(launch);

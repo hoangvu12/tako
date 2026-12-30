@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { openHeadlessChrome, PHOTO_RECIPE } from "./testing/headless-chrome.ts";
-import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
+import { mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
+import { addColoredBots } from "./testing/sidebar-drag.ts";
 
 const out = resolve(process.argv[2] ?? "");
 const labelAt = process.argv.indexOf("--label");
@@ -18,7 +19,6 @@ const ffmpeg = (args: string[]) => {
 const FRAME_MS = 1000 / 60;
 const BOTS: Record<string, string> = { Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral", Notes: "green", Ledger: "purple", Garden: "green", Taxes: "blue" };
 const ARCHIVED = ["Garden", "Taxes"];
-const NAMES = Object.keys(BOTS);
 
 const PRESS_SIDEBAR_SHORTCUT = `window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\\\", metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))`;
 
@@ -67,12 +67,7 @@ function summary(runs: Run[]) {
 const fixture = await launchVerificationServer();
 let ui: MountedPreview | undefined;
 try {
-  const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
-  for (const name of NAMES) await runControlTako(["new-bot", "--name", name, "--url", fixture.info.url]);
-  await api("PATCH", "/api/config", { language: "en" });
-  const { bots } = await api("GET", "/api/bots?messages=0") as { bots: Array<{ id: string; name: string }> };
-  const ids = Object.fromEntries(NAMES.map((name) => [name, bots.find((bot) => bot.name === name)!.id]));
-  for (const name of NAMES) await api("PATCH", `/api/bots/${ids[name]}`, { color: BOTS[name] });
+  const { api, ids } = await addColoredBots(fixture.info.url, BOTS);
   for (const name of ["Writer", "Travel", "Recipes"]) await api("PATCH", `/api/bots/${ids[name]}`, { pinned: true });
   await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [ids.Research, ids.Notes] });
   for (const name of ARCHIVED) await api("PATCH", `/api/bots/${ids[name]}`, { hidden: true });

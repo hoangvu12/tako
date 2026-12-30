@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
+import { Agent, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -56,6 +57,24 @@ export async function becomesHealthy(child: ChildProcess, healthy: () => Promise
   }
   return false;
 }
+
+// node:http, not fetch: Node 26's fetch (undici) on a reused connection here sometimes waits 0.2-2 s before the server
+// sees the request, which no browser does.
+const keepAlive = new Agent({ keepAlive: true });
+export const askJson = (origin: string, method: string, path: string, body?: unknown) => new Promise<any>((resolve, reject) => {
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  const asked = request(`${origin}${path}`, { method, agent: keepAlive, headers: { "content-type": "application/json", origin, ...(text ? { "content-length": Buffer.byteLength(text) } : {}) } }, (response) => {
+    const chunks: Buffer[] = [];
+    response.on("data", (chunk: Buffer) => chunks.push(chunk));
+    response.on("end", () => {
+      const said = Buffer.concat(chunks).toString();
+      if ((response.statusCode ?? 500) >= 400) reject(new Error(`${method} ${path}: ${response.statusCode} ${said.slice(0, 300)}`));
+      else resolve(said ? JSON.parse(said) : null);
+    });
+  });
+  asked.on("error", reject);
+  asked.end(text);
+});
 
 export interface BotRow { id: string; threadId: string; busy?: boolean; working?: boolean; status?: string }
 export async function goesIdle(bots: () => Promise<BotRow[]>, botId: string, { pollMs = 50, reads = 400 } = {}): Promise<boolean> {

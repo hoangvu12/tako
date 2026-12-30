@@ -4,7 +4,7 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 import { launchVerificationServer, type VerificationServer } from "../control-tako.ts";
 import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
-import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
+import { collectPageErrors, fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the stop check: set TAKO_UI_E2E=1 for isolated browser qualification");
@@ -36,11 +36,7 @@ type Message = { role: string; kind: string; text?: string };
     preview = await mountPreview(fixture, { entry: "/scripts/testing/stop-feel-preview.tsx", route: "/__stop-feel.html", title: "Stop", logLevel: "warn", hmr: false });
     tab = await openGalleryTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, NOTICES);
     const { request, evaluate } = tab;
-    const errors: string[] = [];
-    tab.on((method, params) => {
-      const said = method === "Runtime.exceptionThrown" ? params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text : "";
-      if (said && !said.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(said);
-    });
+    const errors = collectPageErrors(tab);
     const shown = () => evaluate(SHOWN) as Promise<string[]>;
     const stopIsOffered = () => evaluate(`Boolean(document.querySelector("${STOP}"))`);
 

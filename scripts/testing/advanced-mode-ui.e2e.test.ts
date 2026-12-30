@@ -107,21 +107,19 @@ const OPEN_DETAILS = `(async () => {
       }
     }
 
-    if (process.env.TAKO_ADVANCED_RECORD !== "0") {
-      await request("Emulation.setTouchEmulationEnabled", { enabled: false });
-      await api("PATCH", "/api/config", { features: { advancedMode: true } });
-      await request("Emulation.setDeviceMetricsOverride", { width: 900, height: 760, deviceScaleFactor: 2, mobile: false });
-      await request("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListener("DOMContentLoaded", () => { ${RECORDER} })` });
-      await request("Page.navigate", { url: `${preview.previewUrl}?scenario=advanced-stream&skin=${SKINS[0]}&arriveMs=1100` });
-      await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-gallery-ready="advanced-stream"] [data-simple-rows]'))`), { timeout: 60_000, interval: 200 }).toBe(true);
-      await evaluate(`new Promise((done) => setTimeout(done, 1200))`);
-      const trace = await evaluate(`window.__advTraceStop()`) as TraceFrame[];
-      writeFileSync(join(evidence, "trace.json"), JSON.stringify(trace));
-      const flicker = [...analyzeTrace(trace), ...unpinned(trace)];
-      writeFileSync(join(evidence, "flicker.json"), JSON.stringify(flicker, null, 2));
-      expect(flicker).toEqual([]);
-      expect(await evaluate(`document.querySelector('.adv-turn-head').getAttribute('aria-expanded')`)).toBe("true");
-    }
+    await request("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await api("PATCH", "/api/config", { features: { advancedMode: true } });
+    await request("Emulation.setDeviceMetricsOverride", { width: 900, height: 760, deviceScaleFactor: 2, mobile: false });
+    await request("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListener("DOMContentLoaded", () => { ${RECORDER} })` });
+    await request("Page.navigate", { url: `${preview.previewUrl}?scenario=advanced-stream&skin=${SKINS[0]}&arriveMs=1100` });
+    await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-gallery-ready="advanced-stream"] [data-simple-rows]'))`), { timeout: 60_000, interval: 200 }).toBe(true);
+    await evaluate(`new Promise((done) => setTimeout(done, 1200))`);
+    const trace = await evaluate(`window.__advTraceStop()`) as TraceFrame[];
+    writeFileSync(join(evidence, "trace.json"), JSON.stringify(trace));
+    const flicker = [...analyzeTrace(trace), ...unpinned(trace)];
+    writeFileSync(join(evidence, "flicker.json"), JSON.stringify(flicker, null, 2));
+    expect(flicker).toEqual([]);
+    expect(await evaluate(`document.querySelector('.adv-turn-head').getAttribute('aria-expanded')`)).toBe("true");
     expect(errors).toEqual([]);
   } finally {
     await tab?.close();

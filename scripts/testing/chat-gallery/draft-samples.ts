@@ -5,9 +5,9 @@ type Card = NonNullable<Message["card"]>;
 
 const base = Date.UTC(2026, 10, 14, 13, 32, 0);
 let n = 0;
-const next = (extra: Partial<Message>): Message => ({ id: `draft-sample-${++n}`, role: "bot", kind: "text", at: base + n * 30_000, ...extra } as Message);
+export const next = (extra: Partial<Message>): Message => ({ id: `draft-sample-${++n}`, role: "bot", kind: "text", at: base + n * 30_000, ...extra } as Message);
 const user = (text: string) => next({ role: "user", text });
-const bot = (text: string) => next({ text, turnTerminal: true });
+export const bot = (text: string) => next({ text, turnTerminal: true });
 const card = (requestId: string, tool: string, app: string, extra: Partial<Card>) =>
   next({ kind: "options", card: { title: "", subtitle: "", options: [], requestId, tool, outboundRequest: { tool, app }, ...extra } });
 

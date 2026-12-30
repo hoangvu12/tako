@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchVerificationServer, runControlTako } from "./control-tako.ts";
+import { launchVerificationServer } from "./control-tako.ts";
 import { openHeadlessChrome, PHOTO_RECIPE, type HeadlessPage } from "./testing/headless-chrome.ts";
-import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
+import { mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
+import { addColoredBots } from "./testing/sidebar-drag.ts";
 
 const at = process.argv.indexOf("--shots");
 const shots = at === -1 ? null : resolve(process.argv[at + 1] ?? "");
@@ -12,7 +13,6 @@ const onlyAt = process.argv.indexOf("--only");
 const only = onlyAt === -1 ? null : new Set((process.argv[onlyAt + 1] ?? "").split(",").filter(Boolean));
 const [WIDTH, HEIGHT, CLIP] = [1280, 800, 640];
 const BOTS: Record<string, string> = { Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral" };
-const NAMES = Object.keys(BOTS);
 
 type Setup = "plain" | "departments";
 const VIEWS: Array<{ name: string; setup: Setup; act?: string; ready?: string; skins?: string[]; wide?: true }> = [
@@ -49,12 +49,7 @@ async function shoot(page: HeadlessPage, url: string, file: string, act: string 
 const fixture = await launchVerificationServer();
 let ui: MountedPreview | undefined;
 try {
-  const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
-  for (const name of NAMES) await runControlTako(["new-bot", "--name", name, "--url", fixture.info.url]);
-  await api("PATCH", "/api/config", { language: "en" });
-  const { bots } = await api("GET", "/api/bots?messages=0") as { bots: Array<{ id: string; name: string }> };
-  const ids = Object.fromEntries(NAMES.map((name) => [name, bots.find((bot) => bot.name === name)!.id]));
-  for (const name of NAMES) await api("PATCH", `/api/bots/${ids[name]}`, { color: BOTS[name] });
+  const { api, bots, ids } = await addColoredBots(fixture.info.url, BOTS);
   const fleet = bots.map((bot) => bot.id);
   const setUp = async (setup: Setup) => {
     for (const section of (await api("GET", "/api/sidebar-sections")).sections as string[]) {

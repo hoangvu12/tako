@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
+import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState } from "../../apps/server/browser-engine.ts";
 import { relayCommand, relayPorts } from "../../apps/server/browser-relay.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
 import { BrowserSteps, type StepContext } from "../../apps/server/browser-steps.ts";
@@ -13,11 +13,10 @@ import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
 import { createBrowserLoops } from "../../apps/server/host/browser-loops.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { UI_E2E_ENABLED } from "./launched-ui.ts";
 import { realBrowser } from "./real-browser.ts";
 
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-const run = enabled ? it : it.skip;
+const run = UI_E2E_ENABLED ? it : it.skip;
 
 const CLOCK = `<form name=host><input name=parentElement><p id=clock>0 s</p></form><script>let t=0;setInterval(()=>{clock.textContent=++t+' s'},300)</script>`;
 const STREAM = `<div id=chat></div><script>let m=0;setInterval(()=>{const d=document.createElement('div');d.textContent='message '+(++m);chat.append(d)},300);
@@ -92,7 +91,7 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
   const click = async (selector: string) => said(await call("click", { selector }));
 
   beforeAll(async () => {
-    if (!enabled) return;
+    if (!UI_E2E_ENABLED) return;
     server = createServer((req, res) => {
       const { pathname, searchParams } = new URL(req.url!, "http://x");
       if (pathname === "/hang") return;
@@ -120,7 +119,7 @@ describe("what a bot hears after a step on a website, on the real engine", () =>
   }, 600_000);
 
   afterAll(async () => {
-    if (!enabled) return;
+    if (!UI_E2E_ENABLED) return;
     await closeBrowserSession(spec.command, browserRuntimeEnv({ ...spec.env, AGENT_BROWSER_SESSION: session })).catch(() => false);
     await runtime?.closeAll();
     server?.close();

@@ -1,6 +1,5 @@
 // The browser failures models met on the agent-browser engine, through the real harness, a scripted fake engine turn
-// and a real headless Chrome. Opt-in like local-browser.e2e.test.ts. TAKO_PROBE_STEPS runs a file of [tool, arguments]
-// steps instead and writes each answer to TAKO_PROBE_OUT, with no expectations.
+// and a real headless Chrome. Opt-in like local-browser.e2e.test.ts.
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -13,7 +12,6 @@ import { fixtureApi } from "./preview-fixture.ts";
 
 const binaryPath = process.env.TAKO_VERIFY_BROWSER_BINARY;
 const executablePath = process.env.TAKO_VERIFY_BROWSER_CHROME;
-const stepsFile = process.env.TAKO_PROBE_STEPS;
 
 // each step's answer as the bot reads it: ok or not, a pattern its text must match, and at most how long it took
 const STOPPED = /^The site did not answer within \d+ s, so Tako stopped loading it; the browser is free for your next call\.[\s\S]*The page showing now: /;
@@ -77,8 +75,7 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
     const bot = (await api("POST", "/api/bots", { name: "Probe" })).bot;
     await api("PATCH", `/api/bots/${bot.id}`, { browser: true, browserProfile: "guest" });
-    const listed: Array<[string, Record<string, unknown>]> = stepsFile ? JSON.parse(readFileSync(stepsFile, "utf8")) : EXPECTED;
-    const steps = JSON.parse(JSON.stringify(listed).replaceAll("ORIGIN", origin)).map((s: [string, unknown]) => ({ server: "browser", tool: s[0], arguments: s[1] ?? {}, anyOutcome: true }));
+    const steps = JSON.parse(JSON.stringify(EXPECTED).replaceAll("ORIGIN", origin)).map((s: [string, unknown]) => ({ server: "browser", tool: s[0], arguments: s[1] ?? {}, anyOutcome: true }));
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { turns: [{ timeoutMs: 290_000, steps, reply: "PROBED" }] } }));
     await runControlTako(["send", "--bot", bot.id, "--text", "probe", "--url", fixture.info.url]);
     let turn: any;
@@ -86,22 +83,15 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
       try { turn = JSON.parse(readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n")[0]!); return Boolean(turn); }
       catch { return false; }
     }, { timeout: 290_000, interval: 200 }).toBe(true);
-    const lines = turn.evidence.filter((entry: any) => entry.step?.server === "browser").map((entry: any) => {
-      const r = entry.response?.result; const text = (r?.content ?? []).filter((p: any) => p.type === "text").map((p: any) => p.text).join(" | ");
-      return `${r?.isError ? "ERR" : entry.response?.error ? "RPC" : "ok "} ${entry.ms} ms ${entry.step.tool} ${JSON.stringify(entry.step.arguments).replace(origin, "")}\n    ${(entry.response?.error ? JSON.stringify(entry.response.error) : text).slice(0, 700).replaceAll("\n", "\\n")}`;
+    const ran = turn.evidence.filter((entry: any) => entry.step?.server === "browser");
+    expect(ran).toHaveLength(EXPECTED.length);
+    EXPECTED.forEach(([tool, , ok, pattern, withinMs], i) => {
+      const answer = ran[i].response?.result;
+      const text = (answer?.content ?? []).filter((p: any) => p.type === "text").map((p: any) => p.text).join(" | ");
+      expect(answer?.isError === true, `${i + 1}. ${tool}: ${text}`).toBe(!ok);
+      expect(text, `${i + 1}. ${tool}`).toMatch(pattern);
+      if (withinMs) expect(ran[i].ms, `${i + 1}. ${tool} took ${ran[i].ms} ms`).toBeLessThan(withinMs);
     });
-    writeFileSync(process.env.TAKO_PROBE_OUT ?? `${fixture.info.logPath}.probe.txt`, lines.join("\n") + "\n");
-    if (!stepsFile) {
-      const ran = turn.evidence.filter((entry: any) => entry.step?.server === "browser");
-      expect(ran).toHaveLength(EXPECTED.length);
-      EXPECTED.forEach(([tool, , ok, pattern, withinMs], i) => {
-        const answer = ran[i].response?.result;
-        const text = (answer?.content ?? []).filter((p: any) => p.type === "text").map((p: any) => p.text).join(" | ");
-        expect(answer?.isError === true, `${i + 1}. ${tool}: ${text}`).toBe(!ok);
-        expect(text, `${i + 1}. ${tool}`).toMatch(pattern);
-        if (withinMs) expect(ran[i].ms, `${i + 1}. ${tool} took ${ran[i].ms} ms`).toBeLessThan(withinMs);
-      });
-    }
   } finally {
     await promisify(execFile)(binaryPath!, ["close", "--all"], { env: { HOME: fixture.info.dataDir, USERPROFILE: fixture.info.dataDir,
       TMPDIR: join(fixture.info.dataDir, "tmp"), PATH: process.env.PATH }, timeout: 15_000 }).catch(() => {});

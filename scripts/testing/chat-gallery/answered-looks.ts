@@ -3,7 +3,7 @@ import type { SettingChange } from "../../../packages/shared/settings-change.ts"
 import { RUN_COMMAND_TOOL, TAKO_SETTINGS_CARD } from "../../../packages/shared/ask-first.ts";
 import type { GalleryScenario } from "./fixtures.ts";
 
-const base = Date.UTC(2026, 10, 14, 15, 0, 0);
+export const base = Date.UTC(2026, 10, 14, 15, 0, 0);
 const NOVA = { id: "gallery-nova", name: "Nova" };
 const BOTS = ["Nova", "Quill", "Rivet", "Tally", "Echo", "Juno", "Basil", "Moss", "Pip", "Sage", "Wren", "Onyx", "Fern", "Dune", "Lark", "Reed"];
 const ORDER = {
@@ -15,7 +15,7 @@ const INSTRUCTIONS_AFTER = "You are Nova, the launch lead.\nKeep answers short a
 const SKILL_BEFORE = "---\nname: launch-checklist\n---\n1. Check the build is green.\n2. Post in #launch.";
 const SKILL_AFTER = "---\nname: launch-checklist\n---\n1. Check the build is green.\n2. Tag the release.\n3. Post in #launch.";
 
-function chat(name: string, asked: string, cards: Array<Partial<OptionCardData> | Message>): Message[] {
+export function chat(name: string, asked: string, cards: Array<Partial<OptionCardData> | Message>, closing = "That's everything."): Message[] {
   const rows = cards.map((card, index): Message => "kind" in card ? card : {
     id: `${name}-card-${index}`, role: "bot", kind: "options", at: base + 60_000 + index * 30_000,
     card: { title: "", subtitle: "", options: [], requestId: `${name}-request-${index}`, requestType: "permission", ...card },
@@ -24,7 +24,7 @@ function chat(name: string, asked: string, cards: Array<Partial<OptionCardData> 
     { id: `${name}-u`, role: "user", kind: "text", text: asked, at: base },
     { id: `${name}-b`, role: "bot", kind: "text", text: "On it.", at: base + 30_000, turnTerminal: true },
     ...rows,
-    { id: `${name}-done`, role: "bot", kind: "text", text: "That's everything.", at: base + 900_000, turnTerminal: true },
+    ...(closing ? [{ id: `${name}-done`, role: "bot" as const, kind: "text" as const, text: closing, at: base + 900_000, turnTerminal: true }] : []),
   ];
 }
 

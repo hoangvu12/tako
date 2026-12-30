@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { client, EVERY_DAY, log, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox } from "../memory-eval/sandbox.ts";
-import { startProxy } from "../memory-eval/proxy.ts";
+import { proxyOnFreePort } from "../memory-eval/proxy.ts";
 import { toolsOf, type Message } from "./judge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -147,7 +147,7 @@ const jobs = Array.from({ length: Math.max(1, Number(values.repeat) || 1) }, (_,
 const results: Array<{ id: string; run: number; pass: boolean; checks: Array<[string, boolean]>; note: string }> = [];
 
 async function worker(): Promise<void> {
-  const proxy = await startProxy({ mode: "forward", gateway, port: 7300 + Math.floor(Math.random() * 90), models: [model] });
+  const proxy = await proxyOnFreePort(gateway, model);
   try {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { run, scenario } = job;
