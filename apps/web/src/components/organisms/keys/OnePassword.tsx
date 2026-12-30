@@ -105,7 +105,7 @@ export function OnePasswordConnection({ status, disabled, bots, botNames, openNo
   )}</WindowPresence>;
   if (!status.connected) return tokenDialog;
   return (
-    <RowSection label={t("settings.logins.onePassword.title")} data-settings-block="onepassword">
+    <RowSection label={t("settings.logins.onePassword.title")} error={error} data-settings-block="onepassword">
       <section aria-label={t("settings.logins.onePassword.title")} data-onepassword>
         <Rows>
           <ItemRow title={t("settings.logins.onePassword.title")}
@@ -120,7 +120,6 @@ export function OnePasswordConnection({ status, disabled, bots, botNames, openNo
             value={busy === "refresh" ? <Spinner /> : undefined} onClick={() => void run("refresh", refresh)} />
           <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void askToDisconnect()} />
         </Rows>
-        <Problem className="mt-2">{error}</Problem>
       </section>
     </RowSection>
   );
