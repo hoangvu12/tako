@@ -23,7 +23,7 @@ const numbers = Object.keys(mapped).filter((number) => mapped[number]!.code.some
 const fromOutside = tests.filter((file) => file.startsWith("tests/"));
 const fitting = fromOutside.filter((file) => numbers.some((number) => after(file).includes(`"${number}"`)));
 const newTests = fromOutside.filter((file) => changed.includes(file));
-const onChangedBase = changed.some((file) => file.startsWith("tests/base/")) ? fromOutside : [];
+const onChangedBase = changed.some((file) => file.startsWith("tests/base/")) ? fromOutside.filter((file) => !newTests.includes(file)) : [];
 
 const weights = loadShardWeights(root);
 const { files, language } = testsAround({ tests, changed, together: [...together, ...fitting], weights, before, after });

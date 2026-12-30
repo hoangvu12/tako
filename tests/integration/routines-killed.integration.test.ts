@@ -9,7 +9,7 @@ const tako = takoForThisFile({ permissionMode: "full", startsAt: at("07:00") });
 
 mappedTest("T-F2", ["F1.3"], async (step) => {
   const { person, clock } = tako;
-  const post = new PretendService("post", ["send_mail"]);
+  const post = new PretendService("post", { send_mail: "changes" });
   await person.adds(post);
   const mia = await person.makesBot("Mia", {
     "Send the invitation": async (turn) => {

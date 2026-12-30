@@ -7,9 +7,9 @@ export type Step<Line> = <Result>(line: Line, act: () => Promise<Result>) => Pro
 
 export function mappedTest<T extends TestNumber, C extends CaseOf<T>>(number: T, cases: readonly C[], story: (step: Step<LineOf<T, C>>) => Promise<void>): void {
   const { says, cases: mappedCases } = mapped[number]!;
-  test(`${number} ${cases.join(" ")}: ${says}`, async () => {
+  test(`${number} ${cases.join(" ")}: ${says}`, async ({ task }) => {
     const notReached = new Set<string>(cases.flatMap((one) => mappedCases[one]!));
-    startTimeLeft();
+    startTimeLeft(task.timeout);
     let underWay = "before the first step";
     try {
       await unlessSomebodyComplains(() => story(async (line, act) => {
@@ -20,7 +20,7 @@ export function mappedTest<T extends TestNumber, C extends CaseOf<T>>(number: T,
         return result;
       }));
     } catch (error) {
-      throw new Error(`${number} went red ${underWay}. Not shown to work: ${[...notReached].join(" | ")}\n\n${(error as Error).message}\n\n${whatWasSeen()}\n`, { cause: error });
+      throw new Error(`${number} went red ${underWay}. Not shown to work: ${[...notReached].join(" | ")}\n\n${(error as Error).message}\n\n${await whatWasSeen()}\n`, { cause: error });
     }
     if (notReached.size > 0) throw new Error(`${number} ended without these steps: ${[...notReached].join(" | ")}`);
   });

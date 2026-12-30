@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll } from "vite-plus/test";
+import { afterAll, beforeAll, inject } from "vite-plus/test";
 import { Clock } from "./clock.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { Person } from "./person.ts";
@@ -97,6 +97,7 @@ export class Tako {
   async #comesUp(): Promise<void> {
     const [port, webhookPort] = this.#ports;
     const [program, ...words] = serverCommand();
+    const pageFolder = inject("pageFolder");
     const server = spawn(program!, words, {
       cwd: this.#folder,
       stdio: ["ignore", "pipe", "pipe"],
@@ -105,6 +106,7 @@ export class Tako {
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1",
+        ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },
     });

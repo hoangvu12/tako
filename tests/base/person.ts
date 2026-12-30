@@ -1,7 +1,11 @@
+import type { Page } from "playwright-core";
 import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { PretendService } from "./pretend-service.ts";
+import { openWindow } from "./window.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
+
+const NEWEST_WELCOME = 1_000;
 
 export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
@@ -24,6 +28,14 @@ export class Person {
   async makesBot(name: string, answers: Answers, ai: "web" | "program" = "web"): Promise<WireBot> {
     const modelSelection = { instanceId: ai === "web" ? this.#webAi : "claude", model: this.#ai.learns(answers) };
     return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection })).bot;
+  }
+
+  async opensTheApp(): Promise<Page> {
+    await this.asks("PUT", "/api/config", { onboarding: { completedAt: new Date().toISOString(), version: NEWEST_WELCOME } });
+    const { code } = await this.asks<{ code: string }>("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
+    const app = await openWindow(`${this.#url}/pair#code=${code}`);
+    await app.getByRole("button", { name: "Connect" }).click();
+    return app;
   }
 
   async adds(service: PretendService): Promise<void> {

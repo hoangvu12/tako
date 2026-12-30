@@ -36,7 +36,8 @@ export default mergeConfig(
       hookTimeout: hostTimeout(30_000),
       projects: [
         { extends: true, test: { name: "app", exclude: [FROM_OUTSIDE] } },
-        { extends: false, root, test: { name: "from-outside", include: [FROM_OUTSIDE], maxWorkers: FILES_AT_ONCE, testTimeout: 20_000, hookTimeout: 20_000 } },
+        { extends: false, root, test: { name: "integration", include: ["tests/integration/**/*.test.ts"], maxWorkers: FILES_AT_ONCE, testTimeout: 20_000, hookTimeout: 20_000 } },
+        { extends: false, root, test: { name: "whole-app", include: ["tests/whole-app/**/*.test.ts"], globalSetup: "tests/base/page-and-chrome.ts", maxWorkers: Math.min(FILES_AT_ONCE, 2), sequence: { groupOrder: 1 }, testTimeout: 30_000, hookTimeout: 30_000 } },
       ],
     },
   }),

@@ -1,7 +1,8 @@
 import { createVitest } from "vite-plus/test/node";
 import { mapped } from "../../tests/map/map.ts";
 
-const vitest = await createVitest("test", { run: true, watch: false, project: ["from-outside"] });
+const vitest = await createVitest("test", { run: true, watch: false, project: ["integration", "whole-app"] });
+for (const project of vitest.projects) project.config.globalSetup = [];
 const { testModules, unhandledErrors } = await vitest.collect([], { staticParse: false });
 await vitest.close();
 

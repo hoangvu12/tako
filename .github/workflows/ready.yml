@@ -200,6 +200,14 @@ jobs:
         env:
           ON_CHANGED_BASE: ${{ needs.selection.outputs.on-changed-base }}
         run: node scripts/testing/new-tests.mjs --times 3 $ON_CHANGED_BASE
+      - name: pictures of the windows of red tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: red-windows-${{ matrix.shard }}
+          path: /tmp/tako-red-pictures/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: once more, what was red (the job stays red)
         if: ${{ failure() && steps.tests.outcome == 'failure' }}
         continue-on-error: true

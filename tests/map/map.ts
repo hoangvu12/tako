@@ -22,6 +22,18 @@ export const MAP = {
       "F1.5": ["9 o'clock stays 9 o'clock over a clock change"],
     },
   },
+  "T-F4": {
+    says: "A routine asked for in the chat, tested, changed and run from its page",
+    code: ["apps/web/src/components/organisms/routines", "apps/web/src/lib/routine", "apps/web/src/lib/automations", "apps/server/dry-run", ...ROUTINES],
+    cases: {
+      "F1.6": [
+        "A routine asked for in the chat has a page of its own",
+        "Test reads, and sends or changes nothing",
+        "Run now does the work, and the run stands under Recent runs",
+        "The changed time stays",
+      ],
+    },
+  },
   "T-F2": {
     says: "A routine's time came while Tako was off, or Tako was killed in the middle of a run",
     code: ROUTINES,

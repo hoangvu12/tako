@@ -11,7 +11,7 @@ interface Asked { id?: number; method: string; params: { name: string; arguments
 export class PretendService {
   readonly name: string;
   readonly got: { tool: string; input: Record<string, unknown> }[] = [];
-  readonly #tools: readonly string[];
+  readonly #tools: Readonly<Record<string, "reads" | "changes">>;
   readonly #server = createServer((request, reply) => void (async () => {
     if (request.method !== "POST") return void reply.writeHead(405).end();
     const asked = await json(request) as Asked;
@@ -22,7 +22,7 @@ export class PretendService {
   #gotOne = Promise.withResolvers<void>();
   #mayAnswerNext = Promise.resolve();
 
-  constructor(name: string, tools: readonly string[]) {
+  constructor(name: string, tools: Readonly<Record<string, "reads" | "changes">>) {
     this.name = name;
     this.#tools = tools;
     onRedTell(() => `The pretend service "${name}" got: ${JSON.stringify(this.got)}`);
@@ -48,9 +48,9 @@ export class PretendService {
 
   async #answerTo({ method, params }: Asked): Promise<unknown> {
     if (method === "initialize") return { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: this.name, version: "1" } };
-    if (method === "tools/list") return { tools: this.#tools.map((name) => ({ name, description: name, inputSchema: { type: "object" } })) };
+    if (method === "tools/list") return { tools: Object.entries(this.#tools).map(([name, does]) => ({ name, description: name, inputSchema: { type: "object" }, annotations: { readOnlyHint: does === "reads" } })) };
     if (method !== "tools/call") throw new Error(`it does not know ${method}`);
-    if (!this.#tools.includes(params.name)) return { isError: true, content: [{ type: "text", text: `Unknown tool: ${params.name}` }] };
+    if (!Object.hasOwn(this.#tools, params.name)) return { isError: true, content: [{ type: "text", text: `Unknown tool: ${params.name}` }] };
     this.got.push({ tool: params.name, input: params.arguments });
     this.#gotOne.resolve();
     const mayAnswer = this.#mayAnswerNext;

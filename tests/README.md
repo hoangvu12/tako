@@ -26,6 +26,10 @@ looks at the screen or at what a pretend service received. So it keeps passing w
 - **Each test makes its own bots**, so the tests of a file share one server and don't see each other. A test that kills Tako
   (`integration/routines-killed.integration.test.ts`) gets a file, and so a server, of its own.
 
+A test with a screen: `whole-app/routines.e2e.test.ts`. `person.opensTheApp()` opens a clean window, signed in with a
+pairing code. The test finds things by what a person reads (`getByRole("button", { name: "Run now" })`), never by how the
+page is built. A red test leaves a picture of its window; in the merge check it hangs on the run as `red-windows`.
+
 ## Writing one
 
 1. Take the line for it into `map/map.ts`. A line without a test that runs is refused, and so is a test without a line.
