@@ -534,6 +534,25 @@ describe("Muse Code's process", () => {
     }
   }, 20_000);
 
+  it.skipIf(process.platform === "win32")("hands a message back when the reply ends well without having read it", async () => {
+    const { cli } = fakeMuse();
+    const told = join(root, "ends-well");
+    vi.stubEnv("FAKE_MUSE_FAILS_ON_STEER", told);
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: {}, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      const { until } = recordEvents(instance.adapter);
+      await instance.adapter.sendTurn({ threadId: "t-ends-well", text: "work", cwd: root, approvalMode: "full" });
+      const unread = vi.fn();
+      await vi.waitFor(async () => expect(await instance.adapter.steer!("t-ends-well", "and this", undefined, undefined, unread)).toBe("steered"));
+      writeFileSync(`${told}.now`, "ends");
+      expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
+      expect(unread).toHaveBeenCalledTimes(1);
+    } finally {
+      await instance.dispose();
+    }
+  }, 20_000);
+
   it.skipIf(process.platform === "win32")("goes on when the permission was answered before the automatic yes came", async () => {
     const { cli, log } = fakeMuse();
     vi.stubEnv("FAKE_MUSE_TURN", "approval");

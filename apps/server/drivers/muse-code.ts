@@ -389,7 +389,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
 
     const finishTurn = (state: ThreadState, active: ActiveTurn, completed: { ok: boolean; stopReason?: string; usage?: { input: number; output: number; cachedInput?: number } }) => {
       if (active.finished) return;
-      if (!completed.ok && !active.stopping && completed.stopReason !== "interrupted") active.steered.turnFailed();
+      if (!active.stopping && completed.stopReason !== "interrupted") active.steered.turnOver();
       active.finished = true;
       active.onFinished?.();
       if (state.active === active) state.active = undefined;
@@ -572,7 +572,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
 
     const endRefused = async (state: ThreadState, active: ActiveTurn, error: unknown): Promise<void> => {
       if (active.finished || active.stopping) return;
-      active.steered.turnFailed();
+      active.steered.turnOver();
       await (active.stopping = closeHost(state));
       failTurn(state, active, error instanceof Error ? error.message : String(error));
     };

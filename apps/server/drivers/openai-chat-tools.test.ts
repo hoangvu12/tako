@@ -1736,6 +1736,21 @@ describe("structured tool execution boundaries", () => {
       .toEqual([expect.objectContaining({ text: "Wrote 200 receipts; the rest is left." })]);
   });
 
+  it("hands back a message that arrives while it answers at the limit of 200 tool calls", async () => {
+    const last = deferred<ServerResponse>();
+    const f = await fixture((_body, response, round) => round <= 9 ? sse(response, [chunk({
+      tool_calls: Array.from({ length: 25 }, (_, index) => ({
+        ...toolCall("audit_write", `{"name":"r${round}","value":"${index}"}`, `call_${round}_${index}`), index,
+      })),
+    }, "tool_calls")]) : last.resolve(response));
+    await f.start({ approvalMode: "full" });
+    const response = await last.promise, unread = vi.fn();
+    await expect(f.instance.adapter.steer!(f.threadId, "One more thing.", undefined, undefined, unread)).resolves.toBe("steered");
+    answer(response);
+    expect(await f.completed()).toMatchObject({ ok: true });
+    expect(unread).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps Grok's native log small on a long turn with large tool results", async () => {
     ensureDirs();
     const large = "note ".repeat(4_000);

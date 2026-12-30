@@ -5735,9 +5735,9 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
         let queueUnread = () => {};
         if (busyAdmission.action === "steer" && instance?.adapter.steer) {
           const prompt = refBlock + designs.picks.note(botId, [{ pointed: app?.pointed, sendId }]) + sentWith(app, text) + personPrompt({ sender, via, relayed }, promptWithReply(steerInput.text, replyTo, userNameFor()));
+          turnSends.steered(threadId);
           steered = await instance.adapter.steer(threadId, prompt, steerInput.images.length > 0 ? steerInput.images : undefined, undefined, () => queueUnread())
             .catch((): SteerOutcome => "indeterminate");
-          if (steered === "steered") turnSends.steered(threadId);
         }
         // steer() awaits the adapter: re-check ownership before appending, or a late acknowledgement writes into a task the bot no longer owns.
         const current = store.projectBotForTask(botId, threadId);

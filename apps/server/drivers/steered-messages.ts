@@ -26,12 +26,14 @@ export function createSteeredMessages() {
     answered(): void {
       for (const message of held) if (message.read) held.delete(message);
     },
-    turnFailed(): void {
+    turnOver(): { handedBack: boolean } {
+      const handedBack = held.size > 0;
       for (const message of held) {
         if (message.accepted) message.unread?.();
         else message.lost = true;
       }
       held.clear();
+      return { handedBack };
     },
   };
 }

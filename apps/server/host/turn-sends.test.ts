@@ -268,6 +268,34 @@ describe("a send that ends its turn", () => {
     expect(plain.interrupted).toEqual([THREAD]);
   });
 
+  it.each(["during", "after"])("lets the engine answer a message the person writes %s its last send, then stops it after that answer", (when) => {
+    const { sends, interrupted } = fixture();
+    sends.mark(started);
+    if (when === "during") sends.steered(THREAD);
+    sends.mark(call("last", { text: "Fares are up 4%.", end_turn: true }));
+    sends.mark(call("last", { text: "Fares are up 4%.", end_turn: true }, true));
+    if (when === "after") sends.steered(THREAD);
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "And the trains" }));
+    expect(interrupted).toEqual([]);
+
+    sends.mark(call("trains", { text: "Trains are unchanged.", end_turn: true }));
+    sends.mark(call("trains", { text: "Trains are unchanged.", end_turn: true }, true));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Anything" }));
+    expect(interrupted).toEqual([THREAD]);
+  });
+
+  it("still stops the engine after its last send when it had read the person's message before", () => {
+    const { sends, interrupted } = fixture();
+    sends.mark(started);
+    sends.steered(THREAD);
+    sends.mark(at({ type: "item.started", itemType: "tool", itemId: "x", title: "Bash" }));
+    sends.mark(at({ type: "item.completed", itemType: "tool", itemId: "x", ok: true }));
+    sends.mark(call("last", { text: "Both are done.", end_turn: true }));
+    sends.mark(call("last", { text: "Both are done.", end_turn: true }, true));
+    sends.mark(at({ type: "content.delta", streamKind: "assistant_text", delta: "Anything" }));
+    expect(interrupted).toEqual([THREAD]);
+  });
+
   it("lets the engine answer a message the person sends while it waits on background work", () => {
     const { sends, interrupted, engine } = fixture();
     sends.mark(started);

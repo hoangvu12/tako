@@ -1149,6 +1149,12 @@ const failsOnSteer = () => Boolean(process.env.FAKE_CLAUDE_FAILS_ON_STEER && !ex
 
 const failOnSteer = () => {
   writeFileSync(process.env.FAKE_CLAUDE_FAILS_ON_STEER!, "failed");
+  if (readFileSync(`${process.env.FAKE_CLAUDE_FAILS_ON_STEER}.now`, "utf8") === "ends") {
+    out({ type: "assistant", message: { model: "claude-fake", content: [{ type: "text", text: "First half." }] } });
+    out({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", result: "First half." });
+    turnRunning = false;
+    return finishIfDone();
+  }
   replaySteered();
   out({ type: "assistant", message: { model: "claude-fake", content: [{ type: "thinking", thinking: "Reading it.", signature: "fixture" }] } });
   const text = "API Error: 529 Overloaded. This is a server-side issue, usually temporary.";

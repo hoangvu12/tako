@@ -683,6 +683,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         reusable &&= replySent;
         captureCliTree(child);
         stopRequested = true;
+        stoppedByPerson ||= !replySent;
         stopSignal.abort();
         if (!state.settled && !interruptRequested && codexThreadId && codexTurnId &&
             child.exitCode === null && child.signalCode === null) {
@@ -703,10 +704,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       };
 
       const steered = createSteeredMessages();
+      let stoppedByPerson = false;
       const settle = async (ok: boolean, stopReason: string | null, keep = false) => {
         if (state.settled) return;
         state.settled = true;
-        if (!ok && !stopRequested) steered.turnFailed();
+        if (!stoppedByPerson) steered.turnOver();
         stopAskingSteps();
         for (const finish of Array.from(asks.values())) finish("deny", "Tako: the turn ended", "system");
         for (const p of rpcPending.values()) p.reject(new Error("turn settled"));
@@ -755,7 +757,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         attempt++;
         if (!quiet) emit({ ...base(threadId, turnId), type: "turn.retrying", attempt, delayMs, reason });
         abandoned = true;
-        steered.turnFailed();
+        steered.turnOver();
         releaseSlot();
         const exited = child.exitCode !== null || child.signalCode !== null;
         if (!exited && !(await terminate()) && !(await waitForExit(child, RELAUNCH_EXIT_WAIT_MS))) {

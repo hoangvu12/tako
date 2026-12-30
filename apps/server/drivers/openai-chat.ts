@@ -875,7 +875,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           failure = "Tool processes could not be stopped; their execution state is uncertain."; failureCode = "tool_cleanup";
         }
         if (abort.signal.aborted) { ok = false; stopReason = "interrupted"; }
-        const unanswered = ok ? [] : [...unread, ...turnEntry.asides];
+        const unanswered = [...unread, ...turnEntry.asides];
         if (!abort.signal.aborted) for (const message of unanswered) message.unread?.();
         else if (unanswered.length) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: "The reply ended before your last message was read. Send it again." });
         if (failure && (!abort.signal.aborted || cleanupFailed)) {

@@ -153,12 +153,20 @@ const streamChunkedTurn = () => {
 
 const failsOnSteer = () => Boolean(process.env.FAKE_PI_FAILS_ON_STEER && !existsSync(process.env.FAKE_PI_FAILS_ON_STEER));
 
+const toldToEndWell = () => readFileSync(`${process.env.FAKE_PI_FAILS_ON_STEER}.now`, "utf8") === "ends";
+
 const whenToldToFail = (fail: () => void): void => { if (existsSync(`${process.env.FAKE_PI_FAILS_ON_STEER}.now`)) fail(); else setTimeout(whenToldToFail, 10, fail); };
 
 const streamErrorTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
   endWithError();
+};
+
+const endWell = () => {
+  send({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "First half." } });
+  send({ type: "turn_end", message: { stopReason: "end_turn", usage: { input: 12, output: 3 } }, usage: { input: 12, output: 3 } });
+  send({ type: "agent_end" });
 };
 
 const endWithError = () => {
@@ -515,6 +523,7 @@ function handle(cmd: any) {
       if (failsOnSteer()) {
         writeFileSync(process.env.FAKE_PI_FAILS_ON_STEER!, "failed");
         whenToldToFail(() => {
+          if (toldToEndWell()) return endWell();
           send({ type: "message_end", message: { role: "user", content: [{ type: "text", text: cmd.message }] } });
           send({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", delta: "Reading it." } });
           endWithError();

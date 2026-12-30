@@ -471,13 +471,13 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           ...(runUsage.cost === undefined ? {} : { cost: runUsage.cost }),
         };
         settled = true;
-        if (!outcome.ok) steered.turnFailed();
+        const { handedBack } = outcome.stopReason === "cancelled" ? { handedBack: false } : steered.turnOver();
         cancelGrace();
         clearTimeout(abortTimer);
         for (const timer of askTimers) clearTimeout(timer);
         askTimers.clear();
         pending.clear();
-        const kept = turn.onCall && ok && runEnded && session?.opened && pi.running() ? { pi, session, model: confirmedModel } : undefined;
+        const kept = turn.onCall && ok && runEnded && !handedBack && session?.opened && pi.running() ? { pi, session, model: confirmedModel } : undefined;
         if (!kept) {
           try {
             child.stdin.end();

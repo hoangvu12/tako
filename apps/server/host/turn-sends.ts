@@ -29,6 +29,7 @@ interface Turn {
   endArmed: boolean;
   heldForBackground: boolean;
   woken: boolean;
+  messageWaiting: boolean;
   startedItems: Set<string>;
   interrupted: boolean;
 }
@@ -41,7 +42,7 @@ export interface TurnSendsDeps {
 }
 
 const fresh = (turnId: string | undefined, recovery: boolean): Turn =>
-  ({ turnId, recovery, outcomes: [], privateText: "", endSent: false, sentAny: false, endArmed: false, heldForBackground: false, woken: false, startedItems: new Set(), interrupted: false });
+  ({ turnId, recovery, outcomes: [], privateText: "", endSent: false, sentAny: false, endArmed: false, heldForBackground: false, woken: false, messageWaiting: false, startedItems: new Set(), interrupted: false });
 
 const replyStayedPrivate = (turn: Turn) => !turn.endArmed && !turn.endSent && turn.privateText.trim() !== "";
 
@@ -83,8 +84,18 @@ export function createTurnSends(deps: TurnSendsDeps) {
     turn.heldForBackground = false;
     turn.woken = false;
   };
+  const answersAnew = (turn: Turn) => {
+    disarm(turn);
+    turn.messageWaiting = false;
+    turn.privateText = "";
+    turn.endSent = false;
+  };
   const stopsModel = (turn: Turn, threadId: string, event: RuntimeEvent) => {
     if (!turn.endArmed || turn.interrupted || !startsModelStep(event, turn.startedItems)) return false;
+    if (turn.messageWaiting) {
+      answersAnew(turn);
+      return false;
+    }
     if (turn.heldForBackground && (turn.woken || !deps.backgroundRunning(threadId))) {
       disarm(turn);
       return false;
@@ -103,9 +114,7 @@ export function createTurnSends(deps: TurnSendsDeps) {
       const turn = turns.get(threadId);
       if (!turn || (turn.turnId && event.turnId && turn.turnId !== event.turnId)) return event;
       if (event.type === "session.started" && turn.endArmed && !turn.interrupted) {
-        disarm(turn);
-        turn.privateText = "";
-        turn.endSent = false;
+        answersAnew(turn);
         return event;
       }
       if (event.type === "turn.completed") return turn.interrupted && !event.ok ? { ...event, ok: true, stopReason: "end_turn" } : event;
@@ -123,6 +132,8 @@ export function createTurnSends(deps: TurnSendsDeps) {
       if (event.type === "item.started" && event.itemType === "tool" && turn.endCall === undefined && endsTurn(event.title, event.input)) {
         turn.endCall = event.itemId ?? "";
         if (!event.itemId) arm(turn, threadId);
+      } else if (event.type === "item.completed" && event.itemType === "tool" && turn.endCall === undefined) {
+        turn.messageWaiting = false;
       } else if (!turn.endArmed && event.type === "item.completed" && event.itemType === "tool" && event.itemId === turn.endCall) {
         if (event.ok) arm(turn, threadId);
         else turn.endCall = undefined;
@@ -134,7 +145,9 @@ export function createTurnSends(deps: TurnSendsDeps) {
     },
     steered(threadId: string): void {
       const turn = turns.get(threadId);
-      if (turn) turn.woken = true;
+      if (!turn) return;
+      turn.woken = true;
+      turn.messageWaiting = true;
     },
     stopsAfterPostToolUse(payload: Record<string, unknown>): boolean {
       return endsTurn(typeof payload.tool_name === "string" ? payload.tool_name : undefined, payload.tool_input);

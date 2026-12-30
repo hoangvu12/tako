@@ -58,6 +58,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (cmd.type === "steer") {
     send({ type: "response", command: cmd.type, id: cmd.id, success: true });
+    send({ type: "message_end", message: { role: "user", content: [{ type: "text", text: cmd.message }] } });
+    send({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "Done." } });
     send({ type: "turn_end", message: { stopReason: "end_turn" } });
     send({ type: "agent_end", isTerminal: true });
     send({ type: "agent_settled" });

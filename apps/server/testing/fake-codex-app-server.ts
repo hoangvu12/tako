@@ -449,6 +449,7 @@ const dump = () => {
 
 let stepConfirmed = (_yes: boolean) => {};
 const failsOnSteer = () => Boolean(process.env.FAKE_CODEX_FAILS_ON_STEER && !existsSync(process.env.FAKE_CODEX_FAILS_ON_STEER));
+const toldToEndWell = () => readFileSync(`${process.env.FAKE_CODEX_FAILS_ON_STEER}.now`, "utf8") === "ends";
 const whenToldToFail = (fail: () => void): void => { if (existsSync(`${process.env.FAKE_CODEX_FAILS_ON_STEER}.now`)) fail(); else setTimeout(whenToldToFail, 10, fail); };
 let turnsFinished = 0;
 let turnsStopped = 0;
@@ -766,6 +767,7 @@ process.stdin.on("data", (chunk) => {
         if (failsOnSteer()) {
           writeFileSync(process.env.FAKE_CODEX_FAILS_ON_STEER!, "failed");
           whenToldToFail(() => {
+            if (toldToEndWell()) return notify("turn/completed", { turn: { status: "completed" } });
             notify("item/completed", { item: { type: "userMessage", id: "u2", content: msg.params?.input ?? [] } });
             if (!process.env.FAKE_CODEX_FAILS_WITH) notify("item/completed", { item: { type: "reasoning", id: "r2", summary: ["Reading it."], content: [] } });
             const error = { message: process.env.FAKE_CODEX_FAILS_WITH ?? "stream disconnected before completion", codexErrorInfo: null, additionalDetails: null };
