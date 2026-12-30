@@ -74,6 +74,23 @@ export const MAP = {
       ],
     },
   },
+  "T-B1": {
+    says: "Whatever happens in whatever order, no message is lost, doubled or out of order",
+    code: [
+      "apps/server/routes/bot-messages.ts", "apps/server/steer-queue.ts", "apps/server/chat-followups.ts", "apps/server/send-", "apps/server/store.ts", "apps/server/message-db", "apps/server/host/sse-replay.ts",
+      "apps/server/runtime", "apps/server/coordinator", "apps/server/graceful-shutdown.ts", "apps/server/drivers/openai-chat.ts",
+    ],
+    cases: {
+      "B1.1": [
+        "Every message that was sent stands in the chat once, and no deleted, cancelled or replaced one does",
+        "They stand in the order they were sent",
+        "Each was answered once, or the chat says that it was not",
+        "The AI is never again given what was deleted, cancelled, replaced or reset",
+        "Two pages that lost their connection show what the server has, and so does a page opened new",
+        "Nothing keeps working",
+      ],
+    },
+  },
   "T-B3": {
     says: "Tako is killed, or switched off and on, in the middle of all kinds of work",
     code: ["apps/server/runtime", "apps/server/coordinator", "apps/server/turn-outcome.ts", "apps/server/secret-card", "apps/server/host/secret-cards.ts", "apps/server/remote-threads", "apps/server/graceful-shutdown.ts"],

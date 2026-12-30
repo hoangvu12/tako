@@ -4,11 +4,12 @@ import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import { LiveConnection } from "./live-connection.ts";
 import type { PretendApp } from "./pretend-app.ts";
+import { PretendPage } from "./pretend-page.ts";
 import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
 import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
 
-const NEWEST_WELCOME = 1_000;
+const NEWEST_WELCOME = 1_000, LOOKS_AGAIN_AFTER_MS = 50, WHOLE_CHAT = 500;
 
 export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
@@ -68,6 +69,19 @@ export class Person {
     return app;
   }
 
+  async opensAPretendPage(): Promise<PretendPage> {
+    const page = new PretendPage(this.#url, this);
+    onTestFinished(() => page.isOffline());
+    await page.isOnline();
+    return page;
+  }
+
+  async findsOut(what: string, checks: () => Promise<void>): Promise<void> {
+    let whyNotYet: Error | undefined;
+    await this.#live.until(what, () => checks().then(() => true, (error: Error) => { whyNotYet = error; return false; }), LOOKS_AGAIN_AFTER_MS)
+      .catch((error: Error) => { throw new Error(`${error.message}\n${whyNotYet?.message ?? ""}`, { cause: whyNotYet ?? error }); });
+  }
+
   async watchesLive(): Promise<LiveConnection> {
     const live = new LiveConnection();
     await live.open(this.#url, { ...this.signIn });
@@ -96,6 +110,10 @@ export class Person {
 
   async writesMeanwhile(bot: WireBot, text: string): Promise<void> {
     await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text });
+  }
+
+  async wholeChat(threadId: string): Promise<{ messages: WireMessage[]; activeLeafId: string | null }> {
+    return await this.asks("GET", `/api/threads/${threadId}/messages?limit=${WHOLE_CHAT}`);
   }
 
   async chatWith(bot: WireBot): Promise<WireMessage[]> {

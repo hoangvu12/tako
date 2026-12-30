@@ -58,6 +58,15 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `tako.isSwitchedOffAndOn()` does the same at once, `tako.isKilledAndStartsAgain()` is a power cut. Each costs two to three
   seconds. To hit the middle of a bot's work, let the work stop there the first time (`new GetsStuck("the letter")`, in
   `integration/cut-work.integration.test.ts`), or let the service hold its answer (`post.holdsItsNextAnswer()`).
+  A start after a kill uses saved compiled code, so no test shows the start that has to compile everything, which a person
+  has once after an installation or an update.
+- **Cut a page's connection.** `const page = await person.opensAPretendPage()` keeps the chats as the real page does, from
+  the live connection alone. `page.isOffline()` cuts it, `await page.isOnline()` takes up what was missed and sends what was
+  written meanwhile, `page.shows(bot)` is what the person would see. Two of them are two devices on one chat.
+- **Repeat a red random mix.** `integration/random-mix.integration.test.ts` does random things in a random order, set by its
+  starting number, and a red one says the number and everything it did. `TAKO_RANDOM_MIX=17 pnpm exec vp test run
+  tests/integration/random-mix.integration.test.ts` repeats number 17. The order repeats exactly, the milliseconds do not,
+  so run it a few times. At most 20 numbers in one run: `TAKO_RANDOM_MIX=1,2,3`.
 - **Move the clock.** `clock.goesOnTo(at)`: all that is due on the way happens, in order. Half an hour costs a second, so put
   what is due minutes apart and pass hours and nights with Tako off. That shows what happens after the start, not that a
   server runs through the night, so the sentence says that Tako was off.

@@ -1,0 +1,104 @@
+import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
+import { eventsOn } from "./live-connection.ts";
+import type { Person } from "./person.ts";
+import { withinTimeLeft } from "./time-left.ts";
+
+interface Chat { messages: Map<string, WireMessage>; newest: string | null }
+interface Sent { bot: WireBot; text: string; sendId: string; followUp?: "queue" }
+type News =
+  | { kind: "hello"; cursor: string; resumed: boolean }
+  | { kind: "message" | "message.patch"; threadId: string; message: WireMessage }
+  | { kind: "thread"; threadId: string; activeLeafId: string }
+  | { kind: "other" };
+
+export class PretendPage {
+  readonly #address: string;
+  readonly #person: Person;
+  readonly #chats = new Map<string, Chat>();
+  readonly #notSentYet: Sent[] = [];
+  #sending = Promise.resolve();
+  #line = new AbortController();
+  #readUpTo: string | undefined;
+
+  constructor(address: string, person: Person) {
+    this.#address = address;
+    this.#person = person;
+  }
+
+  async isOnline(): Promise<void> {
+    this.#line = new AbortController();
+    const response = await fetch(`${this.#address}/api/events`, {
+      headers: { accept: "text/event-stream", ...(this.#readUpTo ? { "last-event-id": this.#readUpTo } : {}) },
+      signal: this.#line.signal,
+    });
+    const hello = Promise.withResolvers<void>();
+    void this.#reads(response.body!.pipeThrough(new TextDecoderStream()), hello.resolve).catch(() => {});
+    await withinTimeLeft("the pretend page is online", hello.promise);
+    await this.#sendsWhatWaits();
+  }
+
+  isOffline(): void {
+    this.#line.abort();
+  }
+
+  shows(bot: WireBot): WireMessage[] {
+    const { messages, newest } = this.#chats.get(bot.threadId) ?? { messages: new Map<string, WireMessage>(), newest: null };
+    return pathTo(newest, messages);
+  }
+
+  async sends(bot: WireBot, text: string, sendId: string, followUp?: "queue"): Promise<void> {
+    this.#notSentYet.push({ bot, text, sendId, ...(followUp ? { followUp } : {}) });
+    if (!this.#line.signal.aborted) await this.#sendsWhatWaits();
+  }
+
+  async #sendsWhatWaits(): Promise<void> {
+    this.#sending = this.#sending.then(async () => {
+      while (this.#notSentYet[0]) {
+        const { bot, ...message } = this.#notSentYet[0];
+        const tookIt = await this.#person.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, ...message }).then(() => true, (error: Error) => {
+          const theLineWasCut = error instanceof TypeError;
+          if (theLineWasCut) return false;
+          throw error;
+        });
+        if (!tookIt) return;
+        this.#notSentYet.shift();
+      }
+    });
+    await this.#sending;
+  }
+
+  async #reads(pieces: ReadableStream<string>, isThere: () => void): Promise<void> {
+    for await (const events of eventsOn(pieces)) {
+      for (const { id, data } of events) {
+        await this.#takesIn(JSON.parse(data) as News);
+        if (id) this.#readUpTo = id;
+      }
+      isThere();
+    }
+  }
+
+  async #takesIn(news: News): Promise<void> {
+    if (news.kind === "hello") {
+      if (news.resumed) return;
+      this.#readUpTo = news.cursor;
+      const { bots } = await this.#person.asks<{ bots: WireBot[] }>("GET", "/api/bots");
+      for (const { threadId } of bots) {
+        const { messages, activeLeafId } = await this.#person.wholeChat(threadId);
+        this.#chats.set(threadId, { messages: new Map(messages.map((message) => [message.id, message])), newest: activeLeafId });
+      }
+    } else if (news.kind === "message" || news.kind === "message.patch") {
+      const chat = this.#chats.get(news.threadId) ?? { messages: new Map<string, WireMessage>(), newest: null };
+      this.#chats.set(news.threadId, chat);
+      if (news.kind === "message" && !chat.messages.has(news.message.id)) chat.newest = news.message.id;
+      chat.messages.set(news.message.id, news.message);
+    } else if (news.kind === "thread") {
+      this.#chats.get(news.threadId)!.newest = news.activeLeafId;
+    }
+  }
+}
+
+export function pathTo(newest: string | null, messages: ReadonlyMap<string, WireMessage>): WireMessage[] {
+  const path: WireMessage[] = [];
+  for (let message = newest ? messages.get(newest) : undefined; message; message = message.parentId ? messages.get(message.parentId) : undefined) path.unshift(message);
+  return path;
+}

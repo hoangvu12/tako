@@ -7,6 +7,8 @@ import { SignedOut } from "./pretend-checking-ai.ts";
 interface Said { role: string; content: string | null; tool_call_id?: string }
 interface Asked { model: string; stream?: boolean; messages: Said[]; tools?: { function: { name: string } }[] }
 
+const saidSinceTheLastAnswer = (messages: Said[]) => messages.slice(messages.findLastIndex(({ role }) => role !== "user") + 1).map(({ content }) => content).join("\n\n");
+
 class TurnOverTheWeb implements Turn {
   readonly signedInAs = "the web AI";
   static #made = 0;
@@ -14,9 +16,13 @@ class TurnOverTheWeb implements Turn {
   readonly #tools: string[];
   readonly #ai: PretendAi;
   #reply: ServerResponse;
+  heard: string;
+  knows: string;
   #result = Promise.withResolvers<string>();
 
-  constructor(reply: ServerResponse, tools: string[], resultOf: Map<string, TurnOverTheWeb>, ai: PretendAi) {
+  constructor(reply: ServerResponse, tools: string[], resultOf: Map<string, TurnOverTheWeb>, ai: PretendAi, messages: Said[]) {
+    this.heard = saidSinceTheLastAnswer(messages);
+    this.knows = JSON.stringify(messages);
     this.#ai = ai;
     this.#reply = reply;
     this.#tools = tools;
@@ -29,7 +35,9 @@ class TurnOverTheWeb implements Turn {
     return (JSON.parse(await this.#ai.waitsFor(tool, this.#result.promise)) as { result: string }).result;
   }
 
-  goesOn(result: string, reply: ServerResponse): void {
+  goesOn(result: string, reply: ServerResponse, messages: Said[]): void {
+    this.heard += `\n${saidSinceTheLastAnswer(messages)}`;
+    this.knows = JSON.stringify(messages);
     this.#reply = reply;
     this.#result.resolve(result);
   }
@@ -102,11 +110,11 @@ export class PretendWebAi {
       const turn = this.#resultOf.get(result.tool_call_id!)!;
       this.#resultOf.delete(result.tool_call_id!);
       this.#ai.hears(`${model} got back`, result.content!.slice(0, 300));
-      turn.goesOn(result.content!, reply);
+      turn.goesOn(result.content!, reply, messages);
       return;
     }
     const answer = this.#ai.answerTo(model, newest);
-    const turn = new TurnOverTheWeb(reply, tools.map((tool) => tool.function.name), this.#resultOf, this.#ai);
+    const turn = new TurnOverTheWeb(reply, tools.map((tool) => tool.function.name), this.#resultOf, this.#ai, messages);
     turn.says(await answer(turn));
   }
 }

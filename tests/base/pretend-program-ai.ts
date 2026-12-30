@@ -27,8 +27,12 @@ class TurnInTheProgram implements Turn {
   readonly #tools: ToolServer;
   readonly #ai: PretendAi;
   readonly #programEnds: AbortSignal;
+  readonly heard: string;
+  readonly knows: string;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi, programEnds: AbortSignal, signedInAs: string) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string) {
+    this.heard = heard;
+    this.knows = heard;
     this.#ai = ai;
     this.signedInAs = signedInAs;
     this.#programEnds = programEnds;
@@ -127,7 +131,7 @@ export class PretendProgramAi {
               for (const frame of REFUSED_AS_SIGNED_OUT) says(frame);
               return;
             }
-            await this.#takesTurn(model, unread, says, () => new TurnInTheProgram(says, tools, this.#ai, program.signal, account));
+            await this.#takesTurn(model, unread, says, (said) => new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said));
             const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
             this.#spentIn.set(session, spentInTheSession);
             says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: spentInTheSession, usage: USAGE });
@@ -140,13 +144,13 @@ export class PretendProgramAi {
     caller.end();
   }
 
-  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: () => Turn): Promise<void> {
+  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => Turn): Promise<void> {
     says({ type: "system", subtype: "init", model, tools: [] });
     for (let heard = unread.shift(); heard; heard = unread.shift()) {
       const { uuid, message } = heard, content = message!.content;
       if (uuid) says({ type: "user", isReplay: true, uuid, message });
       const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
-      const turn = begins();
+      const turn = begins(said);
       const text = await this.#ai.answerTo(model, said)(turn);
       await turn.uses("send_message", { text, end_turn: true });
     }
