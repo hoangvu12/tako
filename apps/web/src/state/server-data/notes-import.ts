@@ -13,7 +13,7 @@ const listNow = <Item>(path: string, key: string): Promise<Item[]> =>
 
 export const notesInDownloadsNow = (since: number): Promise<{ files?: NotesFileFound[] }> => apiOf(THIS_DEVICE)(`/api/setup-import/notes?since=${since}`, { timeoutMs: WITHIN_MS });
 export const routinesNow = (): Promise<RoutineThere[]> => listNow("/api/routines", "routines");
-export const skillsNow = (botId: string): Promise<{ name: string }[]> => listNow(ofBot(botId, "skills"), "skills");
+export const skillsNow = (botId: string): Promise<{ name: string; description?: string }[]> => listNow(ofBot(botId, "skills"), "skills");
 export const toolServersNow = (): Promise<{ name: string }[]> => listNow("/api/mcp/servers", "servers");
 
 export const writeAboutMe = (aboutMe: string): Promise<ConfigStatus> => apiOf(THIS_DEVICE)("/api/config", { method: "PUT", body: JSON.stringify({ profile: { aboutMe } }), timeoutMs: WITHIN_MS });

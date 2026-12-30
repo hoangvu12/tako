@@ -5,6 +5,7 @@ import { holdMemory } from "@/lib/held-memory";
 import type { LocaleKey } from "@/locales";
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { factsTopic, GrokImportError, grokMovePlan, mergeGrokBots, parseGrokExport, type GrokBot, type GrokMovePlan, type MoveFrom } from "../../../../packages/shared/grok-import";
+import { MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../../packages/shared/messengers";
 
 export interface GrokLook {
   files: Array<{ name: string; modifiedAt: number; text: string }>;
@@ -81,6 +82,7 @@ export interface GrokMovedBot {
   apps: number;
   facts: string[];
   memoryLost?: true;
+  notConnected?: MessengerPlatform[];
 }
 
 export type SaveFacts = (facts: readonly string[], from: string) => Promise<{ noRoomFor: readonly string[] }>;
@@ -90,6 +92,15 @@ export interface GrokReport {
   moved: string[];
   unreadable: string[];
   failed: string[];
+}
+
+async function reconnectChannels(ref: string, botId: string): Promise<MessengerPlatform[]> {
+  try {
+    const { channels } = await api<{ channels: Array<{ platform: MessengerPlatform; ok: boolean }> }>("/api/setup-import/channels", { method: "POST", body: JSON.stringify({ ref, botId }) });
+    return channels.filter((channel) => !channel.ok).map((channel) => channel.platform);
+  } catch {
+    return [...MESSENGER_PLATFORMS];
+  }
 }
 
 export async function runGrokMove(preview: GrokPreview, dispatch: (action: Action) => void, onBot?: (plan: GrokPreview["plans"][number]) => void,
@@ -122,10 +133,8 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
         });
       }
       await holdMemory(bot.id, from, plan.distill).catch(loseMemory);
-      if (plan.channelRef) {
-        await api("/api/setup-import/channels", { method: "POST", body: JSON.stringify({ ref: plan.channelRef, botId: bot.id }) }).catch(() => {});
-      }
-      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts, ...(memoryLost ? { memoryLost: true as const } : {}) });
+      const notConnected = plan.channelRef ? await reconnectChannels(plan.channelRef, bot.id) : [];
+      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts, ...(memoryLost ? { memoryLost: true as const } : {}), ...(notConnected.length ? { notConnected } : {}) });
     } catch {
       report.failed.push(plan.name);
     }

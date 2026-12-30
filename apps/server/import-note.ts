@@ -12,6 +12,10 @@ export function importNoteText(input: ImportNoteFacts, language?: string): strin
   const counted = (n: number, one: ServerLineKey, many: ServerLineKey) => (n === 1 ? say(one) : say(many, { count: n }));
   const list = new Intl.ListFormat(intlLocale(language), { style: "long", type: "conjunction" });
   const and = (items: string[]) => list.format(items);
+  const missed = [
+    ...(facts.notIn.length ? [say("server.importNote.notIn", { names: and(facts.notIn) })] : []),
+    ...(facts.failed ? [say("server.importNote.failed")] : []),
+  ];
   const lines: string[] = [];
   if (facts.bots.length) {
     const named = facts.bots.slice(0, MAX_NAMED);
@@ -28,12 +32,13 @@ export function importNoteText(input: ImportNoteFacts, language?: string): strin
   if (facts.skills) lines.push(counted(facts.skills, "server.importNote.skillsOne", "server.importNote.skills"));
   if (!lines.length) {
     if (!facts.nothingNew) return null;
-    return [facts.failed ? say("server.importNote.failed") : say("server.importNote.nothingNew", { apps: and(facts.from) }), ...cut].join(" ");
+    return [...(missed.length ? missed : [say("server.importNote.nothingNew", { apps: and(facts.from) })]), ...cut].join(" ");
   }
   const after = [
     ...(facts.routines ? [counted(facts.routines, "server.importNote.routinesOne", "server.importNote.routines")] : []),
     ...(facts.reconnect ? [counted(facts.reconnect, "server.importNote.reconnectOne", "server.importNote.reconnect")] : []),
-    ...(facts.failed ? [say("server.importNote.failed")] : []),
+    ...facts.notConnected.map(({ bot, apps }) => say("server.importNote.notConnected", { name: bot, apps: and(apps) })),
+    ...missed,
     ...cut,
     say("server.importNote.ask"),
   ];

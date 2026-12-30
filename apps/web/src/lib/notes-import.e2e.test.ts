@@ -199,7 +199,8 @@ describe("bringing in what other AIs and agent apps hold, on a real server", () 
     const before = new Set((await bots()).map((one) => one.id));
     await bringChosen(finds, { dispatch: () => {}, firstBotId: first.id, aboutMe: await aboutMe(), team: false });
     const run = bringRunNow();
-    expect(run).toMatchObject({ kind: "done", failed: false });
+    expect(run, "the fixtures' Telegram and Discord tokens are refused").toMatchObject({ kind: "done", failed: true, brought: finds.map((find) => find.id) });
+    expect((run as { line: string }).line).toMatch(/Molty isn't connected to Telegram\. .*Hermes isn't connected to Telegram and Discord\. /);
     const added = (await bots()).filter((one) => !before.has(one.id)).map((one) => one.name).sort();
     expect(added).toEqual(expect.arrayContaining(["Molty", "Scout", "Hermes", "Coder"]));
     expect(await persona((await bot("Hermes")).id)).toContain("honest about what you don't know");

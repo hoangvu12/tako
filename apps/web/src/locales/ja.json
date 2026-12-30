@@ -3439,6 +3439,8 @@
   "connectApps.title": "アプリを接続",
   "voice.keyOnBotsComputer": "ボットが動いているコンピューターの設定の「Models」で、{service}のキーを追加してください。",
   "server.importNote.failed": "いくつか取り込めませんでした。「設定 → 一般 → ほかのアプリから取り込む」からもう一度お試しください。",
+  "server.importNote.notIn": "{names}を取り込めませんでした。",
+  "server.importNote.notConnected": "{name}は{apps}に接続されていません。ボットの「詳細 → チャンネル」で接続してください。",
   "bring.lookFailed": "このコンピューターのアプリをすべては確認できませんでした。",
   "bring.failed": "一部を取り込めませんでした。「設定 → 一般 → ほかのアプリから取り込む」からもう一度お試しください。",
   "settings.ambient.display.dock": "ボットDockの表示先です。",

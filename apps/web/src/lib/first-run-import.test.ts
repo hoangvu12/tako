@@ -154,6 +154,21 @@ describe("bringing the chosen in", () => {
     expect(bringRunNow()).toMatchObject({ failed: true, line: expect.stringContaining("Some of it couldn't come in.") });
   });
 
+  it("names the bot and the chat apps it isn't connected to, in the line and in the first bot's note, and doesn't ask to bring it in again", async () => {
+    f.api.mockResolvedValue({ ok: true });
+    f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [
+      { id: "a", name: "Atlas", skills: 0, memories: 0, notes: 0, routines: 0, apps: 0, facts: [], notConnected: ["telegram", "discord"] },
+      { id: "j", name: "Juno", skills: 0, memories: 0, notes: 0, routines: 0, apps: 0, facts: [] },
+    ], moved: [], unreadable: [], failed: [] } }]);
+    const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), {}, { now: NOW });
+    await bringChosen(finds, { dispatch: vi.fn(), firstBotId: "tako" });
+    expect(bringRunNow()).toMatchObject({ kind: "done", failed: true, brought: ["bots:openclaw"],
+      line: "Brought in 2 bots. Atlas isn't connected to Telegram and Discord. Connect it in the bot's details → channels." });
+    await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/tako/import-note", expect.anything()));
+    const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/tako/import-note")![1].body);
+    expect(note).toMatchObject({ failed: false, notConnected: [{ bot: "Atlas", apps: ["Telegram", "Discord"] }] });
+  });
+
   it("brings one app in on its own Import, and remembers it alongside the next", async () => {
     const apply = vi.fn(async () => ({ memory: { added: 12, sources: ["claudeCode" as const], failed: false } }));
     f.api.mockResolvedValue({ ok: true });

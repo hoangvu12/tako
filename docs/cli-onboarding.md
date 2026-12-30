@@ -39,7 +39,7 @@ Choose one connection method:
 
 After the connection is ready:
 
-- **iPhone/iPad:** scan the QR with Camera to open Safari. If you already have the Tako iOS app, use its pairing scanner or paste the full link there.
+- **iPhone/iPad:** scan the QR with Camera to open Safari.
 - **Android:** the QR is an app link, so scan it inside the Tako app. To use a browser instead, open the web address printed above it and type the code.
 
 Choose **Connect** on the phone. Scanning alone is not a successful pairing. The code is private, single-use, and expires after five minutes. Guided phone pairing grants client access for chat and approvals, not settings or pairing administration.
@@ -57,8 +57,9 @@ The examples below assume a global install; prefix them with `npx` otherwise.
 | `tako --no-open` | Start without opening a browser. |
 | `tako --local` | Ignore saved remote access for this launch; keep the saved choice for next time. |
 | `tako --no-pair` | Suppress phone setup prompts and pairing invitations. This does **not** turn off saved remote access; use `--local` for that. |
-| `tako pair` | Pair another device while the workspace runs. In a terminal it asks which phone and pairs the phone app; in a script it prints a browser sign-in code. |
-| `tako pair --phone ios\|android [--public-url https://host]` | Pair the phone app as a paired phone, the only kind that gets notifications. Needs an HTTPS address the phone can reach and says so plainly when there is none. `--public-url` names that address for this one code; the server checks it is really this server. |
+| `tako pair` | Pair another device while the workspace runs. In a terminal it asks which phone: Android pairs the phone app, iPhone and iPad get a link for Safari. In a script it prints a browser sign-in code. |
+| `tako pair --phone android [--public-url https://host]` | Pair the phone app as a paired phone, the only kind that gets notifications. Needs an HTTPS address the phone can reach and says so plainly when there is none. `--public-url` names that address for this one code; the server checks it is really this server. |
+| `tako pair --phone ios [--public-url https://host]` | Print a link and QR that open Tako in Safari on an iPhone or iPad. Needs an HTTPS address too. |
 | `tako push` / `tako push test` | List paired phones and whether each registered for notifications; `test` sends each one a test notification and prints what the push service answered. |
 | `tako sessions` | List paired devices; `tako sessions revoke ID` signs one out. |
 | `tako serve` | Start without onboarding prompts or automatic browser opening; specify remote-access flags explicitly for a service. |

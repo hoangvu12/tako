@@ -34,6 +34,13 @@ describe("the first bot's note after a bring-in", () => {
     expect(importNoteText({ from: ["Grok Bot"], nothingNew: true, failed: true })).toBe("A few things couldn't come in. Try again from settings → general → bring in from other apps.");
   });
 
+  it("names what did not come in, and the bots not connected to their chat apps", () => {
+    expect(importNoteText({ from: ["Gemini"], nothingNew: true, notIn: ["Tone check", "Packing list"] })).toBe("Couldn't bring in Tone check and Packing list.");
+    expect(importNoteText({ from: ["Gemini"], facts: 2, notIn: ["Tone check"] })).toMatch(/\n\nCouldn't bring in Tone check\. Ask me about any of it\.$/);
+    expect(importNoteText({ from: ["OpenClaw"], bots: ["Atlas"], notConnected: [{ bot: "Atlas", apps: ["Telegram", "Discord"] }] }))
+      .toMatch(/\n\nAtlas isn't connected to Telegram and Discord\. Connect it in the bot's details → channels\. Ask me about any of it\.$/);
+  });
+
   it("says where facts that didn't fit in About me went", () => {
     expect(importNoteText({ from: ["ChatGPT"], facts: 40, aboutInMemory: 12 })).toContain("\n- 40 things about you, now in about me\n- 12 more things about you that didn't fit in about me, kept in memory\n");
   });

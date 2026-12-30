@@ -1,7 +1,7 @@
 import type { CliOptions } from "./cli.ts";
+import type { PhoneKind } from "./cli-pairing.ts";
 import type { SetupIo } from "./cli-prompts.ts";
 
-export type PhoneKind = "ios" | "android";
 export interface PhoneSetupResult {
   options: CliOptions;
   phone?: PhoneKind;
@@ -43,7 +43,7 @@ export async function runPhoneSetup(
   for (;;) {
     const device = await io.choose("Use Tako on your phone?", [
       "Skip for now",
-      "iPhone / iPad: native app or Safari",
+      "iPhone / iPad: Safari",
       "Android: app or browser",
     ], 0);
     if (device === 0) return skip();
@@ -54,7 +54,7 @@ export async function runPhoneSetup(
     }
     const existing = options.publicUrl ? normalizePhoneOrigin(options.publicUrl) : null;
     if (existing) {
-      io.log("Your configured HTTPS address will be checked before a phone pairing link is shown.");
+      if (phone === "android") io.log("Your configured HTTPS address will be checked before a phone pairing link is shown.");
       return selected(phone, { publicUrl: existing });
     }
     io.log("This server listens only on this computer. A localhost or LAN-IP link will not connect your phone.");
@@ -77,7 +77,7 @@ export async function runPhoneSetup(
         io.log("Enter a non-localhost HTTPS origin, such as https://tako.example.com. The address was not saved.");
         continue;
       }
-      io.log("This does not create a proxy or open a LAN listener. Its connection will be checked before pairing.");
+      io.log(`This does not create a proxy or open a LAN listener.${phone === "android" ? " Its connection will be checked before pairing." : ""}`);
       return selected(phone, { publicUrl: origin, tailscale: false });
     }
   }

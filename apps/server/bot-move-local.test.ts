@@ -279,6 +279,12 @@ describe("chat apps that move along", () => {
     expect(channelLinks(machineAt(home), `openclaw:${join(home, ".openclaw")}`).map((link) => link.platform)).toEqual(["discord"]);
   });
 
+  it("keeps an OpenClaw chat app whose token is somewhere else, without a token, so it can be told as not connected", () => {
+    const home = newHome();
+    putter(home)(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { tokenFile: "/run/secrets/telegram" }, discord: { token: DC } } }));
+    expect(channelLinks(machineAt(home), `openclaw:${join(home, ".openclaw")}`).map(({ platform, token }) => [platform, token])).toEqual([["telegram", ""], ["discord", DC]]);
+  });
+
   it("reads OpenClaw's settings from the place OPENCLAW_CONFIG_PATH names, as the look does", () => {
     const home = newHome();
     const put = putter(home);

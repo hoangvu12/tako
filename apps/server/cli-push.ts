@@ -19,7 +19,7 @@ export async function runPush(action: "status" | "test", call: Loopback, io: Io)
   const phones = (devices.body?.devices ?? []) as MobileDevice[];
   if (!phones.length) {
     io.log("No paired phones. A phone signed in with a code from a browser is not a paired phone and gets no notifications.");
-    io.log("Pair one with: tako pair --phone ios (or android)");
+    io.log("Pair one with: tako pair --phone android");
     return action === "test" ? 1 : 0;
   }
   if (action === "status") {

@@ -27,6 +27,10 @@ export const importNoteSchema = z.object({
   reconnect: count,
   /** Some of it couldn't come in. */
   failed: z.boolean().default(false),
+  /** Bots and skills that couldn't come in, by name. */
+  notIn: z.array(name(200)).max(200).default([]),
+  /** Bots that came in without their chat apps (Telegram, Discord), each with those to connect by hand. */
+  notConnected: z.array(z.object({ bot: name(100), apps: z.array(name(60)).min(1).max(12) }).strict()).max(60).default([]),
   /** The notes stopped part way: what was whole before the cut came in, the rest is missing. */
   partial: z.boolean().default(false),
   /** Everything in it was here already: said so, so the start note never hangs. */

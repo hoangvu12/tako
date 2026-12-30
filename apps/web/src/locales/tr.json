@@ -3090,6 +3090,8 @@
   "connectApps.title": "Uygulama bağla",
   "voice.keyOnBotsComputer": "{service} anahtarını, botlarının çalıştığı bilgisayarda ayarlardaki Models bölümüne ekle.",
   "server.importNote.failed": "Birkaç şey getirilemedi. Ayarlar → Genel → Diğer uygulamalardan getir bölümünden tekrar dene.",
+  "server.importNote.notIn": "Getirilemedi: {names}.",
+  "server.importNote.notConnected": "{name} şuraya bağlı değil: {apps}. Botun ayrıntıları → Kanallar bölümünden bağla.",
   "bring.lookFailed": "Bu bilgisayardaki uygulamaların hepsine bakılamadı.",
   "bring.failed": "Bir kısmı getirilemedi. Ayarlar → Genel → Diğer uygulamalardan getir bölümünden tekrar dene.",
   "settings.ambient.display.dock": "Bot Dock’u için.",

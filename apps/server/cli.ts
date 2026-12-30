@@ -16,7 +16,7 @@ import { explainTailscaleFailure, tailscaleServe, tailscaleServeOff, tailscaleSt
 import { defaultSetupIo, SetupCancelled, type SetupIo } from "./cli-prompts.ts";
 import { commandHelp, HEADLESS_VERB_NAMES, USAGE } from "./cli-usage.ts";
 import { normalizePhoneOrigin, runPhoneSetup } from "./cli-phone-setup.ts";
-import { browserSignInLines, pairingBlock, phonePairing, pushReadiness } from "./cli-pairing.ts";
+import { browserSignInLines, pairingBlock, phoneNeedsAddress, phonePairing, pushReadiness } from "./cli-pairing.ts";
 import type { AppConfig } from "./config.ts"; import { SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -225,24 +225,42 @@ function startupPreferences(options: CliOptions): NonNullable<AppConfig["cliStar
   };
 }
 
+const NO_PHONE_CODE = "No phone pairing code was created. Tako still works on this computer.";
+const PHONE_MAY = "This phone gets chat and approvals, not settings or pairing.";
+
+async function showSafariPairing(options: CliOptions, origin: string | undefined, log: (line: string) => void, client: boolean | undefined): Promise<boolean> {
+  const { status, body } = await api(options.port, "/api/auth/pairing");
+  if (refusedAsService(status, body)) throw new Error(SERVICE_TRUST_HELP);
+  const publicUrl = origin ?? body?.publicUrl;
+  if (!publicUrl) {
+    log(phoneNeedsAddress("ios"));
+    log(NO_PHONE_CODE);
+    return false;
+  }
+  log(await mintPairing(options.port, { label: options.label ?? "iPhone", client, publicUrl, local: false }));
+  if (client) log(PHONE_MAY);
+  return true;
+}
+
 /** A real phone pairing, printed with where its notifications will go; false (with why, said plainly) when a phone
  * cannot pair here. `origin` is the https address the phone should use; the server checks it serves this workspace. */
 async function showPhonePairing(options: CliOptions, origin: string | undefined, log: (line: string) => void, scope: { client?: boolean } = { client: true }): Promise<boolean> {
+  if (options.phone === "ios") return showSafariPairing(options, origin, log, scope.client);
   const post = (path: string, init: { method: string; body?: string; timeoutMs: number }) => api(options.port, path, init);
   // the server checks the address answers as itself before any pairing secret is made for it
   const result = await phonePairing(post, {
-    label: options.label ?? (options.phone === "android" ? "Android" : options.phone === "ios" ? "iPhone" : undefined),
-    client: scope.client, origin, phone: options.phone,
+    label: options.label ?? "Android",
+    client: scope.client, origin,
   });
   if (!result.ok) {
     log(result.message);
-    log("No phone pairing code was created. Tako still works on this computer.");
+    log(NO_PHONE_CODE);
     return false;
   }
   log(result.block);
-  const push = await pushReadiness(post, options.phone);
+  const push = await pushReadiness(post);
   if (push) log(push);
-  if (scope.client) log("This phone gets chat and approvals, not settings or pairing.");
+  if (scope.client) log(PHONE_MAY);
   return true;
 }
 

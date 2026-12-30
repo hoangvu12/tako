@@ -2079,6 +2079,8 @@
   "connectApps.title": "ऐप कनेक्ट करें",
   "voice.keyOnBotsComputer": "जिस कंप्यूटर पर आपके बॉट चलते हैं, वहाँ सेटिंग्स में Models के अंदर अपनी {service} कुंजी जोड़ें।",
   "server.importNote.failed": "कुछ चीज़ें नहीं लाई जा सकीं। सेटिंग्स → सामान्य → दूसरे ऐप से लाएँ से फिर कोशिश करें।",
+  "server.importNote.notIn": "{names} को नहीं लाया जा सका।",
+  "server.importNote.notConnected": "{name} {apps} से कनेक्ट नहीं है। इसे बॉट के विवरण → चैनल में कनेक्ट करें।",
   "bring.lookFailed": "इस कंप्यूटर के सभी ऐप नहीं देखे जा सके।",
   "bring.failed": "कुछ चीज़ें नहीं लाई जा सकीं। सेटिंग्स → सामान्य → दूसरे ऐप से लाएँ से फिर कोशिश करें।",
   "settings.ambient.display.dock": "बॉट डॉक के लिए।",

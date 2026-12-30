@@ -3090,6 +3090,8 @@
   "connectApps.title": "Kết nối ứng dụng",
   "voice.keyOnBotsComputer": "Thêm khóa {service} của bạn trên máy tính chạy bot, trong cài đặt, ở mục Models.",
   "server.importNote.failed": "Một vài thứ chưa mang vào được. Thử lại từ cài đặt → chung → mang vào từ ứng dụng khác.",
+  "server.importNote.notIn": "Chưa mang vào được {names}.",
+  "server.importNote.notConnected": "{name} chưa kết nối với {apps}. Hãy kết nối trong phần chi tiết của bot → Kênh.",
   "bring.lookFailed": "Không xem được hết các ứng dụng trên máy tính này.",
   "bring.failed": "Một phần chưa mang vào được. Thử lại từ cài đặt → chung → mang vào từ ứng dụng khác.",
   "settings.ambient.display.dock": "Áp dụng cho Dock bot.",

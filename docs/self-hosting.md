@@ -298,7 +298,7 @@ HTTPS address or full pairing link, with an optional name. Custom domains and
 Cloudflare tunnel addresses work; Tailscale is not required. Generate a fresh
 link for each device: `tako pair --label "My desktop"` (with `npx` in front on an npm install) creates an
 owner link without the phone wizard; add `--client` for chat-only access. That code signs in a browser or the
-desktop app; for the phone app use `tako pair --phone ios|android` (below), the only way a phone gets
+desktop app; for the Android app use `tako pair --phone android` (below), the only way a phone gets
 notifications.
 A code already used by your phone cannot also pair your desktop.
 
@@ -588,18 +588,18 @@ session like a laptop's: it can chat, but the server has no phone to push to.
 Pair the phone app with `--phone`:
 
 ```sh
-tako pair --phone ios                                    # or android
-tako pair --phone ios --public-url https://your-domain   # an address the server does not know itself
+tako pair --phone android
+tako pair --phone android --public-url https://your-domain   # an address the server does not know itself
 ```
 
 It prints a QR (scan it with the camera, or in the app under **Add a computer or
 server**). The phone reaches the server at its HTTPS address (`TAKO_PUBLIC_URL`,
 `--domain`, `--tailscale`, or the `--public-url` you pass, which the
 server first checks answers as itself). With none of those it makes no code and
-says so, with what to run. `--phone` also names the push
-service the line under the QR checks: `ios` is APNs, `android` is FCM. Pass it
-whenever nothing is watching the terminal, since a scripted run never reaches the
-question the interactive `tako pair` asks.
+says so, with what to run. Pass `--phone` whenever nothing is watching the
+terminal, since a scripted run never reaches the question the interactive
+`tako pair` asks. On an iPhone or iPad Tako runs in Safari:
+`tako pair --phone ios` prints a link and QR for it, without notifications.
 
 The phone can fix an older sign-in itself: in the app, **Settings** shows
 **Notifications can't reach this phone** with **Pair this phone**, which makes

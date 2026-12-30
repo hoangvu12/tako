@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { runPair, type CliOptions } from "./cli.ts";
+import { qrToString } from "./cli-pairing.ts";
 import { SetupCancelled } from "./cli-prompts.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
@@ -42,7 +43,7 @@ beforeEach(() => {
   publicUrl = advertisedOrigin;
   mobilePairing = (body) => httpsPairing(typeof body.origin === "string" ? body.origin : advertisedOrigin);
   for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: true, configurable: true });
-  mocks.ui.choose.mockResolvedValue(0);
+  mocks.ui.choose.mockResolvedValue(1);
   mocks.tailscaleStatus.mockResolvedValue({ status: { dnsName: "old-tailnet.example.test" } });
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -80,7 +81,7 @@ function expectPhonePairing(origin?: string): void {
   expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: expect.objectContaining({ scopes: ["client"], ...(origin ? { origin } : {}) }) }]);
   if (!origin) expect(posts()[0]!.body).not.toHaveProperty("origin");
   expect(transcript()).toMatch(/[▀▄█]/);
-  expect(transcript()).toContain("notifications:  iPhone (APNs) through this server's own keys");
+  expect(transcript()).toContain("notifications:  Android (FCM) through this server's own keys");
   expect(transcript()).toMatch(qrLink);
   expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("https://"))).toHaveLength(0);
 }
@@ -103,7 +104,7 @@ describe("guided phone pairing", () => {
 
   it("uses saved access when the server advertises no address", async () => {
     publicUrl = null;
-    mocks.readCliStartup.mockReturnValue({ access: "public-url", publicUrl: "https://saved.example.test", phone: "ios" });
+    mocks.readCliStartup.mockReturnValue({ access: "public-url", publicUrl: "https://saved.example.test", phone: "android" });
     expect(await runPair(options)).toBe(0);
     expectPhonePairing("https://saved.example.test");
   });
@@ -127,17 +128,48 @@ describe("guided phone pairing", () => {
   });
 });
 
-describe("tako pair --phone", () => {
+describe("pairing an iPhone or iPad", () => {
+  function expectSafariLink(origin: string): void {
+    const link = `${origin}/pair#code=${code}`;
+    expect(posts()).toEqual([{ url: "/api/auth/pairing", body: { label: "iPhone", scopes: ["client"] } }]);
+    expect(transcript()).toContain(link);
+    expect(transcript()).toContain(qrToString(link));
+    expect(transcript()).not.toContain("tako://");
+    expect(transcript()).not.toContain("127.0.0.1");
+  }
+
+  it("gives a web link and its QR for Safari when chosen in the terminal", async () => {
+    mocks.ui.choose.mockResolvedValue(0);
+    expect(await runPair(options)).toBe(0);
+    expectSafariLink(advertisedOrigin);
+  });
+
+  it("gives the same link to a script, at the address it names", async () => {
+    for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: false, configurable: true });
+    expect(await runPair({ ...options, client: true, phone: "ios", publicUrl: explicitOrigin })).toBe(0);
+    expectSafariLink(explicitOrigin);
+  });
+
+  it("says what to run, and makes no code, when nothing can reach the server", async () => {
+    publicUrl = null;
+    expect(await runPair({ ...options, phone: "ios" })).toBe(1);
+    expect(posts()).toEqual([]);
+    expect(transcript()).toContain("An iPhone or iPad cannot open this server yet.");
+    expect(transcript()).toContain("tako pair --phone ios --public-url https://your.host");
+  });
+});
+
+describe("tako pair --phone android", () => {
   beforeEach(() => {
     for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: false, configurable: true });
     publicUrl = null;
   });
 
   it("makes a real phone pairing at the --public-url address, never a sign-in code", async () => {
-    expect(await runPair({ ...options, label: "iPhone", phone: "ios", publicUrl: explicitOrigin })).toBe(0);
-    expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: { label: "iPhone", origin: explicitOrigin } }]);
-    expect(transcript()).toContain("iPhone (APNs)");
-    expect(transcript()).not.toContain("Android (FCM)");
+    expect(await runPair({ ...options, label: "Pixel", phone: "android", publicUrl: explicitOrigin })).toBe(0);
+    expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: { label: "Pixel", origin: explicitOrigin } }]);
+    expect(transcript()).toContain("Android (FCM)");
+    expect(transcript()).not.toContain("iPhone");
     expect(transcript()).toMatch(qrLink);
   });
 
@@ -150,14 +182,14 @@ describe("tako pair --phone", () => {
 
   it("says the address is not this server when the server could not confirm it", async () => {
     mobilePairing = () => Response.json({ error: "no", code: "origin_unverified" }, { status: 409 });
-    expect(await runPair({ ...options, phone: "ios", publicUrl: explicitOrigin })).toBe(1);
+    expect(await runPair({ ...options, phone: "android", publicUrl: explicitOrigin })).toBe(1);
     expect(transcript()).toContain(`${explicitOrigin} does not answer as this server`);
     expect(posts().map((one) => one.url)).toEqual(["/api/mobile/pairing"]);
   });
 
   it("tells an old server's owner to update instead of printing a code a phone cannot use", async () => {
     mobilePairing = () => Response.json({ error: "not found" }, { status: 404 });
-    expect(await runPair({ ...options, phone: "ios" })).toBe(1);
+    expect(await runPair({ ...options, phone: "android" })).toBe(1);
     expect(transcript()).toContain("too old to pair the phone app");
     expect(posts().map((one) => one.url)).toEqual(["/api/mobile/pairing"]);
   });
@@ -172,7 +204,7 @@ describe("tako pair without --phone", () => {
     mobilePairing = () => Response.json({ error: "A phone cannot reach this workspace yet", code: "unreachable" }, { status: 409 });
     expect(await runPair({ ...options, label: "Laptop" })).toBe(0);
     expect(transcript()).toContain(`pairing code:  ${code}`);
-    expect(transcript()).toContain("tako pair --phone ios");
+    expect(transcript()).toContain("tako pair --phone android");
     expect(transcript()).not.toContain("phone app:");
   });
 });

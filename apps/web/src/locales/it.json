@@ -3331,6 +3331,8 @@
   "connectApps.title": "Collega app",
   "voice.keyOnBotsComputer": "Aggiungi la tua chiave {service} sul computer su cui girano i tuoi bot, nelle impostazioni, in Models.",
   "server.importNote.failed": "Alcune cose non sono arrivate. Riprova da Impostazioni → Generale → Porta da altre app.",
+  "server.importNote.notIn": "Impossibile portare qui {names}.",
+  "server.importNote.notConnected": "{name} non è connesso a {apps}. Connettilo nei dettagli del bot → Canali.",
   "bring.lookFailed": "Non è stato possibile controllare tutte le app su questo computer.",
   "bring.failed": "Una parte non è arrivata. Riprova da Impostazioni → Generale → Porta da altre app.",
   "settings.ambient.display.dock": "Per il dock dei bot.",

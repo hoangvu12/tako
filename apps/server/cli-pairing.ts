@@ -22,12 +22,13 @@ export function pairingBlock(input: {
   return lines.join("\n");
 }
 
-export const PHONE_APP_HINT = "For the phone app, with notifications, run: tako pair --phone ios (or android)";
+export type PhoneKind = "ios" | "android";
 
-export function phoneAppBlock(pairing: MobilePairingResponse, phone?: "ios" | "android"): string {
-  const how = phone === "android" ? "Scan this in the Tako app (Add a computer or server), or with your camera:" : "Scan this with your phone's camera, or in the Tako app:";
+export const PHONE_APP_HINT = "For the Android app, with notifications, run: tako pair --phone android";
+
+export function phoneAppBlock(pairing: MobilePairingResponse): string {
   const link = pairingQrLink(pairing.link);
-  return [how, "", qrToString(link), "", `or open this link on the phone:  ${link}`,
+  return ["Scan this in the Tako app (Add a computer or server), or with your camera:", "", qrToString(link), "", `or open this link on the phone:  ${link}`,
     `expires:       ${new Date(pairing.expiresAt).toLocaleTimeString()} (single use)`, "Keep this code private."].join("\n");
 }
 
@@ -37,39 +38,37 @@ export type PhonePairingResult =
   | { ok: true; block: string }
   | { ok: false; reason: "no_address" | "origin_unverified" | "refused" | "old_server" | "failed"; message: string };
 
-export const PHONE_NEEDS_ADDRESS = [
-  "The phone app cannot pair with this server yet, so it could not get notifications.",
+export const phoneNeedsAddress = (phone: PhoneKind) => [
+  phone === "ios" ? "An iPhone or iPad cannot open this server yet." : "The phone app cannot pair with this server yet, so it could not get notifications.",
   "A phone needs to reach the server over HTTPS. Give it an address, then run tako pair --phone again:",
   "  tako serve --public-url https://your.host   (your own proxy or Cloudflare tunnel)",
   "  tako serve --tailscale                       (or --domain your.host)",
-  "  or pass the address once: tako pair --phone ios --public-url https://your.host",
+  `  or pass the address once: tako pair --phone ${phone} --public-url https://your.host`,
 ].join("\n");
 
-export async function phonePairing(post: LoopbackPost, input: { label?: string; client?: boolean; origin?: string; phone?: "ios" | "android" } = {}): Promise<PhonePairingResult> {
+export async function phonePairing(post: LoopbackPost, input: { label?: string; client?: boolean; origin?: string } = {}): Promise<PhonePairingResult> {
   const request = { ...(input.label ? { label: input.label } : {}), ...(input.client ? { scopes: ["client"] } : {}), ...(input.origin ? { origin: input.origin } : {}) };
   let got: { status: number; body: any };
   try { got = await post("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request), timeoutMs: 30_000 }); }
   catch (error) { return { ok: false, reason: "failed", message: `The server did not answer the pairing request (${error instanceof Error ? error.message : String(error)}).` }; }
   const { status, body } = got;
   if (status === 200 && typeof body?.link === "string" && Array.isArray(body?.payload?.via) && body.payload.via.length) {
-    return { ok: true, block: phoneAppBlock(body as MobilePairingResponse, input.phone) };
+    return { ok: true, block: phoneAppBlock(body as MobilePairingResponse) };
   }
   if (status === 404 || status === 405) return { ok: false, reason: "old_server", message: "This server is too old to pair the phone app. Update it (tako update), then run tako pair --phone again." };
   if (body?.code === "origin_unverified") return { ok: false, reason: "origin_unverified", message: `${input.origin} does not answer as this server over HTTPS, so a phone could not use it. Check the proxy or tunnel points at this server, then try again.` };
-  if (body?.code === "unreachable") return { ok: false, reason: "no_address", message: PHONE_NEEDS_ADDRESS };
+  if (body?.code === "unreachable") return { ok: false, reason: "no_address", message: phoneNeedsAddress("android") };
   return { ok: false, reason: status === 403 ? "refused" : "failed", message: typeof body?.error === "string" ? body.error : `The server refused to pair a phone (${status}).` };
 }
 
-export async function pushReadiness(post: LoopbackPost, phone?: "ios" | "android"): Promise<string | null> {
+export async function pushReadiness(post: LoopbackPost): Promise<string | null> {
   const got = await post("/api/mobile/push", { method: "GET", timeoutMs: 8_000 }).catch(() => null);
   if (!got || got.status !== 200) return null;
   const { own } = got.body as { own?: string[] };
-  const services = phone === "ios" ? ["apns"] : phone === "android" ? ["fcm"] : ["apns", "fcm"];
-  const name = (service: string) => service === "apns" ? "iPhone (APNs)" : "Android (FCM)";
-  const lines = services.map((service) => own?.includes(service)
-    ? `notifications:  ${name(service)} through this server's own keys`
-    : `notifications:  off for ${name(service)}: this server has no keys for it (docs/phone-push.md)`);
-  return [...lines, "check later:    tako push test"].join("\n");
+  const line = own?.includes("fcm")
+    ? "notifications:  Android (FCM) through this server's own keys"
+    : "notifications:  off for Android (FCM): this server has no keys for it (docs/phone-push.md)";
+  return [line, "check later:    tako push test"].join("\n");
 }
 
 export function browserSignInLines(localUrl: string, code: string, expiresAt: number): string {

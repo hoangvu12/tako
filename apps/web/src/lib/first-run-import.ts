@@ -6,6 +6,7 @@ import type { Action } from "@/state/store";
 import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection } from "../../../../packages/shared/setup-import";
 import { factsBrought, movable, planCounts, runBotMove, type AppMove, type BotMovePlan } from "./bot-move";
 import { GROK_FROM } from "../../../../packages/shared/grok-import";
+import { MESSENGER_LABELS } from "../../../../packages/shared/messengers";
 import { aboutMeSaver } from "./assistant-notes";
 import { postImportNote } from "./import-note";
 
@@ -152,6 +153,7 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
   const botNames: string[] = [];
   let facts = 0, memories = 0, routines = 0, reconnect = 0;
   const kept: string[] = [];
+  const notConnected: Array<{ bot: string; apps: string[] }> = [];
   if (sources.length) {
     try {
       const result = await apply({ sources, memory: true, memoryBot: context.firstBotId ?? undefined });
@@ -176,6 +178,7 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
         memories = moved.reduce((sum, bot) => sum + bot.memories + bot.notes, 0);
         routines = moved.reduce((sum, bot) => sum + bot.routines, 0);
         reconnect = moved.reduce((sum, bot) => sum + bot.apps, 0);
+        notConnected.push(...moved.flatMap((bot) => (bot.notConnected ? [{ bot: bot.name, apps: bot.notConnected.map((platform) => MESSENGER_LABELS[platform]) }] : [])));
         failed ||= reports.some((one) => one.report.failed.length > 0) || moved.some((bot) => bot.memoryLost);
       }
     } catch {
@@ -191,11 +194,11 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
   const said = known
     ? [count(known, "bring.knowNowOne", "bring.knowNow"), ...(also.length ? [t("bring.alsoCame", { list: list(also) })] : [])]
     : also.length ? [t("bring.done", { list: list(also) })] : failed ? [] : [t("bring.allHere")];
-  const line = [...said, failed ? t("bring.failed") : ""].filter(Boolean).join(" ");
-  set({ kind: "done", line, failed, brought: failed ? [...before] : [...new Set([...before, ...ids])], known });
+  const line = [...said, failed ? t("bring.failed") : "", ...notConnected.map(({ bot, apps }) => t("server.importNote.notConnected", { name: bot, apps: list(apps) }))].filter(Boolean).join(" ");
+  set({ kind: "done", line, failed: failed || notConnected.length > 0, brought: failed ? [...before] : [...new Set([...before, ...ids])], known });
   if (known || bots || skills || routines) context.onBrought?.();
   if (context.firstBotId && (bots || skills || notes)) {
     const from = [...new Set(finds.filter((find) => find.bots || find.source).map((find) => find.app))];
-    void postImportNote(context.firstBotId, { from, bots: botNames, facts, memories: memories + notes, skills, routines, instructions: kept, reconnect, failed });
+    void postImportNote(context.firstBotId, { from, bots: botNames, facts, memories: memories + notes, skills, routines, instructions: kept, reconnect, failed, notConnected });
   }
 }

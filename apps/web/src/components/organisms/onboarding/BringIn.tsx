@@ -245,7 +245,7 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport }: {
   const { source, others, found } = choice;
   const [sourceLast, setSourceLast] = useState(false);
   const said = run.kind === "done" && sourceLast
-    ? (run.known ? (run.known === 1 ? t("bring.knowDoneOne") : t("bring.knowDone", { count: run.known })) : run.line)
+    ? (run.known && !run.failed ? (run.known === 1 ? t("bring.knowDoneOne") : t("bring.knowDone", { count: run.known })) : run.line)
     : null;
 
   return (

@@ -72,7 +72,7 @@ describe("tako command line", () => {
     expect(parseArgs(["pair", "--phone", "blackberry"], {})).toEqual({ error: expect.stringContaining("ios or android") });
     expect(parseArgs(["push", "test"], {})).toMatchObject({ command: "push", pushAction: "test" });
     expect(commandHelp("pair")).toContain("tako pair  [--label NAME]");
-    expect(commandHelp("pair")).toContain("--phone ios|android pairs");
+    expect(commandHelp("pair")).toContain("--phone android pairs");
     expect(commandHelp("pair")).not.toContain("tako serve");
     expect(commandHelp("push")).toContain("push test");
     expect(commandHelp("nonsense")).toBe(USAGE);
@@ -107,7 +107,7 @@ describe("tako command line", () => {
     expect(out).not.toContain("phone app:");
     expect(out).not.toContain("tako://");
     expect(out).toContain("signs in a web browser");
-    expect(out).toContain("tako pair --phone ios");
+    expect(out).toContain("tako pair --phone android");
   });
 
   it("lists sessions as a table with relative last-seen times", () => {

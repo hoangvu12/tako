@@ -2686,6 +2686,8 @@
   "server.computers.autoCooldown": "{box} 正在冷卻期，因此這個機器人的桌面改在 {e2b} 上執行。",
   "server.computers.autoFull": "{box} 已沒有空間再放一個桌面，因此這個機器人的桌面改在 {e2b} 上執行。",
   "server.importNote.failed": "有幾項無法匯入。請在「設定 → 一般 → 從其他應用程式匯入」中重試。",
+  "server.importNote.notIn": "無法匯入{names}。",
+  "server.importNote.notConnected": "{name} 未連接到 {apps}。請在該機器人的「詳細資料 → 頻道」中連接。",
   "seal.untrusted": "這台伺服器無法證明它就是此 App 連結的那台，所以沒有傳送任何內容。如果你重新安裝了它，請再連結一次。",
   "linkDirect.title": "快速直連",
   "settings.mobile.title": "行動應用程式",

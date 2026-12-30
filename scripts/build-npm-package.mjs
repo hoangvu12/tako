@@ -96,8 +96,7 @@ Tailscale must already be installed and signed in on both devices.
 After the HTTPS connection is checked, scan the QR with your phone. When
 you pair an Android phone the QR is an app link, so scan it inside the
 Tako app; the web address is printed beside it if you would rather
-use a browser. On iPhone or iPad, scan with Camera for Safari, or use the
-app's own scanner. Choose Connect on the phone; scanning alone is not a
+use a browser. On iPhone or iPad, scan with Camera for Safari. Choose Connect on the phone; scanning alone is not a
 completed pairing. Codes
 are private, single-use, and expire after five minutes. Guided phone
 access permits chat and approvals, not settings or pairing administration.

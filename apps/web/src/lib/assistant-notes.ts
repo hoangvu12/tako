@@ -279,22 +279,22 @@ async function saveRoutines(notes: AssistantNotes, botId: string | null): Promis
   return { made, kept };
 }
 
-async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<number> {
-  if (!botId || !notes.skills.length) return 0;
-  const { notesSkillTemplate } = await import("../../../../packages/shared/grok-import");
+async function saveSkills(notes: AssistantNotes, botId: string | null): Promise<{ added: number; notIn: string[] }> {
+  if (!botId || !notes.skills.length) return { added: 0, notIn: [] };
+  const { NAMELESS_SKILL, notesSkillTemplate } = await import("../../../../packages/shared/grok-import");
   const there = await skillsNow(botId);
-  const taken = new Set(there.map((skill) => skill.name));
+  const isHere = ({ name, description }: { name: string; description: string }) => there.some((one) => (name === NAMELESS_SKILL ? one.description === description : one.name === name));
   let added = 0;
+  const notIn: string[] = [];
   for (const skill of notes.skills) {
-    const base = notesSkillTemplate(skill, new Set())?.name;
-    const entry = base && !taken.has(base) ? notesSkillTemplate(skill, taken) : null;
-    if (!entry) continue;
-    try {
-      await addSwitchedOffSkill(botId, { name: entry.name, description: entry.description, text: entry.instructions, source: `notes from ${notes.from.name}` });
-      added += 1;
-    } catch {}
+    const entry = notesSkillTemplate(skill, new Set());
+    if (entry && isHere(entry)) continue;
+    const isSaved = entry && await addSwitchedOffSkill(botId, { name: entry.name, description: entry.description, text: entry.instructions, source: `notes from ${notes.from.name}` })
+      .then(() => true, () => false);
+    if (isSaved) added += 1;
+    else notIn.push(skill.name);
   }
-  return added;
+  return { added, notIn };
 }
 
 async function saveThreads(notes: AssistantNotes, botId: string | null): Promise<number> {
@@ -376,7 +376,11 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
     outcome.routines = routines.made;
     general = routines.kept;
   } catch {}
-  try { outcome.skills = await saveSkills(notes, context.firstBotId); } catch {}
+  try {
+    const skills = await saveSkills(notes, context.firstBotId);
+    outcome.skills = skills.added;
+    outcome.failed.push(...skills.notIn);
+  } catch { outcome.failed.push(...notes.skills.map((skill) => skill.name)); }
   try { outcome.threads = await saveThreads({ ...notes, recurring: general }, context.firstBotId); } catch { outcome.lost!.push("memory"); }
   if (notes.bots.length) {
     const [{ runBotMove }, { previewGrokMove }] = await Promise.all([import("./bot-move"), import("./grok-move")]);
@@ -419,7 +423,7 @@ export function notesOutcomeLine(outcome: NotesOutcome): string {
   else if (!outcome.lost?.length && !outcome.failed.length) lines.push(t("composer.notes.nothingNew", { from: outcome.from }));
   if (outcome.lost?.includes("about")) lines.push(t("composer.notes.lostAbout"));
   if (outcome.lost?.includes("memory")) lines.push(t("composer.notes.lostMemory"));
-  if (outcome.failed.length) lines.push(t("composer.notes.failed", { names: list(outcome.failed) }));
+  if (outcome.failed.length) lines.push(t("server.importNote.notIn", { names: list(outcome.failed) }));
   if (outcome.partial) lines.push(t("composer.notes.partial"));
   return lines.join(" ");
 }

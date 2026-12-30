@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ requests: [] as Array<[string, string | undefined, unknown]>, failImport: "", failSkill: "", failChunk: "", here: "" }));
+const fixture = vi.hoisted(() => ({ requests: [] as Array<[string, string | undefined, unknown]>, failImport: "", failSkill: "", failChunk: "", here: "", channels: null as unknown }));
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path: string, init: { method?: string; body?: string }) => {
@@ -13,6 +13,10 @@ vi.mock("@/state/store", () => ({
     }
     if (fixture.failSkill && path.endsWith(`/skills/${fixture.failSkill}`)) throw new Error("no");
     if (fixture.failChunk && body.chunks?.includes(fixture.failChunk)) throw new Error("busy");
+    if (path === "/api/setup-import/channels") {
+      if (!fixture.channels) throw new Error("unreachable");
+      return { channels: fixture.channels };
+    }
     return {};
   }),
 }));
@@ -37,6 +41,7 @@ beforeEach(() => {
   fixture.failSkill = "";
   fixture.failChunk = "";
   fixture.here = "";
+  fixture.channels = null;
 });
 
 describe("the preview", () => {
@@ -110,6 +115,18 @@ describe("the import", () => {
     const report = await runGrokMove(previewGrokMove(bots(DESK, { name: "Lobby", instructions: "x" }), facts()), vi.fn());
     expect(report).toMatchObject({ moved: ["Desk"], failed: [] });
     expect(report.bots.map((bot) => bot.name)).toEqual(["Lobby"]);
+  });
+
+  it.each([
+    ["the refused one", [{ platform: "telegram", ok: false, error: "Unauthorized" }, { platform: "discord", ok: true, handle: "desk" }], ["telegram"]],
+    ["none when all of them connected", [{ platform: "telegram", ok: true, handle: "@desk" }], undefined],
+    ["both when the server didn't answer", null, ["telegram", "discord"]],
+  ])("names the chat apps a Bot isn't connected to: %s", async (_name, channels, notConnected) => {
+    fixture.channels = channels;
+    const preview = previewGrokMove(bots(DESK), facts());
+    const report = await runGrokMove({ ...preview, plans: preview.plans.map((plan) => ({ ...plan, channelRef: "hermes:/home/sam/.hermes" })) }, vi.fn());
+    expect(report.failed).toEqual([]);
+    expect(report.bots[0]!.notConnected).toEqual(notConnected);
   });
 
   it("names a skill that couldn't be switched on", async () => {

@@ -3427,6 +3427,8 @@
   "connectApps.title": "Połącz aplikacje",
   "voice.keyOnBotsComputer": "Dodaj swój klucz {service} na komputerze, na którym działają twoje boty, w ustawieniach, w sekcji Models.",
   "server.importNote.failed": "Kilku rzeczy nie udało się przenieść. Spróbuj ponownie w Ustawienia → Ogólne → Przenieś z innych aplikacji.",
+  "server.importNote.notIn": "Nie udało się przenieść: {names}.",
+  "server.importNote.notConnected": "{name} nie ma połączenia z: {apps}. Połącz w szczegółach bota → Kanały.",
   "bring.lookFailed": "Nie udało się sprawdzić wszystkich aplikacji na tym komputerze.",
   "bring.failed": "Części nie udało się przenieść. Spróbuj ponownie w Ustawienia → Ogólne → Przenieś z innych aplikacji.",
   "settings.ambient.display.dock": "Dotyczy Docka botów.",

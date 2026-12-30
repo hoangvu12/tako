@@ -48,12 +48,13 @@ setup   choose AI access and optional phone access; keep existing bots and chats
 start   same as tako: use your saved settings and open the workspace
 serve   starts the server without prompts and prints a pairing link + QR code
 pair    mints a pairing code against a running server (--client: chat only).
-        Without --phone it signs in a web browser. --phone ios|android pairs
+        Without --phone it signs in a web browser. --phone android pairs
         the Tako phone app instead, the only way a phone gets
-        notifications; it needs an HTTPS address the phone can reach (the
-        server's own or --public-url https://host) and
-        says so plainly when there is none. --public-url names that address
-        for this one code; the server checks it really is this server.
+        notifications; --phone ios gives a link for Safari. Both need an
+        HTTPS address the phone can reach (the server's own or
+        --public-url https://host) and say so plainly when there is none.
+        --public-url names that address for this one code; for the app the
+        server checks it really is this server.
 push    which paired phones can get notifications; "push test" sends each a
         test notification and says what the push service answered
 sessions lists paired devices; "sessions revoke ID" signs one out

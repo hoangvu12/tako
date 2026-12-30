@@ -2080,6 +2080,8 @@
   "connectApps.title": "Connecter des apps",
   "voice.keyOnBotsComputer": "Ajoute ta clé {service} sur l'ordinateur où tournent tes bots, dans les paramètres, sous Models.",
   "server.importNote.failed": "Certaines choses n'ont pas pu être importées. Réessaie depuis Paramètres → Général → Importer depuis d'autres apps.",
+  "server.importNote.notIn": "Impossible d'importer {names}.",
+  "server.importNote.notConnected": "{name} n'est pas connecté à {apps}. Connecte-le dans les détails du bot → Canaux.",
   "bring.lookFailed": "Impossible d'examiner toutes les apps de cet ordinateur.",
   "bring.failed": "Une partie n'a pas pu être importée. Réessaie depuis Paramètres → Général → Importer depuis d'autres apps.",
   "settings.ambient.display.dock": "Pour le dock des bots.",

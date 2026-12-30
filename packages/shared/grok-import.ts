@@ -647,7 +647,9 @@ export function notesRoutineSchedule(routine: { cron?: string; when?: string; ti
   return routineSchedule({ name: "", instruction: "", trigger: "", cron: routine.cron ?? "", when: routine.when ?? "", timeZone: routine.timeZone ?? "", paused: false, skills: [], details: "" }, timeZone);
 }
 
+export const NAMELESS_SKILL = "skill";
+
 /** One of the person's own skills as a SKILL.md for a bot already here, under a name not in `taken`; null when it can't be one. */
 export function notesSkillTemplate(skill: GrokSkill, taken: Set<string>): { name: string; description: string; instructions: string } | null {
-  return skillEntry(skill, uniqueSlug(skill.name, "skill", taken));
+  return skillEntry(skill, uniqueSlug(skill.name, NAMELESS_SKILL, taken));
 }

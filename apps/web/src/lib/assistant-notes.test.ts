@@ -298,6 +298,39 @@ describe("bringing notes in", () => {
     expect(again).toMatchObject({ routines: 1, skills: 0 });
   });
 
+  const onlyASkill = (words: string) => ["---", "format: tako-notes", "version: 3", "from: Gemini", "---", "", "# Skills", "## Tone check", "- When to use: before I send an email", "~~~text", words, "~~~", "", "END OF TAKO NOTES"].join("\n");
+
+  it.each([
+    ["the server refuses it", "Flag anything curt.", true],
+    ["it is too large", "Flag anything curt. ".repeat(20_000), false],
+  ])("names a skill that didn't come in, in the line and in the bot's note, and never calls it already here: %s", async (_name, words, isRefused) => {
+    f.api.mockImplementation(async (path: string) => {
+      if (isRefused && path === "/api/bots/tako/skill-template") throw new Error("no room");
+      return path === "/api/bots/tako/skills" ? { skills: [] } : { ok: true };
+    });
+    const outcome = await importNotes(onlyASkill(words), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
+    expect(notesOutcomeLine(outcome)).toBe("Couldn't bring in Tone check.");
+    const sent = f.api.mock.calls.filter(([path]) => path === "/api/bots/tako/import-note").map(([, init]) => JSON.parse(init.body));
+    expect(sent.at(-1)).toMatchObject({ notIn: ["Tone check"], nothingNew: true });
+  });
+
+  it("brings in a skill named in Japanese beside another one, and knows it again", async () => {
+    const skills: Array<{ name: string; description: string }> = [{ name: "skill", description: "旅行の前に" }];
+    f.api.mockImplementation(async (path: string, init?: { body?: string }) => {
+      if (path === "/api/bots/tako/skill-template") skills.push({ ...JSON.parse(init!.body!), name: "skill-2" });
+      return path === "/api/bots/tako/skills" ? { skills } : { ok: true };
+    });
+    const bring = async () => notesOutcomeLine(await importNotes(onlyASkill("短くする。").replace("Tone check", "文章の確認"), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() }));
+    expect(await bring()).toBe("Brought in from Gemini: 1 skill.");
+    expect(await bring()).toBe("Nothing new from Gemini. It was all here already.");
+  });
+
+  it("calls a skill that is here already just that", async () => {
+    f.api.mockImplementation(async (path: string) => (path === "/api/bots/tako/skills" ? { skills: [{ name: "tone-check" }] } : { ok: true }));
+    const outcome = await importNotes(onlyASkill("Flag anything curt."), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
+    expect(notesOutcomeLine(outcome)).toBe("Nothing new from Gemini. It was all here already.");
+  });
+
   it("says what went wrong in plain words, and what a cut-off paste still brought", async () => {
     expect(notesErrorLine(new GrokImportError("cutOff"))).toBe("That answer looks cut off. Ask for the rest in the same shape, then paste it too.");
     expect(notesErrorLine(new Error("boom"))).toBe("Couldn't bring in your notes. Try pasting them again.");

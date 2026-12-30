@@ -3383,6 +3383,8 @@
   "connectApps.title": "Conectar apps",
   "voice.keyOnBotsComputer": "Adicione sua chave da {service} no computador onde seus bots rodam, nas configurações, em Models.",
   "server.importNote.failed": "Algumas coisas não puderam ser trazidas. Tente novamente em Configurações → Geral → Trazer de outros apps.",
+  "server.importNote.notIn": "Não foi possível trazer {names}.",
+  "server.importNote.notConnected": "{name} não está conectado a {apps}. Conecte nos detalhes do bot → Canais.",
   "bring.lookFailed": "Não foi possível verificar todos os apps deste computador.",
   "bring.failed": "Uma parte não pôde ser trazida. Tente novamente em Configurações → Geral → Trazer de outros apps.",
   "settings.ambient.display.dock": "Para o Dock de bots.",

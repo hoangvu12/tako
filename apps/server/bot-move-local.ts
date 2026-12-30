@@ -701,13 +701,13 @@ const ids = (value: unknown): string[] => (Array.isArray(value) ? value : typeof
   .map((one) => String(one).replace(/^(?:tg|telegram|discord|user):/i, "").trim()).filter((one) => /^-?\d{1,24}$/.test(one));
 const tokenOf = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-/** The Telegram and Discord bots of one place lookForBots marked with a channelRef; [] for any other ref. */
+/** The Telegram and Discord bots of one place lookForBots marked with a channelRef; [] for any other ref. OpenClaw can keep a token where this doesn't read: that one's is "". */
 export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] {
   const match = /^(openclaw|hermes):(.+)$/.exec(ref);
   if (!match || !isAbsolute(match[2]!) || !machine.fs.lstat(match[2]!)?.isDirectory()) return [];
   const dir = match[2]!;
   const links: ChannelLink[] = [];
-  const add = (platform: ChannelLink["platform"], section: Record<string, unknown>, token: string, allowed: string[]) => { if (section.enabled !== false && token && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
+  const add = (platform: ChannelLink["platform"], section: Record<string, unknown>, token: string, allowed: string[], isAnsweredOn = false) => { if (section.enabled !== false && (token || isAnsweredOn) && !links.some((one) => one.platform === platform)) links.push({ platform, token, allowed: [...new Set(allowed)].slice(0, 200) }); };
   if (match[1] === "hermes") {
     const keys = envKeys(machine, join(dir, ".env"));
     const info = machine.fs.lstat(join(dir, "config.yaml"));
@@ -736,8 +736,9 @@ export function channelLinks(machine: SetupMachine, ref: string): ChannelLink[] 
     return accounts.length && accounts.every((account) => account.enabled === false) ? "" : env.get(key) ?? "";
   };
   const discord = isRecord(channels.discord) ? channels.discord : {};
-  add("telegram", telegram, tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || envToken(telegram, "TELEGRAM_BOT_TOKEN"), ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom));
+  const isAnsweredOn = (section: Record<string, unknown>) => Object.keys(section).length > 0 && (!accountsOf(section).length || accountsOf(section).some((account) => account.enabled !== false));
+  add("telegram", telegram, tokenOf(telegram.botToken) || tokenOf(firstAccount(telegram).botToken) || envToken(telegram, "TELEGRAM_BOT_TOKEN"), ids(telegram.allowFrom ?? firstAccount(telegram).allowFrom), isAnsweredOn(telegram));
   add("discord", discord, tokenOf(discord.token) || tokenOf(firstAccount(discord).token) || envToken(discord, "DISCORD_BOT_TOKEN"),
-    ids(discord.allowFrom ?? (isRecord(discord.dm) ? discord.dm.allowFrom : undefined) ?? firstAccount(discord).allowFrom));
+    ids(discord.allowFrom ?? (isRecord(discord.dm) ? discord.dm.allowFrom : undefined) ?? firstAccount(discord).allowFrom), isAnsweredOn(discord));
   return links;
 }
