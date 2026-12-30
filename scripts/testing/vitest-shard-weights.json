@@ -86,7 +86,7 @@
   "apps/server/chat-pages.e2e.test.ts": 5,
   "apps/server/chat-vps.e2e.test.ts": 11,
   "apps/server/chatgpt-plan-api.test.ts": 6,
-  "apps/server/check-in-allowed.e2e.test.ts": 138,
+  "apps/server/check-in-allowed.e2e.test.ts": 55,
   "apps/server/check-in-buying.e2e.test.ts": 214,
   "apps/server/check-in-devices.e2e.test.ts": 10,
   "apps/server/check-in-held.e2e.test.ts": 147,

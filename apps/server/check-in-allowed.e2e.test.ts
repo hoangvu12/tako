@@ -11,7 +11,7 @@ const answerTo = (receiver: string, body = "Yes, to the same card please.") => a
 
 let world: CheckInWorld;
 beforeAll(async () => {
-  world = await startCheckInWorld();
+  world = await startCheckInWorld({ isClockMoved: true });
   for (const id of ["gmail", "slack"]) await world.api("POST", `/api/connectors/apps/${id}/key`, { values: world.apps.key }, 201);
 }, 120_000);
 afterAll(() => world?.close());
