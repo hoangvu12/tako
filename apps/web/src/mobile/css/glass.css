@@ -105,3 +105,6 @@ html[data-mobile-app="android"] .tako-mobile [data-ripple] {
 @media (forced-colors: active) {
   .tako-mobile :is([data-mobile-chat] :is(.m-glass, .chat-jump), [data-home-bar] .m-glass) { background: Canvas; border: 1px solid CanvasText; }
 }
+
+.tako-mobile [data-home-bar] [data-home-glass].mobile-press { transition: scale .2s var(--m-ease-release), background-color .15s ease; }
+.tako-mobile [data-glass-nav] [data-glass].mobile-press { transition: scale .2s var(--m-ease-release), background-color .15s ease; }

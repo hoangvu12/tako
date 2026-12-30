@@ -36,30 +36,3 @@ export function cssHex(value: string): string | null {
   const c = rgba(value);
   return c && c.a >= 0.5 ? `#${byte(c.r)}${byte(c.g)}${byte(c.b)}` : null;
 }
-
-export function cssColor(value: string): string | null {
-  const c = rgba(value);
-  if (!c || c.a < 0.01) return null;
-  const hex = `#${byte(c.r)}${byte(c.g)}${byte(c.b)}`;
-  return c.a > 0.995 ? hex : hex + byte(c.a * 255);
-}
-
-export function darkGround(hex: string | null): boolean | null {
-  if (!hex) return null;
-  const n = parseInt(hex.slice(1), 16);
-  const lin = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255) < 0.4;
-}
-
-export function restingColors(el: HTMLElement): { fill?: string; ink?: string } {
-  const style = getComputedStyle(el);
-  let fill = style.backgroundColor;
-  let ink = style.color;
-  for (const animation of el.getAnimations?.() ?? []) {
-    const frames = animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : [];
-    const end = frames[frames.length - 1] as Record<string, unknown> | undefined;
-    if (typeof end?.backgroundColor === "string") fill = end.backgroundColor;
-    if (typeof end?.color === "string") ink = end.color;
-  }
-  return { fill: cssColor(fill) ?? undefined, ink: cssColor(ink) ?? undefined };
-}

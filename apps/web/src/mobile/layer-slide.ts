@@ -4,11 +4,10 @@ type Layer<El = HTMLElement | null> = { el: El; at: (position: number) => Keyfra
 
 const FRAMES_PER_SECOND = 60;
 
-export function playLayers(path: SlidePath, lead: Layer<HTMLElement>, under: Layer[], { axis, rest, landed, stopped }: {
+export function playLayers(path: SlidePath, lead: Layer<HTMLElement>, under: Layer[], { axis, rest, landed }: {
   axis: "x" | "y";
   rest: (position: number) => void;
   landed: () => void;
-  stopped?: () => void;
 }): SlideRun {
   const options: KeyframeAnimationOptions = { duration: path.duration, fill: "forwards", easing: "linear" };
   const runs = [lead, ...under].flatMap(({ el, at }) => (el ? [el.animate(path.points.map((position) => at(position)), options)] : []));
@@ -30,7 +29,6 @@ export function playLayers(path: SlidePath, lead: Layer<HTMLElement>, under: Lay
       const speed = ((path.points[frame + 1] ?? end) - (path.points[frame] ?? end)) * FRAMES_PER_SECOND;
       const drawn = new DOMMatrixReadOnly(getComputedStyle(lead.el).transform);
       hand(axis === "x" ? drawn.m41 : drawn.m42);
-      stopped?.();
       return speed;
     },
   };

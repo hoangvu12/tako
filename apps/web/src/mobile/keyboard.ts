@@ -2,7 +2,6 @@ import { useEffect, type RefObject } from "react";
 import { keyboardInset } from "@/lib/phone-viewport";
 import { keyboardCurve, prefersReducedMotion } from "./motion";
 import type { KeyboardFrame, MobilePlatform } from "./platform";
-import { savedHere } from "@/lib/saved";
 
 function scroller(root: HTMLElement): HTMLElement | null {
   return root.querySelector<HTMLElement>("[data-mobile-chat] .glass-scroller");
@@ -52,7 +51,6 @@ function composerField(root: HTMLElement): HTMLElement | null {
 }
 
 export function dismissKeyboard(platform: MobilePlatform, root: HTMLElement, field: HTMLElement | null = editingField(root)): void {
-  if (root.dataset.glassFocused !== undefined) platform.glass?.blur();
   if (!field) return;
   field.blur();
   platform.hideKeyboard?.();
@@ -71,7 +69,7 @@ export function useKeyboardDismiss(platform: MobilePlatform, rootRef: RefObject<
     let dragged = false;
     let clearDragTimer = 0;
     const inTranscript = (target: EventTarget | null) => target instanceof Element && Boolean(target.closest("[data-mobile-chat] .glass-scroller"));
-    const dismiss = () => dismissKeyboard(platform, root, root.dataset.glassFocused !== undefined ? null : composerField(root));
+    const dismiss = () => dismissKeyboard(platform, root, composerField(root));
     const down = (event: TouchEvent) => {
       window.clearTimeout(clearDragTimer);
       clearDragTimer = 0;
@@ -116,15 +114,6 @@ export function useKeyboardDismiss(platform: MobilePlatform, rootRef: RefObject<
       root.removeEventListener("click", tap);
     };
   }, [platform, rootRef]);
-}
-
-export function kbTrace(step: string, detail: Record<string, number | string>): void {
-  try {
-    if (!savedHere().getItem("tako.kbtrace")) return;
-  } catch {
-    return;
-  }
-  console.info(`[kb] ${performance.now().toFixed(1)} ${step}`, JSON.stringify(detail));
 }
 
 const MAX_CATCH_UP_MS = 150;
@@ -185,18 +174,6 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
       if (committed > 0) revealField(root);
     };
     root.addEventListener("focusin", focused);
-    let nativeRide = false;
-    const liftedInset = (height: number, lift: number) => {
-      const inset = Math.max(0, height - lift);
-      kbTrace("page inset", { height, lift, inset });
-      delete root.dataset.kbMoving;
-      if (height > 0) root.dataset.keyboard = "open";
-      else delete root.dataset.keyboard;
-      if (inset === committed) return;
-      set(inset, 0);
-      committed = inset;
-    };
-
     const giveBack = () => {
       window.clearTimeout(settleTimer);
       const list = scroller(root);
@@ -209,28 +186,8 @@ export function useKeyboardSync(platform: MobilePlatform, rootRef: RefObject<HTM
     };
 
     if (platform.onKeyboard) {
-      let announced: number | null = null;
       const stop = platform.onKeyboard((frame) => {
-        const { phase } = frame;
-        let { height } = frame;
-        if (frame.lift !== undefined) {
-          kbTrace(phase === "did" ? "native settled" : "native will", { height, lift: frame.lift });
-          nativeRide = true;
-          if (phase === "will") announced = height;
-          root.style.setProperty("--m-lift", `${height > 0 ? frame.lift : 0}px`);
-          window.clearTimeout(settleTimer);
-          if (phase === "did" || height === 0) liftedInset(height, frame.lift);
-          return;
-        }
-        if (nativeRide && phase === "did") return;
-        nativeRide = false;
-        // On the iPhone the keyboard plugin can measure the first keyboard after an install as its QuickType bar alone, reported as 0.
-        if (phase === "will") announced = height;
-        else if (platform.kind === "ios" && announced !== null && announced !== height) {
-          kbTrace("settle disagrees", { settled: height, announced });
-          height = announced;
-        }
-        root.style.setProperty("--m-lift", "0px");
+        const { phase, height } = frame;
         if (height > 0) {
           if (phase === "did") { commitShown(height); return; }
           if (!committed && !root.dataset.keyboard) toLatest(root);

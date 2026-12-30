@@ -32,8 +32,8 @@ function OpenProfile({ bot, onOpen, alone = false }: { bot: Bot; onOpen: () => v
       aria-label={t("mobile.chat.openProfile", { name: bot.name })}
       className={cn("mobile-press flex min-w-0 items-center gap-2 rounded-full", alone ? "m-glass pointer-events-auto h-11 max-w-[calc(100vw-136px)] pl-2.5 pr-4 text-ink" : "h-full max-w-[55%] shrink-0 pl-2 pr-0.5")}
     >
-      <span data-glass-avatar="" className="flex shrink-0"><BotAvatar bot={bot} size={24} state="idle" animated={false} /></span>
-      <span data-glass-name="" className="min-w-0 truncate text-title font-medium">{bot.name}</span>
+      <span className="flex shrink-0"><BotAvatar bot={bot} size={24} state="idle" animated={false} /></span>
+      <span className="min-w-0 truncate text-title font-medium">{bot.name}</span>
     </Pressable>
   );
 }
@@ -112,7 +112,7 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
           <PhoneChatMenu bot={bot} />
           <RoundButton floating glass data-glass="right" label={live ? `${t("mobile.chat.computer")}, ${t("place.live")}` : t("mobile.chat.computer")} onClick={() => onComputer(Boolean(using))} className="pointer-events-auto">
             <Monitor size={19} strokeWidth={1.8} />
-            {live && <span aria-hidden data-glass-live="" className="absolute right-2.5 top-2.5 size-2 rounded-full bg-success" />}
+            {live && <span aria-hidden className="absolute right-2.5 top-2.5 size-2 rounded-full bg-success" />}
           </RoundButton>
         </div>
       </nav>

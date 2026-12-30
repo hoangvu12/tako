@@ -55,8 +55,6 @@ export const SAVED_NAMES = {
   "tako.aiConnectedBefore.v1": { own: "AIs seen connected here, to say when one drops" },
   "tako-pull-requests-answered": { own: "whether this server answers about pull requests" },
   "tako.rendered-sizes": { own: "picture sizes, so rows keep their height" },
-  "tako.sendRestGapBelow": { own: "a measured gap for the send animation" },
-  "tako.sendRestGapBelow.keyboard": { own: "the same gap with the phone's keyboard up" },
   "tako.loading.colour": { own: "the loading mascot's last colour, so the next one differs" },
   "tako-storage-order": { own: "the storage list's last order, to draw it at once" },
   "tako-storage-rows": { own: "how many rows the storage list had" },
@@ -108,7 +106,6 @@ export const SAVED_NAMES = {
 
   "tako.slowFrames": { own: "slow frames the frame meter recorded" },
   "tako-dev-tools": { own: "set in the browser's console by a developer" },
-  "tako.kbtrace": { own: "set in the browser's console by a developer" },
 
   "tako-installed": { own: "an older app's mark, read to tell a new install" },
   "tako-show-threads": { own: "an older app's switch, read to tell a new install" },

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { bezierAt, bezierOf, pacedMs, pacedSeconds, pacedSpring, setLinearEasingSupport, setMotionVars, springCurve, springTiming, supportsLinearEasing } from "./motion-speed";
+import { bezierAt, pacedMs, pacedSeconds, pacedSpring, setLinearEasingSupport, setMotionVars, springCurve, springTiming, supportsLinearEasing } from "./motion-speed";
 
 const peak = ({ stiffness, damping }: { stiffness: number; damping: number }) => {
   let x = 0, v = 0, top = 0;
@@ -67,16 +67,5 @@ describe("springTiming", () => {
     setLinearEasingSupport(undefined);
     vi.stubGlobal("CSS", { supports: () => false });
     expect(supportsLinearEasing(), "a CSS that says no to everything says nothing").toBe(true);
-  });
-
-  it("reads any easing it drew back as a bezier, for a side that only takes one", () => {
-    setLinearEasingSupport(true);
-    expect(bezierOf("cubic-bezier(0.25, 0.85, 0.3, 1)")).toEqual([0.25, 0.85, 0.3, 1]);
-    const spring = springTiming(437, 41.8, 2.7);
-    const read = bezierOf(spring.easing)!;
-    expect(read).toHaveLength(4);
-    const { at, end } = springCurve(437, 41.8, 2.7);
-    for (let i = 0; i <= 10; i++) expect(Math.abs(bezierAt(read, i / 10) - at((i / 10) * end))).toBeLessThan(0.05);
-    expect(bezierOf("ease")).toBeNull();
   });
 });

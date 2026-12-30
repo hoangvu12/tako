@@ -23,21 +23,16 @@ const SECRET_PREFIX = "tako.";
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
-import type { FlightGlide, FlightTarget } from "@/lib/composer-words";
 import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction } from "@/mobile/platform";
 import type { ControlPlace, SystemControl } from "@/lib/system-control";
 import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
 import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
 import { createNotificationTaps, pushedChat, type NativeAction } from "@/mobile/notification-taps";
-import type { GlassBridge, GlassEvent, GlassGlyphs, GlassState } from "@/mobile/glass/bridge";
-import type { FloatingPillGlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/glass/overlays";
-import type { HomeGlassState } from "@/mobile/glass/home";
-import type { SlidePath } from "@/mobile/layer-slide";
 import type { MenuBridge, NativeMenuArm, NativeMenuContent, NativeMenuEvent } from "@/mobile/native-menu";
 import { createVoiceEvents, type VoiceBridge, type VoiceEnd } from "@/lib/voice-input/bridge";
 import type { DeviceSpeaker } from "@/lib/device-voice";
 import { registerPhoneVoice } from "@/lib/voice-input/device";
-import { attachToComposer, PickProblem, setNativeAttach } from "@/lib/native-attach";
+import { PickProblem, setNativeAttach } from "@/lib/native-attach";
 import { FILE_MAX_BYTES } from "../../../packages/shared/upload-limits";
 import { t } from "@/lib/i18n";
 
@@ -232,48 +227,6 @@ export interface VoicePlugin {
 }
 const TakoVoice = registerPlugin<VoicePlugin>("TakoVoice");
 
-interface GlassCapabilities {
-  acks?: boolean;
-  jump?: boolean;
-  reply?: boolean;
-  attachments?: boolean;
-  takeover?: boolean;
-  swipeReply?: boolean;
-  pullRefresh?: boolean;
-  viewer?: boolean;
-  pill?: boolean;
-  flight?: boolean;
-  answers?: boolean;
-}
-
-/** The app's own Liquid Glass chat chrome (ios/App/App/GlassChromePlugin.swift), iOS 26 and later. */
-interface GlassPlugin {
-  supported(): Promise<{ supported: boolean } & GlassCapabilities>;
-  update(state: GlassState): Promise<void>;
-  setText(options: { text: string; seq: number; basedOnEdit: number }): Promise<void>;
-  clearText(options: { id: number; basedOnEdit: number }): Promise<void>;
-  setAvatar(options: { data: string | null }): Promise<void>;
-  focus(): Promise<void>;
-  blur(): Promise<void>;
-  clear(): Promise<void>;
-  slide(options: { path: SlidePath | null; at?: number }): Promise<void>;
-  glyphs(): Promise<GlassGlyphs>;
-  flight(target: FlightTarget): Promise<{ id?: number }>;
-  endFlight(options: { id: number }): Promise<void>;
-  shiftFlight(options: { id: number; dx: number; dy: number } & FlightGlide): Promise<void>;
-  planFlight(options: { target: FlightTarget | null }): Promise<void>;
-  dropFlight(): Promise<void>;
-  answerSend(options: { flight: number; took: boolean }): Promise<void>;
-  home(options: { state: HomeGlassState | null }): Promise<void>;
-  takeover(options: { state: TakeoverGlassState | null }): Promise<void>;
-  swipeReply(options: { state: SwipeReplyGlassState | null; instant?: boolean }): Promise<void>;
-  pullRefresh(options: { state: PullRefreshGlassState | null; instant?: boolean }): Promise<void>;
-  viewer(options: { state: ViewerGlassState | null }): Promise<void>;
-  pill(options: { slot: "top" | "bottom"; state: FloatingPillGlassState | null; clearId?: string; instant?: boolean }): Promise<void>;
-  addListener(event: "glass", listener: (event: GlassEvent | { type: "paste"; files: NativeFile[] }) => void): Promise<PluginListenerHandle>;
-}
-const TakoGlass = registerPlugin<GlassPlugin>("TakoGlass");
-
 /** A file the app wrote to its tmp folder for the page (ios/App/App/PickerPlugin.swift). */
 interface NativeFile { path: string; name: string; type: string }
 interface PickerLabels {
@@ -370,46 +323,6 @@ export async function nativeFiles(list: readonly NativeFile[], read: typeof fetc
     }
   }));
   return files.filter((file): file is File => file !== null);
-}
-
-export function glassBridge(plugin: GlassPlugin, caps: GlassCapabilities = {}): GlassBridge {
-  const quiet = (work: Promise<unknown>) => { void work.catch(() => {}); };
-  return {
-    acks: caps.acks === true,
-    jump: caps.jump === true,
-    reply: caps.reply === true,
-    attachments: caps.attachments === true,
-    update: (state) => quiet(plugin.update(state)),
-    setText: (text, seq, basedOnEdit) => quiet(plugin.setText({ text, seq, basedOnEdit })),
-    clearText: (id, basedOnEdit) => quiet(plugin.clearText({ id, basedOnEdit })),
-    setAvatar: (data) => quiet(plugin.setAvatar({ data })),
-    focus: () => quiet(plugin.focus()),
-    blur: () => quiet(plugin.blur()),
-    clear: () => quiet(plugin.clear()),
-    slide: (path, at) => quiet(plugin.slide({ path, at })),
-    glyphs: () => plugin.glyphs().catch(() => ({})),
-    ...(caps.flight ? {
-      flight: (target: FlightTarget) => plugin.flight(target).then((done) => done.id ?? null, () => null),
-      endFlight: (id: number) => quiet(plugin.endFlight({ id })),
-      shiftFlight: (id: number, dx: number, dy: number, glide: FlightGlide) => quiet(plugin.shiftFlight({ id, dx, dy, ...glide })),
-      planFlight: (target: FlightTarget | null) => quiet(plugin.planFlight({ target })),
-      dropFlight: () => quiet(plugin.dropFlight()),
-    } : {}),
-    ...(caps.answers ? { answerSend: (flight: number, took: boolean) => quiet(plugin.answerSend({ flight, took })) } : {}),
-    home: (state) => quiet(plugin.home({ state })),
-    ...(caps.takeover ? { takeover: (state: TakeoverGlassState | null) => quiet(plugin.takeover({ state })) } : {}),
-    ...(caps.swipeReply ? { swipeReply: (state: SwipeReplyGlassState | null, instant?: boolean) => quiet(plugin.swipeReply({ state, instant })) } : {}),
-    ...(caps.pullRefresh ? { pullRefresh: (state: PullRefreshGlassState | null, instant?: boolean) => quiet(plugin.pullRefresh({ state, instant })) } : {}),
-    ...(caps.viewer ? { viewer: (state: ViewerGlassState | null) => quiet(plugin.viewer({ state })) } : {}),
-    ...(caps.pill ? {
-      pill: (slot: "top" | "bottom", state: FloatingPillGlassState | null, clearId?: string, instant?: boolean) =>
-        quiet(plugin.pill({ slot, state, clearId, instant })),
-    } : {}),
-    onEvent: (listener) => unsubscribe([plugin.addListener("glass", (event) => {
-      if (event.type === "paste") void nativeFiles(event.files).then(attachToComposer);
-      else listener(event);
-    })]),
-  };
 }
 
 /** The app's own context menu over page items (ios/App/App/NativeMenuPlugin.swift), iOS 26 and later. */
@@ -980,16 +893,15 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     const timer = setTimeout(() => { console.warn(`startup: ${label} did not answer`); resolve(undefined); }, 2000);
     work.then(resolve, () => resolve(undefined)).finally(() => clearTimeout(timer));
   });
-  // only what the first render reads waits (the app's version, the status bar, the system chrome's mode, glass, menu,
+  // only what the first render reads waits (the app's version, the status bar, the system chrome's mode, menu,
   // push); the launch link and a scan left running by a reloaded page finish behind it
   const launchRead = bounded(App.getLaunchUrl(), "launch url");
   if (kind === "ios" && Capacitor.isPluginAvailable("QrScanner")) void bounded(QrScanner.stopScan(), "scanner");
-  const [info, chrome, , , glass, menu, pushSetup] = await Promise.all([
+  const [info, chrome, , , menu, pushSetup] = await Promise.all([
     bounded(App.getInfo(), "app info"),
     bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoChrome") ? TakoChrome.reset().then(() => TakoChrome.info()) : Promise.resolve(undefined), "chrome"),
     bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoControls") ? TakoControls.reset() : Promise.resolve(), "controls"),
     bounded(overlayReady ?? Promise.resolve(), "status bar"),
-    kind === "ios" && Capacitor.isPluginAvailable("TakoGlass") ? bounded(TakoGlass.clear().then(() => TakoGlass.supported(), () => TakoGlass.supported()), "glass") : undefined,
     kind === "ios" && Capacitor.isPluginAvailable("TakoMenu") ? bounded(TakoMenu.supported(), "menu") : undefined,
     kind === "android" && Capacitor.isPluginAvailable("TakoPushSetup") ? bounded(TakoPushSetup.configured(), "push setup") : undefined,
   ]);
@@ -1070,7 +982,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     native: true,
     appVersion: info?.version || __APP_VERSION__,
     deviceName: () => kind === "ios" ? "iPhone" : "Android phone",
-    glass: glass?.supported ? glassBridge(TakoGlass, glass) : undefined,
     menu: menu?.supported ? menuBridge(TakoMenu) : undefined,
     orientation: Capacitor.isPluginAvailable("TakoOrientation") ? orientationBridge(TakoOrientation) : undefined,
     haptic(type) {
@@ -1100,18 +1011,9 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       if (insetsOn) {
         return unsubscribe([TakoInsets.addListener("keyboard", ({ height, settled, duration, at }) => listener({ height, phase: settled ? "did" : "will", duration, at }))]);
       }
-      const settled = [
+      return unsubscribe([
         Keyboard.addListener("keyboardDidShow", ({ keyboardHeight }) => listener({ height: keyboardHeight, phase: "did" })),
         Keyboard.addListener("keyboardDidHide", () => listener({ height: 0, phase: "did" })),
-      ];
-      // with the glass chrome a move comes from the notification the native composer rides, with its timing
-      if (glass?.supported) {
-        return unsubscribe([...settled, TakoGlass.addListener("glass", (event) => {
-          if (event.type === "keyboard") listener({ height: event.height, phase: event.settled ? "did" : "will", duration: event.duration, at: event.at, lift: event.lift });
-        })]);
-      }
-      return unsubscribe([
-        ...settled,
         Keyboard.addListener("keyboardWillShow", ({ keyboardHeight }) => listener({ height: keyboardHeight, phase: "will" })),
         Keyboard.addListener("keyboardWillHide", () => listener({ height: 0, phase: "will" })),
       ]);

@@ -348,7 +348,6 @@
   "apps/web/src/mobile/connection/PhoneUpdateLine.dom.test.ts": {"markup": 2},
   "apps/web/src/mobile/connection/pair.test.ts": {"spy": 17},
   "apps/web/src/mobile/motion-feel.test.ts": {"markup": 3},
-  "apps/web/src/mobile/native-home-glass.dom.test.ts": {"markup": 3},
   "apps/web/src/mobile/native-platform.test.ts": {"fake": 1},
   "apps/web/src/mobile/native-push-received.test.ts": {"fake": 3},
   "apps/web/src/mobile/onboarding/Onboarding.test.ts": {"markup": 3, "fake": 2},

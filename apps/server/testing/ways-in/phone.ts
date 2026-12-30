@@ -25,8 +25,6 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
     "resizeSheet", "dismissSheet", "onSheetDismissed", "beginPush", "commitPush", "cancelPush", "popPage", "finishPop", "resetPushStack", "onPagePopped"),
   ...each("MobilePlatform.controls", DRAWING, "place", "trigger", "remove", "onChange"),
   ...each("MobilePlatform.dialogs", DRAWING, "alert", "form", "dismissForm"),
-  ...each("MobilePlatform.glass", DRAWING, "update", "setText", "clearText", "setAvatar", "focus", "blur", "clear", "slide", "glyphs", "flight", "endFlight",
-    "shiftFlight", "planFlight", "dropFlight", "answerSend", "home", "takeover", "swipeReply", "pullRefresh", "viewer", "pill", "onEvent"),
   ...each("MobilePlatform.menu", DRAWING, "arm", "disarm", "resolve", "onEvent"),
 
   ...each("MobilePlatform", PHONE_TELLS, "onKeyboard", "onBack", "onBackGesture", "onAppUrl", "onResume", "onPause", "onNetworkChange", "onNotificationOpen",

@@ -6,10 +6,7 @@ export function useViewerKeyboardHeight(platform: MobilePlatform): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     if (platform.onKeyboard) {
-      return platform.onKeyboard((frame) => {
-        if (frame.lift !== undefined) return;
-        setHeight(frame.height > 0 ? frame.height : 0);
-      });
+      return platform.onKeyboard((frame) => setHeight(frame.height > 0 ? frame.height : 0));
     }
     const vv = window.visualViewport;
     if (!vv) return;

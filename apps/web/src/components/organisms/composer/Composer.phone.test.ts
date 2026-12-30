@@ -24,7 +24,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 
 import { Composer } from "./Composer";
-import { composerButtons } from "@/mobile/glass/read-chat";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
@@ -76,7 +75,6 @@ describe("the phone composer", () => {
     render({ bot: { ...bot, busy: true } });
     expect(container.querySelector("[data-composer-stop]")).toBeNull();
     expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
-    expect(composerButtons(container.querySelector("[data-composer-actions]"))?.buttons.map((b) => b.kind)).not.toContain("stop");
   });
 
   it("in the phone app, return adds a new line and only Send sends, whatever send key the desktop chose", () => {
@@ -113,7 +111,7 @@ describe("the phone composer", () => {
       expect(send.getAttribute("aria-label")).toBeTruthy();
       expect(container.querySelector("[data-composer-follow-up]")).toBeNull();
       expect(container.querySelector("[data-composer-stop]")).toBeNull();
-      expect(composerButtons(container.querySelector("[data-composer-actions]"))?.buttons.map((b) => b.kind)).toEqual(["mic", "send"]);
+      expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }

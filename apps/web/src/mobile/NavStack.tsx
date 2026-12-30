@@ -3,7 +3,7 @@ import { motion, useMotionValue, useTransform } from "motion/react";
 import { TranscriptStaging } from "@/components/organisms/chat/transcript-staging";
 import { wakeSystemControls } from "@/lib/system-control";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
-import { playLayers, type SlidePath, type SlideRun } from "./layer-slide";
+import { playLayers, type SlideRun } from "./layer-slide";
 import { replyRowAt } from "./swipe-reply";
 import { prefersReducedMotion, settleTo, sheetNav, springPath, system } from "./motion";
 import { PlatformContext } from "./platform";
@@ -65,7 +65,7 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKeep, onSettled, onSlide, onLeave, snappy = false, ignoresBackGesture = false }: {
+export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKeep, onSettled, onLeave, snappy = false, ignoresBackGesture = false }: {
   base: ReactNode;
   page: ReactNode | null;
   pageKey: string | null;
@@ -73,7 +73,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   onBack: () => void;
   onKeep?: (key: string) => void;
   onSettled?: (shown: boolean) => void;
-  onSlide?: (path: SlidePath | null) => void;
   onLeave?: () => void;
   snappy?: boolean;
   ignoresBackGesture?: boolean;
@@ -94,8 +93,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   const dimRef = useRef<HTMLDivElement>(null);
   const settled = useRef(onSettled);
   settled.current = onSettled;
-  const slid = useRef(onSlide);
-  slid.current = onSlide;
   const leaving = useRef(onLeave);
   leaving.current = onLeave;
   const kept = useRef(onKeep);
@@ -163,8 +160,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     run.current = playLayers(path, { el: page, at: (p) => ({ transform: `translateX(${p}px)` }) }, [
       { el: baseRef.current, at: (p) => ({ transform: `translateX(${-UNDER_SHIFT * (width - p)}px)` }) },
       { el: dimRef.current, at: (p) => ({ opacity: 1 - p / width }) },
-    ], { axis: "x", rest: (at) => x.set(at), landed: finish, stopped: () => slid.current?.(null) });
-    slid.current?.(path);
+    ], { axis: "x", rest: (at) => x.set(at), landed: finish });
   }, [x, pageOpacity, width, snappy]);
 
   const preparing = useRef<{ cancelled: boolean } | null>(null);
@@ -263,7 +259,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     popping.current = false;
     setLeavingPage(false);
     lockSafeTop();
-    slid.current?.(null);
     sliding.current = true;
     setMoving(true);
     wakeSystemControls();
@@ -309,9 +304,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     claim: (s, start) => s.dx > 0 && !ownsDrag(s.target) && !canScroll(s.target, pageRef.current!, "x", -1) && !replyRowAt(s.target, start.x),
     onStart: takeHold,
     onMove: (s) => {
-      const pos = Math.max(0, s.dx);
-      x.set(pos);
-      slid.current?.({ duration: 0, points: [pos] });
+      x.set(Math.max(0, s.dx));
       wakeSystemControls();
     },
     onEnd: (s) => {

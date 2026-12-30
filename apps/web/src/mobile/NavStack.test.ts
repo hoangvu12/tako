@@ -25,13 +25,13 @@ function render(open: boolean | string, entrance?: "instant") {
     onBack: () => log.push("back"),
     onKeep: (key) => log.push(`keep ${key}`),
     onSettled: (shown) => log.push(shown ? "in" : "out"),
-    onSlide: (path) => { if (path) log.push(`slide ${path.points.at(-1)}`); },
     onLeave: () => log.push("leave"),
   }))));
 }
 
 const nextFrame = () => act(() => { const due = frames!.splice(0); for (const fn of due) fn(performance.now()); });
-const pageSlide = () => slides.filter((slide) => slide.el.classList.contains("mobile-page")).at(-1)!;
+const isPage = (el: Element) => el.classList.contains("mobile-page");
+const pageSlide = () => slides.filter((slide) => isPage(slide.el)).at(-1)!;
 const land = () => act(() => pageSlide().animation.onfinish?.());
 const shown = () => host.querySelector(".mobile-page")?.firstElementChild?.id ?? null;
 
@@ -57,7 +57,9 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "animate").mockImplementation(function (this: Element, keyframes) {
     const animation = { commitStyles() {}, cancel() {}, onfinish: null, currentTime: 0 };
     const list = keyframes as Keyframe[];
-    slides.push({ el: this, to: String(list.at(-1)?.transform ?? list.at(-1)?.opacity), animation });
+    const to = String(list.at(-1)?.transform ?? list.at(-1)?.opacity);
+    slides.push({ el: this, to, animation });
+    if (isPage(this)) log.push(`slide ${parseFloat(to.replace("translateX(", ""))}`);
     return animation as unknown as Animation;
   });
   host = document.createElement("div");
@@ -84,7 +86,7 @@ describe("opening a page", () => {
     frames = [];
     render("busy", "instant");
     expect(log).toEqual(["in"]);
-    expect(slides.filter((slide) => slide.el.classList.contains("mobile-page"))).toHaveLength(0);
+    expect(slides.filter((slide) => isPage(slide.el))).toHaveLength(0);
     expect(shown()).toBe("busy");
     expect(host.querySelector<HTMLElement>(".mobile-page")!.style.transform).not.toContain(String(innerWidth));
     expect(frames).toHaveLength(0);
@@ -143,7 +145,7 @@ describe("going back", () => {
     nextFrame();
     const page = pageSlide();
     expect(page.to).toBe(`translateX(${innerWidth}px)`);
-    expect(slides.some((slide) => slide.to === "translateX(0px)" && !slide.el.classList.contains("mobile-page"))).toBe(true);
+    expect(slides.some((slide) => slide.to === "translateX(0px)" && !isPage(slide.el))).toBe(true);
     expect(shown()).toBe("chat");
     land();
     expect(shown()).toBe(null);
@@ -152,7 +154,7 @@ describe("going back", () => {
 
   it("leaves at the same speed a push arrives", async () => {
     await opened();
-    const push = slides.find((slide) => slide.to === "translateX(0px)" && slide.el.classList.contains("mobile-page"))!;
+    const push = slides.find((slide) => slide.to === "translateX(0px)" && isPage(slide.el))!;
     const pushSteps = (HTMLElement.prototype.animate as unknown as { mock: { calls: Array<[Keyframe[]]> } }).mock.calls[slides.indexOf(push)]![0].length;
     render(false);
     const popSteps = (HTMLElement.prototype.animate as unknown as { mock: { calls: Array<[Keyframe[]]> } }).mock.calls.at(-3)![0].length;
@@ -276,20 +278,21 @@ describe("going back", () => {
 
 describe("Android's back gesture", () => {
   it("moves only the page on top when one stack's page covers another stack's", async () => {
+    const wentBack: string[] = [];
     const listeners: Array<(event: BackGestureEvent) => boolean> = [];
     const platform = { onBackGesture: (listener) => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } } as MobilePlatform;
     const send = (event: BackGestureEvent) => act(() => { for (const listener of listeners) listener(event); });
     const settle = () => act(() => { for (const slide of slides.splice(0)) slide.animation.onfinish?.(); });
-    const under = createElement(NavStack, { ignoresBackGesture: true, base: createElement("p", null, "home"), page: createElement("p", null, "chat"), pageKey: "chat", onBack: () => log.push("chat back") });
+    const under = createElement(NavStack, { ignoresBackGesture: true, base: createElement("p", null, "home"), page: createElement("p", null, "chat"), pageKey: "chat", onBack: () => wentBack.push("chat") });
     act(() => root.render(createElement(PlatformContext.Provider, { value: platform },
-      createElement(NavStack, { base: under, page: createElement("p", null, "over"), pageKey: "over", onBack: () => log.push("over back") }))));
+      createElement(NavStack, { base: under, page: createElement("p", null, "over"), pageKey: "over", onBack: () => wentBack.push("over") }))));
     await act(async () => {});
     settle();
     send({ phase: "start", progress: 0 });
     send({ phase: "progress", progress: 0.5 });
     send({ phase: "commit" });
     settle();
-    expect(log).toEqual(["over back"]);
+    expect(wentBack).toEqual(["over"]);
     expect(host.textContent).toBe("homechat");
   });
 

@@ -1,5 +1,3 @@
-import type { GlassFrame } from "./glass/bridge";
-
 export interface NativeMenuItem {
   key: string;
   title: string;
@@ -15,7 +13,7 @@ export interface NativeMenuContent { items: NativeMenuItem[]; reactions?: Native
 
 export interface NativeMenuArm {
   id: string;
-  rect: GlassFrame;
+  rect: { x: number; y: number; w: number; h: number };
   radii: number[];
   point?: { x: number; y: number };
   content?: NativeMenuContent;

@@ -41,8 +41,6 @@ import { t } from "@/lib/i18n";
 import { whenMayLeave } from "@/lib/leave-guard";
 import { systemDialogs } from "@/lib/system-dialog";
 import { dismissKeyboard, useKeyboardDismiss, useKeyboardSync } from "./keyboard";
-import { useNativeGlass } from "./glass/use-native-glass";
-import { useNativeHomeGlass } from "./glass/home";
 import { haptic } from "./haptics";
 import { useChatHaptics } from "./use-chat-haptics";
 import { launchOpening, usePhoneActions } from "./use-phone-actions";
@@ -273,11 +271,6 @@ function Shell() {
   const bot = chatId ? state.bots.find((b) => b.id === chatId) : undefined;
   useEffect(() => { if (chatId && state.hydrated && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, bot, sayWhyClosed]);
 
-  const [glassHeld, setGlassHeld] = useState(false);
-  if (bot && !glassHeld) setGlassHeld(true);
-  const pageSettled = useCallback((shown: boolean) => { if (!shown) setGlassHeld(false); releasePressed(); }, []);
-  const slideGlass = useNativeGlass(platform, rootRef, (Boolean(bot) || glassHeld) && !dmOpen);
-  useNativeHomeGlass(platform, rootRef);
   const leaveChat = useCallback(() => { if (rootRef.current) dismissKeyboard(platform, rootRef.current); }, [platform]);
 
   const page = bot ? (
@@ -322,8 +315,7 @@ function Shell() {
           entrance={chat?.entrance}
           onBack={backToList}
           onKeep={keepChat}
-          onSettled={pageSettled}
-          onSlide={slideGlass}
+          onSettled={releasePressed}
           onLeave={leaveChat}
         />,
       )}

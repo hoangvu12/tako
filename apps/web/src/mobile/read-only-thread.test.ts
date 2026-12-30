@@ -14,7 +14,7 @@ const { ChatScreen } = await import("./ChatScreen");
 afterAll(() => vi.unstubAllGlobals());
 afterEach(() => { initialState.instances = []; });
 
-const android = { kind: "android", native: false, glass: false, haptic() {} } as unknown as MobilePlatform;
+const android = { kind: "android", native: false, haptic() {} } as unknown as MobilePlatform;
 const engine = { instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" }, models: { default: "m", options: [{ id: "m", label: "Model" }] } } as unknown as InstanceInfo;
 const main = { threadId: "main", title: "Our chat", createdAt: 1, busy: false, activity: "idle" as const };
 const bot = (subagent?: { status: "running" | "done" }): Bot => ({

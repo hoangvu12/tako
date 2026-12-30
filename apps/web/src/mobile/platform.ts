@@ -5,7 +5,6 @@ import type { NativeAction } from "./notification-taps";
 import { copyText } from "@/lib/copy-text";
 import { savedHereIfAllowed } from "@/lib/saved";
 import type { SavedName } from "@/lib/saved-names";
-import type { GlassBridge } from "./glass/bridge";
 import type { MenuBridge } from "./native-menu";
 import type { SystemControls } from "@/lib/system-control";
 import type { SystemDialogs } from "@/lib/system-dialog";
@@ -19,8 +18,6 @@ export interface KeyboardFrame {
   /** Seconds. */
   duration?: number;
   at?: number;
-  /** Css px the native side lifts the whole page by itself. */
-  lift?: number;
 }
 
 export type BackGestureEvent =
@@ -189,7 +186,6 @@ export interface MobilePlatform {
   cacheNotificationAvatars?(avatars: readonly NotificationAvatar[]): Promise<void>;
   onPhoneAction?(listener: (action: NativeAction) => void): () => void;
   launchOpens?(): boolean;
-  glass?: GlassBridge;
   menu?: MenuBridge;
   orientation?: OrientationBridge;
   shortcuts?: ShortcutsBridge;

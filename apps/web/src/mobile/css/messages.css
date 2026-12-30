@@ -69,4 +69,3 @@
 @media (prefers-reduced-motion: reduce) {
   .tako-mobile [data-mobile-chat] .chat-jump[data-leaving] { opacity: 0; transition: opacity var(--phone-jump-out) ease-out; }
 }
-html[data-native-glass-composer] .tako-mobile [data-mobile-chat] .chat-jump[data-leaving] { opacity: 0; transition: none; }

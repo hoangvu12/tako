@@ -1,12 +1,10 @@
-import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createToaster, Toast as ToastFrame, ToastAction, ToastClose, ToastRegion, ToastTitle } from "@ui-sdk/react/toast";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { isGlassDark, safeInsetPx, useGlassPill } from "@/mobile/glass/overlays";
-import { PlatformContext } from "@/mobile/platform";
 import { popupHome } from "./popup";
 
 const PLAIN_MS = 5_000;
@@ -87,31 +85,15 @@ function useChatColumn(): { center: number; width: number } | null {
   return column;
 }
 
-function pillClearance(): number {
-  const composer = document.querySelector(".mobile-sheet-layer") ? null : document.querySelector<HTMLElement>('.tako-mobile [data-tour="composer"]')?.getBoundingClientRect();
-  return composer && composer.height > 0 && composer.top < window.innerHeight
-    ? Math.max(28, Math.round(window.innerHeight - composer.top + 12))
-    : Math.round(safeInsetPx("bottom") + 28);
-}
-
-function ToastFace({ kind, text, error, actionLabel }: { kind: string; text: string; error: boolean; actionLabel?: string }) {
-  const glass = useContext(PlatformContext)?.glass;
-  const pillId = useId();
-  const action = useRef<HTMLButtonElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
-  const [offset] = useState(pillClearance);
-  const drawnByThePhone = useGlassPill(glass, "bottom", {
-    id: `toast:${pillId}`, text, tone: error ? "error" : "success", symbol: error ? "exclamationmark.circle.fill" : "checkmark",
-    offset, dark: isGlassDark(), actionLabel, dismissible: true,
-  }, { onAction: () => action.current?.click(), onDismiss: () => close.current?.click() });
+function ToastFace({ kind, error }: { kind: string; error: boolean }) {
   return (
-    <ToastFrame data-toast={kind} className={cn("ui-toast", drawnByThePhone && "pointer-events-none opacity-0")}>
+    <ToastFrame data-toast={kind} className="ui-toast">
       <span aria-hidden="true" className={cn("inline-flex shrink-0", error ? "text-danger" : "text-ink-secondary")}>
         <Icon name={error ? "exclamation-circle" : "check"} size={13} />
       </span>
       <ToastTitle className="min-w-0 flex-1 break-words" />
-      <ToastAction ref={action} render={({ children, ...button }, { pending }) => <Button {...button} size="row" busy={pending}>{children}</Button>} />
-      <ToastClose ref={close} aria-label={t("chat.error.dismiss")} render={({ children, ...button }) => <IconButton {...button} label={t("chat.error.dismiss")} size="tight">{children}</IconButton>}>
+      <ToastAction render={({ children, ...button }, { pending }) => <Button {...button} size="row" busy={pending}>{children}</Button>} />
+      <ToastClose aria-label={t("chat.error.dismiss")} render={({ children, ...button }) => <IconButton {...button} label={t("chat.error.dismiss")} size="tight">{children}</IconButton>}>
         <Icon name="close" size={12} />
       </ToastClose>
     </ToastFrame>
@@ -133,7 +115,7 @@ export function Toasts() {
       className="tako-toasts"
       style={column ? { insetInlineStart: column.center, width: `min(440px, ${column.width - 32}px)` } : undefined}
     >
-      {(toast) => <ToastFace kind={toast.id} text={String(toast.title)} error={toast.type === "error"} actionLabel={toast.action && String(toast.action.label)} />}
+      {(toast) => <ToastFace kind={toast.id} error={toast.type === "error"} />}
     </ToastRegion>
   );
 }

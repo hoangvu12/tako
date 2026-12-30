@@ -10,14 +10,12 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { readSkinChoice, THEME_SKINS } from "@/lib/skins";
 import { haptic } from "../haptics";
-import { safeInsetPx, useGlassPill } from "../glass/overlays";
 import type { MobilePlatform } from "../platform";
 import { closesOnBack } from "../back-layers";
 import { QuestionGlyph, IosActivitySpinner } from "./glyphs";
 import type { TakeoverMenuItem } from "./takeover-menu";
 import { ROUND_GLASS, TakeoverMenuButton } from "./TakeoverMenuButton";
 import { TakeoverControlButton } from "./TakeoverControlButton";
-import { useTakeoverGlass } from "./use-takeover-glass";
 import { useViewerKeyboardHeight } from "./use-viewer-keyboard-height";
 import { UsingComputerHelpSheet } from "./UsingComputerHelpSheet";
 
@@ -80,11 +78,6 @@ export function PhoneTakeoverShell({
   edgeToEdge?: boolean;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
-  const shellRef = useRef<HTMLDivElement | null>(null);
-  const setShellEl = useCallback((node: HTMLDivElement | null) => {
-    shellRef.current = node;
-    if (boxRef) boxRef.current = node;
-  }, [boxRef]);
   const exitRef = useRef(onExit);
   exitRef.current = onExit;
   const helpOpenRef = useRef(helpOpen);
@@ -166,35 +159,6 @@ export function PhoneTakeoverShell({
   const clipboardLabel = t("desktopViewer.clipboard");
   const keyboardLabel = t("desktopViewer.keyboard");
 
-  useTakeoverGlass(platform, shellRef, {
-    control, landscape, helpOpen, moreItems, clipboardItems, onKeyboard, onExit, openHelp,
-  });
-
-  const takeoverPillOffset = (() => {
-    if (landscape) return 18;
-    const bar = shellRef.current?.querySelector<HTMLElement>("[data-takeover-bottom-bar]");
-    if (bar) {
-      const top = bar.getBoundingClientRect().top;
-      if (top > 0 && top < window.innerHeight) return Math.max(18, Math.round(window.innerHeight - top + 12));
-    }
-    return Math.round(safeInsetPx("bottom") + kbHeight + 74);
-  })();
-  const pillText = !helpOpen ? (alert || toast || null) : null;
-  const nativeTakeoverPill = useGlassPill(
-    platform.glass,
-    "bottom",
-    pillText
-      ? {
-          id: alert ? "takeover-alert" : "takeover-toast",
-          text: pillText,
-          tone: alert ? "error" : "success",
-          symbol: alert ? "exclamationmark.circle.fill" : "checkmark",
-          offset: takeoverPillOffset,
-          dark: true,
-        }
-      : null,
-  );
-
   const backButton = (
     <Pressable onClick={() => { haptic("back"); onExit(); }} aria-label={backLabel} title={backLabel} data-computer-exit="" data-takeover-glass="back" className={ROUND_GLASS}>
       <ChevronLeft size={22} strokeWidth={2} />
@@ -223,7 +187,7 @@ export function PhoneTakeoverShell({
 
   return (
     <div
-      ref={setShellEl}
+      ref={boxRef}
       role="dialog"
       aria-modal={true}
       aria-label={label}
@@ -297,13 +261,13 @@ export function PhoneTakeoverShell({
           )}
 
           {alert && (
-            <p role="alert" className={cn(nativeTakeoverPill ? "sr-only" : "takeover-glass absolute inset-x-4 top-2 z-20 mx-auto w-fit max-w-[90%] rounded-full px-3.5 py-1.5 text-center text-label text-[#ff6961]")}>
+            <p role="alert" className="takeover-glass absolute inset-x-4 top-2 z-20 mx-auto w-fit max-w-[90%] rounded-full px-3.5 py-1.5 text-center text-label text-[#ff6961]">
               {alert}
             </p>
           )}
 
           {toast && !alert && (
-            <p role="status" data-takeover-toast="" className={cn(nativeTakeoverPill ? "sr-only" : "takeover-glass pointer-events-none absolute inset-x-4 bottom-3 z-20 mx-auto w-fit max-w-[85%] rounded-full px-3.5 py-1.5 text-center text-label font-medium text-white/95")}>
+            <p role="status" data-takeover-toast="" className="takeover-glass pointer-events-none absolute inset-x-4 bottom-3 z-20 mx-auto w-fit max-w-[85%] rounded-full px-3.5 py-1.5 text-center text-label font-medium text-white/95">
               {toast}
             </p>
           )}

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { TakeoverGlassMenuItem } from "../glass/overlays";
 import type { SystemMenuAction } from "../platform";
 
 export interface TakeoverMenuItem extends SystemMenuAction {
@@ -8,6 +7,6 @@ export interface TakeoverMenuItem extends SystemMenuAction {
   toggles?: boolean;
 }
 
-export function toNativeMenu(items: readonly TakeoverMenuItem[]): TakeoverGlassMenuItem[] {
+export function toNativeMenu(items: readonly TakeoverMenuItem[]): SystemMenuAction[] {
   return items.map(({ onSelect: _onSelect, icon: _icon, toggles: _toggles, ...action }) => action);
 }
