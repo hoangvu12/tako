@@ -377,7 +377,7 @@
   "apps/server/routine-parallel-approvals.e2e.test.ts": 5,
   "apps/server/routine-polling.e2e.test.ts": 10,
   "apps/server/routine-quiet.e2e.test.ts": 7,
-  "apps/server/routine-recovery.e2e.test.ts": 108,
+  "apps/server/routine-recovery.e2e.test.ts": 45,
   "apps/server/routine-results.e2e.test.ts": 17,
   "apps/server/routine-run-broadcast.e2e.test.ts": 8,
   "apps/server/routine-script.e2e.test.ts": 141,
