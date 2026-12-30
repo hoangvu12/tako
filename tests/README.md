@@ -75,7 +75,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   words as its sound. No test makes one: that needs the real voice models. In every test the voice services' addresses lead nowhere.
 - **Cut a page's connection.** `const page = await person.opensAPretendPage()` keeps the chats as the real page does, from
   the live connection alone. `page.isOffline()` cuts it, `await page.isOnline()` takes up what was missed and sends what was
-  written meanwhile, `page.shows(bot)` is what the person would see. Two of them are two devices on one chat.
+  written meanwhile, `page.shows(bot)` is what the person would see, `page.knows(bot)` its name and
+  whether it is unread. Two of them are two devices on one chat, the second from `(await tako.personOnAnotherDevice())`.
 - **Damage the store of messages, or fill the disk.** `tako.isSwitchedOffAndOn(() => tako.store.isDamagedWhereItSays("the words"))`
   spoils the place on the disk where these words stand; `tako.store.whileTheDiskIsFull(async () => …)` refuses every new
   message meanwhile. It fills no real disk, so it says nothing about files other than the messages.
@@ -118,7 +119,7 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Send a picture.** `person.sendsAPicture(mia, bytes, "Look at my cat")`, and `person.pictureIn(mia)` is the first picture of the chat.
 - **Send files.** `const note = await person.uploads("note.txt", "text/plain", bytes)`, then `note.line` goes into the words that
   are sent. `person.opensAFileOf(mia, message, note.path)` opens it from the chat, and `turn.knows` holds what the AI was given,
-  pictures too.
+  pictures too. For the pretend Claude program that is all it heard in its session, as the real one remembers a session.
 - **Show that a word stands nowhere.** `await tako.placesWith(password)` names each place that holds it: the server's log and
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.

@@ -30,9 +30,9 @@ class TurnInTheProgram implements Turn {
   readonly heard: string;
   readonly knows: string;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServer, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string, knows: string) {
     this.heard = heard;
-    this.knows = heard;
+    this.knows = knows;
     this.#ai = ai;
     this.signedInAs = signedInAs;
     this.#programEnds = programEnds;
@@ -63,6 +63,7 @@ class TurnInTheProgram implements Turn {
 export class PretendProgramAi {
   readonly accounts = new PretendClaudeAccounts();
   readonly #spentIn = new Map<string, number>();
+  readonly #heardIn = new Map<string, string>();
   readonly #ai: PretendAi;
   readonly #door = createServer({ allowHalfOpen: true }, (caller) => void this.#answers(caller).catch((error: Error) => {
     const theServerEndedTheProgram = error === caller.errored;
@@ -138,7 +139,11 @@ export class PretendProgramAi {
               for (const frame of REFUSED_AS_SIGNED_OUT) says(frame);
               return;
             }
-            await this.#takesTurn(model, unread, says, (said) => new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said));
+            await this.#takesTurn(model, unread, says, (said) => {
+              const knows = `${this.#heardIn.get(session) ?? ""}\n${said}`;
+              this.#heardIn.set(session, knows);
+              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said, knows);
+            });
             const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
             this.#spentIn.set(session, spentInTheSession);
             says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: spentInTheSession, usage: USAGE });

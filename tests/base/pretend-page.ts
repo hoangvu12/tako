@@ -10,11 +10,13 @@ type News =
   | { kind: "message" | "message.patch"; threadId: string; message: WireMessage }
   | { kind: "thread"; threadId: string; activeLeafId: string }
   | { kind: "runtime"; event: { type: string; threadId: string; streamKind?: string; delta?: string } }
+  | { kind: "bot"; bot: WireBot }
   | { kind: "other" };
 
 export class PretendPage {
   readonly #address: string;
   readonly #person: Person;
+  readonly #bots = new Map<string, WireBot>();
   readonly #chats = new Map<string, Chat>();
   readonly #beingWritten = new Map<string, string>();
   readonly #notSentYet: Sent[] = [];
@@ -46,6 +48,10 @@ export class PretendPage {
   shows(bot: WireBot): WireMessage[] {
     const { messages, newest } = this.#chats.get(bot.threadId) ?? { messages: new Map<string, WireMessage>(), newest: null };
     return pathTo(newest, messages);
+  }
+
+  knows(bot: WireBot): WireBot {
+    return this.#bots.get(bot.id)!;
   }
 
   showsBeingWritten(bot: WireBot): string {
@@ -88,7 +94,9 @@ export class PretendPage {
       if (news.resumed) return;
       this.#readUpTo = news.cursor;
       const { bots } = await this.#person.asks<{ bots: WireBot[] }>("GET", "/api/bots");
-      for (const { threadId } of bots) {
+      for (const bot of bots) {
+        const { threadId } = bot;
+        this.#bots.set(bot.id, bot);
         const { messages, activeLeafId } = await this.#person.wholeChat(threadId);
         this.#chats.set(threadId, { messages: new Map(messages.map((message) => [message.id, message])), newest: activeLeafId });
       }
@@ -101,6 +109,8 @@ export class PretendPage {
     } else if (news.kind === "runtime" && news.event.type === "content.delta" && news.event.streamKind === "assistant_text") {
       const { threadId, delta } = news.event;
       this.#beingWritten.set(threadId, (this.#beingWritten.get(threadId) ?? "") + delta);
+    } else if (news.kind === "bot") {
+      this.#bots.set(news.bot.id, news.bot);
     } else if (news.kind === "thread") {
       this.#chats.get(news.threadId)!.newest = news.activeLeafId;
     }

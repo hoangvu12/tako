@@ -82,6 +82,45 @@ export const MAP = {
       "A2.2": ["A damaged picture is refused with words that say so, and nothing of it is kept", "A file that is sent again after a failure lands once"],
     },
   },
+  "T-A11": {
+    says: "After an edit the bot answers the new words and no longer knows the old ones",
+    code: ["apps/server/routes/bot-messages.ts", "apps/server/store.ts", "apps/server/turn-context.ts", "apps/server/message-db.ts"],
+    cases: {
+      "A8.1": [
+        "The bot answers the new words, and the old ones and all that followed them are gone from the chat",
+        "It is given none of the old words, neither for this answer nor for the next",
+      ],
+    },
+  },
+  "T-A12": {
+    says: "Deleted messages stay deleted, and an edit that fails changes nothing",
+    code: ["apps/server/routes/bot-messages.ts", "apps/server/store.ts", "apps/server/turn-context.ts", "apps/server/message-db.ts", "apps/server/sent-things"],
+    cases: {
+      "A8.2": [
+        "Deleted from here down, the messages are gone from the chat",
+        "After a restart they are still gone",
+        "What was sent in them is gone from the bot's Library, and what was sent before stays",
+        "The bot is not given them any more",
+      ],
+      "A8.3": [
+        "An edit that a full disk refuses leaves the old message and its answer as they were",
+        "So does an edit that is refused because the bot is at work",
+      ],
+    },
+  },
+  "T-B4": {
+    says: "Two devices on one chat show the same",
+    code: ["apps/server/store.ts", "apps/server/host/sse-replay.ts", "apps/server/routes/bot-settings.ts", "apps/server/routes/bot-patch.ts", "apps/server/routes/bot-messages.ts", "apps/server/routes/notifications.ts"],
+    cases: {
+      "A10.2": ["A chat with a new answer is unread on both devices", "Read on one, it is read on the other too, and so is its notification"],
+      "B3.1": [
+        "A message sent on one device shows on the other, and so does the card the bot answers with",
+        "Answered on one, the card is answered on the other, and the bot's words come there too",
+        "A new name shows on the other",
+        "Messages deleted on one are gone on the other",
+      ],
+    },
+  },
   "T-A6": {
     says: "Words added while a bot works are read once, in the order typed",
     code: ["apps/server/host/turn-sends.ts", "apps/server/host/quick-replies.ts", "apps/server/steer-queue.ts", "apps/server/routes/bot-messages.ts", "apps/server/drivers/openai-chat.ts", "apps/server/drivers/steered-messages.ts"],
