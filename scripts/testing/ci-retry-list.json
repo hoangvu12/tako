@@ -48,6 +48,14 @@
       "reason": "Red, then green on the same commit in the browser pass 52676806599: 1201 redraws while the open bot answers, at most 1200. Eight counts each of three versions, the last green one among them, are 1165 to 1172 most times; now and then the open chat is drawn once more as the answer comes in, which gave 1194, 1198 and 1236.",
       "since": "2026-12-30",
       "expires": "2027-01-13"
+    },
+    {
+      "file": "apps/server/home-index.e2e.test.ts",
+      "test": "the Index on Home > lists a bot created on another Device within a second, read from Home",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in main's run 52747295045: a bot made on one computer was not in the other computer's list within the second the test allows. Three servers share the machine with other test files at that moment. The second stays as it is, because it is what the test promises.",
+      "since": "2026-12-30",
+      "expires": "2027-01-13"
     }
   ]
 }
