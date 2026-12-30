@@ -8,9 +8,9 @@ const tako = takoForThisFile({ permissionMode: "auto" });
 const cuts = { "a crash": () => tako.isKilledAndStartsAgain(), "off and on": () => tako.isSwitchedOffAndOn() };
 
 for (const [cut, isCut] of Object.entries(cuts)) {
-  mappedTest("T-B3", ["B2.4", "C3.3"], async (step) => {
+  mappedTest("T-B3", ["B2.4"], async (step) => {
     const { person } = tako;
-    const chairs = new GetsStuck("counting the chairs"), books = new GetsStuck("sorting the books");
+    const chairs = new GetsStuck("counting the chairs");
     let job = "";
     const kim = await person.makesBot("Kim", {
       "Count the chairs": async () => {
@@ -28,6 +28,24 @@ for (const [cut, isCut] of Object.entries(cuts)) {
       " finished job ": async (turn) => (await turn.uses("assignment_status", { id: job })).includes("40 chairs.") ? "Kim found 40 chairs." : "I can't read what Kim found.",
       "Is that all": async () => "That is all.",
     });
+
+    await person.writes(tom, "Ask Kim about the chairs");
+    await person.seesTheEndOfTheTurn(tom, "I asked Kim.");
+    await chairs.isInTheMiddle();
+    await isCut();
+
+    await step("What another bot was asked for still comes back, once", async () => {
+      await person.sees(tom, "Kim found 40 chairs.");
+      await person.writes(tom, "Is that all");
+      await person.sees(tom, "That is all.");
+      expect(await person.hasHeard(tom, "Kim found 40 chairs.")).toHaveLength(1);
+      expect(chairs.times).toBe(2);
+    });
+  }, cut);
+
+  mappedTest("T-B3", ["C3.3"], async (step) => {
+    const { person } = tako;
+    const books = new GetsStuck("sorting the books");
     const rik = await person.makesBot("Rik", {
       "Have the books sorted": async (turn) => {
         await turn.uses("start_thread", { title: "Books", message: "Sort the books" });
@@ -42,21 +60,11 @@ for (const [cut, isCut] of Object.entries(cuts)) {
       "Is that all": async () => "That is all.",
     });
 
-    await person.writes(tom, "Ask Kim about the chairs");
     await person.writes(rik, "Have the books sorted");
-    await person.seesTheEndOfTheTurn(tom, "I asked Kim.");
     await person.seesTheEndOfTheTurn(rik, "A thread sorts them.");
-    await chairs.isInTheMiddle();
     await books.isInTheMiddle();
     await isCut();
 
-    await step("What another bot was asked for still comes back, once", async () => {
-      await person.sees(tom, "Kim found 40 chairs.");
-      await person.writes(tom, "Is that all");
-      await person.sees(tom, "That is all.");
-      expect(await person.hasHeard(tom, "Kim found 40 chairs.")).toHaveLength(1);
-      expect(chairs.times).toBe(2);
-    });
     await step("A thread that was at work goes on, and its result comes back once", async () => {
       await person.sees(rik, "The books are sorted.");
       await person.writes(rik, "Is that all");
