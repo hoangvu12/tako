@@ -43,7 +43,8 @@ beforeAll(async () => {
   routine = (await api(laptop, "POST", "routines", { ...later, botId: scout.id })).routine;
   for (const server of [home, desk]) await vi.waitFor(async () => expect(await shows(server)).toBe(false), POLL);
   for (const server of [home, desk]) await vi.waitFor(async () => expect((await api(server, "GET", "routines")).routines).toHaveLength(1), POLL);
-  await api(home, "PUT", "bots/order", { botIds: [writer.id, scout.id, clerk.id] });
+  const placed = await api(home, "PUT", "bots/order", { botIds: [writer.id, scout.id, clerk.id] });
+  expect(placed.status, JSON.stringify(placed)).toBe(200);
 }, 120_000);
 
 afterAll(async () => { await linked?.close(); }, 60_000);

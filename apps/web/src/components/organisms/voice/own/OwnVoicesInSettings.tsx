@@ -4,8 +4,7 @@ import { AudioLines } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useMainBot } from "@/lib/main-bot";
-import { useOwnVoices } from "@/state/server-data/own-voices";
-import { useOfferedParts } from "@/state/server-data/voice";
+import { useOwnVoicesInSettings } from "@/state/server-data/own-voices";
 import { Pressable } from "@/components/atoms/Pressable";
 import { rowCls, rowEndCls, RowText } from "@/components/molecules/Row";
 import { Card } from "@/components/molecules/RowGroup";
@@ -14,8 +13,7 @@ import { AddVoice } from "./AddVoice";
 import { DashedPlus, HearOwnVoice, OwnVoiceMenu, whoSpeaksWith } from "./OwnVoiceRows";
 
 export function OwnVoicesInSettings() {
-  const aModelCopiesVoices = useOfferedParts().value?.speaks.some(({ models }) => models.some(({ onComputer }) => onComputer?.copiesVoices)) ?? false;
-  const { value } = useOwnVoices({ isWanted: aModelCopiesVoices }), saidInChat = useMainBot()?.threadId;
+  const { value } = useOwnVoicesInSettings(), saidInChat = useMainBot()?.threadId;
   const [isAdding, setAdding] = useState(false);
   if (!value) return null;
   return (

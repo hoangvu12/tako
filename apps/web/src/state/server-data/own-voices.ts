@@ -9,7 +9,7 @@ import { snapshotArrays } from "../api";
 import { useChanges } from "./changes";
 import type { Read } from "./read";
 import { useAskedDevice, useRead } from "./use-read";
-import { askVoiceAgain } from "./voice";
+import { askVoiceAgain, useOfferedParts } from "./voice";
 
 const PATH = "/api/voice/own", WORKS = `${PATH}/works`;
 const OF_THE_BOTS_COMPUTER: Read<OwnVoicesAndWorks> = {
@@ -66,4 +66,11 @@ export function useOwnVoices({ isWanted = true, onBotsComputer = false } = {}) {
     remove: (id: string) => saveForReply<unknown>({ of: id, path: voice(id), method: "DELETE", replied: (kept) => ({ ...kept, voices: kept.voices.filter((one) => one.id !== id) }) }).finally(askVoiceAgain),
     end: (id: string) => saveForReply<unknown>({ of: id, path: work(id), method: "DELETE", replied: (kept) => ({ ...kept, works: kept.works.filter((one) => one.id !== id) }) }),
   };
+}
+
+export function useOwnVoicesInSettings(): { value: OwnVoicesAndWorks | null; isArriving: boolean } {
+  const parts = useOfferedParts();
+  const aModelCopiesVoices = parts.value?.speaks.some(({ models }) => models.some(({ onComputer }) => onComputer?.copiesVoices)) ?? false;
+  const { value, failed } = useOwnVoices({ isWanted: aModelCopiesVoices });
+  return { value, isArriving: parts.value ? aModelCopiesVoices && !value && !failed : !parts.failed };
 }

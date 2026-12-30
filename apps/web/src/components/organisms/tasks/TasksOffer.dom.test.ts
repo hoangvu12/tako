@@ -37,7 +37,8 @@ it.each([
   expect(screen.textContent).toBe("");
   expect(asked).not.toContain("/api/tracked-tasks");
   answerSession();
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  if (readsTasks) await vi.waitFor(() => expect(asked).toContain("/api/tracked-tasks"), { timeout: 10_000 });
+  else await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.textContent).toBe(offered);
   expect(asked.includes("/api/tracked-tasks")).toBe(readsTasks);
 });

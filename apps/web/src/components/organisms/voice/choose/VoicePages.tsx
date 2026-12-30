@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
 import { friendlyError } from "@/lib/plain-error";
+import { useOwnVoicesInSettings } from "@/state/server-data/own-voices";
 import { useStore } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TextField } from "@/components/atoms/TextField";
@@ -60,6 +61,7 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   const elevenLabsAgent = useAgentInUse(voice?.callService === "elevenlabs").value;
   const services = useVoiceServices() ?? [];
   const { value: presets } = useSavedPresets();
+  const { isArriving: ownVoicesArrive } = useOwnVoicesInSettings();
   const notRead = useVoiceReadsThatFailed();
   const noPresetInUse = presets?.inUse === null || (voice?.callService === "elevenlabs" && elevenLabsAgent && !agentTakingCalls(elevenLabsAgent));
   const callsUse = noPresetInUse ? null : voice?.callService ?? null;
@@ -75,7 +77,7 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   const inAPreset = new Set(presets?.builtIn.map(serviceOf));
   const hearOnly = services.filter((service) => service.configured && !inAPreset.has(service.id));
   if (notRead.nothingToShow) return <div className="min-h-[31rem]"><VoiceNotRead block="voice-unread" onTryAgain={notRead.askAgain} /></div>;
-  if (!presets) return <div aria-busy="true" data-voice-lists-arriving="" className="min-h-[31rem]" />;
+  if (!presets || ownVoicesArrive) return <div aria-busy="true" data-voice-lists-arriving="" className="min-h-[31rem]" />;
   return (
     <>
       <PresetList presets={presets} troubleInUse={troubleInUse} onOpen={toService} />
