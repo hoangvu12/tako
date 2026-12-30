@@ -1160,6 +1160,7 @@
   "sidebar.update.howOther": "Whoever runs that server updates it with: {command}",
   "sidebar.update.howOtherRestart": "Whoever runs that server updates it with: {command}, then restarts it",
   "sidebar.update.checkFailed": "Couldn't check for updates. Try again.",
+  "sidebar.update.checkFailedShort": "Couldn't check. Try again.",
   "sidebar.update.reloadPage": "Reload to update",
   "sidebar.update.pageVersion": "This page is out of date",
   "sidebar.update.readyShort": "Update ready",

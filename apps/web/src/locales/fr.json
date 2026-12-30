@@ -397,6 +397,7 @@
   "sidebar.update.howOther": "La personne qui gère ce serveur le met à jour avec : {command}",
   "sidebar.update.howOtherRestart": "La personne qui gère ce serveur le met à jour avec : {command}, puis le redémarre",
   "sidebar.update.checkFailed": "Impossible de rechercher les mises à jour — réessayez",
+  "sidebar.update.checkFailedShort": "Échec. Réessayez.",
   "chat.day.today": "Aujourd'hui",
   "chat.day.yesterday": "Hier",
   "chat.timeline.title": "Chronologie d'exécution",

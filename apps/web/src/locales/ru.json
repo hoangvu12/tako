@@ -675,6 +675,7 @@
   "sidebar.update.howDesktop": "Обновления приходят из приложения {app} на компьютере, где работают эти боты",
   "sidebar.update.howDownload": "Скачайте с {site}",
   "sidebar.update.checkFailed": "Не удалось проверить обновления — попробуйте снова",
+  "sidebar.update.checkFailedShort": "Не вышло. Повторите.",
   "sidebar.update.reloadPage": "Перезагрузить для обновления",
   "sidebar.update.pageVersion": "Эта страница устарела",
   "links.card.pullRequest": "Пулл-реквест {id}",

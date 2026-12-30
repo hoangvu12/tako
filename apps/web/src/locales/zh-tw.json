@@ -686,6 +686,7 @@
   "sidebar.update.howOther": "由執行該伺服器的人使用以下指令更新：{command}",
   "sidebar.update.howOtherRestart": "由執行該伺服器的人使用以下指令更新：{command}，然後重新啟動它",
   "sidebar.update.checkFailed": "無法檢查更新 — 請再試一次",
+  "sidebar.update.checkFailedShort": "檢查失敗，請再試一次。",
   "chat.announce.replied": "{name} 已回覆：{text}",
   "chat.announce.repliedEmpty": "{name} 已回覆",
   "chat.announce.approval": "{name} 需要你的核准",

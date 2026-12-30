@@ -4,6 +4,7 @@ import type { MenuRow } from "@/components/molecules/Menu";
 import { showsOtherServer } from "@/components/organisms/settings/AppVersionRow";
 import { Check, Loader2, RefreshCw } from "@/icons";
 import { appVersion, openExternalLink } from "@/lib/app-links";
+import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
 import { friendlyError } from "@/lib/plain-error";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
@@ -17,7 +18,7 @@ function UpdateIcon({ phase }: { phase: ServerUpdatePhase }) {
 }
 
 export function updateNoteworthy(phase: ServerUpdatePhase): boolean {
-  return phase !== "idle" && phase !== "up-to-date" && phase !== "checking";
+  return phase === "available" || phase === "reload";
 }
 
 interface UpdateEntry {
@@ -69,12 +70,12 @@ export function useServerUpdateItem({ isOwnPage = false } = {}): UpdateEntry {
   return {
     phase, check, label: row.label, detail,
     item: {
-      key: "update", label: row.label,
-      note: detail,
+      key: "update",
+      ...(phase === "error" ? { label: t("sidebar.update.checkFailedShort") } : { label: row.label, note: detail }),
       icon: <UpdateIcon phase={phase} />,
       disabled: phase === "checking",
       keepsOpen: true,
-      dot: phase === "error" ? "danger" : phase === "available" || phase === "reload" ? "accent" : undefined,
+      dot: updateNoteworthy(phase) ? "accent" : undefined,
       onSelect: () => {
         if (phase === "available" && check?.releaseUrl) return void openExternalLink(check.releaseUrl);
         if (phase === "reload") return window.location.reload();

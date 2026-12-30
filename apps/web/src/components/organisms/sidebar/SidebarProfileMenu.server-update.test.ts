@@ -133,7 +133,7 @@ it("says a check failed, and finds the update on the next try", async () => {
   answer = "unreachable";
   await open();
   await press();
-  expect(row()).toMatchObject({ label: "Couldn't check for updates. Try again.", dot: "danger" });
+  expect(row()).toMatchObject({ label: "Couldn't check. Try again.", dot: undefined });
   answer = npmServer;
   await press();
   expect(row().label).toBe("Version 0.1.127 available (release notes)");
@@ -164,5 +164,5 @@ it("in the app on this computer, says that its own check failed instead of calli
   const idle = { mode: "self", ready: null, available: null, manual: null, failed: false };
   let state = idle;
   const appUpdate = { state: async () => state, download: async () => { state = { ...idle, failed: true }; } };
-  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true }, appUpdate } })).toEqual({ label: "Couldn't check for updates. Try again.", note: undefined, dot: "danger" });
+  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true }, appUpdate } })).toEqual({ label: "Couldn't check. Try again.", note: undefined, dot: undefined });
 });

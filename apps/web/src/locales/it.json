@@ -652,6 +652,7 @@
   "sidebar.update.howDesktop": "Gli aggiornamenti arrivano dall'app {app} sul computer dove girano questi bot",
   "sidebar.update.howDownload": "Scaricalo da {site}",
   "sidebar.update.checkFailed": "Impossibile controllare gli aggiornamenti — riprova",
+  "sidebar.update.checkFailedShort": "Controllo fallito. Riprova.",
   "sidebar.update.reloadPage": "Ricarica per aggiornare",
   "sidebar.update.pageVersion": "Questa pagina non è aggiornata",
   "links.card.reference": "Issue o pull request {id}",

@@ -775,6 +775,7 @@
   "sidebar.update.howOther": "由运行该服务器的人使用以下命令更新：{command}",
   "sidebar.update.howOtherRestart": "由运行该服务器的人使用以下命令更新：{command}，然后重启它",
   "sidebar.update.checkFailed": "无法检查更新——请重试。",
+  "sidebar.update.checkFailedShort": "检查失败，请重试。",
   "sidebar.update.reloadPage": "重新加载以更新",
   "sidebar.update.pageVersion": "此页面已过时",
   "sidebar.update.readyShort": "更新就绪",

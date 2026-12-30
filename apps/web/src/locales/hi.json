@@ -398,6 +398,7 @@
   "sidebar.update.howOther": "जो उस सर्वर को चलाते हैं, वे इसे इससे अपडेट करते हैं: {command}",
   "sidebar.update.howOtherRestart": "जो उस सर्वर को चलाते हैं, वे इसे इससे अपडेट करते हैं: {command}, फिर इसे रीस्टार्ट करते हैं",
   "sidebar.update.checkFailed": "अपडेट की जाँच नहीं हो सकी — फिर से कोशिश करें",
+  "sidebar.update.checkFailedShort": "जाँच नहीं हुई। फिर करें।",
   "chat.day.today": "आज",
   "chat.day.yesterday": "कल",
   "chat.timeline.title": "निष्पादन की समयरेखा",

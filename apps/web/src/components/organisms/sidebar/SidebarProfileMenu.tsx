@@ -50,9 +50,9 @@ export function accountLabel(name: string, { automationsNeedYou }: { automations
 export type AccountDot = "danger" | "accent";
 const DOT_COLOR: Record<AccountDot, string> = { danger: "bg-danger", accent: "bg-accent" };
 
-export function accountDot({ automationsNeedYou, update }: { automationsNeedYou: boolean; update: "failed" | "news" | null }): AccountDot | null {
-  if (automationsNeedYou || update === "failed") return "danger";
-  return update ? "accent" : null;
+export function accountDot({ automationsNeedYou, hasUpdate }: { automationsNeedYou: boolean; hasUpdate: boolean }): AccountDot | null {
+  if (automationsNeedYou) return "danger";
+  return hasUpdate ? "accent" : null;
 }
 
 export interface Account {
@@ -112,12 +112,11 @@ export function SidebarProfileMenu({ account, named = false }: { account?: Accou
     onUsage: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }),
     onSettings: () => dispatch({ type: "toggleAppSettings" }),
   });
-  const noteworthy = updateNoteworthy(update.phase);
   const needsYou = Boolean(automation);
   const initials = computer ? computer[0]!.toUpperCase() : profileInitials(profile);
   const nameless = simple && initials === "?" ? <UserRound size={18} strokeWidth={1.75} aria-hidden /> : undefined;
   const label = accountLabel(name, { automationsNeedYou: needsYou });
-  const dot = accountDot({ automationsNeedYou: needsYou, update: noteworthy ? (update.phase === "error" ? "failed" : "news") : null });
+  const dot = accountDot({ automationsNeedYou: needsYou, hasUpdate: updateNoteworthy(update.phase) });
 
   return (
     <>

@@ -682,6 +682,7 @@
   "sidebar.update.howOther": "そのサーバーを運用している人が更新します: {command}",
   "sidebar.update.howOtherRestart": "そのサーバーを運用している人が更新します: {command}（実行後にそのサーバーを再起動）",
   "sidebar.update.checkFailed": "アップデートを確認できませんでした — もう一度お試しください",
+  "sidebar.update.checkFailedShort": "確認できませんでした。もう一度どうぞ。",
   "sidebar.update.reloadPage": "再読み込みして更新",
   "sidebar.update.pageVersion": "このページは古いバージョンです",
   "links.card.pullRequest": "プルリクエスト {id}",

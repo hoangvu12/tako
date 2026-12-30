@@ -670,6 +670,7 @@
   "sidebar.update.howOther": "Quem administra esse servidor o atualiza com: {command}",
   "sidebar.update.howOtherRestart": "Quem administra esse servidor o atualiza com: {command} e depois o reinicia",
   "sidebar.update.checkFailed": "Não foi possível verificar atualizações — tente de novo",
+  "sidebar.update.checkFailedShort": "Não deu. Tente de novo.",
   "links.card.pullRequest": "Pull request {id}",
   "links.card.issue": "Issue {id}",
   "links.card.reference": "Issue ou pull request {id}",

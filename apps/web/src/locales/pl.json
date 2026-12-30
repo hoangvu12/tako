@@ -665,6 +665,7 @@
   "sidebar.update.howOther": "Osoba, która prowadzi ten serwer, aktualizuje go przez: {command}",
   "sidebar.update.howOtherRestart": "Osoba, która prowadzi ten serwer, aktualizuje go przez: {command}, a następnie uruchamia go ponownie",
   "sidebar.update.checkFailed": "Nie udało się sprawdzić aktualizacji — spróbuj ponownie",
+  "sidebar.update.checkFailedShort": "Nie udało się. Spróbuj znów.",
   "sidebar.update.reloadPage": "Odśwież, aby zaktualizować",
   "sidebar.update.pageVersion": "Ta strona jest nieaktualna",
   "links.card.pullRequest": "Żądanie ściągnięcia {id}",

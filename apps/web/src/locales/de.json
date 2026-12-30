@@ -1260,6 +1260,7 @@
   "sidebar.update.howOther": "Wer diesen Server betreibt, aktualisiert ihn mit: {command}",
   "sidebar.update.howOtherRestart": "Wer diesen Server betreibt, aktualisiert ihn mit: {command} und startet ihn danach neu",
   "sidebar.update.checkFailed": "Suche nach Updates fehlgeschlagen — erneut versuchen",
+  "sidebar.update.checkFailedShort": "Ging nicht. Nochmal?",
   "sidebar.update.reloadPage": "Zum Aktualisieren neu laden",
   "sidebar.update.pageVersion": "Diese Seite ist veraltet",
   "sidebar.update.readyShort": "Update bereit",

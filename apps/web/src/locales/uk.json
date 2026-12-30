@@ -489,6 +489,7 @@
   "sidebar.update.howOther": "Той, хто керує цим сервером, оновлює його командою: {command}",
   "sidebar.update.howOtherRestart": "Той, хто керує цим сервером, оновлює його командою: {command}, а потім перезапускає",
   "sidebar.update.checkFailed": "Не вдалося перевірити оновлення — спробуйте ще раз",
+  "sidebar.update.checkFailedShort": "Не вдалося. Спробуйте ще.",
   "chat.day.today": "Сьогодні",
   "chat.day.yesterday": "Вчора",
   "chat.timeline.title": "Таймлайн виконання",
