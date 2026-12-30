@@ -1,12 +1,10 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
-import { waitForExit } from "./testing/cleanup.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
+import { MOVED_CLOCK, movedClock, type MovedClock } from "./testing/moved-clock.ts";
 
 type Answer = { status: 429; retryAfter?: string } | { status: 402 } | { status: 200 };
 
@@ -52,14 +50,13 @@ interface Fixture {
   control: (...args: string[]) => Promise<any>;
   provider: Provider;
   dataDir: string;
-  logPath: string;
+  clock: MovedClock;
 }
 
-async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) {
+async function withRateLimitFixture(env: NodeJS.ProcessEnv, check: (fixture: Fixture) => Promise<void>) {
   const provider = await startProvider();
-  const fixture = await launchVerificationServer({});
+  const fixture = await launchVerificationServer({ ...env, FAKE_CHAT_RETRY_SCALE: "0.01", TAKO_QUOTA_SWITCH: "0" });
   const { dataDir, url, logPath } = fixture.info;
-  let server: ChildProcess | undefined;
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(url + path, {
       method, headers: { "content-type": "application/json", origin: url },
@@ -71,20 +68,6 @@ async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) 
   };
   const control = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
   try {
-    await waitForExit(fixture.child, { signal: "SIGTERM" });
-    const log = openSync(logPath, "a", 0o600);
-    server = spawn(process.execPath, [
-      "--experimental-strip-types", "--import", new URL("./testing/limit-clock-hooks.mjs", import.meta.url).href, fileURLToPath(new URL("./index.ts", import.meta.url)),
-    ], {
-      cwd: fileURLToPath(new URL("../..", import.meta.url)),
-      env: { ...verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), TAKO_TEST_LIMIT_CLOCK: "1", FAKE_CHAT_RETRY_SCALE: "0.01",
-        TAKO_QUOTA_SWITCH: "0" },
-      stdio: ["ignore", log, log],
-    });
-    closeSync(log);
-    await expect.poll(async () => {
-      try { return (await fetch(url + "/api/health", { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
-    }, { timeout: 20_000 }).toBe(true);
     await api("PUT", "/api/config", {
       openaiCompat: { url: `http://127.0.0.1:${provider.port}/v1`, key: "fixture-minimax-key", model: "minimax-m3" },
       instances: { openaiCompat: { driver: "openai-compat" } },
@@ -92,15 +75,17 @@ async function withRateLimitFixture(check: (fixture: Fixture) => Promise<void>) 
     const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; chiefOfStaff?: boolean }> };
     const starter = bots.find((bot) => bot.chiefOfStaff);
     if (starter) await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
-    await check({ api, control, provider, dataDir, logPath });
+    await check({ api, control, provider, dataDir, clock: movedClock(dataDir) });
   } finally {
-    await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
     await new Promise<void>((resolve) => provider.server.close(() => resolve()));
     console.info(JSON.stringify({ logPath, fixtureRemoved: !existsSync(dataDir) }));
   }
 }
 
+const AFTER_RESET_MS = 30_000, SPREAD_AT_MOST_MS = 30_000;
+const FIRST_REFUSAL_MS = 60_000, SECOND_REFUSAL_MS = 2 * FIRST_REFUSAL_MS, THIRD_REFUSAL_MS = 2 * SECOND_REFUSAL_MS;
+const RETRY_AFTER_MS = 20_000, WAIT_AFTER_A_RESUME_MS = Math.max(FIRST_REFUSAL_MS, RETRY_AFTER_MS + AFTER_RESET_MS);
 const SIDE_JOB = "You write one short chat message for";
 const messagesOf = async (api: Fixture["api"], threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=200`)).messages as any[];
 const errorRows = (messages: any[]) => messages.filter((message) => message.tool?.name?.startsWith("error:"));
@@ -116,10 +101,10 @@ async function scoutOnMiniMax(control: Fixture["control"]) {
 }
 
 it("a key answering 429 with no Retry-After: the turn and the next message wait without asking the key again, then carry on by themselves", async () => {
-  await withRateLimitFixture(async ({ api, control, provider, dataDir }) => {
+  await withRateLimitFixture(MOVED_CLOCK, async ({ api, control, provider, dataDir, clock }) => {
     const { botId, threadId } = await scoutOnMiniMax(control);
     provider.answer = { status: 429 };
-    const sentAt = Date.now();
+    const sentAt = clock.now();
     await control("send", "--bot", botId, "--task", threadId, "--text", "Draft the reply to Acme");
     expect((await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30")).status).toBe("failed");
     expect(provider.requests.filter((body) => !body.includes(SIDE_JOB))).toHaveLength(4);
@@ -127,26 +112,35 @@ it("a key answering 429 with no Retry-After: the turn and the next message wait 
     await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold, { timeout: 10_000 }).toBeDefined();
     const row = errorRows(await messagesOf(api, threadId)).at(-1).tool;
     expect(row.reason).toBe("usage_limit");
-    expect(row.limitHold.resetsAt).toBeGreaterThanOrEqual(sentAt);
-    expect(row.limitHold.resetsAt).toBeLessThan(Date.now() + 4_000);
+    expect(row.limitHold.resetsAt).toBeGreaterThanOrEqual(sentAt + FIRST_REFUSAL_MS);
+    expect(row.limitHold.resetsAt).toBeLessThanOrEqual(clock.now() + FIRST_REFUSAL_MS);
     expect(heldTurns(dataDir)).toEqual([expect.objectContaining({ threadId, engine: "openaiCompat", rate: true, request: "Draft the reply to Acme" })]);
 
+    const sentAgainAt = clock.now();
     await control("send", "--bot", botId, "--task", threadId, "--text", "Also cc Dana");
     await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30");
     expect(provider.requests.filter((body) => !body.includes(SIDE_JOB)).length).toBe(8);
     await expect.poll(() => heldTurns(dataDir), { timeout: 10_000 }).toEqual([expect.objectContaining({ threadId, rate: true, request: "Also cc Dana" })]);
-    const secondTurn = provider.requests.length;
+    const secondRefusedBy = clock.now(), secondTurn = provider.requests.length;
 
-    await expect.poll(() => provider.requests.length, { timeout: 30_000, interval: 250 }).toBeGreaterThan(secondTurn);
-    await expect.poll(() => heldTurns(dataDir)[0]?.resumes, { timeout: 30_000, interval: 250 }).toBe(1);
-    await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold, { timeout: 30_000, interval: 250 }).toBeDefined();
-    const afterResume = provider.requests.length;
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    expect(provider.requests.length).toBe(afterResume);
+    await clock.moveTo(sentAgainAt + SECOND_REFUSAL_MS + AFTER_RESET_MS - 1_000);
+    expect(heldTurns(dataDir)[0]).toMatchObject({ resumes: 0 });
+    expect(provider.requests.length, "a second before the second refusal's wait can end, twice the first").toBe(secondTurn);
+    const thirdRefusedAfter = clock.now();
+    await clock.moveTo(secondRefusedBy + SECOND_REFUSAL_MS + AFTER_RESET_MS + SPREAD_AT_MOST_MS + 1_000);
+    expect(provider.requests.length, "the wait is over").toBeGreaterThan(secondTurn);
+    await expect.poll(() => heldTurns(dataDir)[0], { timeout: 10_000 }).toMatchObject({ resumes: 1, wakeAt: expect.toSatisfy((at: number) => at > clock.now()) });
+    await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold, { timeout: 10_000 }).toBeDefined();
+    const thirdRefusedBy = clock.now(), afterResume = provider.requests.length;
+    await clock.moveTo(thirdRefusedAfter + THIRD_REFUSAL_MS + AFTER_RESET_MS - 1_000);
+    expect(heldTurns(dataDir)[0]).toMatchObject({ resumes: 1 });
+    expect(provider.requests.length, "a second before the third one's can end, twice as long again").toBe(afterResume);
 
     provider.answer = { status: 200 };
+    await clock.moveTo(thirdRefusedBy + THIRD_REFUSAL_MS + AFTER_RESET_MS + SPREAD_AT_MOST_MS + 1_000);
+    expect(provider.requests.length, "the wait is over").toBeGreaterThan(afterResume);
     await expect.poll(async () => (await messagesOf(api, threadId)).findLast((message) => message.role === "bot" && message.kind === "text")?.text,
-      { timeout: 60_000, interval: 500 }).toBe("fixture reply");
+      { timeout: 10_000 }).toBe("fixture reply");
     const resumed = provider.requests.at(-1)!;
     expect(resumed).toContain("Also cc Dana");
     await expect.poll(() => heldTurns(dataDir), { timeout: 10_000 }).toEqual([]);
@@ -155,7 +149,7 @@ it("a key answering 429 with no Retry-After: the turn and the next message wait 
 }, 240_000);
 
 it("a 429 naming a Retry-After waits that long; a 402 is told once as out of credit and not sent again", async () => {
-  await withRateLimitFixture(async ({ api, control, provider }) => {
+  await withRateLimitFixture({}, async ({ api, control, provider, dataDir }) => {
     const { botId, threadId } = await scoutOnMiniMax(control);
     provider.answer = { status: 429, retryAfter: "20" };
     const sentAt = Date.now();
@@ -167,6 +161,7 @@ it("a 429 naming a Retry-After waits that long; a 402 is told once as out of cre
     expect(row.limitHold.resetsAt - sentAt).toBeGreaterThanOrEqual(19_000);
     expect(row.limitHold.resetsAt - Date.now()).toBeLessThanOrEqual(20_000);
     await api("POST", `/api/bots/${botId}/interrupt`, { threadId });
+    await expect.poll(() => heldTurns(dataDir), { timeout: 5_000 }).toEqual([]);
 
     const { bot: other } = await control("new-bot", "--name", "Ledger");
     provider.answer = { status: 402 };
@@ -182,26 +177,38 @@ it("a 429 naming a Retry-After waits that long; a 402 is told once as out of cre
 }, 180_000);
 
 it("a key asking for Retry-After 20 three times in a row: the turn keeps waiting each time and then finishes", async () => {
-  await withRateLimitFixture(async ({ api, control, provider, dataDir }) => {
+  await withRateLimitFixture(MOVED_CLOCK, async ({ api, control, provider, dataDir, clock }) => {
     const { botId, threadId } = await scoutOnMiniMax(control);
     provider.answer = { status: 429, retryAfter: "20" };
+    const sentAt = clock.now();
     await control("send", "--bot", botId, "--task", threadId, "--text", "Book the venue");
     expect((await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30")).status).toBe("failed");
     await expect.poll(() => heldTurns(dataDir), { timeout: 10_000 }).toEqual([expect.objectContaining({ threadId, rate: true, resumes: 0 })]);
     const turnRequests = () => provider.requests.filter((body) => !body.includes(SIDE_JOB)).length;
+    let refusedAfter = sentAt, refusedBy = clock.now(), wait = RETRY_AFTER_MS + AFTER_RESET_MS;
+    const oneSecondEarly = async () => {
+      const waiting = provider.requests.length, held = heldTurns(dataDir);
+      await clock.moveTo(refusedAfter + wait - 1_000);
+      expect(heldTurns(dataDir)).toEqual(held);
+      expect(provider.requests.length, "a second before the wait can end").toBe(waiting);
+    };
     for (const resumes of [1, 2]) {
       const before = turnRequests();
-      await expect.poll(() => heldTurns(dataDir)[0]?.resumes, { timeout: 40_000, interval: 500 }).toBe(resumes);
-      await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold?.resetsAt, { timeout: 15_000, interval: 250 }).toBeGreaterThan(Date.now());
-      expect(heldTurns(dataDir)[0]).toMatchObject({ rate: true });
+      await oneSecondEarly();
+      refusedAfter = clock.now();
+      await clock.moveTo(refusedBy + wait + SPREAD_AT_MOST_MS + 1_000);
+      expect(turnRequests(), "the wait is over").toBeGreaterThan(before);
+      await expect.poll(() => heldTurns(dataDir)[0], { timeout: 10_000 }).toMatchObject({ rate: true, resumes, wakeAt: expect.toSatisfy((at: number) => at > clock.now()) });
+      await expect.poll(async () => errorRows(await messagesOf(api, threadId)).at(-1)?.tool?.limitHold?.resetsAt, { timeout: 10_000 }).toBeGreaterThanOrEqual(refusedAfter + RETRY_AFTER_MS);
       expect(turnRequests() - before, "one resumed turn's own tries, not a storm").toBeLessThanOrEqual(4);
-      const waiting = provider.requests.length;
-      await new Promise((resolve) => setTimeout(resolve, 5_000));
-      expect(provider.requests.length).toBe(waiting);
+      refusedBy = clock.now();
+      wait = WAIT_AFTER_A_RESUME_MS;
     }
+    await oneSecondEarly();
     provider.answer = { status: 200 };
+    await clock.moveTo(refusedBy + wait + SPREAD_AT_MOST_MS + 1_000);
     await expect.poll(async () => (await messagesOf(api, threadId)).findLast((message) => message.role === "bot" && message.kind === "text")?.text,
-      { timeout: 60_000, interval: 500 }).toBe("fixture reply");
+      { timeout: 10_000 }).toBe("fixture reply");
     expect(provider.requests.at(-1)).toContain("Book the venue");
     await expect.poll(() => heldTurns(dataDir), { timeout: 10_000 }).toEqual([]);
     const lines = (await messagesOf(api, threadId)).filter((message) => message.tool?.name?.startsWith("notice:") || message.tool?.name?.startsWith("Claude") || /stopped waiting/.test(message.tool?.name ?? ""));
@@ -210,26 +217,31 @@ it("a key asking for Retry-After 20 three times in a row: the turn keeps waiting
 }, 240_000);
 
 it("a turn the person did not start while the key waits (a webhook's run) waits too, asks the key nothing meanwhile, and is never dropped", async () => {
-  await withRateLimitFixture(async ({ api, control, provider }) => {
+  await withRateLimitFixture(MOVED_CLOCK, async ({ api, control, provider, clock }) => {
     const { botId, threadId } = await scoutOnMiniMax(control);
     provider.answer = { status: 429, retryAfter: "20" };
+    const sentAt = clock.now();
     await control("send", "--bot", botId, "--task", threadId, "--text", "Watch the deploys");
     expect((await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30")).status).toBe("failed");
-    const waiting = provider.requests.length;
+    const waiting = provider.requests.length, refusedBy = clock.now();
 
     const hook = await api("POST", "/api/webhooks", { name: "Deploys", prompt: "Say the deploy went out.", botId });
     const delivered = await fetch(hook.credential.url, {
       method: "POST", headers: { authorization: `Bearer ${hook.credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text: "Deploy 42 is live." }),
     });
     expect(delivered.status).toBe(202);
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    const webhookThreads = async () => ((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[]).map((task) => task.threadId as string);
+    await expect.poll(async () => (await webhookThreads()).length, { timeout: 5_000 }).toBe(2);
+    await clock.moveTo(sentAt + RETRY_AFTER_MS - 1_000);
     expect(provider.requests.length, "nothing asks the key while it waits").toBe(waiting);
 
     provider.answer = { status: 200 };
     const replies = async (id: string) => (await messagesOf(api, id)).filter((message) => message.role === "bot" && message.kind === "text").map((message) => message.text);
-    const webhookThreads = async () => ((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[]).map((task) => task.threadId as string);
-    const answers = async () => (await Promise.all((await webhookThreads()).map(replies))).flat().filter((text) => text === "fixture reply").length;
-    await expect.poll(answers, { timeout: 60_000, interval: 500 }).toBe(2);
+    const answered = async (threads: string[]) => (await Promise.all(threads.map(replies))).flat().filter((text) => text === "fixture reply").length;
+    await clock.moveTo(refusedBy + RETRY_AFTER_MS + 2_000);
+    await expect.poll(async () => answered((await webhookThreads()).filter((id) => id !== threadId)), { timeout: 5_000 }).toBe(1);
+    await clock.moveTo(refusedBy + RETRY_AFTER_MS + AFTER_RESET_MS + SPREAD_AT_MOST_MS + 1_000);
+    await expect.poll(async () => answered(await webhookThreads()), { timeout: 5_000 }).toBe(2);
     const tasks = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === botId).tasks as any[];
     const run = tasks.find((task) => task.threadId !== threadId && task.title.startsWith("Deploys"));
     const runRows = await messagesOf(api, run.threadId);

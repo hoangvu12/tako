@@ -229,6 +229,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // Date.now() jumps when a marker file says so, as it does when a suspended machine wakes; timers don't.
   if (parentEnv.TAKO_TEST_RESUME_CLOCK === "1") childEnv.TAKO_TEST_RESUME_CLOCK = "1";
   if (parentEnv.TAKO_TEST_DUE_CLOCK === "1") childEnv.TAKO_TEST_DUE_CLOCK = "1";
+  if (parentEnv.TAKO_TEST_MOVED_CLOCK === "1") childEnv.TAKO_TEST_MOVED_CLOCK = "1";
   if (parentEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1") childEnv.TAKO_TEST_VPS_IDLE_CLOCK = "1";
   if (/^[1-9][0-9]?$/.test(parentEnv.TAKO_VPS_MAX_DESKTOPS ?? "")) childEnv.TAKO_VPS_MAX_DESKTOPS = parentEnv.TAKO_VPS_MAX_DESKTOPS;
   if (parentEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1") childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD = "1";
@@ -261,6 +262,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.TAKO_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_DUE_CLOCK === "1" ? hook("due-clock-hooks.mjs") : []),
+    ...(childEnv.TAKO_TEST_MOVED_CLOCK === "1" ? hook("moved-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_LINK_CLOCK === "1" ? hook("link-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_TAILNET_IN_PROCESS === "1" ? hook("tailnet-in-process-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1" ? hook("vps-idle-clock-hooks.mjs") : []),

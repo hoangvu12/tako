@@ -8,6 +8,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { ENVELOPE_MARK } from "./runtime/envelope.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { MOVED_CLOCK, movedClock } from "./testing/moved-clock.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
@@ -18,13 +19,14 @@ const SETTLED = ". Read it with assignment_status";
 const REPORT_FROM_PEER = "[From @Peer (bot) · report on job";
 const ROUTINE_TURN = "Execute this routine now";
 const TEAMMATES_CUT = "A restart cut these bots' turns";
+const TEAMMATE_WAIT_MS = 45_000;
 const TOKEN = "runtime-paths-external-fixture-token-0123456789abcdef";
 
 const jsonl = (path: string): any[] => existsSync(path)
   ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 
-async function scenario(test: (f: any) => Promise<void>) {
-  const parentEnv: NodeJS.ProcessEnv = { ...process.env };
+async function scenario(test: (f: any) => Promise<void>, env: NodeJS.ProcessEnv = {}) {
+  const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...env };
   const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, { scripted: true });
   const url = session.info.url;
   const dataDir = session.info.dataDir;
@@ -115,7 +117,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     };
     try {
       await test({ api, owner, peer, dataDir, script, say, rows, raw, roots, children, turns, turn, own, told, read, messages, jobStates, bot, runState, startRoutine,
-        tokenOf, gate, open, ready, awaitReady, settle, restart });
+        tokenOf, gate, open, ready, awaitReady, settle, restart, clock: movedClock(dataDir) });
     } catch (error) {
       const names: Record<string, string> = { [owner.id]: "Owner", [peer.id]: "Peer" };
       const summary = {
@@ -239,7 +241,18 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   await f.awaitReady("r3t-owner");
   const token = await f.tokenOf(job);
 
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token);
+  const askedAt = f.clock.now();
+  let hasAnswer = false;
+  const answer = f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token)
+    .finally(() => { hasAnswer = true; });
+  await f.awaitReady("r3t-peer");
+  const peerRunsBy = f.clock.now();
+  await f.clock.moveTo(askedAt + TEAMMATE_WAIT_MS - 1_000);
+  await f.api("GET", "/api/health");
+  expect(hasAnswer, "a second before the wait ends").toBe(false);
+  await f.clock.moveTo(peerRunsBy + TEAMMATE_WAIT_MS + 1_000);
+  await expect.poll(() => hasAnswer, { timeout: 5_000 }).toBe(true);
+  const asked = await answer;
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: true, results: [{ botId: f.peer.id, status: expect.stringMatching(/^(queued|running)$/) }] });
   expect(asked.body.message).not.toContain("Every teammate finished");
@@ -249,7 +262,7 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   f.open("r3t-peer");
   await expect.poll(() => f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed]), { timeout: 45_000 }).toEqual([["O0", false], ["O1", true]]);
   expect(f.told(f.turn("O1"))).toContain(`finished job ${asked.body.results[0].id}${SETTLED}`);
-}), hostTimeout(120_000));
+}, MOVED_CLOCK), hostTimeout(120_000));
 
 it("R4 a one-way notice runs in the two bots' chat and never resumes the sender", () => scenario(async (f) => {
   const notice = "R4-NOTICE: own the release QA from here.";
