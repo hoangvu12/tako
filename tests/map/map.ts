@@ -427,6 +427,16 @@ export const MAP = {
       "K4.2": ["Deleted, a voice leaves neither its recording nor its copy on the disk"],
     },
   },
+  "T-S6": {
+    says: "Cleaning up takes only what it named",
+    code: ["apps/server/disk-clean.ts", "apps/server/disk-room.ts", "apps/server/bot-files.ts", "apps/server/host/storage-host.ts", "apps/server/routes/bot-files.ts", "packages/shared/storage-api.ts"],
+    cases: {
+      "S4.1": [
+        "Cleaned by hand, only the work files of the chosen chat go",
+        "Cleaned by itself, only caches and old temporary files go",
+      ],
+    },
+  },
   "T-I4": {
     says: "The person takes over a bot's browser, signs in and gives it back",
     code: [
