@@ -34,14 +34,6 @@
       "expires": "2027-01-13"
     },
     {
-      "file": "apps/server/respond-replay.e2e.test.ts",
-      "test": "a replayed respond for a settled card > appends no couldn't-deliver message on replay, but still reports an unknown request",
-      "owner": "hoangvu12",
-      "reason": "Red, then green on the same commit in main's run 52654558558: the decision log had no row yet for the answer just given. The server writes that row after it has answered, one after the other, and the test reads the log once, right away.",
-      "since": "2026-12-30",
-      "expires": "2027-01-13"
-    },
-    {
       "file": "apps/server/bot-move-everything.e2e.test.ts",
       "test": "knows every place that holds something of a bot, and brings along what goes along: documents and pages open after the move, there and back",
       "owner": "hoangvu12",
