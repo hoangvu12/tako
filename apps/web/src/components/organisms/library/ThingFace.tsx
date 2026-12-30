@@ -7,7 +7,6 @@ import { cn } from "@/lib/cn";
 import type { LoadedPreview } from "@/state/server-data/link-previews";
 import { siteOf } from "../../../../../../packages/shared/cards/card";
 import type { SentThing } from "../../../../../../packages/shared/sent-things";
-import { pictureOf } from "./thing-picture";
 import { useIsNear } from "./use-link-page";
 
 const EDGE = "shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]";
@@ -36,10 +35,10 @@ function Picture({ src, onError, className }: { src: string; onError: () => void
   return <img ref={picture} src={isNear ? src : undefined} alt="" decoding="async" draggable={false} onError={onError} className={cn("size-full", className)} />;
 }
 
-export function ThingFace({ thing, page, className, onLength }: { thing: SentThing; page?: LoadedPreview; className?: string; onLength?: (length: string) => void }) {
+export function ThingFace({ thing, page, pictureSrc, className, onLength }: { thing: SentThing; page?: LoadedPreview; pictureSrc?: string; className?: string; onLength?: (length: string) => void }) {
   const [hasFailed, setFailed] = useState(false);
-  const picture = page?.image ?? pictureOf(thing), isLogo = page?.image?.logo === true, box = cn("relative flex shrink-0 items-center justify-center overflow-hidden bg-fill text-ink-secondary", className);
-  if (picture && !hasFailed) return <span className={box}><Picture src={picture.src} onError={() => setFailed(true)} className={isLogo ? "object-contain p-1.5" : "object-cover"} /></span>;
+  const src = page?.image?.src ?? pictureSrc, isLogo = page?.image?.logo === true, box = cn("relative flex shrink-0 items-center justify-center overflow-hidden bg-fill text-ink-secondary", className);
+  if (src && !hasFailed) return <span className={box}><Picture src={src} onError={() => setFailed(true)} className={isLogo ? "object-contain p-1.5" : "object-cover"} /></span>;
   if (thing.kind === "video" && thing.stored) return <span className={box}><FirstFrame stored={thing.stored} onLength={onLength} /></span>;
   return <span className={cn(box, EDGE)}><Glyph thing={thing} /></span>;
 }

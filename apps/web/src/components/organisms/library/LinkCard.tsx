@@ -1,6 +1,6 @@
+import { memo } from "react";
 import { Problem } from "@/components/molecules/Problem";
 import { SiteIcon } from "@/components/organisms/found-cards/SiteIcon";
-import { shortAge } from "@/lib/short-age";
 import { siteOf } from "../../../../../../packages/shared/cards/card";
 import type { SentThing } from "../../../../../../packages/shared/sent-things";
 import { Found } from "./Found";
@@ -10,9 +10,9 @@ import { ThingMenu } from "./ThingMenu";
 import { useLinkPage } from "./use-link-page";
 import { useThing, type Shelf } from "./use-thing";
 
-export function LinkCard({ thing, shelf }: { thing: SentThing & { kind: "link" }; shelf: Shelf }) {
-  const { place, shown, page } = useLinkPage(thing), { bot, words, now } = shelf;
-  const used = useThing(shown, shelf);
+export const LinkCard = memo(function LinkCard({ thing, shelf, age, pinProblem }: { thing: SentThing & { kind: "link" }; shelf: Shelf; age: string; pinProblem?: string }) {
+  const { place, shown, page } = useLinkPage(thing), { bot, words } = shelf;
+  const used = useThing(shown, shelf, { pinProblem });
   return (
     <div ref={place} className="min-w-0">
       <ThingMenu
@@ -27,11 +27,11 @@ export function LinkCard({ thing, shelf }: { thing: SentThing & { kind: "link" }
           <span className="mt-auto flex min-w-0 items-center gap-1.5 text-label text-ink-secondary">
             <SiteIcon site={siteOf(thing.url)} size={14} className="rounded-sm" />
             <span className="min-w-0 flex-1 truncate">{secondLine(shown, bot.name)}</span>
-            <span className="shrink-0 tabular-nums text-ink-tertiary group-hover:opacity-0 group-menu-open:opacity-0 touch:opacity-100!">{shortAge(thing.at, now)}</span>
+            <span className="shrink-0 tabular-nums text-ink-tertiary group-hover:opacity-0 group-menu-open:opacity-0 touch:opacity-100!">{age}</span>
           </span>
         </span>
       </ThingMenu>
       <Problem at="row">{used.problem}</Problem>
     </div>
   );
-}
+});

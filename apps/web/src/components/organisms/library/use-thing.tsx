@@ -23,14 +23,13 @@ import { useStoreRef } from "@/state/store-ref";
 import type { ForwardedPart } from "../../../../../../packages/shared/forwarded";
 import type { SentThing } from "../../../../../../packages/shared/sent-things";
 import { nameOf, writer } from "./library-words";
-import { pictureOf } from "./thing-picture";
 
 const ICON = { size: 16, strokeWidth: 1.6 } as const;
 
-export interface Shelf extends Pick<Library, "pin" | "pinFailed"> {
-  bot: Bot;
+export interface Shelf extends Pick<Library, "pin"> {
+  bot: Pick<Bot, "id" | "name">;
+  locale: string;
   words: string;
-  now: number;
   hasBotToForwardTo: boolean;
   showPicture(id: string): void;
 }
@@ -61,9 +60,9 @@ function partOf(thing: SentThing): ForwardedPart | undefined {
   }
 }
 
-export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, pinFailed, showPicture }: Shelf): UsedThing {
+export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, showPicture }: Shelf, { pinProblem, pictureSrc }: { pinProblem?: string; pictureSrc?: string }): UsedThing {
   const { state, dispatch } = useStoreRef();
-  const { place } = thing, name = nameOf(thing), picture = pictureOf(thing);
+  const { place } = thing, name = nameOf(thing);
   const filePath = thing.kind === "file" || thing.kind === "video" ? thing.path : "";
   const save = useLocalFileSave(filePath, name, place);
   const preview = useFilePreview(filePath, name, thing.kind === "file" ? place : undefined);
@@ -81,7 +80,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, pinFai
   const forward = place && hasBotToForwardTo && !(thing.kind === "page" && thing.source !== "html") && (() => openForward({
     threadId: place.threadId, messageId: place.messageId, part: partOf(thing), botId: bot.id, saidBy: writer(thing, bot.name), words: name,
   }));
-  const download = picture ? () => attempt(() => savePicture(picture.src, name), t("attach.downloadFailed"))
+  const download = pictureSrc ? () => attempt(() => savePicture(pictureSrc, name), t("attach.downloadFailed"))
     : thing.kind === "document" ? () => attempt(async () => downloadDocument(await wholeDocument(thing.document.id)), t("attach.downloadFailed"))
     : filePath ? () => void save.save()
     : undefined;
@@ -91,7 +90,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, pinFai
   });
   const open = () => {
     if (thing.kind === "link") return void openExternalLink(thing.url);
-    if (picture) return showPicture(thing.id);
+    if (pictureSrc) return showPicture(thing.id);
     if (thing.kind === "document") return showDocument({ botId: bot.id, id: thing.document.id, title: thing.document.title });
     if (thing.kind === "video") return setWatching(true);
     if (thing.kind === "page") return showInChat?.();
@@ -108,7 +107,7 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, pinFai
   return {
     open,
     menu: menu.filter((row) => row !== false && row !== undefined),
-    problem: problem || (save.state === "failed" ? saveFailureText(save) : pinFailed(thing.id)),
+    problem: problem || (save.state === "failed" ? saveFailureText(save) : pinProblem),
     window: <>{preview.dialog}{isWatching && thing.kind === "video" && <Film thing={thing} onClose={() => setWatching(false)} />}</>,
   };
 }
