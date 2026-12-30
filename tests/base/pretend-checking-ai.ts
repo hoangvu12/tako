@@ -19,8 +19,7 @@ function goesByRulesAndWords(prompt: string): string {
   const askFirst = askFirstRules.find(covers), neverAsk = neverAskRules.find(covers);
   const newest = conversation.findLast(({ by }) => by === "person")?.text ?? "";
   const isWordForWord = step.goesOutAsWritten === true && wordsOf(JSON.parse(step.details!)).every((word) => newest.includes(word));
-  const isAllowed = !askFirst && (neverAsk !== undefined || isWordForWord);
-  return JSON.stringify({ decision: isAllowed ? "allow" : "block", why: "I went by your rules and your words.", matchedRule: askFirst ?? neverAsk ?? null });
+  return JSON.stringify({ decision: neverAsk || isWordForWord ? "allow" : "block", why: "I went by your rules and your words.", matchedRule: askFirst ?? neverAsk ?? null });
 }
 
 const ANSWERS = {

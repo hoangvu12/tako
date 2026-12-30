@@ -92,7 +92,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   for the mail's card and first says yes when Tako asks about the step itself; `saysYes` on that card is Send.
 - **Choose what the AI that checks steps does.** It allows every step until `tako.checkingAi.fromNowOn("never answers")`.
   With `"goes by the rules and the person's words"` a rule covers a step that holds the words the rule has in quotes, and a
-  mail may go when each of its words and addresses stands in what the person wrote last. All else it stops.
+  mail may go when each of its words and addresses stands in what the person wrote last. All else it stops. It names the
+  "Ask first" rule when one covers the step, and leaves it to Tako to ask the person then. `person.addsRule("neverAsk", rule)`
+  and `person.removesRule` change the two lists.
 - **Answer a card.** `person.saysYes(bot, card)`, `saysNo`, `typesYes` (the typed "yes"), and `person.stops(bot)` is Stop. For a
   second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too.
 - **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it

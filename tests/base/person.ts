@@ -140,6 +140,14 @@ export class Person {
     await this.asks("PUT", "/api/config", { permissions: { mode } });
   }
 
+  async addsRule(list: "askFirst" | "neverAsk", rule: string): Promise<void> {
+    await this.asks("POST", "/api/permission-rules", { list, rule });
+  }
+
+  async removesRule(list: "askFirst" | "neverAsk", rule: string): Promise<void> {
+    await this.asks("PATCH", "/api/permission-rules", { list, from: rule, to: "" });
+  }
+
   async savesLogin(host: string, username: string, password: string, bots: WireBot[]): Promise<void> {
     const sealed = await sealsValues(await this.#sealKey(), "login.create", [host, username], { password });
     await this.asks("POST", "/api/logins", { site: host, username, sealed, bots: bots.map(({ id }) => id) });

@@ -74,6 +74,17 @@ export const MAP = {
       "C3.3": ["A thread that was at work goes on, and its result comes back once"],
     },
   },
+  "T-G3": {
+    says: "A rule counts from the next step on, and stops counting when it is removed",
+    code: ["apps/server/permissions", "apps/server/config.ts", "packages/shared/permission-rules.ts"],
+    cases: {
+      "G2.1": [
+        "A new Never ask rule lets the next step run, also in work that is running",
+        "The same rule in both lists: the person is asked first",
+        "A removed rule stops counting at once, also in work that is running",
+      ],
+    },
+  },
   "T-G6": {
     says: "A mail goes out once, to the people and with the words on its card",
     code: [
