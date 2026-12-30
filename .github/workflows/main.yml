@@ -102,6 +102,14 @@ jobs:
         run: |
           node scripts/testing/repeat-red.mjs
           echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
+      - name: the installed server starts, answers and stops
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        working-directory: src
+        env:
+          TAKO_TEST_INSTALLED_TAKO: ${{ runner.temp }}/prefix/bin/tako
+        run: |
+          test -x "$TAKO_TEST_INSTALLED_TAKO"
+          vp test run tests/integration/installed-server.integration.test.ts --reporter=verbose --reporter=github-actions
       - if: ${{ !cancelled() }}
         working-directory: src
         env:

@@ -4,12 +4,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, inject } from "vite-plus/test";
+import { afterAll, beforeAll, inject, onTestFinished } from "vite-plus/test";
 import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
 import type { HomeNetwork } from "./home-network.ts";
-import type { InstalledTako } from "./installed-tako.ts";
 import type { LastRelease } from "./last-release.ts";
 import { leavesLeftovers } from "./leftovers.ts";
 import { LiveConnection } from "./live-connection.ts";
@@ -26,10 +25,16 @@ import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import type { PretendMailbox } from "./pretend-mailbox.ts";
 import { PretendProgramAi } from "./pretend-program-ai.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
+import { familyOf, stillRunning, type Running } from "./processes.ts";
 import { serverCommand } from "./server-command.ts";
-import { startTimeLeft, withinTimeLeft } from "./time-left.ts";
+import { comesTrue, startTimeLeft, withinTimeLeft } from "./time-left.ts";
 import { savesAFinishedVoice, type FinishedVoice } from "./voices.ts";
 import { onRedTell } from "./witness.ts";
+
+export interface Installed {
+  readonly command: string[];
+  installsInto(programs: string): Record<string, string> | Promise<Record<string, string>>;
+}
 
 export interface TakoSettings {
   permissionMode: "auto" | "full" | "supervised";
@@ -41,7 +46,7 @@ export interface TakoSettings {
   standsIn?: HomeNetwork;
   startsAs?: LastRelease;
   disk?: "nearly full";
-  installed?: InstalledTako;
+  installed?: Installed;
 }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
@@ -53,13 +58,17 @@ const LONGEST_FIRST_START_OF_CHROME_MS = 60_000;
 const PORTS_OF_THIS_PROCESS = 10, FIRST_PORT = 20_000, PROCESSES = 1_200;
 let nextPort = FIRST_PORT + (process.pid % PROCESSES) * PORTS_OF_THIS_PROCESS;
 
+async function isFree(port: number): Promise<boolean> {
+  const door = createServer().listen(port, "127.0.0.1");
+  const opened = await once(door, "listening").then(() => true, () => false);
+  door.close();
+  return opened;
+}
+
 async function freePort(): Promise<number> {
   for (;;) {
     const port = nextPort++;
-    const door = createServer().listen(port, "127.0.0.1");
-    const isFree = await once(door, "listening").then(() => true, () => false);
-    door.close();
-    if (isFree) return port;
+    if (await isFree(port)) return port;
   }
 }
 
@@ -86,6 +95,7 @@ export class Tako {
   #updates: Record<string, string> = {};
   #isUpdated = false;
   #server: ChildProcess | undefined;
+  #family: Running[] = [];
   #log = "";
   person!: Person;
 
@@ -101,6 +111,11 @@ export class Tako {
   }
 
   async starts(): Promise<void> {
+    await this.startsInAnEmptyHome();
+    await this.#isUsedBy(await this.#signsAPersonIn("with a token"));
+  }
+
+  async startsInAnEmptyHome(): Promise<void> {
     for (const folder of [this.#dataDir, this.#home, this.#temp, this.#programs]) mkdirSync(folder);
     symlinkSync(process.execPath, join(this.#programs, "node"));
     await this.#programAi.movesInto(this.#programs);
@@ -111,7 +126,14 @@ export class Tako {
     if (this.#settings.installed) this.#updates = await this.#settings.installed.installsInto(this.#programs);
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
-    const signIn = await this.#signsAPersonIn("with a token");
+  }
+
+  async pairsABrowserWithThePrintedCode(): Promise<void> {
+    const code = await comesTrue("Tako prints a pairing code", () => /^pairing code: +(\S+)$/m.exec(this.#log)?.[1]);
+    await this.#isUsedBy(await this.#pairsWith(code, "in the app's window"));
+  }
+
+  async #isUsedBy(signIn: SignIn): Promise<void> {
     const connection = await new Person(this.address, this.#live, this.#ai, signIn, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
       displayName: "Pretend AI", url: await this.webAi.opens(), key: "pretend-key", models: this.#ai.models,
     });
@@ -128,6 +150,7 @@ export class Tako {
   }
 
   async isSwitchedOff(): Promise<void> {
+    this.#family = familyOf(this.#server!.pid!);
     await this.#goesDown("SIGTERM");
   }
 
@@ -168,6 +191,19 @@ export class Tako {
     await this.#comesUpAgain();
   }
 
+  async runs(words: string): Promise<void> {
+    await comesTrue(`a program that Tako started runs with "${words}"`, () => familyOf(this.#server!.pid!).some(({ command }) => command.includes(words)));
+  }
+
+  get leftRunning(): string[] {
+    return stillRunning(this.#family).map(({ command }) => command);
+  }
+
+  async portsInUse(): Promise<number[]> {
+    const free = await Promise.all(this.#ports.map(isFree));
+    return this.#ports.filter((_, index) => !free[index]);
+  }
+
   async isBackByItself(): Promise<void> {
     await this.#isUp(this.#server!);
     await this.person.looksAtTheAppAgain();
@@ -182,6 +218,7 @@ export class Tako {
     this.webAi.closes();
     this.#programAi.closes();
     if (this.#server) await this.#goesDown("SIGTERM");
+    for (const { pid } of stillRunning(this.#family)) process.kill(pid, "SIGKILL");
     rmSync(this.#folder, { recursive: true, force: true, maxRetries: 5 });
   }
 
@@ -217,8 +254,12 @@ export class Tako {
 
   async #signsAPersonIn(signedIn: SignedIn): Promise<SignIn> {
     const opened = await this.answersAProgram("POST", "/api/auth/pairing", { scopes: signedIn === "for chats only" ? ["client"] : ["admin", "client"] });
-    const { code } = opened.said as { code: string };
+    return await this.#pairsWith((opened.said as { code: string }).code, signedIn);
+  }
+
+  async #pairsWith(code: string, signedIn: SignedIn): Promise<SignIn> {
     const paired = await fetch(`${this.address}/api/auth/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, label: "The person", cookie: signedIn !== "with a token" }) });
+    if (!paired.ok) throw new Error(`the pairing code ${code} was refused: ${await paired.text()}`);
     const [cookie] = paired.headers.getSetCookie();
     return cookie ? { cookie: cookie.split(";")[0]! } : { authorization: `Bearer ${(await paired.json() as { token: string }).token}` };
   }
@@ -299,5 +340,11 @@ export function takoForThisFile(settings: TakoSettings): Tako {
     await tako.starts();
   });
   afterAll(() => tako.ends());
+  return tako;
+}
+
+export function takoForThisTest(settings: TakoSettings): Tako {
+  const tako = new Tako(settings);
+  onTestFinished(() => tako.ends());
   return tako;
 }

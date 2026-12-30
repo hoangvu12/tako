@@ -52,7 +52,7 @@ async function run(file, env) {
   const [result] = JSON.parse(readFileSync(report, "utf8")).testResults;
   if (!result) return [{ title: file, isGreen: false, seconds: 0, why: `the run did not start:\n${said}` }];
   const { message, assertionResults } = result;
-  return assertionResults.map(({ title, status, duration, failureMessages }) => ({ title, isGreen: status === "passed", seconds: ((duration ?? 0) / 1000).toFixed(1), why: failureMessages[0] ?? message }));
+  return assertionResults.map(({ title, status, duration, failureMessages, meta }) => ({ title, leftOutBecause: meta.leftOutBecause, isGreen: status === "passed", seconds: ((duration ?? 0) / 1000).toFixed(1), why: failureMessages[0] ?? message }));
 }
 
 async function shareOut(jobs, atOnce) {
@@ -70,9 +70,10 @@ async function seesRed() {
   const server = serverCommandIn(otherVersion);
   console.log(before ? `On the version before (${before.slice(0, 10)}):` : `With ${fault}:`);
   for (const { files, atOnce } of kinds) {
-    for (const { title, isGreen, why } of await shareOut(files.map((file) => () => run(file, { ...page, TAKO_TEST_SERVER_COMMAND: JSON.stringify(server) })), atOnce)) {
+    for (const { title, isGreen, why, leftOutBecause } of await shareOut(files.map((file) => () => run(file, { ...page, TAKO_TEST_SERVER_COMMAND: JSON.stringify(server) })), atOnce)) {
       const [, step, reason] = /went red in the step "(.+?)"\..*\n\n(.*)/.exec(why ?? "") ?? [];
-      if (step) console.log(`  seen red: ${title}\n    in the step "${step}"\n    because: ${reason}`);
+      if (leftOutBecause) console.log(`  left out: ${title}\n    because ${leftOutBecause}`);
+      else if (step) console.log(`  seen red: ${title}\n    in the step "${step}"\n    because: ${reason}`);
       else if (isGreen) console.log(`  green: ${title}\n    Break on purpose what it guards, and show it red with --fault <patch>.`);
       else {
         console.log(`  RED FOR ANOTHER REASON: ${title}\n    ${why}`);
@@ -87,7 +88,11 @@ console.log(`On this version, ${times} times:`);
 const ownPage = pageOf(ROOT, "own-page");
 for (const { files, atOnce } of kinds) {
   const jobs = files.flatMap((file) => Array.from({ length: Number(times) }, () => () => run(file, ownPage)));
-  for (const { title, isGreen, seconds, why } of await shareOut(jobs, atOnce)) {
+  for (const { title, isGreen, seconds, why, leftOutBecause } of await shareOut(jobs, atOnce)) {
+    if (leftOutBecause) {
+      console.log(`  left out: ${title}\n    because ${leftOutBecause}`);
+      continue;
+    }
     console.log(`  ${isGreen ? "green" : "RED"} in ${seconds} s: ${title}`);
     if (isGreen) continue;
     red += 1;

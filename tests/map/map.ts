@@ -680,6 +680,17 @@ export const MAP = {
       "S3.2": ["While a bot works the server does not update itself; it waits until the bot is done"],
     },
   },
+  "T-S7": {
+    says: "The server package that npm installed starts, answers and stops",
+    code: ["apps/server/cli.ts", "apps/server/cli-pairing.ts", "apps/server/tako.ts", "apps/server/graceful-shutdown.ts", "scripts/build-npm-package.mjs", "scripts/bundle-server.mjs"],
+    cases: {
+      "S5.1": [
+        "The installed server package starts in an empty home and shows its page",
+        "A browser is paired with the code that was printed, and a bot answers",
+        "Stopped in the middle of a bot's command, it ends that too and leaves nothing of its own running",
+      ],
+    },
+  },
   "T-S3": {
     says: "A full backup is brought back over a Tako that already has something in it",
     code: ["apps/server/workspace-backup", "apps/server/host/chat-backup.ts", "packages/shared/workspace-backup-client.ts"],

@@ -1,4 +1,4 @@
-const LONGEST_START_MS = 20_000, ROOM_TO_SAY_WHY_MS = 1_500, AFTER_WHAT_WAITS_INSIDE_MS = 500;
+const LOOKS_AGAIN_AFTER_MS = 25, LONGEST_START_MS = 20_000, ROOM_TO_SAY_WHY_MS = 1_500, AFTER_WHAT_WAITS_INSIDE_MS = 500;
 let endsAt = 0;
 
 export function startTimeLeft(longest = LONGEST_START_MS): void {
@@ -17,5 +17,13 @@ export async function withinTimeLeft<Result>(waitingFor: string, happens: Promis
     return await Promise.race([happens, gaveUp]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export async function comesTrue<Seen>(what: string, look: () => Seen | undefined | false): Promise<Seen> {
+  for (;;) {
+    const seen = look();
+    if (seen) return seen;
+    await withinTimeLeft(what, new Promise((resolve) => { setTimeout(resolve, LOOKS_AGAIN_AFTER_MS); }));
   }
 }

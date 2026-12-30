@@ -77,6 +77,12 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   eight seconds, before the test begins), installs it and runs it with `tako serve`. `releases.offers(version, { starts, signedBy })`
   puts a tiny pretend version on the page, signed with a key made for this test. Move the clock with `{ mayTakoRestart: true }`:
   an update restarts Tako in the middle of it. `await tako.isBackByItself()` waits until the old version runs again.
+- **Run the server package that npm installed.** `takoForThisTest({ permissionMode, installed: theInstalledPackage() })` inside the
+  story, then `tako.startsInAnEmptyHome()` and `tako.pairsABrowserWithThePrintedCode()`. `TAKO_TEST_INSTALLED_TAKO` names the
+  installed `tako` program. Where it is missing, as in every merge check, the test says that it was left out and why; `main.yml`
+  installs the package and runs it after the merge. `tako.isSwitchedOff()` notes every program below the server and stops it, and
+  `tako.leftRunning` is what of them still runs. A program that a bot put in the background, whose own command has ended, is no
+  longer below the server and is not seen.
 - **Give the person a finished voice.** `tako.getsAFinishedVoice({ name, recording, copy })` puts one in while Tako is off, with your
   words as its sound. No test makes one: that needs the real voice models. In every test the outside addresses that Tako can be given lead nowhere
   (`base/outside-addresses.ts`) until a pretend service takes one over; add a new one there.
