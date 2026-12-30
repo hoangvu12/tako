@@ -2359,13 +2359,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
     const selectedChat = () => stateRef.current.selectedId || readLastConversation() || "";
     const selectedPath = () => chatSnapshotPath(selectedChat());
-    let chatError: unknown;
+    let chatError: unknown, chatRead = new AbortController();
     const loadAll = async (): Promise<boolean> => {
       const marks = beginLoad();
       const mayBringMissed = wasCutOff || !newest.current.connected;
-      chatError = undefined;
+      chatError = undefined; chatRead = new AbortController();
+      const signal = AbortSignal.any([lifecycle.signal, chatRead.signal]);
       const chat = () =>
-        readSnapshot<ChatSnapshot>(selectedPath()).then((answer) => snapshotArrays(answer, "bots")).then((answer) => {
+        readSnapshot<ChatSnapshot>(selectedPath(), signal).then((answer) => snapshotArrays(answer, "bots")).then((answer) => {
           if (!alive) return;
           if (mayBringMissed) noteMissedReplies(newest.current, answer.bots, pendingFrames);
           applyChat(answer, marks);
@@ -2385,9 +2386,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrated = false;
     let hydrationPromise: Promise<boolean> | null = null;
     let loadRetry: ReturnType<typeof setTimeout> | undefined, loadAttempts = 0, wakingSince = 0, wakeGaveUp = false;
-    let rehydrateRequested = false, wasCutOff = false;
+    let rehydrateRequested = false, wasCutOff = false, isWhole = false;
     const pendingFrames: PageFrame[] = [];
     let handleFrame: (frame: PageFrame) => void;
+    const showLive = () => { hydrated = true; for (const frame of pendingFrames.splice(0)) handleFrame(frame); };
+    const hasGap = () => !isWhole || pendingFrames.some((frame) => frame.kind === "lists.stale" && frame.chats);
     const hydrate = (): Promise<boolean> => {
       if (hydrationPromise) {
         rehydrateRequested = true;
@@ -2402,21 +2405,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } while (alive && rehydrateRequested);
         if (!alive) return false;
         if (!loaded) {
+          if (!hasGap()) showLive();
           if (!wakeGaveUp && cloudWakingLoad(chatError, wakingSince > 0) && Date.now() - (wakingSince ||= Date.now()) < WAKING_LOAD_MS) {
             rawDispatch({ type: "loadWaking" });
             clearTimeout(loadRetry);
-            loadRetry = setTimeout(() => { if (!hydrated) void hydrate(); }, 1_500);
+            loadRetry = setTimeout(hydrate, 1_500);
             return false;
           }
           wakeGaveUp ||= wakingSince > 0; wakingSince = 0;
           rawDispatch({ type: "loadFailed" });
           clearTimeout(loadRetry);
-          loadRetry = setTimeout(() => { if (!hydrated) void hydrate(); }, Math.min(30_000, 2_000 * 2 ** Math.min(loadAttempts++, 4)));
+          loadRetry = setTimeout(hydrate, Math.min(30_000, 2_000 * 2 ** Math.min(loadAttempts++, 4)));
           return false;
         }
         loadAttempts = 0; wakingSince = 0; wakeGaveUp = false;
-        hydrated = true; wasCutOff = false;
-        for (const frame of pendingFrames.splice(0)) handleFrame(frame);
+        wasCutOff = false; isWhole = true; clearTimeout(loadRetry);
+        showLive();
         return true;
       })().finally(() => {
         hydrationPromise = null;
@@ -2501,7 +2505,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           withdrawNotifications(frame.ids);
           break;
         case "lists.stale":
-          if (frame.chats) { publishMissedFrames(); void hydrate(); }
+          if (frame.chats) { publishMissedFrames(); isWhole = false; void hydrate(); }
           else for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           void refreshInbox();
           break;
@@ -2581,12 +2585,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let stopLive = () => {};
     const startLive = (since: string | null) => { if (alive) stopLive = openLiveEvents({
       since, changedThreads: true,
-      onOpen: () => rawDispatch({ type: "connected", value: true }),
+      onOpen: () => {
+        if (newest.current.hydrated && !newest.current.connected) { rehydrateRequested ||= hasGap(); chatRead.abort(); }
+        rawDispatch({ type: "connected", value: true });
+      },
       onError: () => rawDispatch({ type: "connected", value: false }),
       onSnapshotRequired: () => {
         releaseSendHold(); clearTimeout(hydrationFallback);
         publishMissedFrames();
-        pendingFrames.splice(0); wasCutOff = true;
+        pendingFrames.splice(0); wasCutOff = true; isWhole = false;
         forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies(); forgetLiveContexts();
         return hydrate();
       },
@@ -2596,14 +2603,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         else pendingFrames.push(withoutScreenPixels(frame as PageFrame));
       },
     }); };
-    retryHydrate = () => { if (!hydrated) { clearTimeout(loadRetry); wakeGaveUp = false; void hydrate(); } }; const stopBackRetry = onDeviceBack(() => { if (!hydrationPromise && (loadAttempts > 0 || wakeGaveUp)) retryHydrate?.(); });
+    retryHydrate = () => { clearTimeout(loadRetry); wakeGaveUp = false; void hydrate(); }; const stopBackRetry = onDeviceBack(() => { if (!hydrationPromise && (loadAttempts > 0 || wakeGaveUp)) retryHydrate?.(); });
     rereadSnapshot = (alsoAfterThisOne) => { if (alsoAfterThisOne || !hydrationPromise) void hydrate(); };
     const navigationBeforeFirstRead = { navigationAtStart: selectionRevision.current, navigationSince: stateRef.current.transcriptGeneration };
     void readOnCurrentRoute((signal) => readFirstChat<ChatSnapshot>(selectedChat(), <T,>(path: string) => readSnapshot<T>(path, signal)), lifecycle.signal).then((first) => {
       if (!alive) return;
       if (first?.chat.cursor && !hydrated && !hydrationPromise) {
         applyChat(first.chat, { ...beginLoad(), ...navigationBeforeFirstRead });
-        hydrated = true;
+        hydrated = isWhole = true;
         const boot = first.boot;
         for (const part of peripheralParts) {
           const source = boot && { since: boot.since, read: async <T,>() => bootPart<T>(boot.reply[part.key]) };
