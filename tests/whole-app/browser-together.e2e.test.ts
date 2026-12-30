@@ -1,0 +1,114 @@
+import type { Page } from "playwright-core";
+import { expect } from "vite-plus/test";
+import type { WireBot } from "../../packages/shared/wire.ts";
+import { mappedTest } from "../base/mapped-test.ts";
+import type { Turn } from "../base/pretend-ai.ts";
+import { PretendWebsite } from "../base/pretend-website.ts";
+import { takoForThisFile } from "../base/tako.ts";
+import { shows } from "../base/window.ts";
+
+const PASSWORD = "harbour-Violin-38-tram", MINUTE = 60_000;
+const tako = takoForThisFile({ permissionMode: "full", botsHaveABrowser: true });
+
+const asksFor = (field: string, sentTo: string) => `<title>${field}</title><form method="post" action="${sentTo}"><label>${field} <input name="${field}" autofocus></label><button>Next</button></form>`;
+
+function pretendLibrary() {
+  return new PretendWebsite("library", {
+    "/": ({ signedInAs }) => signedInAs ? `<title>Loans</title><p>${signedInAs} has two books</p>` : asksFor("Name", "/password"),
+    "/password": () => asksFor("Password", "/enter"),
+    "/enter": ({ form }) => form.Password === PASSWORD ? { goesTo: "/", signsIn: "Ada" } : asksFor("Password again", "/enter"),
+  });
+}
+
+const asksForASignIn = (library: PretendWebsite) => async (turn: Turn) => {
+  await turn.uses("control", { steps: [{ do: "open", url: library.address("/") }] });
+  await turn.uses("request_sign_in", { site: library.address("/"), reason: "Your loans are behind a login." });
+  return "Please sign in.";
+};
+
+const types = async (app: Page, bot: WireBot, pageBefore: string, text: string, pageAfter: string) => {
+  await shows(app.getByRole("tab", { name: pageBefore }));
+  const page = app.getByRole("textbox", { name: `${bot.name}’s page` });
+  await page.fill(text);
+  const keyIsUp = app.waitForResponse((answer) => answer.url().includes("/browser/action") && !!answer.request().postData()?.includes("keyUp"));
+  await page.press("Enter");
+  await keyIsUp;
+  await shows(app.getByRole("tab", { name: pageAfter }));
+};
+
+mappedTest("T-I4", ["I2.1"], async (step) => {
+  const { person } = tako;
+  const library = pretendLibrary();
+  await library.opens();
+  let saw = "";
+  const kai = await person.makesBot("Kai", {
+    "What did I borrow": asksForASignIn(library),
+    "Can you see it?": async (turn) => {
+      saw = await turn.uses("control", { steps: [{ do: "read" }, { do: "press", name: "Next" }] });
+      return "I can't look while you type.";
+    },
+    "finished signing in": async (turn) => {
+      const page = await turn.uses("control", { steps: [{ do: "read" }] });
+      return page.includes("Ada has two books") ? "You have two books." : "I can't see your loans.";
+    },
+  });
+  const app = await person.opensTheApp();
+  await person.writes(kai, "What did I borrow");
+  await app.getByRole("button", { name: "Take over" }).click();
+  const typedTheName = { site: "library", page: "/password", form: { Name: "ada" } };
+
+  await step("While the person types, the bot sees nothing of the page and does nothing there", async () => {
+    await types(app, kai, "Name", "ada", "Password");
+    await person.writes(kai, "Can you see it?");
+    await person.sees(kai, "I can't look while you type.");
+    expect(saw).toContain("paused while a person controls this browser");
+    expect(saw).not.toContain("Password");
+    expect(library.got).toEqual([typedTheName]);
+  });
+
+  await step("After Done the bot goes on by itself, signed in", async () => {
+    await types(app, kai, "Password", PASSWORD, "Loans");
+    await app.getByRole("button", { name: "Done", exact: true }).click();
+    await shows(app.getByRole("log").getByText("You have two books."));
+    expect(library.got).toEqual([typedTheName, { site: "library", page: "/enter", form: { Password: PASSWORD } }]);
+  });
+});
+
+mappedTest("T-I4", ["M2.1"], async (step) => {
+  const { person, clock } = tako;
+  const library = pretendLibrary();
+  await library.opens();
+  const lea = await person.makesBot("Lea", {
+    "What did I borrow": asksForASignIn(library),
+    "Can you see it?": async (turn) => {
+      const page = await turn.uses("control", { steps: [{ do: "read" }] });
+      return /Password again|Password/.exec(page)?.[0] ?? "I can't look while you have the browser.";
+    },
+  });
+  await person.writes(lea, "What did I borrow");
+  const takesOverAndTypes = async (pageBefore: string, text: string, pageAfter: string) => {
+    const app = await person.opensTheApp();
+    await app.getByRole("button", { name: "Take over" }).click();
+    await types(app, lea, pageBefore, text, pageAfter);
+    return app;
+  };
+  const answers = async (answer: string, times = 1) => {
+    await person.writes(lea, "Can you see it?");
+    await person.sees(lea, answer, times);
+  };
+
+  await step("The person takes over and loses the connection: after a while the bot can go on", async () => {
+    const app = await takesOverAndTypes("Name", "ada", "Password");
+    await answers("I can't look while you have the browser.");
+    await app.close();
+    await clock.goesOnTo(clock.now() + 3 * MINUTE, { mayCallsStayOpen: true });
+    await answers("Password");
+  });
+
+  await step("The person takes over and walks away: after a while the bot can go on", async () => {
+    await takesOverAndTypes("Password", "wrong", "Password again");
+    await answers("I can't look while you have the browser.", 2);
+    await clock.goesOnTo(clock.now() + 6 * MINUTE, { mayCallsStayOpen: true });
+    await answers("Password again");
+  });
+});

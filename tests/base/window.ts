@@ -16,6 +16,7 @@ export async function openWindow(address: string): Promise<Page> {
   page.on("pageerror", ({ message }) => said.push(message));
   page.on("console", (message) => { if (message.type() === "error") said.push(message.text()); });
   onRedTell(async () => {
+    if (page.isClosed()) return "The window was closed";
     const picture = join(PICTURES, `${randomUUID()}.png`);
     await page.screenshot({ path: picture });
     return `The window: ${picture}\n${said.join("\n")}`;

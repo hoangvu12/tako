@@ -242,6 +242,17 @@ export const MAP = {
       ],
     },
   },
+  "T-I4": {
+    says: "The person takes over a bot's browser, signs in and gives it back",
+    code: [
+      "apps/server/browser", "apps/server/browser-live.ts", "apps/server/browser-runtime.ts", "apps/server/computer-control.ts", "apps/server/host/sign-in", "apps/server/routes/browser-viewers.ts", "apps/server/routes/sign-in",
+      "apps/web/src/components/organisms/computers", "apps/web/src/components/organisms/message-cards/SignIn", "apps/web/src/lib/browser", "apps/web/src/lib/sign-in.ts", "packages/shared/sign-in-request.ts", "packages/shared/browser-held.ts",
+    ],
+    cases: {
+      "I2.1": ["While the person types, the bot sees nothing of the page and does nothing there", "After Done the bot goes on by itself, signed in"],
+      "M2.1": ["The person takes over and loses the connection: after a while the bot can go on", "The person takes over and walks away: after a while the bot can go on"],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;
