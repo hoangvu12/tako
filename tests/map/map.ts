@@ -287,6 +287,20 @@ export const MAP = {
       ],
     },
   },
+  "T-E3": {
+    says: "A bot uses the skills that are on, and a suspicious one only after the person has read it",
+    code: ["apps/server/app-skills", "apps/server/host/app-skills.ts", "apps/server/host/bot-skill-manage.ts", "apps/server/skill-", "apps/server/routes/bot-skills.ts", "packages/shared/app-skills.ts", "packages/shared/skill-"],
+    cases: {
+      "E3.1": [
+        "With an AI connected by an address and with the Claude program, a skill that is on is told to the bot in its next chat, and the bot can open it",
+        "Once the person switches it off, the next chat doesn't have it, and once it is on again, the one after that does",
+      ],
+      "E3.2": [
+        "A skill that was brought in with a command from the internet in it reaches no bot, also when it is switched on",
+        "After the person has said for one bot that they read it, that bot has it, and the other still not",
+      ],
+    },
+  },
   "T-F11": {
     says: "A check-in buys only what a rule allows beforehand, and never twice",
     code: [

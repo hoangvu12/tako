@@ -68,6 +68,14 @@ export class Person {
     return [...facts, ...shared, ...review].find(({ text }) => text === fact)!.id;
   }
 
+  async switchesTheSkill(bot: WireBot, name: string, enabled: boolean): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}/skills/${name}`, { enabled });
+  }
+
+  async hasReadTheSkill(bot: WireBot, name: string): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}/skills/${name}`, { read: true });
+  }
+
   async sharesOneBrowserWithAllBots(): Promise<void> {
     this.#sharedBrowser = "shared";
     await this.asks("PATCH", "/api/config", { browserProfiles: [{ id: this.#sharedBrowser, name: "Shared" }] });

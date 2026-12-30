@@ -132,6 +132,11 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.
   A notification comes a moment after the answer in the chat: `await person.isNotified(mia, "It is sunny.")` waits for it.
+- **Look at what a bot remembers.** `const chat = await person.opensANewChatWith(mia)` is the same bot in an empty chat: write to it as
+  to `mia`, and `turn.knows` there holds nothing of the old one. `person.whatItRemembers(mia)` is the page "What it remembers",
+  with `review` for what waits for the person; `approvesTheFact` and `makesItForget` are its buttons.
+- **Switch a skill.** `person.switchesTheSkill(mia, "family-letters", false)`, and `person.hasReadTheSkill` is "I've read it". `turn.knows`
+  names the skills the bot was told of. The pretend Claude program looks for them in its folders, as the real one does.
 - **Give a bot its own account of an AI.** `const work = await tako.hasAClaudeAccount("work")`, then
   `person.makesBot("Ann", answers, work)`. In a bot's answer `turn.signedInAs` is the account it works with.
   `tako.claudeAccounts.signInRunsOutSoon("work")` lets the pretend Claude program renew that sign-in at its next start, with a

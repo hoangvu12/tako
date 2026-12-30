@@ -3,6 +3,7 @@ import { createServer, type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { skillsThatClaudeFinds } from "./claude-skills.ts";
 import type { PretendAi, Turn } from "./pretend-ai.ts";
 import { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 
@@ -109,14 +110,14 @@ export class PretendProgramAi {
     const started = await lines.next();
     const endedAtOnce = started.done;
     if (endedAtOnce) return void caller.end();
-    const { words, folder, lastLine } = JSON.parse(started.value) as { words: string[]; folder: string; lastLine: string };
+    const { words, folder, startedIn, lastLine } = JSON.parse(started.value) as { words: string[]; folder: string; startedIn: string; lastLine: string };
     if (words[0] === "--version") caller.end(VERSION);
     else if (words[0] === "auth" && words[1] === "status") caller.end(JSON.stringify({ loggedIn: this.accounts.isSignedIn(folder), authMethod: "claude.ai", apiProvider: "firstParty" }));
     else if (words[0] === "auth" && words[1] === "logout") {
       this.accounts.signsOut(folder);
       caller.end("{}");
     }
-    else if (wordAfter(words, "--output-format") === "stream-json") await this.#talks(words, folder, lines, caller);
+    else if (wordAfter(words, "--output-format") === "stream-json") await this.#talks(words, folder, startedIn, lines, caller);
     else if (wordAfter(words, "--output-format") === "json") await this.#writesOnce(wordAfter(words, "--system-prompt"), lines, lastLine, caller);
     else throw new Error(`it was started in a way it does not know: ${words.join(" ").slice(0, 400)}`);
   }
@@ -130,7 +131,7 @@ export class PretendProgramAi {
     caller.end(JSON.stringify({ type: "result", is_error: false, result: await this.#ai.answerToSideRequest(prompt), usage: USAGE, total_cost_usd: 0 }));
   }
 
-  async #talks(words: string[], folder: string, lines: AsyncIterable<string>, caller: Socket): Promise<void> {
+  async #talks(words: string[], folder: string, startedIn: string, lines: AsyncIterable<string>, caller: Socket): Promise<void> {
     const model = wordAfter(words, "--model"), config = wordAfter(words, "--mcp-config");
     const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: ToolServers }).mcpServers;
     const session = wordAfter(words, "--session-id") ?? wordAfter(words, "--resume")!;
@@ -154,9 +155,9 @@ export class PretendProgramAi {
               return;
             }
             await this.#takesTurn(model, unread, says, (said) => {
-              const knows = `${this.#heardIn.get(session) ?? ""}\n${said}`;
-              this.#heardIn.set(session, knows);
-              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said, knows);
+              const heard = `${this.#heardIn.get(session) ?? ""}\n${said}`;
+              this.#heardIn.set(session, heard);
+              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said, `${heard}\n${skillsThatClaudeFinds(words, startedIn)}`);
             });
             const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
             this.#spentIn.set(session, spentInTheSession);
