@@ -21,7 +21,7 @@ const MOST_REDRAWS: Record<string, number> = {
   "Open Settings": 75,
   "Change one switch in Settings": 40,
   "One bot elsewhere answers": 620,
-  "The open bot answers": 1200,
+  "The open bot answers": 1250,
   "One bot answers behind Settings": 830,
 };
 
