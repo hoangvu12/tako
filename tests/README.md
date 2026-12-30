@@ -79,6 +79,10 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.
 - **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer.
+- **Connect an app.** `const notes = new PretendApp("notes", { read_notes: "reads", add_note: "changes" })` beside
+  `takoForThisFile({ permissionMode, offers: notes })`. `person.signsInTo(notes, "ada")` connects her account, and a bot uses it
+  with `turn.uses("run_app_action", { app: "notes", action: "add_note", input: { text } })`. `notes.got` says which account did
+  what. `notes.keyOf("bob")` is a key the app knows, and `notes.endsTheSignInOf("ada", { mayRenew: false })` signs her out there.
 - **Connect a mailbox.** `const certificate = certificateForThisFile()`, `takoForThisFile({ permissionMode, trusts: certificate })`,
   then `await tako.connects(new PretendMailbox("ada@example.com", certificate))`. `mailbox.receives({ id, from, subject, text, file })`
   puts a letter in it, `mailbox.sent` is every letter that went out, and it can lose or hold its next answer. A bot uses it

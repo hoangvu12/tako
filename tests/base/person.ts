@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { LiveConnection } from "./live-connection.ts";
+import type { PretendApp } from "./pretend-app.ts";
 import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
 import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
@@ -11,6 +12,7 @@ export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
 interface Run { routineName: string; status: string }
 interface Wait { id: string; label: string }
+export interface AppAccount { id: string; identity: string; needsReconnect?: true }
 export interface SignIn { authorization: string }
 
 export class Person {
@@ -144,6 +146,23 @@ export class Person {
   async #addressOfRoutine(name: string): Promise<string> {
     const { routines } = await this.asks<{ routines: Routine[] }>("GET", "/api/routines");
     return `/api/routines/${routines.find((routine) => routine.name === name)!.id}`;
+  }
+
+  async startsSigningInTo(app: PretendApp, again?: AppAccount): Promise<{ handle: string; url: string }> {
+    return await this.asks("POST", `/api/connectors/apps/${app.name}/sign-in`, { replaces: again?.id });
+  }
+
+  async signsInTo(app: PretendApp, account: string, again?: AppAccount): Promise<void> {
+    const { handle, url } = await this.startsSigningInTo(app, again);
+    await this.asks("POST", `/api/connectors/sign-ins/${handle}`, { address: app.signsIn(account, url) });
+  }
+
+  async appAccounts(): Promise<AppAccount[]> {
+    return (await this.asks<{ accounts: AppAccount[] }>("GET", "/api/connectors/accounts")).accounts;
+  }
+
+  async isRefused(method: string, address: string, body?: unknown): Promise<string> {
+    return await this.#reads(method, address, body).then(() => { throw new Error(`${method} ${address} was not refused`); }, (refusal: Error) => refusal.message);
   }
 
   async everythingTheServerAnswers(): Promise<Record<string, string>> {

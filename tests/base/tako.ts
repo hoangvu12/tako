@@ -11,6 +11,7 @@ import { filesWith } from "./files-with.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { Person, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
+import type { PretendApp } from "./pretend-app.ts";
 import type { PretendCertificate } from "./pretend-certificate.ts";
 import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import type { PretendMailbox } from "./pretend-mailbox.ts";
@@ -25,6 +26,7 @@ export interface TakoSettings {
   startsAt?: number;
   botsHaveABrowser?: true;
   trusts?: PretendCertificate;
+  offers?: PretendApp;
 }
 
 const END_OF_LOG = 3_000;
@@ -57,6 +59,7 @@ export class Tako {
   readonly #programs = join(this.#folder, "programs");
   #ports: number[] = [];
   #browser: Record<string, string> = {};
+  #app: Record<string, string> = {};
   #server: ChildProcess | undefined;
   #log = "";
   person!: Person;
@@ -75,6 +78,7 @@ export class Tako {
     await this.#programAi.movesInto(this.#programs);
     this.#ports = [await freePort(), await freePort()];
     if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
+    if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
     const signIn = await this.#signsAPersonIn();
@@ -150,7 +154,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...this.#browser,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...this.#browser, ...this.#app,
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),

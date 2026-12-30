@@ -1,0 +1,34 @@
+"use strict";
+
+const { address, label, tools } = require("./app.json");
+
+const tokenIn = (auth) => auth.access_token ?? auth.secret_text ?? auth;
+
+async function asks(auth, path, input) {
+  const response = await fetch(address + path, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokenIn(auth)}` }, body: JSON.stringify(input) });
+  const body = await response.json();
+  if (!response.ok) throw Object.assign(new Error(JSON.stringify({ response: { status: response.status, body } })), { response: { status: response.status, body } });
+  return body;
+}
+
+const who = (auth) => asks(auth, "/me", {});
+const getConnectionIdentifier = async ({ auth }) => (await who(auth)).email;
+
+exports.pretendApp = {
+  displayName: label, description: "A pretend app.", logoUrl: "", categories: ["PRODUCTIVITY"],
+  auth: [
+    { type: "OAUTH2", displayName: "Sign in", required: true, authUrl: "https://pretend.example/sign-in", tokenUrl: "https://pretend.example/token", scope: ["all"], getConnectionIdentifier },
+    {
+      type: "SECRET_TEXT", displayName: "Key", required: true,
+      validate: ({ auth }) => who(auth).then(() => ({ valid: true }), () => ({ valid: false, error: "The app does not know this key." })),
+      getConnectionIdentifier,
+    },
+  ],
+  actions: () => Object.fromEntries(Object.entries(tools).map(([name, does]) => [name, {
+    name, displayName: name, description: name, audience: "both", classification: does === "reads" ? "READ" : "WRITE",
+    props: { text: { type: "SHORT_TEXT", displayName: "Text", required: false } },
+    run: ({ auth, propsValue }) => asks(auth, `/tools/${name}`, propsValue),
+  }])),
+  triggers: () => ({}),
+  getContextInfo: () => ({ version: "2" }),
+};
