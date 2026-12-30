@@ -103,4 +103,16 @@ describe("the sidebar bot order", () => {
       expect((await listed(server)).find((bot) => bot.id === ids.Alpha), server.host).toMatchObject({ name: "Alpha", section: "Research" });
     }
   }, 120_000);
+
+  it("takes the place of a bot that was made a moment ago, on Home and on another Device", async () => {
+    for (const [server, name] of [[serverA, "Echo"], [desktopD, "Foxtrot"]] as const) {
+      const others = await ours(server);
+      const { id } = (await api(server, "POST", "/api/bots", { name })).body.bot as { id: string };
+      ids[name] = id;
+      names[id] = name;
+      const order = [name, ...others] as string[];
+      expect(await reorder(server, order), server.host).toMatchObject({ status: 200 });
+      await everyDeviceShows(order);
+    }
+  }, 120_000);
 });

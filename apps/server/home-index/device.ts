@@ -188,6 +188,7 @@ export function startHomeIndex(deps: {
     async placeBotsKeepingOthers(botIds) {
       const home = deps.home();
       if (!home) throw new Error("no Home");
+      await write();
       await link.call(home, indexOrder, { botIds });
       await read(home, 0, 0);
     },
