@@ -38,6 +38,7 @@ import { dropSentTurn, followSendReceipt, noteSentTurn } from "./sent-turn";
 import { applySendReceipt } from "./send-receipt";
 import { savedStateAction, type SavedSnapshot } from "./saved-state";
 import { reduceSwitchBranch, reduceTruncateFrom } from "./branch-actions";
+import { noteMissedReplies } from "./missed-replies";
 import { firstLivePage, heldTranscript, keepBotNavigation, navigatedSince, openElsewhere, pendingSendFollows, visibleMessages } from "./snapshot-navigation";
 import { createTranscriptCache, foldSnapshotOntoStreamed, indexedDbShelf, reconcileTranscript, takeSavedStart, type CachedTranscript, type SavedStart } from "./transcript-cache";
 import { rowPreviewFor, savedSelection, showSaved, withSavedStart, type DataSource } from "./saved-chat-list";
@@ -2361,10 +2362,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let chatError: unknown;
     const loadAll = async (): Promise<boolean> => {
       const marks = beginLoad();
+      const mayBringMissed = wasCutOff || !newest.current.connected;
       chatError = undefined;
       const chat = () =>
         readSnapshot<ChatSnapshot>(selectedPath()).then((answer) => snapshotArrays(answer, "bots")).then((answer) => {
-          if (alive) applyChat(answer, marks);
+          if (!alive) return;
+          if (mayBringMissed) noteMissedReplies(newest.current, answer.bots, pendingFrames);
+          applyChat(answer, marks);
         }, (error: unknown) => { chatError = error; throw error; });
       const peripherals = peripheralParts.map((part) => ({
         key: part.key,
@@ -2381,7 +2385,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let hydrated = false;
     let hydrationPromise: Promise<boolean> | null = null;
     let loadRetry: ReturnType<typeof setTimeout> | undefined, loadAttempts = 0, wakingSince = 0, wakeGaveUp = false;
-    let rehydrateRequested = false;
+    let rehydrateRequested = false, wasCutOff = false;
     const pendingFrames: PageFrame[] = [];
     let handleFrame: (frame: PageFrame) => void;
     const hydrate = (): Promise<boolean> => {
@@ -2411,7 +2415,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return false;
         }
         loadAttempts = 0; wakingSince = 0; wakeGaveUp = false;
-        hydrated = true;
+        hydrated = true; wasCutOff = false;
         for (const frame of pendingFrames.splice(0)) handleFrame(frame);
         return true;
       })().finally(() => {
@@ -2582,7 +2586,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       onSnapshotRequired: () => {
         releaseSendHold(); clearTimeout(hydrationFallback);
         publishMissedFrames();
-        pendingFrames.splice(0);
+        pendingFrames.splice(0); wasCutOff = true;
         forgetLiveTurns(); forgetTurnStatuses(); forgetLiveReplies(); forgetLiveContexts();
         return hydrate();
       },

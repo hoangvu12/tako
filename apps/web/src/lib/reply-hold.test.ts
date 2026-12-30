@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vite-plus/test";
+import { noteReplyMissed } from "@/state/live-reply";
 import { landingReply, READING_PEEK_PX, replyHoldTop } from "./reply-hold";
 
 describe("replyHoldTop", () => {
@@ -21,7 +22,26 @@ describe("landingReply", () => {
 
   it("is the first of the bot's rows landing after the person's last one", () => {
     const [mine, first, second] = [row("end"), row("start"), row("start")];
-    expect(landingReply([mine, first, second])).toBe(first);
-    expect(landingReply([first, row("end")])).toBeNull();
+    expect(landingReply([mine, first, second], 500)).toBe(first);
+    expect(landingReply([first, row("end")], 500)).toBeNull();
+  });
+
+  const at = (top: number, missedId?: string) => {
+    const el = row("start");
+    el.getBoundingClientRect = () => ({ top }) as DOMRect;
+    if (missedId) { el.dataset.mid = missedId; noteReplyMissed(missedId); }
+    return el;
+  };
+
+  it("is the first of two live replies, however short they are", () => {
+    const [first, second] = [at(0), at(100)];
+    expect(landingReply([first, second], 500)).toBe(first);
+  });
+
+  it("moves on from a live reply to the missed one under it, unless the live one fills the view", () => {
+    const [short, missed] = [at(0), at(100, "missed-under-live")];
+    expect(landingReply([short, missed], 500)).toBe(missed);
+    const [long, below] = [at(0), at(600, "missed-under-long-live")];
+    expect(landingReply([long, below], 500)).toBe(long);
   });
 });

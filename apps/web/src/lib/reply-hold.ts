@@ -1,4 +1,5 @@
 import { phoneApp } from "@/lib/store-app";
+import { missedReply } from "@/state/live-reply";
 
 export const READING_PEEK_PX = 40;
 
@@ -29,11 +30,19 @@ export function growingReply(column: HTMLElement): HTMLElement | null {
   return last?.getAttribute("data-arrival") === "start" ? last : null;
 }
 
-export function landingReply(arrivals: readonly HTMLElement[]): HTMLElement | null {
+export function roomForReply(scroller: HTMLElement, drawnAt: number): number {
+  const workingLine = scroller.querySelector(".turn-status-slot");
+  const underReplies = workingLine ? scroller.scrollHeight - contentTop(scroller, workingLine, drawnAt) : 0;
+  return scroller.clientHeight - underReplies - readingInset(scroller) - READING_PEEK_PX;
+}
+
+const wasMissed = (row: HTMLElement): boolean => missedReply(row.closest<HTMLElement>("[data-mid]")?.dataset.mid ?? "");
+
+export function landingReply(arrivals: readonly HTMLElement[], room: number): HTMLElement | null {
   let first: HTMLElement | null = null;
   for (const row of arrivals) {
-    if (row.getAttribute("data-arrival") === "start") first ??= row;
-    else first = null;
+    if (row.getAttribute("data-arrival") !== "start") first = null;
+    else if (!first || (wasMissed(row) && row.getBoundingClientRect().top - first.getBoundingClientRect().top <= room)) first = row;
   }
   return first;
 }

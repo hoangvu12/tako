@@ -3,7 +3,7 @@ import { probeMotion } from "@/lib/motion-probe";
 import { cssBezier, MOTION, pacedMs, springCurve, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { settleDockPad } from "@/lib/composer-dock";
 import { phoneApp } from "@/lib/store-app";
-import { contentTop, holdsLongReplies, readingInset, landingReply, replyHoldTop } from "@/lib/reply-hold";
+import { contentTop, holdsLongReplies, readingInset, landingReply, replyHoldTop, roomForReply } from "@/lib/reply-hold";
 
 import { usePrefersReducedMotion } from "@/components/atoms/tako/mascot-clock";
 
@@ -170,7 +170,7 @@ export function useArrivalFlow({
     const max = scroller.scrollHeight - scroller.clientHeight;
     const atEnd = (phone && before.top >= before.max - 2) || scroller.scrollTop >= Math.min(before.max, max) - 2;
     if (following && atEnd && scroller.scrollTop !== max) scroller.scrollTop = max;
-    const reply = following && atEnd && holdsLongReplies() ? landingReply(arrivals) : null;
+    const reply = following && atEnd && holdsLongReplies() ? landingReply(arrivals, roomForReply(scroller, glideOffset(column))) : null;
     const hold = reply && replyHoldTop({ replyTop: contentTop(scroller, reply, glideOffset(column)), inset: readingInset(scroller), end: max, current: before.top });
     if (hold !== null && hold !== undefined) {
       scroller.scrollTop = hold;

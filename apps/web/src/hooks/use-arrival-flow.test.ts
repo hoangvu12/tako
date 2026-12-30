@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 
+import { noteReplyMissed } from "@/state/live-reply";
 import { FOLLOW, OWN_ENTRANCE, PHONE_SEND_FLOW, ROW_ENTER_EASE, ROW_ENTER_MS, ROW_RISE_PX, sendFlow, springTiming, useArrivalFlow } from "./use-arrival-flow";
 
 type Recorded = { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions };
@@ -104,6 +105,52 @@ describe("useArrivalFlow", () => {
     expect(scroller.scrollTop).toBe(860);
     expect(holds).toBe(1);
     expect(moved(column)[0]?.keyframes[0]?.transform).toBe(`translateY(${860 - before}px)`);
+  });
+
+  const landTogether = (...heights: number[]) => {
+    let top = 900;
+    const rows = heights.map((height) => {
+      const row = addRow(top, "start");
+      top += height;
+      return row;
+    });
+    slot.getBoundingClientRect = () => ({ top: top - scroller.scrollTop }) as DOMRect;
+    scrollHeight = top + 100;
+    return rows;
+  };
+  const missed = (rows: HTMLElement[]) => rows.forEach((row, at) => { row.dataset.mid = `missed-row-${at}`; noteReplyMissed(row.dataset.mid); });
+
+  it("goes to the newest of the replies missed while away, where they end when each lands alone", () => {
+    draw(true, 0);
+    missed(landTogether(300, 300, 300));
+    draw(true, 1);
+    expect(scroller.scrollTop).toBe(scrollHeight - CLIENT);
+    expect(holds).toBe(0);
+  });
+
+  it("stops at the first missed reply taller than the view, though shorter ones follow it", () => {
+    draw(true, 0);
+    missed(landTogether(100, 500, 100));
+    draw(true, 1);
+    expect(scroller.scrollTop).toBe(1000 - 40);
+    expect(holds).toBe(1);
+  });
+
+  it("stops at a missed reply that fills the view together with the card under it, though a shorter one follows", () => {
+    draw(true, 0);
+    const [reply, , next] = landTogether(300, 200, 100);
+    missed([reply!, next!]);
+    draw(true, 1);
+    expect(scroller.scrollTop).toBe(860);
+    expect(holds).toBe(1);
+  });
+
+  it("stops at the first of live replies that land together", () => {
+    draw(true, 0);
+    landTogether(300, 300, 300);
+    draw(true, 1);
+    expect(scroller.scrollTop).toBe(860);
+    expect(holds).toBe(1);
   });
 
   it("on the phone follows a reply taller than the view to its end, and keeps following", () => {
