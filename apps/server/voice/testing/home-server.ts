@@ -101,7 +101,7 @@ export function onAHomeServer(): void {
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"],
       env: {
-        ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home,
+        ...(process.env.PATH ? { PATH: process.env.PATH } : {}), NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, HOME: home, USERPROFILE: home,
         ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_DICTATION_API: dictation.url, TAKO_VOICE_TRACE: trace, TAKO_VOICE_MODELS_DIR: join(home, "voice"),
         TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       },
