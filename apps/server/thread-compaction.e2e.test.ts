@@ -6,8 +6,10 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { MOVED_CLOCK, movedClock } from "./testing/moved-clock.ts";
 
 const POLL = { timeout: 30_000 };
+const COMPACTS_BEFORE_THE_CACHE_EXPIRES_MS = 2 * 60_000, LATE_AT_MOST_MS = 30_000, WELL_BEFORE_MS = 30_000, AN_HOUR_MS = 60 * 60_000;
 
 async function withWorkerThread(env: NodeJS.ProcessEnv, test: (f: Awaited<ReturnType<typeof open>>) => Promise<void>) {
   const scratch = mkdtempSync(join(tmpdir(), "tako-thread-compaction-"));
@@ -57,7 +59,7 @@ async function open(fixture: Awaited<ReturnType<typeof launchVerificationServer>
   const launches = () => readdirSync(scratch).filter((name) => /^dump-\d+\.json$/u.test(name)).map((name) => JSON.parse(readFileSync(join(scratch, name), "utf8")) as { env: Record<string, string>; cwd: string });
   const task = async (threadId: string) => (await tasks()).find((one) => one.threadId === threadId);
   const userIds = async (threadId: string) => (await messages(threadId)).filter((m) => m.role === "user").map((m) => m.id);
-  return { bot, main, worker, call, messages, settled, prompts, launches, task, userIds };
+  return { clock: movedClock(dataDir), bot, main, worker, call, messages, settled, prompts, launches, task, userIds };
 }
 
 it("the bot's own chat and its worker thread compact in their engine on /compact, and both launch Claude the same way, free to compact on its own", () => withWorkerThread({}, async (f) => {
@@ -119,24 +121,32 @@ it("a compaction divider the server was killed under reads as stopped after the 
   }
 }, 120_000);
 
-it("an idle chat or worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ TAKO_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
+it("an idle chat or worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread(MOVED_CLOCK, async (f) => {
   const userIdsBefore = { main: await f.userIds(f.main), worker: await f.userIds(f.worker) };
-  for (const threadId of [f.main, f.worker]) {
-    await expect.poll(async () => (await f.messages(threadId)).filter((m) => m.kind === "compacted").map((m) => m.compacted.state), POLL).toEqual(["done"]);
+  const dividers = async (threadId: string) => (await f.messages(threadId)).filter((m) => m.kind === "compacted");
+  const dueAt = async (threadId: string) => ({ threadId, at: (await f.task(threadId)).cacheExpiresAt - COMPACTS_BEFORE_THE_CACHE_EXPIRES_MS });
+  const inOrder = (await Promise.all([f.main, f.worker].map(dueAt))).sort((a, b) => a.at - b.at);
+  await f.clock.moveTo(inOrder[0]!.at - WELL_BEFORE_MS);
+  await f.settled();
+  expect([...await dividers(f.main), ...await dividers(f.worker)]).toEqual([]);
+  for (const due of inOrder) {
+    await f.clock.happensBy(due.at, LATE_AT_MOST_MS, async () => expect((await dividers(due.threadId)).map((m) => m.compacted.state)).toEqual(["done"]));
   }
   await f.settled();
-  await new Promise((resolve) => setTimeout(resolve, 4_000));
+  await f.clock.moveOn(AN_HOUR_MS);
+  await f.settled();
 
   for (const threadId of [f.main, f.worker]) expect((await f.messages(threadId)).filter((m) => m.kind === "compacted")).toHaveLength(1);
   expect({ main: await f.userIds(f.main), worker: await f.userIds(f.worker) }).toEqual(userIdsBefore);
   expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toHaveLength(2);
 }), 180_000);
 
-it("an archived bot's chats over 200k are not compacted when idle", () => withWorkerThread({ TAKO_IDLE_COMPACT_AFTER_MS: "15000" }, async (f) => {
+it("an archived bot's chats over 200k are not compacted when idle", () => withWorkerThread(MOVED_CLOCK, async (f) => {
   const compactions = async (threadId: string) => (await f.messages(threadId)).filter((m) => m.kind === "compacted").length;
   expect(await compactions(f.main)).toBe(0);
   expect((await f.call("PATCH", `/api/bots/${f.bot.id}`, { hidden: true, chiefOfStaff: false })).status).toBe(200);
-  await new Promise((resolve) => setTimeout(resolve, 20_000));
+  await f.clock.moveOn(AN_HOUR_MS);
+  await f.settled();
   expect([await compactions(f.main), await compactions(f.worker)]).toEqual([0, 0]);
   expect(f.prompts().filter((prompt) => prompt.includes('"content":"/compact"'))).toEqual([]);
 }), 180_000);

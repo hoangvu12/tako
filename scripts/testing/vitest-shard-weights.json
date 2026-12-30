@@ -444,7 +444,7 @@
   "apps/server/testing/unanswered-cards.test.ts": 15,
   "apps/server/thread-aware-bots.e2e.test.ts": 14,
   "apps/server/thread-capacity-api.test.ts": 55,
-  "apps/server/thread-compaction.e2e.test.ts": 66,
+  "apps/server/thread-compaction.e2e.test.ts": 41,
   "apps/server/thread-folder-settings.e2e.test.ts": 7,
   "apps/server/thread-frames.e2e.test.ts": 13,
   "apps/server/thread-messages.e2e.test.ts": 47,
