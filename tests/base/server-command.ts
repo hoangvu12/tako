@@ -13,3 +13,5 @@ export const serverCommand = (): string[] => {
   const replaced = process.env.TAKO_TEST_SERVER_COMMAND;
   return replaced ? JSON.parse(replaced) as string[] : serverCommandIn(THIS_REPOSITORY);
 };
+
+export const browserInstallCommand = (): string[] => [process.execPath, "--experimental-strip-types", join(THIS_REPOSITORY, "apps/server/tako.ts"), "browser", "install"];

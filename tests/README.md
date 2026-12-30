@@ -65,6 +65,13 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Add a pretend outside service.** `new PretendService(name, { tool: "reads" | "changes" })`, then `person.adds(service)`.
   `service.got` is everything it received. A service of another kind goes into `base/` the same way: a small server on this
   computer, on a free port, closed when the test ends.
+- **Give a bot a website.** `takoForThisFile({ permissionMode, botsHaveABrowser: true })` gives the bots their own browser, a
+  real Chrome. `new PretendWebsite("bank", { "/": () => "<form …>", "/letter": () => ({ goesTo: "/thanks" }) })` is a site
+  whose pages stand in the test; a page gets the form that was sent and who is signed in (`signsIn: "Ada"` signs in). After
+  `await bank.opens()` the bot works on it by the words on the page:
+  `turn.uses("control", { steps: [{ do: "open", url: bank.address("/") }, { do: "type", name: "Words", text: "Hello" }, { do: "press", name: "Send" }] })`.
+  `bank.got` is every form it received. `bank.address("/", "bank.evil")` is the same site under another name. The browser's
+  first use costs about a second and a half, and the file one second more.
 - **Choose what the AI that checks steps does.** It allows every step until `tako.checkingAi.fromNowOn("never answers")`.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
 

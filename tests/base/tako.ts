@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, inject } from "vite-plus/test";
+import { botsBrowser } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { Person, type SignIn } from "./person.ts";
@@ -19,6 +20,7 @@ import { onRedTell } from "./witness.ts";
 export interface TakoSettings {
   permissionMode: "auto" | "full" | "supervised";
   startsAt?: number;
+  botsHaveABrowser?: true;
 }
 
 const END_OF_LOG = 3_000;
@@ -50,6 +52,7 @@ export class Tako {
   readonly #temp = join(this.#folder, "tmp");
   readonly #programs = join(this.#folder, "programs");
   #ports: number[] = [];
+  #browser: Record<string, string> = {};
   #server: ChildProcess | undefined;
   #log = "";
   person!: Person;
@@ -67,6 +70,7 @@ export class Tako {
     symlinkSync(process.execPath, join(this.#programs, "node"));
     await this.#programAi.movesInto(this.#programs);
     this.#ports = [await freePort(), await freePort()];
+    if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
     const signIn = await this.#signsAPersonIn();
@@ -74,6 +78,7 @@ export class Tako {
       displayName: "Pretend AI", url: await this.#webAi.opens(), key: "pretend-key", models: this.#ai.models,
     });
     this.person = new Person(this.#url, this.#live, this.#ai, signIn, connection.instanceId);
+    if (this.#settings.botsHaveABrowser) await this.person.asks("PATCH", "/api/config", { browserEngine: { egress: { localNetwork: true } } });
   }
 
   async isOffUntil(at: number): Promise<void> {
@@ -126,7 +131,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1",
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", ...this.#browser,
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },
