@@ -115,16 +115,12 @@ export const MAP = {
     ],
     cases: {
       "G4.2": ["Allowed on two devices at the same moment, the step runs once", "Denied on one device and then allowed on the other, it does not run"],
-      "G4.3": [
-        "Nobody answers a card: the step does not run, not even with a yes that comes too late",
-        "The person stops the bot while a card is open: the step does not run",
-        "Tako is killed while a card is open: the step does not run",
-      ],
+      "G4.3-runs-out": ["Nobody answers a card: the step does not run, not even with a yes that comes too late"],
+      "G4.3-stopped": ["The person stops the bot while a card is open: the step does not run"],
+      "G4.3-killed": ["Tako is killed while a card is open: the step does not run"],
       "G4.4": ["A typed yes allows the step on the card in front of it", "It allows no older card", "It allows no purchase", "It sends no draft"],
-      "F6.1": [
-        "Start pressed on two devices at the same moment, the offered job runs once",
-        "Pressed while the bot is at work, and killed before the job began: the card opens again, and Start runs it",
-      ],
+      "F6.1-pressed-twice": ["Start pressed on two devices at the same moment, the offered job runs once"],
+      "F6.1-killed": ["Pressed while the bot is at work, and killed before the job began: the card opens again, and Start runs it"],
       "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
     },
   },

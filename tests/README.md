@@ -100,7 +100,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it
   hands in with `check_in_hand_in`) and one for `"a report from your check-in"` (it writes with `check_in_message`). It comes at
   8:00, 13:00 and 17:00, so start the server just before and use `clock.goesOnTo`. The person must have written to some bot
-  first, else the check-in only asks what they do. `offered-jobs.integration.test.ts` shows it whole.
+  first, else the check-in only asks what they do. `base/check-in-offers.ts` has answers for both, and
+  `offered-jobs.integration.test.ts` shows it whole.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
 
 ## See it red once
