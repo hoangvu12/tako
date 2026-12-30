@@ -84,6 +84,13 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `bank.got` is every form it received. `bank.address("/", "bank.evil")` is the same site under another name. The browser's
   first use costs about a second and a half, and the file two seconds more. Chrome is started once before the file's Tako
   starts, because its first start on a machine takes up to 17 seconds: no test shows how a bot copes with that first one.
+  Each bot's Chrome stays open until the file ends, and a pile of them makes the last tests of a file two to three times as
+  slow. A file with several such tests says `botsHaveABrowser: "one for all"`: its bots share one browser, as bots with the
+  same browser profile do. That leaves out what a bot with a browser of its own would do.
+- **Let a bot buy.** `const shop = new PretendShop("shop", "$5.00")`, then `await shop.opens()`, is a shop with one cart. The
+  bot opens it (`shop.isVisitedBy(turn)`), has the purchase confirmed (`shop.isConfirmedBy(turn)`, which also asks the person
+  when the checking AI said no) and presses "Place order" (`shop.getsPressed(turn)`, which gives back what the press said).
+  `shop.orders` counts what was paid, `shop.asks` is the total on the page from its next opening on.
 - **Save a password or a key.** `person.savesLogin("bank.localhost", "ada", password, [mia])` saves a login for these bots,
   and the bot fills it in with `turn.uses("fill_login", {})`. When a bot has asked with `request_credential`,
   `person.typesTheSecretOnTheCard(mia, key)` answers and keeps the key in the Vault. When it asked for a login
@@ -111,9 +118,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   for the mail's card and first says yes when Tako asks about the step itself; `saysYes` on that card is Send.
 - **Choose what the AI that checks steps does.** It allows every step until `tako.checkingAi.fromNowOn("never answers")`.
   With `"goes by the rules and the person's words"` a rule covers a step that holds the words the rule has in quotes, and a
-  mail may go when each of its words and addresses stands in what the person wrote last. All else it stops. It names the
-  "Ask first" rule when one covers the step, and leaves it to Tako to ask the person then. `person.addsRule("neverAsk", rule)`
-  and `person.removesRule` change the two lists.
+  mail or a purchase may go when each of its words, addresses and amounts stands in what the person wrote last. All else it
+  stops. It names the "Ask first" rule when one covers the step, and leaves it to Tako to ask the person then.
+  `person.addsRule("neverAsk", rule)` and `person.removesRule` change the two lists.
 - **Answer a card.** `person.saysYes(bot, card)`, `saysNo`, `typesYes` (the typed "yes"), and `person.stops(bot)` is Stop. For a
   second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too. It signs in as
   the phone app does; `"in the app's window"` signs in as the desktop's window does, `"for chats only"` as somebody who may

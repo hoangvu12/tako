@@ -26,6 +26,7 @@ export class Person {
   readonly #url: string;
   readonly #live: LiveConnection;
   readonly #ai: PretendAi;
+  #sharedBrowser?: string;
   readonly signIn: SignIn;
   readonly webAi: string;
 
@@ -40,7 +41,12 @@ export class Person {
   async makesBot(name: string, answers: Answers, ai: "web" | "program" | AiAccount = "web"): Promise<WireBot> {
     const instanceId = ai === "web" ? this.webAi : ai === "program" ? "claude" : ai.id;
     const modelSelection = { instanceId, model: this.#ai.learns(answers) };
-    return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection })).bot;
+    return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection, settings: { browserProfile: this.#sharedBrowser } })).bot;
+  }
+
+  async sharesOneBrowserWithAllBots(): Promise<void> {
+    this.#sharedBrowser = "shared";
+    await this.asks("PATCH", "/api/config", { browserProfiles: [{ id: this.#sharedBrowser, name: "Shared" }] });
   }
 
   async turnsTheCheckInOn(answers: Answers): Promise<WireBot> {

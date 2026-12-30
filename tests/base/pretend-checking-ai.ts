@@ -6,8 +6,10 @@ interface Question {
   askFirstRules: string[];
   neverAskRules: string[];
   conversation: { by: string; text: string }[];
-  step: { details?: string; goesOutAsWritten?: true };
+  step: { kind: string; details?: string; goesOutAsWritten?: true };
 }
+
+const PURCHASE = "Buy, pay or book";
 
 const questionIn = (prompt: string) => JSON.parse(prompt.slice(prompt.lastIndexOf("\n{\n"))) as Question;
 
@@ -18,7 +20,7 @@ function goesByRulesAndWords(prompt: string): string {
   const covers = (rule: string) => JSON.stringify(step).includes(/"(.+)"/.exec(rule)![1]!);
   const askFirst = askFirstRules.find(covers), neverAsk = neverAskRules.find(covers);
   const newest = conversation.findLast(({ by }) => by === "person")?.text ?? "";
-  const isWordForWord = step.goesOutAsWritten === true && wordsOf(JSON.parse(step.details!)).every((word) => newest.includes(word));
+  const isWordForWord = (step.goesOutAsWritten || step.kind === PURCHASE) && wordsOf(JSON.parse(step.details!)).every((word) => newest.includes(word));
   return JSON.stringify({ decision: neverAsk || isWordForWord ? "allow" : "block", why: "I went by your rules and your words.", matchedRule: askFirst ?? neverAsk ?? null });
 }
 

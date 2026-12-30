@@ -191,6 +191,36 @@ export const MAP = {
       "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
     },
   },
+  "T-G8": {
+    says: "Nothing is bought without the yes that the mode asks for, and one yes pays once",
+    code: [
+      "apps/server/permissions", "apps/server/auto-approve.ts", "apps/server/purchase-gate.ts", "apps/server/outbound-hold.ts", "apps/server/routes/purchases.ts", "apps/server/host/browser-call.ts", "apps/server/browser", "apps/server/control",
+      "apps/server/drivers/agents-purchase-tools.ts", "packages/shared/purchase.ts", "packages/shared/amount.ts",
+    ],
+    cases: {
+      "G6.1-supervised": [
+        "In Supervised a bot that just presses the last button buys nothing: first comes a card with the shop, the thing and the total",
+        "The yes, pressed on two devices at the same moment, pays once, and the next press of the bot buys nothing more",
+      ],
+      "G6.1-no": ["A no buys nothing"],
+      "G6.1-auto": [
+        "In Auto it is bought without a card when the person asked for this purchase with its amounts",
+        "When their words don't cover it, they are asked first",
+      ],
+      "G6.1-rules-and-full": [
+        "In Auto a Never ask rule that covers it buys without a card",
+        "An Ask first rule asks, also when their words cover it",
+        "In Full access it is bought without a card",
+      ],
+      "G6.1-other-total": [
+        "In Supervised the page shows another total than the person confirmed: nothing is paid, and they are asked again with the new one",
+        "In Auto the same, after the total that their words covered",
+      ],
+      "G6.1-killed": ["Tako is killed after a purchase in an app: nothing is bought again, not by the work that was cut and not by another try of the bot"],
+      "G6.3-unsure": ["The page doesn't change after the press on the last button, so nobody knows whether it was paid: the same yes pays no second time"],
+      "G6.3-nothing-pressed": ["A press that surely did nothing, since a banner lies over the button, leaves the yes standing: the next press pays"],
+    },
+  },
   "T-G9": {
     says: "The last steps of a script wait for one yes, and each runs once",
     code: [

@@ -25,7 +25,7 @@ import { onRedTell } from "./witness.ts";
 export interface TakoSettings {
   permissionMode: "auto" | "full" | "supervised";
   startsAt?: number;
-  botsHaveABrowser?: true;
+  botsHaveABrowser?: true | "one for all";
   trusts?: PretendCertificate;
   offers?: PretendApp;
 }
@@ -93,6 +93,7 @@ export class Tako {
     });
     this.person = new Person(this.address, this.#live, this.#ai, signIn, connection.instanceId);
     if (this.#settings.botsHaveABrowser) await this.person.asks("PATCH", "/api/config", { browserEngine: { egress: { localNetwork: true } } });
+    if (this.#settings.botsHaveABrowser === "one for all") await this.person.sharesOneBrowserWithAllBots();
   }
 
   async isOffUntil(at: number): Promise<void> {
