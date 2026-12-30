@@ -180,7 +180,10 @@ posixOnly("a call to a bot on another computer", () => {
   }, 90_000);
 
   it("passes the page's direct line to OpenAI on, and says on every window why the call ended", async () => {
-    for (const server of [here, there]) expect((await api(server, "PUT", "config", { openai: { key: STAND_IN_KEYS.good } })).status).toBe(200);
+    for (const server of [here, there]) {
+      const saved = await api(server, "PUT", "config", { openai: { key: STAND_IN_KEYS.good } });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    }
     expect((await api(here, "PATCH", "voice/settings", { callService: "openai" })).status).toBe(200);
     try {
       await expect.poll(async () => (await api(there, "GET", "config")).body.voice.callService, { timeout: 20_000 }).toBe("openai");

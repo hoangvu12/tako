@@ -61,7 +61,7 @@ const readOut = (element: Element) => {
   return read.textContent!;
 };
 const named = (element: Element) => element.getAttribute("aria-label") ?? element.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ") ?? readOut(element);
-export const control = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !one.closest("[inert]") && (typeof name === "string" ? named(one).trim() === name : name.test(named(one))));
+export const control = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !one.closest("[inert], [data-leaving]") && (typeof name === "string" ? named(one).trim() === name : name.test(named(one))));
 export const press = async (name: string | RegExp) => { const found = await until(() => control(name)); flushSync(() => found.click()); };
 export const isOn = (name: string) => (control(name) ?? expect.fail(`no ${name} on screen: ${onScreen()}`)).getAttribute("aria-checked") === "true";
 export const offers = (name: string) => control(name)?.disabled === false;

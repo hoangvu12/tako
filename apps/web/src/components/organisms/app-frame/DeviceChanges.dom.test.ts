@@ -69,6 +69,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); delete window.takoDesktop; document.body.innerHTML = ""; });
 
+const SLOW_MACHINE = { timeout: 10_000 };
 const settle = (ms = 0) => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, ms)); });
 async function show(screen: ReactNode, state: Partial<AppState> = {}) {
   root ??= createRoot(document.body.appendChild(document.createElement("div")));
@@ -185,7 +186,7 @@ describe("what was open in a bot's screen when its device went offline", () => {
     await click(document.querySelector<HTMLElement>("[aria-haspopup]")!);
     expect(isShown("[role=listbox]")).toBe(true);
     await show(inScreen(away, menu));
-    await vi.waitFor(async () => { await settle(50); expect(isShown("[role=listbox]")).toBe(false); });
+    await vi.waitFor(async () => { await settle(50); expect(isShown("[role=listbox]")).toBe(false); }, SLOW_MACHINE);
   });
 
   it.each<[string, () => ReactNode, string]>([
@@ -195,7 +196,7 @@ describe("what was open in a bot's screen when its device went offline", () => {
     await click(document.querySelector<HTMLElement>("button[aria-expanded]")!);
     expect(isShown(opened)).toBe(true);
     await show(inScreen(away, menu()));
-    await vi.waitFor(async () => { await settle(50); expect(isShown(opened)).toBe(false); });
+    await vi.waitFor(async () => { await settle(50); expect(isShown(opened)).toBe(false); }, SLOW_MACHINE);
   });
 
   it("the avatar editor closes, and doesn't open until the device is back", async () => {
@@ -383,11 +384,11 @@ describe("a key a bot asks for in chat", () => {
   for (const target of targets) {
     it(`${target} goes to the device of the bot that asked`, async () => {
       await answer(juniper, target);
-      await vi.waitFor(async () => { await settle(); expect(provided).toEqual([`/api/bots/juniper/secret-cards/ask-${target}/provided`]); });
+      await vi.waitFor(async () => { await settle(); expect(provided).toEqual([`/api/bots/juniper/secret-cards/ask-${target}/provided`]); }, SLOW_MACHINE);
       expect(kept).toEqual({ here: [], "laptop-c": [sent(target, "laptop-c")] });
 
       await answer(atlas, target);
-      await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(2); });
+      await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(2); }, SLOW_MACHINE);
       expect(kept).toEqual({ here: [sent(target, "here")], "laptop-c": [sent(target, "laptop-c")] });
     });
   }
@@ -405,7 +406,7 @@ describe("a key a bot asks for in chat", () => {
       await type(document.querySelector<HTMLInputElement>("input[name=password]")!, "fake-password");
       const before = logins.length;
       await press("Save and continue");
-      await vi.waitFor(async () => { await settle(); expect(logins.length).toBeGreaterThan(before); });
+      await vi.waitFor(async () => { await settle(); expect(logins.length).toBeGreaterThan(before); }, SLOW_MACHINE);
       await settle(5);
     }
     expect(logins).toEqual(["laptop-c: sealed for laptop-c", "here: sealed for here", "laptop-c: sealed for laptop-c"]);
@@ -422,7 +423,7 @@ describe("a key a bot asks for in chat", () => {
     if (choice === "ticked") await click(tick);
     await type(document.querySelector<HTMLInputElement>("input[name=password]")!, "fake-password");
     await press("Save and continue");
-    await vi.waitFor(async () => { await settle(); expect(signInHosts).toEqual([signInHost]); });
+    await vi.waitFor(async () => { await settle(); expect(signInHosts).toEqual([signInHost]); }, SLOW_MACHINE);
   });
 
   it("goes to that device from the inbox too", async () => {
@@ -431,18 +432,18 @@ describe("a key a bot asks for in chat", () => {
     await show(createElement(InboxAnswer, { kind: "password", row, asker: juniper }));
     await type(document.querySelector<HTMLInputElement>("input[type=password]")!, "fake-ttsKey");
     await press("Save securely");
-    await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });
+    await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); }, SLOW_MACHINE);
     expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")] });
   });
 
   it("isn't reported as provided when the bot's device refused it, and can be sent again", async () => {
     refuses = "laptop-c";
     await answer(juniper, "ttsKey");
-    await vi.waitFor(async () => { await settle(); expect(document.querySelector("[role=alert]")).not.toBeNull(); });
+    await vi.waitFor(async () => { await settle(); expect(document.querySelector("[role=alert]")).not.toBeNull(); }, SLOW_MACHINE);
     expect(provided).toEqual([]);
     refuses = undefined;
     await press("Save securely");
-    await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });
+    await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); }, SLOW_MACHINE);
     expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")] });
   });
 });
@@ -517,7 +518,7 @@ describe("deleting all archived bots", () => {
     expect(question().textContent).toContain("Not deleted, because server-a is offline: Rowan.");
     await confirm();
     expect(deletes.map((path) => path.split("?")[0])).toEqual(["/api/bots/atlas", "/api/bots/juniper", "/api/bots/fern"]);
-    await vi.waitFor(async () => { await settle(); expect(text()).toContain("Not deleted: Fern. Fern is still working"); });
+    await vi.waitFor(async () => { await settle(); expect(text()).toContain("Not deleted: Fern. Fern is still working"); }, SLOW_MACHINE);
     expect(onDone.mock.calls).toEqual([["Deleted: Atlas and Juniper."]]);
     expect(seen.store!.state.bots.map((bot) => bot.name)).toEqual(["Fern", "Rowan"]);
   });

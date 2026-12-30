@@ -60,18 +60,18 @@ test("an unnamed or malformed event is dropped", () => {
 test("the export scrubber takes out emails, names, IPs, home paths and the person's own hosts, and keeps routes", () => {
   const nasty = {
     ev: "link.path", ts: "2026-11-14T10:00:00.000Z", from: "relay", to: "direct", via: "ssh",
-    host: "sidds-mac-mini", origin: "https://vps.siddz.example:8443", node: "eu-1.trycloudflare.com",
-    name: "Ananya", botName: "Research Bot", email: "sidd@example.com", account: "acct_123",
-    msg: "connect ECONNREFUSED 169.58.211.160:22 from 192.168.1.4 via fe80::1ff:fe23:4567:890a for meenasiddarth72@gmail.com at /Users/siddharth/Desktop/code/tako/electron/main.mjs and /home/agent/x and C:\\Users\\Sidd\\AppData; host vps.siddz.example said no",
-    stack: "at fn (/Users/siddharth/x.mjs:1:2)",
+    host: "lins-mac-mini", origin: "https://vps.lin.example:8443", node: "eu-1.trycloudflare.com",
+    name: "Ananya", botName: "Research Bot", email: "lin@example.com", account: "acct_123",
+    msg: "connect ECONNREFUSED 169.58.211.160:22 from 192.168.1.4 via fe80::1ff:fe23:4567:890a for adalin72@example.com at /Users/adalin/Desktop/code/tako/electron/main.mjs and /home/agent/x and C:\\Users\\Lin\\AppData; host vps.lin.example said no",
+    stack: "at fn (/Users/adalin/x.mjs:1:2)",
     path: "/api/bots/b_1/computer/control",
     list: ["direct", "10.0.0.8"],
     secret: SECRETS[0],
   };
-  const out = scrubForExport(nasty, { home: "/Users/siddharth", salt: "s" });
+  const out = scrubForExport(nasty, { home: "/Users/adalin", salt: "s" });
   const text = everyString(out);
-  for (const bit of ["Ananya", "Research Bot", "sidd@example.com", "meenasiddarth72", "169.58.211.160", "192.168.1.4", "fe80::1ff", "10.0.0.8",
-    "siddharth", "agent/x", "Sidd\\\\AppData", "sidds-mac-mini", "vps.siddz.example", SECRETS[0]]) assert.ok(!text.includes(bit), `leaked ${bit}`);
+  for (const bit of ["Ananya", "Research Bot", "lin@example.com", "adalin72", "169.58.211.160", "192.168.1.4", "fe80::1ff", "10.0.0.8",
+    "adalin", "agent/x", "Lin\\\\AppData", "lins-mac-mini", "vps.lin.example", SECRETS[0]]) assert.ok(!text.includes(bit), `leaked ${bit}`);
   assert.equal(out.from, "relay");
   assert.equal(out.to, "direct");
   assert.equal(out.via, "ssh");
@@ -79,13 +79,13 @@ test("the export scrubber takes out emails, names, IPs, home paths and the perso
   assert.equal(out.path, "/api/bots/b_1/computer/control");
   assert.deepEqual(out.list, ["direct", "«ip»"]);
   assert.match(out.host, /^h-[0-9a-f]{10}$/);
-  assert.ok(out.msg.includes(scrubForExport({ ev: "x", host: "vps.siddz.example" }, { salt: "s" }).host));
+  assert.ok(out.msg.includes(scrubForExport({ ev: "x", host: "vps.lin.example" }, { salt: "s" }).host));
   assert.match(out.msg, /~\/Desktop\/code\/tako\/electron\/main\.mjs/);
 });
 
 test("a tool field keeps only a tool's name, even in a trail written before names were checked", () => {
   const old = { ev: "bot.tool", ts: new Date().toISOString(), tool: "node scripts/upload.mjs --sheet 1BxiMVs0XRA5nFMdKvBdBZjgm", ok: true };
-  const out = scrubForExport(old, { home: "/Users/siddharth", salt: "s" });
+  const out = scrubForExport(old, { home: "/Users/adalin", salt: "s" });
   assert.equal(out.tool, "tool");
   assert.ok(!everyString(out).includes("upload"));
   assert.equal(scrubForExport({ ev: "bot.tool", tool: "Bash" }).tool, "Bash");

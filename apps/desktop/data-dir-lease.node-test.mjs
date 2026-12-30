@@ -484,7 +484,7 @@ test("a delegated child from an earlier boot cannot block a new parent", (t) => 
 });
 
 // macOS renames the host when it joins another network.
-const renamedHost = (current) => (current.host === "Ryans-MacBook-Pro.local" ? "Ryans-MBP.lan" : "Ryans-MacBook-Pro.local");
+const renamedHost = (current) => (current.host === "Adas-MacBook-Pro.local" ? "Adas-MBP.lan" : "Adas-MacBook-Pro.local");
 
 test("a lease this computer left under its old hostname is recovered", async (t) => {
   const { dataDir } = temporaryDirectory();

@@ -10,7 +10,7 @@ import { closeTopLayer } from "../back-layers";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const store = vi.hoisted(() => ({
-  state: { connected: true, notifications: [], bots: [], instances: [], config: { profile: { name: "Karol" } } },
+  state: { connected: true, notifications: [], bots: [], instances: [], config: { profile: { name: "Ada" } } },
   dispatch: () => {},
 }));
 
@@ -74,16 +74,16 @@ describe("Android's back in Settings", () => {
 
   it("asks before it drops what was typed in About you", async () => {
     const onClose = await openSettings();
-    await press("Karol");
+    await press("Ada");
     const name = pageTitled("About you")!.querySelector<HTMLInputElement>('input[autocomplete="name"]')!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Karol W");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Ada L");
       name.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
     await act(async () => { closeTopLayer(); });
     await press("Keep editing");
-    expect(name.value).toBe("Karol W");
+    expect(name.value).toBe("Ada L");
     expect(pageTitled("About you")).not.toBeNull();
 
     await act(async () => { closeTopLayer(); });
