@@ -1,11 +1,9 @@
-import { createHash, createPrivateKey, sign, type KeyObject } from "node:crypto";
+import { createPrivateKey, sign, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { connect, constants, type ClientHttp2Session } from "node:http2";
 import type { PushService } from "../../../packages/shared/mobile-link.ts";
-import { pushCategory, TURN_ACTIVITY_TYPE, type TurnActivityAttributes, type TurnActivityState } from "../../../packages/shared/phone-activity.ts";
 
 /** What a push carries: never a message body in the clear. The preview line goes sealed to the phone's own key, so only
- * that phone shows what was said; Apple and Google see who wrote. */
+ * that phone shows what was said; Google sees who wrote. */
 export interface PushMessage {
   id: string;
   kind: string;
@@ -20,21 +18,9 @@ export interface PushMessage {
   ids?: string[];
 }
 
-export interface ActivityPush {
-  event: "update" | "end" | "start";
-  state: Omit<TurnActivityState, "line">;
-  /** epoch seconds; the phone drops a push older than the one it showed */
-  timestamp: number;
-  /** end only: when the lock screen lets it go, epoch seconds */
-  dismissAt?: number;
-  attributes?: TurnActivityAttributes;
-  priority: 5 | 10;
-}
-
 export interface PushTarget {
   service: PushService;
   token: string;
-  environment?: "sandbox" | "production";
   draws?: boolean;
 }
 
@@ -45,30 +31,13 @@ export type PushOutcome = "sent" | "gone" | "failed" | "refused" | "skipped";
 export interface PushSender {
   configured: readonly PushService[];
   send(target: PushTarget, message: PushMessage): Promise<PushOutcome>;
-  /** APNs only: the app icon's count and nothing else, no alert and no sound */
-  sendBadge?(target: PushTarget, badge: number): Promise<PushOutcome>;
-  /** APNs only; `target.token` is the activity's own token, or the push-to-start one */
-  sendActivity?(target: PushTarget, push: ActivityPush): Promise<PushOutcome>;
-}
-
-export function activityApnsBody(push: ActivityPush): object {
-  return {
-    aps: {
-      timestamp: push.timestamp, event: push.event, "content-state": push.state,
-      ...(push.event === "end" && push.dismissAt ? { "dismissal-date": push.dismissAt } : {}),
-      ...(push.event === "start" && push.attributes ? {
-        "attributes-type": TURN_ACTIVITY_TYPE, attributes: push.attributes,
-        alert: { title: push.attributes.botName, body: "Waiting for you" },
-      } : {}),
-    },
-  };
 }
 
 export const SERVICE_TIMEOUT_MS = 6_000;
 
 function jwt(header: object, claims: object, key: KeyObject): string {
   const input = [header, claims].map((part) => Buffer.from(JSON.stringify(part)).toString("base64url")).join(".");
-  const signature = sign("sha256", Buffer.from(input), { key, dsaEncoding: "ieee-p1363" });
+  const signature = sign("sha256", Buffer.from(input), key);
   return `${input}.${signature.toString("base64url")}`;
 }
 
@@ -82,40 +51,12 @@ function messageData(message: PushMessage): Record<string, string> {
   };
 }
 
-const iconCount = (badge: number | undefined) => badge !== undefined && Number.isSafeInteger(badge) && badge >= 0 ? Math.min(badge, 9999) : undefined;
-const badgeOf = (message: PushMessage) => iconCount(message.badge);
+const badgeOf = ({ badge }: PushMessage) => badge !== undefined && Number.isSafeInteger(badge) && badge >= 0 ? Math.min(badge, 9999) : undefined;
 
 export const TEST_KIND = "test";
 const clearLine = (message: PushMessage) => message.kind === TEST_KIND ? message.title : "New message";
 
-/** Each push stacks under its conversation (`thread-id`); the app's extension opens the sealed preview (`mutable-content`). */
-export function apnsAlertBody(message: PushMessage): object {
-  const category = pushCategory(message);
-  const badge = badgeOf(message);
-  return {
-    aps: {
-      alert: { title: message.botName, body: clearLine(message) }, sound: "default", "thread-id": message.threadId, "mutable-content": 1,
-      ...(badge !== undefined ? { badge } : {}), ...(category ? { category } : {}),
-    },
-    tako: messageData(message),
-  };
-}
-
 export const READ_KIND = "read";
-
-/** Apple wakes the app for it in the background (content-available), shows nothing, and may hold or drop it: an iPhone
- * also clears what was read each time the app runs. */
-export function apnsReadBody(message: PushMessage): object {
-  return { aps: { "content-available": 1 }, tako: messageData(message) };
-}
-
-/** APNs makes it the notification's identifier: a retried push replaces itself, and a read takes away exactly the ones it
- * names (the app matches this or the message's own id). APNs takes 64 bytes, so a longer id goes hashed. */
-export function apnsCollapseId(id: string): string {
-  return id.length <= 64 ? id : createHash("sha256").update(id).digest("hex");
-}
-
-export const badgeApnsBody = (badge: number): object => ({ aps: { badge } });
 
 export function fcmMessage(target: PushTarget, message: PushMessage): object {
   if (target.draws) {
@@ -134,7 +75,6 @@ export function fcmMessage(target: PushTarget, message: PushMessage): object {
 }
 
 export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
-  http2Connect?: typeof connect;
   fetch?: typeof globalThis.fetch;
   now?: () => number;
   readFile?: (path: string) => string | Buffer;
@@ -145,24 +85,10 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
   const readFile = deps.readFile ?? readFileSync;
   const now = deps.now ?? Date.now;
   const log = deps.log ?? console.warn;
-  const http2Connect = deps.http2Connect ?? connect;
   const fetch = deps.fetch ?? globalThis.fetch;
   const configured: PushService[] = [];
-  let apns: { key: KeyObject; keyId: string; teamId: string; topic: string } | undefined;
   let fcm: { key: KeyObject; projectId: string; email: string; tokenUri: string } | undefined;
 
-  const { TAKO_APNS_KEY_FILE: keyFile, TAKO_APNS_KEY_ID: keyId, TAKO_APNS_TEAM_ID: teamId, TAKO_APNS_TOPIC: topic } = env;
-  if (keyFile || keyId || teamId || topic) {
-    try {
-      if (!keyFile || !keyId || !teamId || !topic) throw new Error("incomplete credentials");
-      const key = createPrivateKey(readFile(keyFile));
-      if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("invalid key");
-      apns = { key, keyId, teamId, topic };
-      configured.push("apns");
-    } catch {
-      log("mobile push: could not load APNs credentials; APNs is disabled");
-    }
-  }
   if (env.TAKO_FCM_SERVICE_ACCOUNT_FILE) {
     try {
       const account = JSON.parse(readFile(env.TAKO_FCM_SERVICE_ACCOUNT_FILE).toString());
@@ -174,71 +100,6 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
     } catch {
       log("mobile push: could not load FCM credentials; FCM is disabled");
     }
-  }
-
-  let providerToken: { value: string; createdAt: number } | undefined;
-  let session: ClientHttp2Session | undefined;
-  let sessionOrigin: string | undefined;
-  function apnsSession(origin: string): ClientHttp2Session {
-    if (session && sessionOrigin === origin && !session.closed && !session.destroyed) return session;
-    session?.close();
-    const current = http2Connect(origin);
-    session = current;
-    sessionOrigin = origin;
-    const discard = () => { if (session === current) session = undefined; };
-    current.on("error", () => { discard(); current.destroy(); });
-    current.on("close", discard);
-    current.on("goaway", () => { discard(); current.close(); });
-    current.unref();
-    return current;
-  }
-
-  async function sendApns(target: PushTarget, kind: { type: "alert"; priority?: 5; collapse?: string } | { type: "background" } | { type: "liveactivity"; priority: 5 | 10 }, payload: object, again = true): Promise<PushOutcome> {
-    const credentials = apns!;
-    const timestamp = now();
-    if (!providerToken || timestamp - providerToken.createdAt >= 50 * 60_000) {
-      providerToken = {
-        value: jwt({ alg: "ES256", kid: credentials.keyId }, { iss: credentials.teamId, iat: Math.floor(timestamp / 1000) }, credentials.key),
-        createdAt: timestamp,
-      };
-    }
-    const origin = env.TAKO_APNS_HOST ?? (target.environment === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com");
-    const current = apnsSession(origin);
-    return new Promise<PushOutcome>((resolve) => {
-      const request = current.request({
-        ":method": "POST", ":path": `/3/device/${target.token}`,
-        authorization: `bearer ${providerToken!.value}`,
-        ...(kind.type === "alert"
-          ? { "apns-topic": credentials.topic, "apns-push-type": "alert", "apns-priority": String(kind.priority ?? 10), ...(kind.collapse ? { "apns-collapse-id": kind.collapse } : {}) }
-          : kind.type === "background"
-            ? { "apns-topic": credentials.topic, "apns-push-type": "background", "apns-priority": "5" }
-            : { "apns-topic": `${credentials.topic}.push-type.liveactivity`, "apns-push-type": "liveactivity", "apns-priority": String(kind.priority) }),
-      });
-      let status = 0;
-      let body = "";
-      let settled = false;
-      const finish = (outcome: PushOutcome) => { if (settled) return; settled = true; clearTimeout(timer); resolve(outcome); };
-      // a connection that went quiet (a NAT or APNs dropped it) answers nothing; it is dropped so the next push opens a new one
-      const timer = setTimeout(() => {
-        request.close(constants.NGHTTP2_CANCEL);
-        if (session === current) session = undefined;
-        current.destroy();
-        if (again) { settled = true; resolve(sendApns(target, kind, payload, false)); } else finish("failed");
-      }, serviceTimeoutMs);
-      request.setEncoding("utf8");
-      request.on("response", (headers) => { status = Number(headers[":status"]); });
-      request.on("data", (chunk: string) => { body += chunk; });
-      request.on("error", () => finish("failed"));
-      request.on("close", () => finish("failed"));
-      request.on("end", () => {
-        if (status === 200) return finish("sent");
-        if (status === 410) return finish("gone");
-        let reason: unknown;
-        try { reason = JSON.parse(body).reason; } catch {}
-        finish(status === 400 && (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic") ? "gone" : "failed");
-      });
-      request.end(JSON.stringify(payload));
-    });
   }
 
   let accessToken: { value: string; expiresAt: number } | undefined;
@@ -288,32 +149,16 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
   let warned = false;
   return {
     configured,
-    async sendBadge(target, badge) {
-      const count = iconCount(badge);
-      if (target.service !== "apns" || count === undefined || !configured.includes("apns")) return "skipped";
-      try {
-        return await sendApns(target, { type: "alert", priority: 5 }, badgeApnsBody(count));
-      } catch {
-        return "failed";
-      }
-    },
     async send(target, message) {
-      if (!configured.length && !warned) {
-        warned = true;
-        log("mobile push: no APNs or FCM credentials on this server; phones get notifications only while the app is open");
+      if (!configured.includes(target.service)) {
+        if (!warned) {
+          warned = true;
+          log("mobile push: no FCM credentials on this server; phones get notifications only while the app is open");
+        }
+        return "skipped";
       }
-      if (!configured.includes(target.service)) return "skipped";
       try {
-        if (target.service === "apns" && message.kind === READ_KIND) return await sendApns(target, { type: "background" }, apnsReadBody(message));
-        return await (target.service === "apns" ? sendApns(target, { type: "alert", collapse: apnsCollapseId(message.id) }, apnsAlertBody(message)) : sendFcm(target, message));
-      } catch {
-        return "failed";
-      }
-    },
-    async sendActivity(target, activity) {
-      if (target.service !== "apns" || !configured.includes("apns")) return "skipped";
-      try {
-        return await sendApns(target, { type: "liveactivity", priority: activity.priority }, activityApnsBody(activity));
+        return await sendFcm(target, message);
       } catch {
         return "failed";
       }

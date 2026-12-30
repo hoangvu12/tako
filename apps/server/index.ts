@@ -343,7 +343,7 @@ import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits
 import { screenFrameHash, settledFrameIsNews } from "./screen-frame-gate.ts"; import { screenSurfaceForTool, screenTouchingTool } from "../../packages/shared/tool-surface.ts";
 import { RoutineRequestService } from "./routine-requests.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
 import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { automationContextText, createAutomationReports, newestAutomationLines } from "./automation-reports.ts"; import { hideBotMadeChats } from "./background-threads.ts"; import { createAutomationDestinations } from "./automation-destinations.ts"; import { readableRoutineChat, routineChatNote, type RoutineChatGate } from "./routine-chat-since.ts"; import { chainRefusal, requestedChain } from "./routine-chain.ts"; import { localMinute, routineNewsHeld } from "./host/proactive-prefs.ts"; import { createProactive } from "./host/proactive.ts"; import { READ_AND_DRAFT_REFUSAL } from "./read-and-draft.ts"; import { createPresenceRoutes } from "./routes/presence.ts";
-import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed, pickerName } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
+import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed, pickerName } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { isThisServerVps } from "./vps-local.ts";
 import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import { appliesNow, directApply, UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { createAgentCard } from "./agent-cards.ts"; import { createPageLooker } from "./page-check/look.ts";
@@ -437,7 +437,6 @@ import { createDesktopViewer, desktopViewerUrl } from "./routes/desktop-viewer.t
 import { createUpgrades } from "./routes/upgrades.ts";
 import { createScreenDirect, directPortRange } from "./screen-direct.ts";
 import { createBrowserViewerRoutes } from "./routes/browser-viewers.ts";
-import { endedTurnActivity } from "../../packages/shared/phone-activity.ts";
 import { createComputerPreviews } from "./computer-previews.ts";
 import { createAntigravityLeftoverRoutes } from "./routes/antigravity-leftovers.ts";
 import { createAntigravityAccountRoutes } from "./routes/antigravity-accounts.ts";
@@ -4838,7 +4837,6 @@ bus.subscribe((event: RuntimeEvent) => {
           turnId: liveTurnId,
         });
         if (event.itemId) toolMessageByItem.set(`${event.threadId}:${event.itemId}`, message.id);
-        turnActivityToPhones(event.threadId, { type: "step", activity: event.step?.activity ?? "tool" });
       }
       break;
     case "request.opened": {
@@ -4961,7 +4959,6 @@ bus.subscribe((event: RuntimeEvent) => {
               routineRun?.attention ? `${routineRun.routineName}: ${routineRun.attention}` : event.summary,
               event.requestId ? { requestId: event.requestId } : undefined,
             ), routineRun ? { routine: true } : undefined);
-            if (event.requestId) turnActivityToPhones(event.threadId, { type: "ask", kind: permission ? "approve" : "answer", requestId: event.requestId }, bot.notifications === false ? {} : { attributes: turnActivityAttributes(bot, event.threadId) });
           }
         }
       };
@@ -4983,7 +4980,6 @@ bus.subscribe((event: RuntimeEvent) => {
       const stopped = stoppedSteps.get(`${event.threadId}:${event.requestId}`);
       stoppedSteps.delete(`${event.threadId}:${event.requestId}`);
       if (event.behavior === "allow" && event.source === "user") stopped?.allowed();
-      if (event.requestId) turnActivityToPhones(event.threadId, { type: "resolved", requestId: event.requestId });
       if (bot && turnWaitedOnPerson(store.taskByThread(bot.id, event.threadId))) {
         store.setTaskActivity(bot.id, event.threadId, "working");
       }
@@ -5064,7 +5060,6 @@ bus.subscribe((event: RuntimeEvent) => {
       }
       const reply = lastReply.get(event.threadId) ?? "";
       if (event.ok && !stopped && personFacing && streamedReplies.speaksBySend(event) && turnSends.endedNeedingResume(event.threadId, event.provider) && bot) { const owedBot = bot.id, owedThread = event.threadId; turnSends.resumeOnce(owedThread, { held: () => personStops.holds(owedThread) || hasQueuedPersonMessage(owedBot, owedThread), busy: () => mustWait(owedBot, owedThread), start: (note) => startTurn(owedBot, note, { threadId: owedThread, unattended: true, cardContinuation: true }), settled: carryOnSettled }); }
-      if (!internal) turnActivityToPhones(event.threadId, endedTurnActivity({ ok: event.ok, stopped }), { reply });
       if (personStops.stopped(event.threadId, completedTurnId)) pushStoppedTurn(completedTurnId);
       personStops.turnEnded(event.threadId, completedTurnId);
       if (bot) trackedTasks.turnEnded(bot.id, event.threadId);

@@ -8,7 +8,7 @@ const OUTCOME: Record<PushTestResponse["results"][number]["outcome"], string> = 
   unregistered: "not registered: open the Tako app on this phone and allow notifications (Settings, Notifications)",
   gone: "the phone's push token is no longer valid: open the Tako app on it once to register again",
   skipped: "not sent: this server has no push keys for this phone; see docs/phone-push.md",
-  failed: "failed: the push service did not take it; check this server can reach Apple or Google, then try again",
+  failed: "failed: the push service did not take it; check this server can reach Google, then try again",
 };
 
 export async function runPush(action: "status" | "test", call: Loopback, io: Io): Promise<number> {
@@ -28,9 +28,8 @@ export async function runPush(action: "status" | "test", call: Loopback, io: Io)
     const leaves = (service: string) => !route || route.own.includes(service);
     let stuck = false;
     for (const phone of phones) {
-      const name = phone.push === "apns" ? "APNs" : "FCM";
       if (phone.push && !leaves(phone.push)) stuck = true;
-      io.log(`${phone.name} (${phone.platform}): ${!phone.push ? "not registered for notifications" : leaves(phone.push) ? `registered for ${name}` : `registered for ${name}, but this server cannot send ${name} pushes`}`);
+      io.log(`${phone.name} (${phone.platform}): ${!phone.push ? "not registered for notifications" : leaves(phone.push) ? "registered for FCM" : "registered for FCM, but this server cannot send FCM pushes"}`);
     }
     if (route) io.log(route.own.length ? `push keys on this server: ${route.own.join(", ")}` : "push: off (no keys on this server)");
     if (stuck) io.log("Fix: give this server its own keys (docs/phone-push.md).");

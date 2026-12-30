@@ -30,17 +30,16 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform.menu", DRAWING, "arm", "disarm", "resolve", "onEvent"),
 
   ...each("MobilePlatform", PHONE_TELLS, "onKeyboard", "onBack", "onBackGesture", "onAppUrl", "onResume", "onPause", "onNetworkChange", "onNotificationOpen",
-    "onPushReceived", "turnActivity.onToken", "turnActivity.onStartToken"),
-  ...each("MobilePlatform", { notAPersons: "brings what a notification button or Siri asked; each kind has its own line" }, "onPhoneAction", "shortcuts.onAction"),
+    "onPushReceived"),
+  ...each("MobilePlatform", { notAPersons: "brings what Siri asked; each kind has its own line" }, "shortcuts.onAction"),
   ...each("MobilePlatform", { notAPersons: "the page asks the phone something and changes nothing" }, "deviceName", "launchOpens", "camera.permission",
-    "pushPermission", "pushPreviewKey", "deliveredNotifications", "turnActivity.list", "turnActivity.lineKey"),
+    "pushPermission", "pushPreviewKey", "deliveredNotifications"),
 
   ...each("MobilePlatform", SAVED, "prefs.get", "prefs.set", "prefs.remove", "secrets.get", "secrets.set", "secrets.remove"),
   ...each("PhoneVoice", SAVED, "secrets.get", "secrets.set", "secrets.remove", "prefs.get", "prefs.set"),
 
   ...each("MobilePlatform", { notAPersons: "the page keeps notifications in step with what was read" }, "setViewingThread", "removeDeliveredNotifications", "setBadge"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the bots' pictures for notifications in step" }, "cacheNotificationAvatars"),
-  ...each("MobilePlatform.turnActivity", { notAPersons: "the page shows a running turn on the lock screen" }, "start", "update", "end"),
   ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps Siri's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the phone's screen on while a call is live" }, "keepScreenOn"),
@@ -57,9 +56,7 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("NativeAttach", PICKING, "photos", "files", "camera"),
 
 
-  "PhoneAction decide": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
-  "PhoneAction reply": PERSONS_MESSAGE,
-  "PhoneAction open": { action: "thread.open" },
+  "MobilePlatform.onPhoneAction": { action: "thread.open" },
   "ShortcutAction send": PERSONS_MESSAGE,
   "ShortcutAction share": PICKING,
   "ShortcutAction call": TALKING,

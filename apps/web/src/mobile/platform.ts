@@ -1,8 +1,7 @@
 import type { ShortcutsBridge } from "./shortcuts";
 import { createContext, useContext } from "react";
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
-import type { TurnActivityAttributes, TurnActivityState } from "../../../../packages/shared/phone-activity";
-import type { NativeAction } from "./phone-actions";
+import type { NativeAction } from "./notification-taps";
 import { copyText } from "@/lib/copy-text";
 import { savedHereIfAllowed } from "@/lib/saved";
 import type { SavedName } from "@/lib/saved-names";
@@ -115,18 +114,6 @@ export interface OrientationBridge {
   rotate(to: "portrait" | "landscape"): void;
 }
 
-export interface TurnActivityBridge {
-  start(attributes: TurnActivityAttributes, state: TurnActivityState): Promise<string | null>;
-  update(id: string, state: TurnActivityState): Promise<void>;
-  end(id: string, state: TurnActivityState, now?: boolean): Promise<void>;
-  list(): Promise<Array<{ id: string; botId: string; threadId: string; startedAt: number }>>;
-  onToken(listener: (token: { id: string; threadId: string; token: string; startedAt: number }) => void): () => void;
-  /** iOS 17.2 and later. */
-  onStartToken(listener: (token: string) => void): () => void;
-  /** X25519 public key, base64url; null when the phone shows no previews. */
-  lineKey(): Promise<string | null>;
-}
-
 export class SecretsLocked extends Error {
   constructor() {
     super("the keychain is locked");
@@ -186,7 +173,7 @@ export interface MobilePlatform {
   share?(data: { title?: string; text?: string; url?: string }): Promise<void>;
   shareFile?(file: File): Promise<void>;
   /** Without `prompt` the system's question never shows, and a phone not yet asked resolves null. */
-  registerPush?(options?: { prompt?: boolean }): Promise<{ token: string; platform: "apns" | "fcm" } | null>;
+  registerPush?(options?: { prompt?: boolean }): Promise<{ token: string; platform: "fcm" } | null>;
   pushPermission?(): Promise<"granted" | "denied" | "prompt">;
   requestPushPermission?(): Promise<"granted" | "denied" | "prompt">;
   openPushSettings?(): Promise<void>;
@@ -202,7 +189,6 @@ export interface MobilePlatform {
   cacheNotificationAvatars?(avatars: readonly NotificationAvatar[]): Promise<void>;
   onPhoneAction?(listener: (action: NativeAction) => void): () => void;
   launchOpens?(): boolean;
-  turnActivity?: TurnActivityBridge;
   glass?: GlassBridge;
   menu?: MenuBridge;
   orientation?: OrientationBridge;

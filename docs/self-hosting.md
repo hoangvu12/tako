@@ -613,7 +613,7 @@ tako push test   # sends each a test notification and prints what the push servi
 
 The phone has the same check under **Settings → Send a test notification**.
 
-Push to a closed app needs APNs or FCM keys on the server itself, which work
+Push to a closed app needs an FCM key on the server itself, which works
 only with an app signed by the same accounts. Details:
 [`docs/phone-push.md`](phone-push.md#setup-you-have-to-do).
 

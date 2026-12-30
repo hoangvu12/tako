@@ -98,9 +98,8 @@ export function registerPushForConnection(platform: MobilePlatform, { prompt = f
     const previewKey = await platform.pushPreviewKey?.() ?? null;
     const body: MobilePushRegistration = {
       service: registration.platform, token: registration.token,
-      ...(registration.platform === "apns" ? { environment: import.meta.env.DEV ? "sandbox" : "production" } : {}),
       ...(previewKey ? { previewKey } : {}),
-      ...(registration.platform === "fcm" && platform.pushDraws ? { draws: true } : {}),
+      ...(platform.pushDraws ? { draws: true } : {}),
       ...(finishedNotificationsEnabled() ? {} : { finished: false }),
     };
     const value = JSON.stringify(body);

@@ -47,7 +47,6 @@ import { haptic } from "./haptics";
 import { useChatHaptics } from "./use-chat-haptics";
 import { launchOpening, usePhoneActions } from "./use-phone-actions";
 import { useShortcuts } from "./shortcuts";
-import { useTurnActivities } from "./use-turn-activities";
 import { useOutbox } from "./outbox";
 import { installPress } from "./press";
 import { MessageHold } from "./MessageHold";
@@ -92,14 +91,11 @@ function Shell() {
   useKeyboardSync(platform, rootRef);
   useExternalPages(platform);
   useKeyboardDismiss(platform, rootRef);
-  const startTurnActivity = useTurnActivities(platform, state);
   const shownChat = useRef(chatId);
   shownChat.current = chatId;
   useChatHaptics(state, chatId, useCallback(() => {
     if (platform.native) void registerPushForConnection(platform, { prompt: true });
-    const bot = latest.current.bots.find((one) => one.id === shownChat.current);
-    if (bot) startTurnActivity(bot);
-  }, [platform, startTurnActivity]));
+  }, [platform]));
   useOutbox();
   useEffect(() => { const root = rootRef.current; return root ? installPress(root) : undefined; }, []);
 
@@ -226,7 +222,7 @@ function Shell() {
   }), [dispatch, openTakeover, openChat, openSheet, place]);
 
   useAppLinks({ platform, dispatch, openTarget, latest, saved, place, onChat: keepChat });
-  const tapWaiting = usePhoneActions(platform, state, dispatch, openTarget, { place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo });
+  const tapWaiting = usePhoneActions(platform, state, openTarget, { place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo });
   useEffect(() => {
     const id = restoring.current;
     if (!id) return;

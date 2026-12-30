@@ -41,8 +41,8 @@ it("adds one native listener per subscriber, hands it the chat a push names, and
   await Promise.resolve();
   expect(push.plugin.addListener.mock.calls.filter(([event]) => event === "pushNotificationReceived")).toHaveLength(before + 1);
   for (const listener of push.listeners.get("pushNotificationReceived") ?? []) {
-    listener({ data: { aps: {}, tako: { kind: "done", botId: "two", threadId: "two-task", id: "n-1" } } });
-    listener({ data: { aps: { "content-available": 1 }, tako: { kind: "read", botId: "two", threadId: "two-task", ids: "n-1" } } });
+    listener({ data: { tako: "1", kind: "done", botId: "two", threadId: "two-task", id: "n-1" } });
+    listener({ data: { tako: "1", kind: "read", botId: "two", threadId: "two-task", ids: "n-1" } });
   }
   expect(heard).toEqual([{ threadId: "two-task", botId: "two" }]);
   stop();

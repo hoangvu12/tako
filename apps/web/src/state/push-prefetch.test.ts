@@ -135,10 +135,10 @@ it("drops a read that lands after the person opened the chat, and stays quiet wh
 });
 
 it("takes the chat from a push the running phone app hears, and nothing from a read or badge push", () => {
-  expect(pushedChat({ aps: {}, tako: { kind: "done", botId: "two", threadId: "two-task", id: "n-1" } })).toEqual({ threadId: "two-task", botId: "two" });
+  expect(pushedChat({ tako: "1", kind: "done", botId: "two", threadId: "two-task", id: "n-1" })).toEqual({ threadId: "two-task", botId: "two" });
   expect(pushedChat({ tako: "1", kind: "mention", botId: "two", threadId: "two-task", environmentId: "env-1" }))
     .toEqual({ threadId: "two-task", botId: "two", environmentId: "env-1" });
-  expect(pushedChat({ aps: { "content-available": 1 }, tako: { kind: "read", botId: "two", threadId: "two-task", ids: "n-1" } })).toBeNull();
+  expect(pushedChat({ tako: "1", kind: "read", botId: "two", threadId: "two-task", ids: "n-1" })).toBeNull();
   expect(pushedChat({ tako: "1", kind: "badge", botId: "x", threadId: "x", badge: "2" })).toBeNull();
   expect(pushedChat({ bot: "two", thread: "two-task" })).toBeNull();
 });

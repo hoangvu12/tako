@@ -36,7 +36,7 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
       throw new Error(`offline: ${url}`);
     }) as typeof fetch,
     push: {
-      configured: ["apns", "fcm"],
+      configured: ["fcm"],
       send: async (target, message) => { sent.push({ target, message }); return outcome; },
     },
     log: () => {},
@@ -52,8 +52,8 @@ async function call(mobile: ReturnType<typeof link>, auth: RequestAuth, method: 
 }
 
 function signedIn(fields: Partial<SessionRecord> = {}, via: "bearer" | "cookie" = "bearer"): RequestAuth {
-  const opened = sessions.openPairing({ scopes: ["admin", "client"], label: "iPhone" });
-  const exchanged = sessions.exchange({ code: opened.credential, label: "iPhone", source: "203.0.113.9" });
+  const opened = sessions.openPairing({ scopes: ["admin", "client"], label: "Phone" });
+  const exchanged = sessions.exchange({ code: opened.credential, label: "Phone", source: "203.0.113.9" });
   if (!exchanged.ok) throw new Error("exchange failed");
   const session = { ...exchanged.session, ...fields } as SessionRecord;
   return { kind: "session", session, via, scopes: session.scopes };
@@ -62,7 +62,7 @@ function signedIn(fields: Partial<SessionRecord> = {}, via: "bearer" | "cookie" 
 describe("pairing at an address the server does not know itself", () => {
   it("puts a --public-url origin in the code once it answers as this workspace", async () => {
     descriptors["https://tako.example"] = { environmentId: "env-1" };
-    const answer = await call(link(), owner, "POST", "/api/mobile/pairing", { label: "iPhone", origin: "https://tako.example/" });
+    const answer = await call(link(), owner, "POST", "/api/mobile/pairing", { label: "Phone", origin: "https://tako.example/" });
     expect(answer.status).toBe(200);
     expect((answer.body as MobilePairingResponse).payload.via).toEqual([{ kind: "https", url: "https://tako.example" }]);
   });
@@ -88,24 +88,24 @@ describe("a signed-in phone that is not a paired phone", () => {
     const mobile = link();
     const phone = signedIn();
     expect(await call(mobile, phone, "GET", "/api/mobile/device")).toMatchObject({ status: 404, body: { code: "not_paired" } });
-    expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64) })).toMatchObject({ status: 403, body: { code: "not_paired" } });
+    expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "fcm", token: "a".repeat(64) })).toMatchObject({ status: 403, body: { code: "not_paired" } });
 
-    const adopted = await call(mobile, phone, "POST", "/api/mobile/device", { name: "Ram's iPhone", platform: "ios", app: "1.2.12", install: "install-0123456789abcdef" });
-    expect(adopted).toMatchObject({ status: 200, body: { device: { name: "Ram's iPhone", platform: "ios", push: null } } });
+    const adopted = await call(mobile, phone, "POST", "/api/mobile/device", { name: "Ram's phone", platform: "android", app: "1.2.12", install: "install-0123456789abcdef" });
+    expect(adopted).toMatchObject({ status: 200, body: { device: { name: "Ram's phone", platform: "android", push: null } } });
     expect((await call(mobile, phone, "POST", "/api/mobile/device", {})).body.device.id).toBe(adopted.body.device.id);
-    expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64), environment: "production" })).toMatchObject({ status: 200, body: { ok: true, delivering: true } });
+    expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "fcm", token: "a".repeat(64) })).toMatchObject({ status: 200, body: { ok: true, delivering: true } });
 
     const test = await call(mobile, phone, "POST", "/api/mobile/push/test");
     expect(test.status).toBe(200);
-    expect((test.body as PushTestResponse).results).toEqual([{ id: adopted.body.device.id, name: "Ram's iPhone", platform: "ios", service: "apns", outcome: "sent" }]);
+    expect((test.body as PushTestResponse).results).toEqual([{ id: adopted.body.device.id, name: "Ram's phone", platform: "android", service: "fcm", outcome: "sent" }]);
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.target).toEqual({ service: "apns", token: "a".repeat(64), environment: "production" });
+    expect(sent[0]!.target).toEqual({ service: "fcm", token: "a".repeat(64) });
     expect(sent[0]!.message).toMatchObject({ kind: "test", botName: "Tako" });
     expect((await call(mobile, owner, "GET", "/api/mobile/devices")).body.devices).toHaveLength(1);
   });
 
   it("never adopts a browser's cookie", async () => {
-    const answer = await call(link(), signedIn({}, "cookie"), "POST", "/api/mobile/device", { platform: "ios" });
+    const answer = await call(link(), signedIn({}, "cookie"), "POST", "/api/mobile/device", { platform: "android" });
     expect(answer).toMatchObject({ status: 403, body: { code: "not_adoptable" } });
   });
 });
@@ -115,19 +115,19 @@ describe("push test", () => {
     const mobile = link();
     const [one, two] = [signedIn(), signedIn()];
     await call(mobile, one, "POST", "/api/mobile/device", { name: "Pixel", platform: "android" });
-    await call(mobile, two, "POST", "/api/mobile/device", { name: "iPad", platform: "ios" });
+    await call(mobile, two, "POST", "/api/mobile/device", { name: "Tablet", platform: "android" });
     await call(mobile, one, "PUT", "/api/mobile/push", { service: "fcm", token: "f".repeat(80) });
     outcome = "gone";
     const answer = (await call(mobile, owner, "POST", "/api/mobile/push/test")).body as PushTestResponse;
-    expect(answer.results.map((r) => [r.name, r.outcome])).toEqual([["Pixel", "gone"], ["iPad", "unregistered"]]);
+    expect(answer.results.map((r) => [r.name, r.outcome])).toEqual([["Pixel", "gone"], ["Tablet", "unregistered"]]);
     expect((await call(mobile, one, "GET", "/api/mobile/device")).body.device.push).toBeNull();
   });
 
   it("tells a registered phone whether its pushes can leave this server at all", async () => {
     const mobile = link({ push: { configured: [], send: async () => "skipped" } });
     const phone = signedIn();
-    await call(mobile, phone, "POST", "/api/mobile/device", { platform: "ios" });
-    expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64) })).toMatchObject({ status: 200, body: { delivering: false } });
+    await call(mobile, phone, "POST", "/api/mobile/device", { platform: "android" });
+    expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "fcm", token: "a".repeat(64) })).toMatchObject({ status: 200, body: { delivering: false } });
     expect(await call(mobile, phone, "GET", "/api/mobile/device")).toMatchObject({ status: 200, body: { delivering: false } });
     expect((await call(mobile, phone, "POST", "/api/mobile/push/test")).body.results[0].outcome).toBe("skipped");
   });
@@ -135,12 +135,12 @@ describe("push test", () => {
   it("tells a registered phone whether its registration holds a preview key, never the key, across a restart", async () => {
     const mobile = link();
     const phone = signedIn();
-    await call(mobile, phone, "POST", "/api/mobile/device", { platform: "ios" });
+    await call(mobile, phone, "POST", "/api/mobile/device", { platform: "android" });
     expect((await call(mobile, phone, "GET", "/api/mobile/device")).body.previewKey).toBeNull();
-    await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64) });
+    await call(mobile, phone, "PUT", "/api/mobile/push", { service: "fcm", token: "a".repeat(64) });
     expect((await call(mobile, phone, "GET", "/api/mobile/device")).body.previewKey).toBe(false);
     const previewKey = generateKeyPairSync("x25519").publicKey.export({ format: "jwk" }).x!;
-    expect((await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64), previewKey })).status).toBe(200);
+    expect((await call(mobile, phone, "PUT", "/api/mobile/push", { service: "fcm", token: "a".repeat(64), previewKey })).status).toBe(200);
     const answer = await call(link(), phone, "GET", "/api/mobile/device");
     expect(answer.body.previewKey).toBe(true);
     expect(JSON.stringify(answer.body).includes(previewKey)).toBe(false);

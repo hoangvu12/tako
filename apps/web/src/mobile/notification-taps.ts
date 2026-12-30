@@ -1,8 +1,19 @@
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
-import { phoneActionFrom, type NativeAction } from "./phone-actions";
+
+export interface NativeAction {
+  actionId: string;
+  data: Record<string, unknown>;
+}
+
+const ID = /^[\w:.-]{1,128}$/;
+const id = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : undefined);
+
+export function tappedChat(data: Record<string, unknown>): MobileOpenTarget | null {
+  const threadId = id(data.threadId), botId = id(data.botId), environmentId = id(data.environmentId);
+  return threadId && botId ? { threadId, botId, ...(environmentId ? { environmentId } : {}) } : null;
+}
 
 export function fromBotHost(data: Record<string, unknown>): boolean {
-  if (data.tako && typeof data.tako === "object") return true;
   return typeof data.kind === "string" && typeof data.threadId === "string" && typeof data.botId === "string";
 }
 
@@ -22,11 +33,7 @@ export function linkTarget(data: Record<string, unknown>): MobileOpenTarget {
 const NOT_A_CHAT = new Set(["read", "badge"]);
 
 export function pushedChat(data: Record<string, unknown>): MobileOpenTarget | null {
-  if (!fromBotHost(data)) return null;
-  const block = data.tako && typeof data.tako === "object" ? data.tako as Record<string, unknown> : undefined;
-  if (NOT_A_CHAT.has(String((block ?? data).kind))) return null;
-  const action = phoneActionFrom({ actionId: "received", data });
-  return action?.kind === "open" ? action.target : null;
+  return fromBotHost(data) && !NOT_A_CHAT.has(String(data.kind)) ? tappedChat(data) : null;
 }
 
 const KEPT = 8;

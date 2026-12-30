@@ -12,7 +12,7 @@ export const MOBILE_LINK_VERSION = 2;
 export const MOBILE_GRANT_TTL_MS = 10 * 60_000;
 export const MOBILE_PLATFORMS = ["ios", "android", "other"] as const;
 export type MobilePlatform = (typeof MOBILE_PLATFORMS)[number];
-export const PUSH_SERVICES = ["apns", "fcm"] as const;
+export const PUSH_SERVICES = ["fcm"] as const;
 export type PushService = (typeof PUSH_SERVICES)[number];
 
 /** One way to reach the workspace, in the order the phone should try them. */
@@ -107,12 +107,10 @@ export interface PushTestResponse {
 export interface MobilePushRegistration {
   service: PushService;
   token: string;
-  /** APNs only: which gateway the token belongs to. */
-  environment?: "sandbox" | "production";
   /** X25519 public key, base64url: a push's preview is sealed to it (PUSH_PREVIEW_SEAL), so only this phone reads it.
    * Absent: pushes carry no preview. */
   previewKey?: string;
-  /** FCM only: the app draws its own notifications, so its pushes are data-only and reach it while it is closed. */
+  /** The app draws its own notifications, so its pushes are data-only and reach it while it is closed. */
   draws?: boolean;
   /** `false`: no push when a bot finishes; questions and problems still come. A server that keeps this answers `finished`. */
   finished?: false;

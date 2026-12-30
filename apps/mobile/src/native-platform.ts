@@ -24,13 +24,11 @@ import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
 import type { FlightGlide, FlightTarget } from "@/lib/composer-words";
-import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction, type TurnActivityBridge } from "@/mobile/platform";
+import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction } from "@/mobile/platform";
 import type { ControlPlace, SystemControl } from "@/lib/system-control";
 import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
-import type { NativeAction } from "@/mobile/phone-actions";
 import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
-import { createNotificationTaps, pushedChat } from "@/mobile/notification-taps";
-import type { TurnActivityAttributes, TurnActivityState } from "../../../packages/shared/phone-activity";
+import { createNotificationTaps, pushedChat, type NativeAction } from "@/mobile/notification-taps";
 import type { GlassBridge, GlassEvent, GlassGlyphs, GlassState } from "@/mobile/glass/bridge";
 import type { FloatingPillGlassState, PullRefreshGlassState, SwipeReplyGlassState, TakeoverGlassState, ViewerGlassState } from "@/mobile/glass/overlays";
 import type { HomeGlassState } from "@/mobile/glass/home";
@@ -441,19 +439,6 @@ interface OrientationPlugin {
 }
 const TakoOrientation = registerPlugin<OrientationPlugin>("TakoOrientation");
 
-/** ActivityKit and the Live Activity's buttons (ios/App/App/TurnActivityPlugin.swift). */
-interface TurnActivityPlugin {
-  start(options: { attributes: TurnActivityAttributes; state: TurnActivityState }): Promise<{ id?: string }>;
-  update(options: { id: string; state: TurnActivityState }): Promise<void>;
-  end(options: { id: string; state: TurnActivityState; now?: boolean }): Promise<void>;
-  list(): Promise<{ activities: Array<{ id: string; botId: string; threadId: string; startedAt: number }> }>;
-  lineKey(): Promise<{ key?: string }>;
-  addListener(event: "token", listener: (event: { id: string; threadId: string; token: string; startedAt: number }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "startToken", listener: (event: { token: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "action", listener: (event: NativeAction) => void): Promise<PluginListenerHandle>;
-}
-const TakoTurnActivity = registerPlugin<TurnActivityPlugin>("TakoTurnActivity");
-
 interface NotificationsPlugin {
   setViewing(options: { threadId: string | null }): Promise<void>;
   delivered(): Promise<{ notifications: DeliveredNotification[] }>;
@@ -685,17 +670,6 @@ async function groundHex(): Promise<string> {
   return cssHex(getComputedStyle(root).getPropertyValue("--color-app")) ?? "";
 }
 
-function turnActivityBridge(): TurnActivityBridge {
-  return {
-    async start(attributes, state) { return (await TakoTurnActivity.start({ attributes, state })).id ?? null; },
-    update: (id, state) => TakoTurnActivity.update({ id, state }),
-    end: (id, state, now) => TakoTurnActivity.end({ id, state, ...(now ? { now } : {}) }),
-    list: async () => (await TakoTurnActivity.list()).activities,
-    onToken: (listener) => unsubscribe([TakoTurnActivity.addListener("token", listener)]),
-    onStartToken: (listener) => unsubscribe([TakoTurnActivity.addListener("startToken", ({ token }) => listener(token))]),
-    lineKey: async () => (await TakoTurnActivity.lineKey()).key ?? null,
-  };
-}
 
 
 export function orientationBridge(plugin: OrientationPlugin): OrientationBridge {
@@ -1037,12 +1011,11 @@ export async function nativePlatform(): Promise<MobilePlatform> {
   });
   const speech = Capacitor.isPluginAvailable("TakoSpeech");
   const voice = Capacitor.isPluginAvailable("TakoVoice");
-  const turnActivityOn = kind === "ios" && Capacitor.isPluginAvailable("TakoTurnActivity");
   const notificationsOn = Capacitor.isPluginAvailable("TakoNotifications");
   const taps = createNotificationTaps();
   // one native listener, added before the page's: a cold start hands its tap only to the first
-  if (pushOn) void PushNotifications.addListener("pushNotificationActionPerformed", ({ actionId, inputValue, notification }) => {
-    taps.feed({ actionId, ...(inputValue ? { inputValue } : {}), data: notification.data ?? {} });
+  if (pushOn) void PushNotifications.addListener("pushNotificationActionPerformed", ({ actionId, notification }) => {
+    taps.feed({ actionId, data: notification.data ?? {} });
   }).catch(() => {});
   if (notificationsOn && kind === "android") {
     void TakoNotifications.addListener("action", taps.feed)
@@ -1260,10 +1233,10 @@ export async function nativePlatform(): Promise<MobilePlatform> {
         const asked = (await PushNotifications.checkPermissions()).receive;
         if (asked === "denied" || (asked !== "granted" && !options?.prompt)) return null;
         if (asked !== "granted" && (await PushNotifications.requestPermissions()).receive !== "granted") return null;
-        return await new Promise<{ token: string; platform: "apns" | "fcm" } | null>((resolve) => {
+        return await new Promise<{ token: string; platform: "fcm" } | null>((resolve) => {
           const handles: PendingHandle[] = [];
           let settled = false;
-          const finish = (value: { token: string; platform: "apns" | "fcm" } | null) => {
+          const finish = (value: { token: string; platform: "fcm" } | null) => {
             if (settled) return;
             settled = true;
             clearTimeout(timeout);
@@ -1272,7 +1245,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
           };
           const timeout = setTimeout(() => finish(null), 15_000);
           void (async () => {
-            handles.push(PushNotifications.addListener("registration", ({ value }) => finish({ token: value, platform: kind === "ios" ? "apns" : "fcm" })));
+            handles.push(PushNotifications.addListener("registration", ({ value }) => finish({ token: value, platform: "fcm" })));
             handles.push(PushNotifications.addListener("registrationError", () => finish(null)));
             await Promise.all(handles);
             if (!settled) await PushNotifications.register();
@@ -1317,12 +1290,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       if (target) listener(target);
     })]) : undefined,
     launchOpens: () => taps.waiting() || Boolean(pendingLaunchUrl),
-    onPhoneAction(listener) {
-      const stops = [taps.onAction(listener)];
-      if (kind === "ios" && Capacitor.isPluginAvailable("TakoTurnActivity")) stops.push(unsubscribe([TakoTurnActivity.addListener("action", listener)]));
-      return () => { for (const stop of stops) stop(); };
-    },
-    turnActivity: turnActivityOn ? turnActivityBridge() : undefined,
+    onPhoneAction: (listener) => taps.onAction(listener),
     shortcuts: Capacitor.isPluginAvailable("TakoShortcuts") ? shortcutsBridge() : undefined,
   };
 }

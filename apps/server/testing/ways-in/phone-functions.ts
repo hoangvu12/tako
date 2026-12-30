@@ -5,7 +5,7 @@ import type { Sources } from "./page-sources.ts";
 const PHONE_FILE = "apps/mobile/src/native-platform.ts";
 const PLATFORM = "MobilePlatform";
 const HANDS_OVER = /^(set|register|install)[A-Z]/;
-const ASKED_FROM_OUTSIDE = ["PhoneAction", "ShortcutAction"];
+const ASKED_FROM_OUTSIDE = ["ShortcutAction"];
 
 type Members = ts.NodeArray<ts.TypeElement>;
 
@@ -64,7 +64,7 @@ function typesHandedOver(sources: Sources): ts.TypeNode[] {
 
 function kindsOf(sources: Sources, name: string): string[] {
   const type = declared(sources, name, ts.isTypeAliasDeclaration)?.type;
-  if (!type || !ts.isUnionTypeNode(type)) throw new Error(`${name} is no list of kinds any more, so what a notification or Siri asks can't be read`);
+  if (!type || !ts.isUnionTypeNode(type)) throw new Error(`${name} is no list of kinds any more, so what Siri asks can't be read`);
   return type.types.flatMap((one) => {
     const kind = (one as ts.TypeLiteralNode).members.find((member) => member.name?.getText() === "kind") as ts.PropertySignature;
     const kinds = ts.isUnionTypeNode(kind.type!) ? kind.type.types : [kind.type!];

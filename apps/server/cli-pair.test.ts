@@ -55,7 +55,7 @@ beforeEach(() => {
       return Response.json({ pairings: [], publicUrl });
     }
     if (url === `${local()}/api/mobile/pairing` && init?.method === "POST") return mobilePairing(JSON.parse(String(init.body)));
-    if (url === `${local()}/api/mobile/push`) return Response.json({ own: ["apns", "fcm"] });
+    if (url === `${local()}/api/mobile/push`) return Response.json({ own: ["fcm"] });
     throw new Error(`Unexpected fixture request: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);

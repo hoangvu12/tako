@@ -92,16 +92,12 @@ export const API_ANSWERS = answers(
     POST /api/pair
     POST /api/mobile/redeem`)],
   [no("sent by the phone app or the desktop app about itself, with no button for it"), each(String.raw`
-    DELETE /api/mobile/activity
-    DELETE /api/mobile/activity-start
     DELETE /api/mobile/push
     GET /api/mobile/device
     GET /api/mobile/push
     GET /api/mobile/routes
     POST /api/voice/device-revoked
     POST /api/mobile/device
-    PUT /api/mobile/activity
-    PUT /api/mobile/activity-start
     PUT /api/mobile/desktop
     PUT /api/mobile/presence
     PUT /api/mobile/push

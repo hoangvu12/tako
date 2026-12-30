@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,12 +8,12 @@ import { parseMobileLink, type MobilePairingResponse, type MobileRedeemResponse 
 import type { RequestAuth } from "../request-auth.ts";
 import { SessionRegistry } from "../sessions.ts";
 import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, type KeyObject } from "node:crypto";
-import { PUSH_PREVIEW_SEAL } from "../../../packages/shared/phone-activity.ts";
 
-import { BADGE_SYNC_MS, createMobileLink, DESKTOP_ACK_MS, phoneFrame, PUSH_GRACE_MS, pushPreview, type PhonePushLog, type ShownThread } from "./link.ts";
+import { createMobileLink, DESKTOP_ACK_MS, phoneFrame, PUSH_GRACE_MS, pushPreview, type PhonePushLog, type ShownThread } from "./link.ts";
 import { URGENT_HOLD_MS, type HeldPush } from "./desktop-holds.ts";
 import { DESKTOP_PRESENCE_LEASE_MS } from "../../../packages/shared/notification.ts";
 import { PRESENCE_OVERDUE_MS } from "./presence.ts";
+import { PUSH_PREVIEW_SEAL } from "./seal.ts";
 import type { PushMessage, PushTarget } from "./push.ts";
 
 const owner: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
@@ -49,7 +49,7 @@ function link(extra: Partial<Parameters<typeof createMobileLink>[0]> = {}) {
     dataDir: dir, sessions,
     workspace: () => ({ name: "Test box", environmentId: "env-1", kind: "server" }),
     publicOrigin: () => "https://box.example.com",
-    push: { configured: ["apns"], send: async (target, message) => { sent.push({ target, message }); return "sent"; } },
+    push: { configured: ["fcm"], send: async (target, message) => { sent.push({ target, message }); return "sent"; } },
     log: () => {},
     ...extra,
   });
@@ -76,15 +76,15 @@ describe("mobile link", () => {
     expect(payload.via.map((one) => one.kind)).toEqual(["https", "companion"]);
     expect(payload.workspace).toEqual({ name: "Test box", environmentId: "env-1", kind: "server" });
 
-    const redeemed = await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "Sid's iPhone", platform: "ios" } });
+    const redeemed = await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "Sid's phone", platform: "android" } });
     expect(redeemed.status).toBe(200);
     const phone = redeemed.body as MobileRedeemResponse;
     expect(phone.token).toMatch(/^tako_sess_/);
     expect(phone.scopes.sort()).toEqual(["admin", "client"]);
-    expect(sessions.authenticate(phone.token)?.label).toBe("Sid's iPhone");
+    expect(sessions.authenticate(phone.token)?.label).toBe("Sid's phone");
     // a lost answer is fetched again with the same attempt, never a second device
-    expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "x", platform: "ios" } })).body.token).toBe(phone.token);
-    expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0002", device: { name: "x", platform: "ios" } })).status).toBe(410);
+    expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0001", device: { name: "x", platform: "android" } })).body.token).toBe(phone.token);
+    expect((await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-0002", device: { name: "x", platform: "android" } })).status).toBe(410);
 
     const listed = await call(mobile, owner, "GET", "/api/mobile/devices");
     expect(listed.body.devices).toHaveLength(1);
@@ -98,7 +98,7 @@ describe("mobile link", () => {
     let origin = "https://box.example.com", endpoints: Array<{ url: string; kind: "lan" | "bonjour"; priority: number }> | null = [{ url: "http://192.168.1.4:8810", kind: "lan", priority: 30 }];
     const mobile = link({ publicOrigin: () => origin, companion: async () => endpoints });
     const payload = parseMobileLink((await call(mobile, owner, "POST", "/api/mobile/pairing")).body.link)!;
-    const phone = (await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-routes", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+    const phone = (await redeem(mobile, { secret: payload.grant.secret, attemptId: "attempt-routes", device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
     const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
     expect((await call(mobile, auth, "GET", "/api/mobile/routes")).body).toEqual({ https: [{ kind: "https", url: "https://box.example.com" }], companion: [{ kind: "companion", url: "http://192.168.1.4:8810", net: "lan", priority: 30 }] });
     origin = "https://new.example.com";
@@ -123,7 +123,7 @@ describe("mobile link", () => {
   it("tells a phone a used or expired grant expired, so the app never says refused", async () => {
     const mobile = link();
     const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const wrong = await redeem(mobile, { secret: `${answer.payload.grant.secret.slice(0, -1)}x`, attemptId: "attempt-0101", device: { name: "p", platform: "ios" } });
+    const wrong = await redeem(mobile, { secret: `${answer.payload.grant.secret.slice(0, -1)}x`, attemptId: "attempt-0101", device: { name: "p", platform: "android" } });
     expect(wrong).toMatchObject({ status: 410, body: { code: "expired" } });
   });
 
@@ -133,7 +133,7 @@ describe("mobile link", () => {
     sessions = new SessionRegistry({ file: join(dir, "sessions.json"), now: () => clock });
     const mobile = link();
     const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0402", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0402", device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
     clock += 400 * 24 * 60 * 60_000;
     expect(sessions.authenticate(phone.token)).not.toBeNull();
     expect((await call(mobile, owner, "GET", "/api/mobile/devices")).body.devices).toHaveLength(1);
@@ -143,13 +143,13 @@ describe("mobile link", () => {
     vi.useFakeTimers();
     const mobile = link();
     const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0004", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0004", device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
     const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
-    expect((await call(mobile, owner, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" })).status).toBe(403);
-    expect((await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789", environment: "sandbox" })).body).toEqual({ ok: true, delivering: true, finished: true });
+    expect((await call(mobile, owner, "PUT", "/api/mobile/push", { service: "fcm", token: "abcdef0123456789" })).status).toBe(403);
+    expect((await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token: "abcdef0123456789" })).body).toEqual({ ok: true, delivering: true, finished: true });
     await mobile.notify({ id: "n1", at: 1, read: false, kind: "mention", botId: "b1", botName: "Nova", threadId: "t1", title: "Nova", body: "secret text" });
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-    expect(sent).toEqual([{ target: { service: "apns", token: "abcdef0123456789", environment: "sandbox" }, message: { id: "n1", kind: "mention", title: "Nova", botId: "b1", botName: "Nova", threadId: "t1", environmentId: "env-1" } }]);
+    expect(sent).toEqual([{ target: { service: "fcm", token: "abcdef0123456789" }, message: { id: "n1", kind: "mention", title: "Nova", botId: "b1", botName: "Nova", threadId: "t1", environmentId: "env-1" } }]);
     await mobile.notify({ id: "n1", at: 1, read: false, kind: "mention", botId: "b1", botName: "Nova", threadId: "t1", title: "Nova", body: "again" });
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
     expect(sent).toHaveLength(1);
@@ -221,9 +221,9 @@ describe("mobile link", () => {
     const mobile = link();
     const pairOnce = async (attemptId: string) => {
       const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-      const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId, device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+      const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId, device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
       const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
-      expect((await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" })).status).toBe(200);
+      expect((await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token: "abcdef0123456789" })).status).toBe(200);
       return { phone, auth };
     };
     const first = await pairOnce("attempt-0201");
@@ -236,51 +236,31 @@ describe("mobile link", () => {
     vi.useRealTimers();
   });
 
-  it("registers an iPhone's Live Activity and push-to-start tokens, and an approval's ask id travels with its push", async () => {
+  it("keeps every paired phone when one was saved with a kind of push this server no longer sends", async () => {
     const mobile = link();
-    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0005", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
-    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
-    expect((await call(mobile, owner, "PUT", "/api/mobile/activity", { threadId: "t1", token: "ab".repeat(16) })).status).toBe(403);
-    expect((await call(mobile, auth, "PUT", "/api/mobile/activity", { threadId: "t1", token: "not hex" })).status).toBe(400);
-    expect((await call(mobile, auth, "PUT", "/api/mobile/activity", { threadId: "t1", token: "ab".repeat(16) })).status).toBe(200);
-    expect(mobile.activities("t1")).toHaveLength(1);
-    expect((await call(mobile, auth, "DELETE", "/api/mobile/activity", { threadId: "t1" })).status).toBe(200);
-    expect(mobile.activities("t1")).toHaveLength(0);
-    expect((await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "cd".repeat(16), environment: "sandbox" })).status).toBe(200);
-    expect(mobile.state().devices[0]!.activityStart).toMatchObject({ token: "cd".repeat(16), environment: "sandbox" });
-    await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" });
-    vi.useFakeTimers();
-    await mobile.notify({ id: "n2", at: 1, read: false, kind: "approval", botId: "b1", botName: "Nova", threadId: "t1", title: "Nova", body: "x", requestId: "req-1" });
-    await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-    vi.useRealTimers();
-    expect(sent.at(-1)?.message).toMatchObject({ kind: "approval", requestId: "req-1" });
-  });
-
-  it("asks an iPhone to start a Live Activity no more once its token for that is dead", async () => {
-    const starts: string[] = [];
-    const mobile = link({ push: { configured: ["apns"], send: async () => "sent", sendActivity: async (target) => { starts.push(target.token); return "gone"; } } });
-    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0006", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
-    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
-    const ask = (requestId: string) => mobile.turnActivity("t1", { type: "ask", kind: "approve", requestId }, { attributes: { botId: "b1", botName: "Nova", threadId: "t1", color: "#fff", body: "tako" } });
-    await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "cd".repeat(16) });
-    ask("req-1");
-    await vi.waitFor(() => expect(mobile.state().devices[0]!.activityStart).toBeNull());
-    ask("req-2");
-    expect(starts).toEqual(["cd".repeat(16)]);
-    await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "ef".repeat(16) });
-    ask("req-3");
-    expect(starts).toEqual(["cd".repeat(16), "ef".repeat(16)]);
+    const pairOnce = async (attemptId: string, token: string) => {
+      const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
+      const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId, device: { name: attemptId, platform: "android" } })).body as MobileRedeemResponse;
+      const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
+      await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token });
+    };
+    await pairOnce("attempt-0501", "fcm-token-phone-a");
+    await pairOnce("attempt-0502", "fcm-token-phone-b");
+    const file = join(dir, "mobile-devices.json");
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    saved.devices[0].push.service = "apns";
+    writeFileSync(file, JSON.stringify(saved));
+    const listed = (await call(link(), owner, "GET", "/api/mobile/devices")).body.devices;
+    expect(listed.map((one: { name: string; push: string | null }) => [one.name, one.push])).toEqual([["attempt-0501", null], ["attempt-0502", "fcm"]]);
   });
 
   describe("away phones", () => {
     afterEach(() => { vi.useRealTimers(); });
     async function pushPhone(mobile: ReturnType<typeof link>, attempt: string) {
       const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
-      const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: attempt, device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+      const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: attempt, device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
       const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
-      await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" });
+      await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token: "abcdef0123456789", draws: true });
       return auth;
     }
     const note = (id: string, threadId = "t1") => ({ id, at: 1, read: false, kind: "mention" as const, botId: "b1", botName: "Nova", threadId, title: "Nova", body: "x" });
@@ -295,7 +275,7 @@ describe("mobile link", () => {
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS - 1);
       expect(sent).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1);
-      // the open app on another chat gets the push, so iOS shows its own banner
+      // the open app on another chat gets the push, so the phone shows its own banner
       expect(sent.map((one) => one.message.id)).toEqual(["n2"]);
     });
 
@@ -358,7 +338,7 @@ describe("mobile link", () => {
 
     it("stops pushing to a phone whose service says its token is dead when it is told of a read", async () => {
       vi.useFakeTimers();
-      const mobile = link({ push: { configured: ["apns"], send: async (target, message) => { sent.push({ target, message }); return message.kind === "read" ? "gone" : "sent"; } } });
+      const mobile = link({ push: { configured: ["fcm"], send: async (target, message) => { sent.push({ target, message }); return message.kind === "read" ? "gone" : "sent"; } } });
       const auth = await pushPhone(mobile, "attempt-0114");
       await mobile.notify(note("n1"));
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
@@ -370,37 +350,10 @@ describe("mobile link", () => {
       expect(sent.map((one) => one.message.id)).toEqual(["n1", "n1"]);
     });
 
-    it("tells each iPhone its new count once a read anywhere changes it, so its icon never keeps a number nothing is behind", async () => {
-      vi.useFakeTimers();
-      let unread = 2;
-      const badges: Array<{ token: string; badge: number }> = [];
-      const mobile = link({
-        unreadCount: () => unread,
-        push: {
-          configured: ["apns"],
-          send: async (target, message) => { sent.push({ target, message }); return "sent"; },
-          sendBadge: async (target, badge) => { badges.push({ token: target.token, badge }); return "sent"; },
-        },
-      });
-      await pushPhone(mobile, "attempt-0114");
-      await mobile.notify(note("n1"));
-      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
-      expect(sent.map((one) => one.message.badge)).toEqual([2]);
-      unread = 1;
-      mobile.read(["n1"]);
-      unread = 0;
-      mobile.read(["n2"]);
-      await vi.advanceTimersByTimeAsync(BADGE_SYNC_MS);
-      expect(badges).toEqual([{ token: "abcdef0123456789", badge: 0 }]);
-      mobile.read(["n3"]);
-      await vi.advanceTimersByTimeAsync(BADGE_SYNC_MS);
-      expect(badges).toHaveLength(1);
-    });
-
     it("leaves finished bots out for a phone that asked for that, and still sends it questions, also after a restart", async () => {
       vi.useFakeTimers();
       const auth = await pushPhone(link(), "attempt-0115");
-      const quiet = await call(link(), auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789", finished: false });
+      const quiet = await call(link(), auth, "PUT", "/api/mobile/push", { service: "fcm", token: "abcdef0123456789", finished: false });
       expect(quiet.body).toMatchObject({ finished: false });
       const mobile = link();
       const say = (id: string, kind: "done" | "question") => mobile.notify({ ...note(id), kind });
@@ -408,7 +361,7 @@ describe("mobile link", () => {
       await say("finished", "done");
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       expect(sent.map((one) => one.message.id)).toEqual(["asked"]);
-      await call(mobile, auth, "PUT", "/api/mobile/push", { service: "apns", token: "abcdef0123456789" });
+      await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token: "abcdef0123456789" });
       await say("finished-later", "done");
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
       expect(sent.map((one) => one.message.id)).toEqual(["asked", "finished-later"]);
@@ -479,7 +432,7 @@ describe("mobile link", () => {
       vi.useFakeTimers();
       const outcomes = ["failed", "failed", "sent"] as const;
       const tries: string[] = [];
-      const mobile = link({ push: { configured: ["apns"], send: async (_target, message) => { tries.push(message.id); return outcomes[tries.length - 1] ?? "sent"; } } });
+      const mobile = link({ push: { configured: ["fcm"], send: async (_target, message) => { tries.push(message.id); return outcomes[tries.length - 1] ?? "sent"; } } });
       await pushPhone(mobile, "attempt-0104");
       await mobile.notify(note("n1"));
       expect(tries).toEqual([]);
@@ -496,7 +449,7 @@ describe("mobile link", () => {
     it("never tries again a push the service refused, and keeps the phone's registration", async () => {
       vi.useFakeTimers();
       const tries: string[] = [];
-      const mobile = link({ push: { configured: ["apns"], send: async (_target, message) => { tries.push(message.id); return "refused" as const; } } });
+      const mobile = link({ push: { configured: ["fcm"], send: async (_target, message) => { tries.push(message.id); return "refused" as const; } } });
       await pushPhone(mobile, "attempt-0108");
       await mobile.notify(note("n1"));
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS + 10_000 + 60_000 + 300_000);
@@ -510,7 +463,7 @@ describe("mobile link", () => {
       vi.useFakeTimers();
       const outcomes = ["failed", "failed", "failed", "sent"] as const;
       const tries: number[] = [];
-      const mobile = link({ push: { configured: ["apns"], send: async () => { tries.push(Date.now()); return outcomes[tries.length - 1] ?? "sent"; } } });
+      const mobile = link({ push: { configured: ["fcm"], send: async () => { tries.push(Date.now()); return outcomes[tries.length - 1] ?? "sent"; } } });
       await pushPhone(mobile, "attempt-0106");
       await mobile.notify(note("n1"));
       await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS + 10_000 + 60_000);
@@ -534,9 +487,9 @@ describe("mobile link", () => {
 describe("a notification seen on one device", () => {
   afterEach(() => { vi.useRealTimers(); });
   const note = (id: string, threadId = "t1", kind: "mention" | "approval" = "mention") => ({ id, at: 1, read: false, kind, botId: "b1", botName: "Nova", threadId, title: "Nova", body: "x", ...(kind === "approval" ? { requestId: "req-1" } : {}) });
-  async function phone(mobile: ReturnType<typeof link>, attempt: string, push: Record<string, unknown> | null = { service: "apns", token: `${attempt}-0123456789`, environment: "sandbox" }, pairing?: { scopes: string[] }) {
+  async function phone(mobile: ReturnType<typeof link>, attempt: string, push: Record<string, unknown> | null = { service: "fcm", token: `${attempt}-0123456789`, draws: true }, pairing?: { scopes: string[] }) {
     const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing", pairing)).body as MobilePairingResponse;
-    const redeemed = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: attempt, device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+    const redeemed = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: attempt, device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
     const auth: RequestAuth = { kind: "session", session: sessions.authenticate(redeemed.token)!, via: "bearer", scopes: redeemed.scopes };
     if (push) await call(mobile, auth, "PUT", "/api/mobile/push", push);
     return auth;
@@ -686,7 +639,7 @@ describe("a notification seen on one device", () => {
     expect((await call(mobile, owner, "PUT", "/api/mobile/desktop", { client: "desk-client-1", here: true, shown: ["bad id!"] })).status).toBe(400);
   });
 
-  it("sends an iPhone a read naming every notification of the conversation it was shown, with no count in it", async () => {
+  it("sends a phone a read naming every notification of the conversation it was shown", async () => {
     vi.useFakeTimers();
     const mobile = withReads();
     await phone(mobile, "attempt-0208");
@@ -695,9 +648,8 @@ describe("a notification seen on one device", () => {
     await mobile.notify(note("n2"));
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
     mobile.read(["n1", "n2"]);
-    await vi.advanceTimersByTimeAsync(0);
     const last = sent.at(-1)!;
-    expect([last.message.kind, last.message.id, last.message.ids, last.message.badge, last.target.environment]).toEqual(["read", "n2", ["n1", "n2"], undefined, "sandbox"]);
+    expect([last.message.kind, last.message.id, last.message.ids]).toEqual(["read", "n2", ["n1", "n2"]]);
   });
 
   it("after a restart, a read still takes away what phones were shown, and a held push keeps its ask and waits for the desktop that showed it", async () => {
@@ -726,7 +678,7 @@ describe("a notification seen on one device", () => {
     expect([...held.values()].map((one) => one.message.id).sort()).toEqual(["n2", "n3"]);
 
     const after: PushMessage[] = [];
-    const second = withReads({ pushLog, push: { configured: ["apns"], send: async (_target, message) => { after.push(message); return "sent"; } } });
+    const second = withReads({ pushLog, push: { configured: ["fcm"], send: async (_target, message) => { after.push(message); return "sent"; } } });
     second.read(["n1"]);
     await vi.advanceTimersByTimeAsync(0);
     expect(after.map((one) => [one.kind, one.id])).toEqual([["read", "n1"]]);

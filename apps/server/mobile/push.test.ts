@@ -1,12 +1,10 @@
-import { createHash, generateKeyPairSync, verify } from "node:crypto";
+import { generateKeyPairSync, verify } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { connect, createServer, type ClientHttp2Session, type Http2Server, type IncomingHttpHeaders, type ServerHttp2Session, type ServerHttp2Stream } from "node:http2";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { apnsAlertBody, createPushSender, fcmMessage, READ_KIND, SERVICE_TIMEOUT_MS, type PushMessage } from "./push.ts";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createPushSender, fcmMessage, READ_KIND, type PushMessage } from "./push.ts";
 
-const ec = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const message: PushMessage = {
   id: "message-1", kind: "reply", title: "body text", botId: "bot-1", botName: "Milo",
@@ -14,269 +12,31 @@ const message: PushMessage = {
 };
 const data = { id: "message-1", kind: "reply", botId: "bot-1", threadId: "thread-1" };
 let directory: string;
-let apnsEnv: NodeJS.ProcessEnv;
 let fcmEnv: NodeJS.ProcessEnv;
 const timestamp = 1_800_000_000_000;
 
-it("carries the source place in iPhone and Android notification data", () => {
+it("carries the source place in the notification data", () => {
   const placed = { ...message, environmentId: "env-cloud" };
-  expect(apnsAlertBody(placed)).toMatchObject({ tako: { environmentId: "env-cloud" } });
   expect(fcmMessage({ service: "fcm", token: "fixture-token", draws: true }, placed)).toMatchObject({ data: { environmentId: "env-cloud" } });
 });
 
 beforeAll(() => {
   directory = mkdtempSync(join(tmpdir(), "tako-push-"));
-  const apnsFile = join(directory, "apns.p8");
   const accountFile = join(directory, "account.json");
-  writeFileSync(apnsFile, ec.privateKey.export({ format: "pem", type: "pkcs8" }));
   writeFileSync(accountFile, JSON.stringify({
     project_id: "fixture-project", client_email: "push@fixture.example", token_uri: "https://oauth.example/token",
     private_key: rsa.privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
   }));
-  apnsEnv = { TAKO_APNS_KEY_FILE: apnsFile, TAKO_APNS_KEY_ID: "key-id", TAKO_APNS_TEAM_ID: "team-id", TAKO_APNS_TOPIC: "com.example.tako" };
   fcmEnv = { TAKO_FCM_SERVICE_ACCOUNT_FILE: accountFile, TAKO_FCM_HOST: "https://fcm.example" };
 });
 afterAll(() => { rmSync(directory, { recursive: true, force: true }); });
 
-function checkJwt(value: string, algorithm: "ES256" | "RS256") {
+function checkJwt(value: string) {
   const [header, claims, signature] = value.split(".");
-  expect(JSON.parse(Buffer.from(header, "base64url").toString()).alg).toBe(algorithm);
-  expect(verify("sha256", Buffer.from(`${header}.${claims}`), {
-    key: algorithm === "ES256" ? ec.publicKey : rsa.publicKey, dsaEncoding: "ieee-p1363",
-  }, Buffer.from(signature, "base64url"))).toBe(true);
-  return {
-    header: JSON.parse(Buffer.from(header, "base64url").toString()),
-    claims: JSON.parse(Buffer.from(claims, "base64url").toString()),
-  };
+  expect(JSON.parse(Buffer.from(header, "base64url").toString()).alg).toBe("RS256");
+  expect(verify("sha256", Buffer.from(`${header}.${claims}`), rsa.publicKey, Buffer.from(signature, "base64url"))).toBe(true);
+  return JSON.parse(Buffer.from(claims, "base64url").toString());
 }
-
-describe("APNs push", () => {
-  let server: Http2Server;
-  let origin: string;
-  let status: number;
-  let response: object;
-  let received: Array<{ headers: IncomingHttpHeaders; body: string }>;
-  let sessions: Set<ServerHttp2Session>;
-  let clients: ClientHttp2Session[];
-  let clock: number;
-  const target = { service: "apns" as const, token: "fixture-device" };
-
-  beforeEach(async () => {
-    status = 200;
-    response = {};
-    received = [];
-    sessions = new Set();
-    clients = [];
-    clock = timestamp;
-    server = createServer();
-    server.on("session", (session) => { sessions.add(session); session.on("close", () => sessions.delete(session)); });
-    server.on("stream", (stream: ServerHttp2Stream, headers) => {
-      let body = "";
-      stream.setEncoding("utf8");
-      stream.on("data", (chunk: string) => { body += chunk; });
-      stream.on("end", () => {
-        received.push({ headers, body });
-        stream.respond({ ":status": status });
-        stream.end(JSON.stringify(response));
-      });
-    });
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", resolve);
-    });
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("fixture did not listen");
-    origin = `http://127.0.0.1:${address.port}`;
-  });
-  afterEach(async () => {
-    for (const client of clients) client.destroy();
-    for (const session of sessions) session.destroy();
-    if (server.listening) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-  });
-
-  function sender() {
-    return createPushSender({ ...apnsEnv, TAKO_APNS_HOST: origin }, {
-      now: () => clock,
-      http2Connect: ((...args: Parameters<typeof connect>) => {
-        const client = connect(...args);
-        clients.push(client);
-        return client;
-      }) as typeof connect,
-    });
-  }
-
-  it("sends a signed alert with metadata and reuses its connection", async () => {
-    const push = sender();
-    expect(push.configured).toEqual(["apns"]);
-    expect(await push.send(target, message)).toBe("sent");
-    expect(await push.send(target, message)).toBe("sent");
-    expect(clients).toHaveLength(1);
-    const { headers, body } = received[0];
-    expect(headers).toMatchObject({
-      ":method": "POST", ":path": "/3/device/fixture-device", "apns-topic": "com.example.tako",
-      "apns-push-type": "alert", "apns-priority": "10",
-    });
-    expect(headers["apns-collapse-id"]).toBe(message.id);
-    const long = `n-${"x".repeat(80)}`;
-    expect(await push.send(target, { ...message, id: long })).toBe("sent");
-    expect(received[2].headers["apns-collapse-id"]).toBe(createHash("sha256").update(long).digest("hex"));
-    const authorization = String(headers.authorization);
-    expect(authorization.startsWith("bearer ")).toBe(true);
-    const decoded = checkJwt(authorization.slice(7), "ES256");
-    expect(decoded.header).toEqual({ alg: "ES256", kid: "key-id" });
-    expect(decoded.claims).toEqual({ iss: "team-id", iat: timestamp / 1000 });
-    expect(received[1].headers.authorization === headers.authorization).toBe(true);
-    expect(body.includes("body text")).toBe(false);
-    expect(JSON.parse(body)).toEqual({
-      aps: { alert: { title: "Milo", body: "New message" }, sound: "default", "thread-id": "thread-1", "mutable-content": 1 }, tako: data,
-    });
-  });
-
-  it("shows a test push as one, not as a new message", async () => {
-    expect(await sender().send(target, { ...message, kind: "test", title: "Test notification" })).toBe("sent");
-    expect(JSON.parse(received[0].body).aps.alert).toEqual({ title: "Milo", body: "Test notification" });
-    expect(fcmMessage({ service: "fcm", token: "fcm-token" }, { ...message, kind: "test", title: "Test notification" })).toMatchObject({ notification: { title: "Milo", body: "Test notification" } });
-  });
-
-  it("sends an iPhone a read as a background push that shows nothing, names what it takes away, and carries no count", async () => {
-    expect(await sender().send(target, { ...message, kind: "read", badge: 2, ids: ["n0", message.id] })).toBe("sent");
-    const { headers, body } = received[0];
-    expect(headers).toMatchObject({ "apns-push-type": "background", "apns-priority": "5", "apns-topic": "com.example.tako" });
-    expect(headers["apns-collapse-id"]).toBeUndefined();
-    const sent = JSON.parse(body);
-    expect(sent.aps).toEqual({ "content-available": 1 });
-    expect(sent.tako).toMatchObject({ kind: "read", id: message.id, threadId: message.threadId, ids: `n0,${message.id}` });
-  });
-
-  it("sends an iPhone's count alone with its own keys: no alert, no sound, the low priority", async () => {
-    expect(await sender().sendBadge!(target, 0)).toBe("sent");
-    expect(received[0].headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "5", "apns-topic": "com.example.tako" });
-    expect(JSON.parse(received[0].body)).toEqual({ aps: { badge: 0 } });
-  });
-
-  it("carries the sealed preview for the app's extension and the app icon's count", async () => {
-    expect(await sender().send(target, { ...message, sealed: "s".repeat(90), badge: 3 })).toBe("sent");
-    const body = JSON.parse(received[0].body);
-    expect(body.aps).toMatchObject({ "mutable-content": 1, badge: 3, alert: { title: "Milo", body: "New message" } });
-    expect(body.tako.sealed).toBe("s".repeat(90));
-    expect(received[0].body.includes("body text")).toBe(false);
-  });
-
-  it("gives an approval its buttons and its ask id", async () => {
-    expect(await sender().send(target, { ...message, kind: "approval", requestId: "req-1" })).toBe("sent");
-    const body = JSON.parse(received[0].body);
-    expect(body.aps.category).toBe("tako.approval");
-    expect(body.tako.requestId).toBe("req-1");
-  });
-
-  it("sends a Live Activity push on the liveactivity topic", async () => {
-    const state = { phase: "working" as const, steps: 1, startedAt: 1_799_999_000, step: "web" as const };
-    expect(await sender().sendActivity!(target, { event: "update", state, timestamp: 1_800_000_000, priority: 5 })).toBe("sent");
-    expect(received[0].headers).toMatchObject({ "apns-topic": "com.example.tako.push-type.liveactivity", "apns-push-type": "liveactivity", "apns-priority": "5" });
-    expect(received[0].headers["apns-collapse-id"]).toBeUndefined();
-    expect(JSON.parse(received[0].body)).toEqual({ aps: { timestamp: 1_800_000_000, event: "update", "content-state": state } });
-  });
-
-  it.each([
-    [410, {}, "gone"], [500, {}, "failed"], [400, { reason: "BadDeviceToken" }, "gone"],
-    [400, { reason: "DeviceTokenNotForTopic" }, "gone"], [400, { reason: "BadTopic" }, "failed"],
-    [403, { reason: "BadDeviceToken" }, "failed"],
-  ] as const)("maps status %s and reason %j to %s", async (code, body, outcome) => {
-    status = code;
-    response = body;
-    expect(await sender().send(target, message)).toBe(outcome);
-  });
-
-  it("refreshes the provider token at 50 minutes", async () => {
-    const push = sender();
-    await push.send(target, message);
-    clock += 50 * 60_000 - 1;
-    await push.send(target, message);
-    expect(received[0].headers.authorization === received[1].headers.authorization).toBe(true);
-    clock += 1;
-    await push.send(target, message);
-    const decoded = checkJwt(String(received[2].headers.authorization).slice(7), "ES256");
-    expect(decoded.claims.iat).toBe(clock / 1000);
-  });
-
-  it("keeps the whole conversation id as the thread", async () => {
-    const threadId = "a".repeat(61) + "😀😀";
-    expect(await sender().send(target, { ...message, threadId })).toBe("sent");
-    expect(JSON.parse(received[0].body).aps["thread-id"]).toBe(threadId);
-  });
-
-  it("reconnects after goaway", async () => {
-    const push = sender();
-    await push.send(target, message);
-    const goaway = new Promise<void>((resolve) => clients[0].once("goaway", () => resolve()));
-    for (const session of sessions) session.goaway();
-    await goaway;
-    expect(await push.send(target, message)).toBe("sent");
-    expect(clients).toHaveLength(2);
-  });
-
-  it("reconnects after a closed connection", async () => {
-    const push = sender();
-    await push.send(target, message);
-    const closed = new Promise<void>((resolve) => clients[0].once("close", resolve));
-    clients[0].destroy();
-    await closed;
-    expect(await push.send(target, message)).toBe("sent");
-    expect(clients).toHaveLength(2);
-  });
-
-  it("selects the sandbox and production origins", async () => {
-    const origins: string[] = [];
-    const push = createPushSender(apnsEnv, {
-      http2Connect: ((authority: string) => {
-        origins.push(authority);
-        const client = connect(origin);
-        clients.push(client);
-        return client;
-      }) as typeof connect,
-    });
-    expect(await push.send({ ...target, environment: "sandbox" }, message)).toBe("sent");
-    expect(await push.send(target, message)).toBe("sent");
-    expect(origins).toEqual(["https://api.sandbox.push.apple.com", "https://api.push.apple.com"]);
-  });
-
-  it("returns failed on connection errors", async () => {
-    const push = createPushSender(apnsEnv, { http2Connect: () => { throw new Error("offline"); } });
-    expect(await push.send(target, message)).toBe("failed");
-  });
-
-  it("drops a connection that stopped answering and sends the push again on a new one", async () => {
-    const answer = server.listeners("stream");
-    server.removeAllListeners("stream");
-    let stalls = 1;
-    server.on("stream", (stream, headers) => {
-      if (stalls-- > 0) { stream.resume(); return; }
-      for (const listener of answer) (listener as (...args: unknown[]) => void)(stream, headers);
-    });
-    const push = createPushSender({ ...apnsEnv, TAKO_APNS_HOST: origin }, {
-      now: () => clock, serviceTimeoutMs: 200,
-      http2Connect: ((...args: Parameters<typeof connect>) => { const client = connect(...args); clients.push(client); return client; }) as typeof connect,
-    });
-    expect(await push.send(target, message)).toBe("sent");
-    expect(clients).toHaveLength(2);
-    expect(clients[0].destroyed).toBe(true);
-    expect(received).toHaveLength(1);
-  });
-
-  it("fails a push whose second connection does not answer either", async () => {
-    server.removeAllListeners("stream");
-    server.on("stream", (stream) => { stream.resume(); });
-    const push = sender();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const outcome = push.send(target, message);
-      await vi.advanceTimersByTimeAsync(SERVICE_TIMEOUT_MS * 2);
-      expect(await outcome).toBe("failed");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
 
 describe("FCM push", () => {
   const target = { service: "fcm" as const, token: "fixture-registration" };
@@ -314,8 +74,7 @@ describe("FCM push", () => {
     expect(exchange.init.headers).toEqual({ "content-type": "application/x-www-form-urlencoded" });
     const form = new URLSearchParams(String(exchange.init.body));
     expect(form.get("grant_type")).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
-    const decoded = checkJwt(form.get("assertion")!, "RS256");
-    expect(decoded.claims).toEqual({
+    expect(checkJwt(form.get("assertion")!)).toEqual({
       iss: "push@fixture.example", scope: "https://www.googleapis.com/auth/firebase.messaging",
       aud: "https://oauth.example/token", iat: timestamp / 1000, exp: timestamp / 1000 + 3600,
     });
@@ -401,44 +160,20 @@ describe("FCM push", () => {
 });
 
 describe("push configuration", () => {
-  it("skips unconfigured services and warns only on the first send", async () => {
+  it("skips an unconfigured service and warns only on the first send", async () => {
     const log = vi.fn();
     const push = createPushSender({}, { log });
     expect(push.configured).toEqual([]);
     expect(log).not.toHaveBeenCalled();
-    expect(await push.send({ service: "apns", token: "fixture" }, message)).toBe("skipped");
     expect(await push.send({ service: "fcm", token: "fixture" }, message)).toBe("skipped");
-    expect(log).toHaveBeenCalledExactlyOnceWith("mobile push: no APNs or FCM credentials on this server; phones get notifications only while the app is open");
+    expect(await push.send({ service: "fcm", token: "fixture" }, message)).toBe("skipped");
+    expect(log).toHaveBeenCalledExactlyOnceWith("mobile push: no FCM credentials on this server; phones get notifications only while the app is open");
   });
 
-  it("loads each service independently and logs credential failures without error details", async () => {
+  it("logs a credential failure without error details", async () => {
     const log = vi.fn();
-    const push = createPushSender({ ...apnsEnv, ...fcmEnv }, {
-      log, readFile: (path) => {
-        if (path === apnsEnv.TAKO_APNS_KEY_FILE) throw new Error("sensitive fixture details");
-        return JSON.stringify({ private_key: "sensitive fixture details" });
-      },
-    });
+    const push = createPushSender(fcmEnv, { log, readFile: () => JSON.stringify({ private_key: "sensitive fixture details" }) });
     expect(push.configured).toEqual([]);
-    expect(log.mock.calls).toEqual([
-      ["mobile push: could not load APNs credentials; APNs is disabled"],
-      ["mobile push: could not load FCM credentials; FCM is disabled"],
-    ]);
-    await push.send({ service: "apns", token: "fixture" }, message);
-    await push.send({ service: "apns", token: "fixture" }, message);
-    expect(log).toHaveBeenCalledTimes(3);
-  });
-
-  it("skips an unconfigured service when the other service loaded", async () => {
-    const log = vi.fn();
-    const push = createPushSender(apnsEnv, { log });
-    expect(await push.send({ service: "fcm", token: "fixture" }, message)).toBe("skipped");
-    expect(log).not.toHaveBeenCalled();
-  });
-
-  it("rejects incomplete APNs credentials", () => {
-    const log = vi.fn();
-    expect(createPushSender({ TAKO_APNS_KEY_ID: "key-id" }, { log }).configured).toEqual([]);
-    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls).toEqual([["mobile push: could not load FCM credentials; FCM is disabled"]]);
   });
 });

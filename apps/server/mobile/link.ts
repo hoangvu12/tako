@@ -31,8 +31,7 @@ import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
 import { createDesktopPresence, createPhonePresence } from "./presence.ts";
 import { createPushSender, READ_KIND, TEST_KIND, type PushMessage, type PushOutcome, type PushSender } from "./push.ts";
 import { pushDigest, reportPushedTo, type NotifyPhonesOptions } from "./pushed-to.ts";
-import { B64URL_KEY, createTurnActivities, sealToPhone } from "./turn-activity.ts";
-import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../../packages/shared/phone-activity.ts";
+import { B64URL_KEY, sealToPhone } from "./seal.ts";
 
 const ORIGIN_CHECK_MS = 4_000;
 const MAX_DEVICES = 24;
@@ -45,8 +44,6 @@ export const DESKTOP_ACK_MS = 2_000;
 const OWNER = "owner";
 const DESKTOP_CLIENT = /^[\w-]{8,64}$/;
 const NOTIFICATION_ID = /^[\w-]{1,128}$/;
-/** the reads of one moment ("mark all read", a chat with several notifications) give each iPhone one new count */
-export const BADGE_SYNC_MS = 1_000;
 
 const INSTALL_ID = /^[A-Za-z0-9-]{16,64}$/;
 const deviceSchema = z.object({
@@ -58,16 +55,14 @@ const deviceSchema = z.object({
   install: z.string().regex(INSTALL_ID).optional(),
   createdAt: z.number(),
   push: z.object({
-    service: z.enum(PUSH_SERVICES), token: z.string().min(8).max(4096), environment: z.enum(["sandbox", "production"]).optional(),
+    service: z.enum(PUSH_SERVICES), token: z.string().min(8).max(4096),
     /** X25519, base64url: each push's preview line is sealed to it */
     previewKey: z.string().regex(B64URL_KEY).optional(),
-    /** FCM: the app draws its own notifications from data-only pushes */
+    /** the app draws its own notifications from data-only pushes */
     draws: z.boolean().optional(),
     finished: z.literal(false).optional(),
     updatedAt: z.number(),
-  }).nullable(),
-  /** the iPhone's Live Activity push-to-start token */
-  activityStart: z.object({ token: z.string().min(8).max(4096), environment: z.enum(["sandbox", "production"]).optional(), updatedAt: z.number() }).nullable().optional(),
+  }).nullable().catch(null),
 });
 type DeviceRecord = z.infer<typeof deviceSchema>;
 const fileSchema = z.object({ v: z.literal(1), devices: z.array(deviceSchema) });
@@ -121,12 +116,6 @@ export function phoneFrame(notification: Pick<NotificationLogEntry, "threadId">,
 
 let activeNotify: ((notification: NotificationLogEntry, options: NotifyPhonesOptions) => void) | null = null;
 let activeRead: ((ids: readonly string[]) => void) | null = null;
-let activeTurnActivity: ((threadId: string, event: TurnActivityEvent, context: { attributes?: TurnActivityAttributes; reply?: string }) => void) | null = null;
-
-/** a turn's progress, for the Live Activities phones show for its thread; a no-op until a workspace link exists */
-export function turnActivityToPhones(threadId: string, event: TurnActivityEvent, context: { attributes?: TurnActivityAttributes; reply?: string } = {}): void {
-  activeTurnActivity?.(threadId, event, context);
-}
 
 /** the event stream's `notify` frames, fanned out to registered phones; a no-op until a workspace link exists */
 export function notifyPhones(notification: unknown, options: NotifyPhonesOptions = {}): void {
@@ -202,9 +191,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     }, Math.max(0, presence.overdueIn(device.id)));
     timer.unref?.();
   }
-  /** a phone whose notifications a read can take away: an iPhone, or an Android app that draws its own */
-  const withdraws = (registration: DeviceRecord["push"]) => Boolean(registration && (registration.draws || registration.service === "apns"));
-  /** what each phone that can take a notification away was sent and still shows, per conversation */
+  /** what each phone whose app draws its own notifications was sent and still shows, per conversation */
   const shown = new Map<string, Map<string, ShownThread>>();
   function setShown(deviceId: string, threadId: string, thread: ShownThread | null) {
     const threads = shown.get(deviceId) ?? new Map<string, ShownThread>();
@@ -222,50 +209,24 @@ export function createMobileLink(deps: MobileLinkDeps) {
     if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
   }
   /** a conversation read anywhere clears its notification on every phone that was shown it, even with the app closed: a
-   * `read` push naming the newest line it got (data only on Android, a background push on an iPhone) */
+   * `read` push naming the newest line it got */
   function clearElsewhere(done: ReadonlySet<string>) {
     for (const device of devices) {
       const threads = shown.get(device.id);
       const registration = device.push;
-      if (!threads || !registration || !withdraws(registration)) continue;
+      if (!threads || !registration?.draws) continue;
       for (const [threadId, thread] of Array.from(threads.entries())) {
         const left = thread.ids.filter((id) => !done.has(id));
         if (left.length === thread.ids.length) continue;
         setShown(device.id, threadId, left.length ? { ...thread, ids: left } : null);
         if (left.length) continue;
-        // an iPhone's count goes in its own badge push (syncBadges): Apple wants none in a background push
-        const badge = registration.service === "apns" ? undefined : deps.unreadCount?.();
-        void push.send({
-          service: registration.service, token: registration.token,
-          ...(registration.environment ? { environment: registration.environment } : {}), ...(registration.draws ? { draws: true } : {}),
-        }, {
+        const badge = deps.unreadCount?.();
+        void push.send({ service: registration.service, token: registration.token, draws: true }, {
           id: thread.ids[thread.ids.length - 1], ids: thread.ids, kind: READ_KIND, title: "", botId: thread.botId, botName: thread.botName, threadId,
           ...(badge !== undefined ? { badge } : {}),
         }).catch(() => "failed" as const).then((outcome) => dropDead(device, registration, outcome));
       }
     }
-  }
-  /** the count each iPhone's icon shows, as last sent to it; an iPhone changes its icon only when a push says so */
-  const iconShows = new Map<string, number>();
-  let badgeSync: ReturnType<typeof setTimeout> | null = null;
-  function syncBadges() {
-    if (badgeSync || !push.sendBadge) return;
-    badgeSync = setTimeout(() => {
-      badgeSync = null;
-      const count = deps.unreadCount?.();
-      if (count === undefined) return;
-      for (const device of devices) {
-        const registration = device.push;
-        if (registration?.service !== "apns" || iconShows.get(device.id) === count) continue;
-        void push.sendBadge!({ service: "apns", token: registration.token, ...(registration.environment ? { environment: registration.environment } : {}) }, count)
-          .catch(() => "failed" as const)
-          .then((outcome) => {
-            if (outcome === "sent") iconShows.set(device.id, count);
-            dropDead(device, registration, outcome);
-          });
-      }
-    }, BADGE_SYNC_MS);
-    badgeSync.unref?.();
   }
   function read(ids: readonly string[]) {
     const done = new Set(ids);
@@ -273,29 +234,13 @@ export function createMobileLink(deps: MobileLinkDeps) {
     holds.read(done);
     for (const id of done) desktops.forget(id);
     clearElsewhere(done);
-    syncBadges();
   }
-  const activities = createTurnActivities({
-    now,
-    send: async (target, message) => {
-      const outcome = await (push.sendActivity?.({ service: "apns", ...target }, message) ?? "skipped");
-      const device = message.event === "start" && outcome === "gone" && devices.find((one) => one.activityStart?.token === target.token);
-      if (device) { device.activityStart = null; persist(); }
-      return outcome;
-    },
-    startTargets: () => {
-      const live = new Set(deps.sessions.list().map((session) => session.id));
-      return devices.flatMap((device) => device.activityStart && live.has(device.sessionId) && presence.away(device.id)
-        ? [{ deviceId: device.id, token: device.activityStart.token, ...(device.activityStart.environment ? { environment: device.activityStart.environment } : {}) }]
-        : []);
-    },
-  });
 
   /** what goes to this phone: the preview sealed to its own key, and the app icon's count as it stands now */
   function forPhone(registration: NonNullable<DeviceRecord["push"]>, message: PushMessage, preview: string): PushMessage {
     let sealed: string | undefined;
     if (registration.previewKey && preview) {
-      try { sealed = sealToPhone(registration.previewKey, preview, PUSH_PREVIEW_SEAL); } catch { sealed = undefined; }
+      try { sealed = sealToPhone(registration.previewKey, preview); } catch { sealed = undefined; }
     }
     const badge = deps.unreadCount?.();
     const environmentId = deps.workspace().environmentId;
@@ -303,14 +248,9 @@ export function createMobileLink(deps: MobileLinkDeps) {
   }
 
   function sendNow(device: DeviceRecord, registration: NonNullable<DeviceRecord["push"]>, message: PushMessage, preview: string): Promise<PushOutcome> {
-    const shown = forPhone(registration, message, preview);
-    return push.send({
-      service: registration.service, token: registration.token,
-      ...(registration.environment ? { environment: registration.environment } : {}), ...(registration.draws ? { draws: true } : {}),
-    }, shown)
+    return push.send({ service: registration.service, token: registration.token, ...(registration.draws ? { draws: true } : {}) }, forPhone(registration, message, preview))
       .catch(() => "failed" as const)
       .then((outcome) => {
-        if (outcome === "sent" && registration.service === "apns" && shown.badge !== undefined) iconShows.set(device.id, shown.badge);
         dropDead(device, registration, outcome);
         return outcome;
       });
@@ -322,7 +262,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     if (!registration) return Promise.resolve();
     return sendNow(device, registration, message, preview)
       .then((outcome) => {
-        if (outcome === "sent" && withdraws(registration)) remember(device, message);
+        if (outcome === "sent" && registration.draws) remember(device, message);
         const wait = PUSH_RETRY_MS[attempt];
         if (outcome !== "failed" || wait === undefined) return;
         const timer = setTimeout(() => {
@@ -353,7 +293,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
 
   function forgetDevice(id: string) {
     presence.forget(id);
-    activities.forgetDevice(id);
     shown.delete(id);
     holds.forgetDevice(id);
     keep("a removed phone", (pushLog) => pushLog.forgetDevice(id));
@@ -603,7 +542,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
   const adoptable = (auth: RequestAuth) => Boolean(deps.adoptSessions) && auth.kind === "session" && auth.via === "bearer";
 
   activeNotify = (notification, options) => { void notify(notification, options).catch((error) => log(`mobile: push failed (${(error as Error).message})`)); };
-  activeTurnActivity = (threadId, event, context) => activities.event(threadId, event, context);
   activeRead = read;
   activePhones = phones;
   reportPushedTo((adminOnly) => pushTargets(adminOnly)
@@ -683,45 +621,17 @@ export function createMobileLink(deps: MobileLinkDeps) {
         const value = await body();
         const service = PUSH_SERVICES.find((one) => one === value.service);
         const token = typeof value.token === "string" ? value.token.trim() : "";
-        const environment = value.environment === "sandbox" || value.environment === "production" ? value.environment : undefined;
-        if (!service || !/^[\w:.-]{8,4096}$/.test(token)) { json(res, 400, { error: "service must be apns or fcm, with its device token" }); return true; }
+        if (!service || !/^[\w:.-]{8,4096}$/.test(token)) { json(res, 400, { error: "service must be fcm, with its device token" }); return true; }
         if (value.previewKey !== undefined && (typeof value.previewKey !== "string" || !usableX25519(value.previewKey))) { json(res, 400, { error: "previewKey must be an X25519 public key, base64url" }); return true; }
         const previewKey = typeof value.previewKey === "string" ? value.previewKey : undefined;
-        const draws = service === "fcm" && value.draws === true;
+        const draws = value.draws === true;
         const finished = value.finished !== false;
-        device.push = { service, token, ...(environment ? { environment } : {}), ...(previewKey ? { previewKey } : {}), ...(draws ? { draws } : {}), ...(finished ? {} : { finished }), updatedAt: now() };
-        iconShows.delete(device.id);
+        device.push = { service, token, ...(previewKey ? { previewKey } : {}), ...(draws ? { draws } : {}), ...(finished ? {} : { finished }), updatedAt: now() };
         for (const replaced of devices.filter((one) => one !== device && one.push?.service === service && one.push.token === token)) revoke(replaced.id);
         persist();
         const delivering = push.configured.includes(service);
         if (!delivering) log(`mobile push: a phone registered for ${service}, but this server has no ${service} keys to send pushes with; run tako push to see why (docs/phone-push.md)`);
         json(res, 200, { ok: true, delivering, finished });
-        return true;
-      }
-      if ((path === "/api/mobile/activity" || path === "/api/mobile/activity-start") && (method === "PUT" || method === "DELETE")) {
-        const device = deviceOf(auth);
-        if (!device || device.platform !== "ios") { json(res, 403, { error: "only a paired iPhone shows Live Activities" }); return true; }
-        const value = await body();
-        const token = typeof value.token === "string" ? value.token.trim() : "";
-        const environment = value.environment === "sandbox" || value.environment === "production" ? value.environment : undefined;
-        if (path === "/api/mobile/activity-start") {
-          if (method === "DELETE") device.activityStart = null;
-          else if (/^[0-9a-f]{16,512}$/i.test(token)) device.activityStart = { token, ...(environment ? { environment } : {}), updatedAt: now() };
-          else { json(res, 400, { error: "token must be the push-to-start token, hex" }); return true; }
-          persist();
-          json(res, 200, { ok: true });
-          return true;
-        }
-        const threadId = typeof value.threadId === "string" && /^[\w:.-]{1,128}$/.test(value.threadId) ? value.threadId : null;
-        if (!threadId) { json(res, 400, { error: "threadId is required" }); return true; }
-        if (method === "DELETE") { activities.unregister(device.id, threadId); json(res, 200, { ok: true }); return true; }
-        if (!/^[0-9a-f]{16,512}$/i.test(token)) { json(res, 400, { error: "token must be the activity's push token, hex" }); return true; }
-        activities.register(device.id, {
-          threadId, token, ...(environment ? { environment } : {}),
-          ...(typeof value.key === "string" ? { key: value.key } : {}),
-          ...(typeof value.startedAt === "number" ? { startedAt: value.startedAt } : {}),
-        });
-        json(res, 200, { ok: true, delivering: push.configured.includes("apns") });
         return true;
       }
       if (path === "/api/mobile/presence" && method === "PUT") {
@@ -741,9 +651,6 @@ export function createMobileLink(deps: MobileLinkDeps) {
     notify: (notification: NotificationLogEntry, options?: { adminOnly?: boolean }) => notify(notification, options),
     /** these notifications were read somewhere: their pushes still waiting out the grace never go */
     read,
-    turnActivity: (threadId: string, event: TurnActivityEvent, context?: { attributes?: TurnActivityAttributes; reply?: string }) => activities.event(threadId, event, context),
-    /** for tests */
-    activities: (threadId: string) => activities.state(threadId),
     /** for tests */
     state: () => ({ devices: devices.map((device) => ({ ...device })) }),
   };
