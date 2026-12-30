@@ -3,9 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
-import { count, fixture, warmUp, leadRunning, cursor, sourceWaiting } from "./testing/delta-context-fixture.ts";
+import { count, fixture, sharedFixture, warmUp, leadRunning, cursor, sourceWaiting } from "./testing/delta-context-fixture.ts";
 
-it("gives a replacement session the full assignment when a result returns after its resume was rejected", () => fixture(async (f) => {
+const onSharedServer = sharedFixture();
+
+it("gives a replacement session the full assignment when a result returns after its resume was rejected", () => onSharedServer(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "REPLACED_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], `BRIEF_START ${"b".repeat(800)} BRIEF_END`), { reply: "4" }, { reply: "Reviewed" }] };
@@ -33,7 +35,7 @@ it("gives a replacement session the full assignment when a result returns after 
   expect(returned).toContain(`[From @${f.lead.name} (bot) · report on job ${lead.id}: done · information only]`);
 }), hostTimeout(90_000));
 
-it("credits a replacement session only with its rebuild, and its return is woken for the result that just ended, not an earlier one", () => fixture(async (f) => {
+it("credits a replacement session only with its rebuild, and its return is woken for the result that just ended, not an earlier one", () => onSharedServer(async (f) => {
   await warmUp(f, "Warm up.");
   const chat = 21;
   f.plan[f.lead.id] = { turns: [{ reply: "ROUND_ONE_RESULT_TOKEN" }, { reply: "ROUND_TWO_RESULT", gateFile: f.gate("r2") }] };
@@ -89,7 +91,7 @@ it("credits a replacement session only with its rebuild, and its return is woken
   expect(count(returned, "ROUND_ONE_RESULT_TOKEN")).toBe(0);
 }), hostTimeout(240_000));
 
-it("does not send a message again that a recovery replay carried, including one the unseen limit had deferred", () => fixture(async (f) => {
+it("does not send a message again that a recovery replay carried, including one the unseen limit had deferred", () => onSharedServer(async (f) => {
   await warmUp(f);
   await f.setMode("exit-early");
   const marks = Array.from({ length: 13 }, (_, i) => `DEFERRED_${String(i).padStart(2, "0")}_MARK`);
@@ -116,7 +118,7 @@ it("does not send a message again that a recovery replay carried, including one 
   expect(next).not.toContain("not seen yet");
 }), hostTimeout(120_000));
 
-it("replays again when a replacement session fails before the provider acts on it", () => fixture(async (f) => {
+it("replays again when a replacement session fails before the provider acts on it", () => onSharedServer(async (f) => {
   await warmUp(f);
   await f.setMode("resume=dead-session,fresh=api-error");
   await f.send("REPLACEMENT_FAILS please answer this");
@@ -132,7 +134,7 @@ it("replays again when a replacement session fails before the provider acts on i
   expect(count(next, "REPLACEMENT_FAILS")).toBe(1);
 }), hostTimeout(60_000));
 
-it("gives an engine switched in while a teammate works the full assignment when the result returns", () => fixture(async (f) => {
+it("gives an engine switched in while a teammate works the full assignment when the result returns", () => onSharedServer(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "SWITCH_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], `ASSIGNMENT_START ${"a".repeat(400)} MUST_KEEP_CONSTRAINT`), { reply: "On Codex now" }, { reply: "Reviewed on Codex" }] };
@@ -153,7 +155,7 @@ it("gives an engine switched in while a teammate works the full assignment when 
   expect(f.prompt(returned)).toContain(`[From @${f.lead.name} (bot) · report on job ${lead.id}: done · information only]`);
 }, { codex: {} }), hostTimeout(90_000));
 
-it("does not offer a message or steer the person stopped before any reply again", () => fixture(async (f) => {
+it("does not offer a message or steer the person stopped before any reply again", () => onSharedServer(async (f) => {
   f.plan[f.chief.id] = { turns: [{ reply: "Noted." }, { readyFile: f.gate("slow-ready"), reply: "never shown", gateFile: f.gate("slow") }, { reply: "Listed" }] };
   await f.send("Warm up.");
   await f.wait();
@@ -188,7 +190,7 @@ it("does not offer a message the person stopped before any reply again on Codex"
   expect(f.prompt(next)).not.toContain("CODEX_STOPPED_ASK");
 }, { codex: {}, env: { TAKO_CODEX_WARM: "0" } }), hostTimeout(90_000));
 
-it("offers a steered message again when the turn fails before the provider used it", () => fixture(async (f) => {
+it("offers a steered message again when the turn fails before the provider used it", () => onSharedServer(async (f) => {
   f.plan[f.chief.id] = { turns: [{ reply: "Noted." }, { progress: "Looking into it", gateFile: f.gate("turn"), fail: true }, { reply: "Covered" }] };
   await f.send("Warm up.");
   await f.wait();
@@ -204,7 +206,7 @@ it("offers a steered message again when the turn fails before the provider used 
   expect(next).not.toContain("Start on the report.");
 }), hostTimeout(60_000));
 
-it("does not offer a steered message again after the person stops the turn it went into", () => fixture(async (f) => {
+it("does not offer a steered message again after the person stops the turn it went into", () => onSharedServer(async (f) => {
   f.plan[f.chief.id] = { turns: [{ reply: "Noted." }, { progress: "Looking into it", reply: "never shown", gateFile: f.gate("turn") }, { reply: "Covered" }] };
   await f.send("Warm up.");
   await f.wait();
@@ -222,7 +224,7 @@ it("does not offer a steered message again after the person stops the turn it we
 it("does not offer a message again that the person steered out of the queue into a turn they then stopped", () => {
   const refuseLiveSteers = join(tmpdir(), `tako-queue-steer-${process.pid}-${Date.now()}.gate`);
   writeFileSync(refuseLiveSteers, "refuse live steers until the queue is lifted");
-  return fixture(async (f) => {
+  return onSharedServer(async (f) => {
     await f.useModel("codex");
     f.plan[f.chief.id] = { turns: [{ reply: "Noted." }, { readyFile: f.gate("slow-ready"), reply: "never shown", gateFile: f.gate("slow") }, { reply: "Listed" }] };
     await f.send("Warm up.");
