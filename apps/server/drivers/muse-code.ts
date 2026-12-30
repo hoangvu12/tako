@@ -480,7 +480,9 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
           if (!active || !Array.isArray(approval.availableChoices)) return;
           if (state.approvalMode === "allowAll") {
             const choice = museChoice(approval.availableChoices, "allow");
-            if (choice) void decide(state, approval, choice).catch(() => {});
+            if (choice) void decide(state, approval, choice).catch((error: unknown) => {
+              if (!(error instanceof MspError && error.kind === "approvalAlreadyResolved")) return endRefused(state, active, error);
+            });
             return;
           }
           const subject = approval.subject ?? {};
@@ -550,6 +552,12 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       const host = state.host;
       state.host = undefined;
       await host?.close().catch(() => {});
+    };
+
+    const endRefused = async (state: ThreadState, active: ActiveTurn, error: unknown): Promise<void> => {
+      if (active.finished || active.stopping) return;
+      await (active.stopping = closeHost(state));
+      failTurn(state, active, error instanceof Error ? error.message : String(error));
     };
 
     /** Muse goes on working until it confirms the interrupt; a turn it does not confirm stops only with its host. */

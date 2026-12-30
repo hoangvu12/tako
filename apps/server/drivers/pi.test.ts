@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1258,6 +1258,13 @@ describe("ensurePiInjectModel", () => {
     const home = mkdtempSync(join(tmpdir(), "tako-pi-cloud-"));
     expect(ensurePiInjectModel("openai/gpt-4o", { HOME: home })).toEqual({ provider: "openai", modelId: "gpt-4o" });
     expect(() => readFileSync(join(home, ".pi", "agent", "models.json"))).toThrow();
+  });
+
+  it("writes the model where pi looks when its folder is in a place of the person's own", () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-pi-own-folder-"));
+    ensurePiInjectModel("omlx::MiniMax-M3-4bit", { HOME: home, PI_CODING_AGENT_DIR: "~/own-pi" });
+    expect(JSON.parse(readFileSync(join(home, "own-pi", "models.json"), "utf8")).providers.omlx.models).toMatchObject([{ id: "MiniMax-M3-4bit" }]);
+    expect(existsSync(join(home, ".pi"))).toBe(false);
   });
 
   it("does not destroy a malformed models.json", () => {

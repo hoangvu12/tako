@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+import { piAgentDir } from "../app-skills/project-skills.ts";
 import { PROVIDER_CREDENTIAL_ENV, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { augmentedPath } from "../env-path.ts";
@@ -110,11 +111,9 @@ export async function applyPiLocalCatalog(
   return preferPiInjectRows(await mergeLocalInject(catalog, env, fetchImpl));
 }
 
-function piAgentDir(env: Record<string, string | undefined>): string {
-  return join(env.HOME || env.USERPROFILE || homedir(), ".pi", "agent");
-}
+const piDir = (env: Record<string, string | undefined>) => piAgentDir(env, env.HOME || env.USERPROFILE || homedir());
 
-/** Upsert a live local host into ~/.pi/agent/models.json so `set_model` can reach it. */
+/** Upsert a live local host into pi's models.json so `set_model` can reach it. */
 export function ensurePiInjectModel(
   modelId: string,
   env: Record<string, string | undefined> = process.env,
@@ -126,7 +125,7 @@ export function ensurePiInjectModel(
   const host = localHost(inject.host);
   if (!host) return split;
 
-  const dir = piAgentDir(env);
+  const dir = piDir(env);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "models.json");
   let root: Record<string, unknown> = { providers: {} };
@@ -185,7 +184,7 @@ export function ensurePiInjectModel(
 
 function readPiDefaultModel(env: Record<string, string | undefined>): string {
   try {
-    const s = JSON.parse(readFileSync(join(piAgentDir(env), "settings.json"), "utf8")) as {
+    const s = JSON.parse(readFileSync(join(piDir(env), "settings.json"), "utf8")) as {
       defaultProvider?: string;
       defaultModel?: string;
     };

@@ -48,6 +48,10 @@ input.on("line", (line) => {
     return send({ id, error: { code: -32000, message: "interrupt refused", data: { kind: "invalidState" } } });
   }
   if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "silent") return;
+  if (method === "approval/decide" && process.env.FAKE_MUSE_DECIDE_ERROR) {
+    log({ method, params });
+    return send({ id, error: { code: -32050, message: "the approval could not be saved", data: { kind: process.env.FAKE_MUSE_DECIDE_ERROR } } });
+  }
   send({ id, result: { commandId: params.commandId } });
   if (FAKE_MUSE_TURN === "unreadable-question") {
     if (method === "turn/start") {

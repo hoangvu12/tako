@@ -293,11 +293,13 @@ export function programScreen(call: CallComputer, title: string): Screen {
     async type(at, text, { isReal }) {
       if (!("number" in at)) throw new StepFailed("no field is at that place");
       const item = itemOf(at), { ref, name, kind, beside } = item;
+      const twinsIn = ({ items }: Look) => items.filter((one) => one.window.id === item.window.id && one.name === name && one.kind === kind && (name || one.beside === beside));
+      const twins = twinsIn(last!);
       const byKeyboard = async () => { if (item.element.value) await act({ command: "clear", ref_id: ref }, isReal); if (text) await act({ command: "type", ref_id: ref, text }, isReal); };
       if (isReal) await byKeyboard();
       else try { await act({ command: "set-value", ref_id: ref, value: text }, false); }
       catch (error) { if (!(error instanceof NotDelivered)) throw error; await byKeyboard(); }
-      const { items } = await look(), now = items.find((one) => one.name === name && one.kind === kind && (name || one.beside === beside));
+      const twinsNow = twinsIn(await look()), now = twinsNow.length === twins.length ? twinsNow[twins.indexOf(item)] : undefined;
       if (text && isSecret(item.element)) return { isKnown: true, now: HIDDEN_VALUE };
       return { isKnown: true, ...(now ? { now: valueOf(now.element) ?? "" } : {}) };
     },

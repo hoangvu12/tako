@@ -470,6 +470,44 @@ describe("Muse Code's process", () => {
     }
   }, 20_000);
 
+  it.skipIf(process.platform === "win32")("says at once that a Full access turn failed when Muse does not take the automatic yes, and the next message starts afresh", async () => {
+    const { cli, log } = fakeMuse();
+    vi.stubEnv("FAKE_MUSE_TURN", "approval");
+    vi.stubEnv("FAKE_MUSE_DECIDE_ERROR", "internal");
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: {}, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      const { until } = recordEvents(instance.adapter);
+      const first = await instance.adapter.sendTurn({ threadId: "t-yes", text: "work", cwd: root, approvalMode: "full" });
+      expect(await until((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining("the approval could not be saved") });
+      expect(await until((event) => event.type === "turn.completed" && event.turnId === first.turnId)).toMatchObject({ ok: false, stopReason: "error" });
+      const second = await instance.adapter.sendTurn({ threadId: "t-yes", text: "again", cwd: root, approvalMode: "full" });
+      await until((event) => event.type === "turn.completed" && event.turnId === second.turnId);
+      const hosts = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { argv?: string[]; pid: number }).filter(({ argv }) => argv?.includes("--trust-workspace"));
+      expect(new Set(hosts.map(({ pid }) => pid)).size).toBe(2);
+    } finally {
+      await instance.dispose();
+    }
+  }, 20_000);
+
+  it.skipIf(process.platform === "win32")("goes on when the permission was answered before the automatic yes came", async () => {
+    const { cli, log } = fakeMuse();
+    vi.stubEnv("FAKE_MUSE_TURN", "approval");
+    vi.stubEnv("FAKE_MUSE_DECIDE_ERROR", "approvalAlreadyResolved");
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: {}, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      const { until, events } = recordEvents(instance.adapter);
+      await instance.adapter.sendTurn({ threadId: "t-answered", text: "work", cwd: root, approvalMode: "full" });
+      await until((event) => event.type === "turn.started");
+      await vi.waitFor(() => expect(readFileSync(log, "utf8")).toContain("approval/decide"));
+      expect(await instance.adapter.steer!("t-answered", "and the docs")).toBe("steered");
+      expect(events.filter((event) => event.type === "runtime.error")).toEqual([]);
+    } finally {
+      await instance.dispose();
+    }
+  }, 20_000);
+
   describe.skipIf(process.platform === "win32")("Stop", () => {
     const runningTurn = async (interrupt: "ack" | "refuse" | "silent") => {
       const { cli } = fakeMuse();
