@@ -11,7 +11,9 @@ import { filesWith } from "./files-with.ts";
 import { LiveConnection } from "./live-connection.ts";
 import { Person, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
+import type { PretendCertificate } from "./pretend-certificate.ts";
 import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
+import type { PretendMailbox } from "./pretend-mailbox.ts";
 import { PretendProgramAi } from "./pretend-program-ai.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { serverCommand } from "./server-command.ts";
@@ -22,6 +24,7 @@ export interface TakoSettings {
   permissionMode: "auto" | "full" | "supervised";
   startsAt?: number;
   botsHaveABrowser?: true;
+  trusts?: PretendCertificate;
 }
 
 const END_OF_LOG = 3_000;
@@ -120,6 +123,11 @@ export class Tako {
     return [...Object.entries(said).filter(([, text]) => text.includes(words)).map(([place]) => place), ...filesWith(words, this.#folder)];
   }
 
+  async connects(mailbox: PretendMailbox): Promise<void> {
+    const { said } = await this.answersAProgram("POST", "/api/email/accounts", await mailbox.opens());
+    if (!(said as { sending?: { ok: boolean } }).sending?.ok) throw new Error(`the mailbox was not connected: ${JSON.stringify(said)}`);
+  }
+
   async #signsAPersonIn(): Promise<SignIn> {
     const opened = await this.answersAProgram("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
     const { code } = opened.said as { code: string };
@@ -143,6 +151,7 @@ export class Tako {
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...this.#browser,
+        ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       },

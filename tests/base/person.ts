@@ -72,8 +72,34 @@ export class Person {
     return await this.#live.until(`${bot.name} asks on a card`, async () => (await this.chatWith(bot)).find(({ card }) => card && !card.answered)?.card);
   }
 
-  async saysYes(bot: WireBot, { requestId }: OptionCardData): Promise<void> {
-    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" });
+  async isShownTheMail(bot: WireBot): Promise<OptionCardData> {
+    const asked = await this.isAskedOnACard(bot);
+    if (asked.email) return asked;
+    await this.saysYes(bot, asked);
+    return await this.isAskedOnACard(bot);
+  }
+
+  async saysYes(bot: WireBot, { requestId, revision }: OptionCardData): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, revision, behavior: "allow" });
+  }
+
+  async saysNo(bot: WireBot, { requestId }: OptionCardData): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" });
+  }
+
+  async changesTheMail(bot: WireBot, { requestId, revision }: OptionCardData, edits: { to?: string[]; subject?: string; body?: string }): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, revision, edits, behavior: "answer" });
+  }
+
+  async cardShows(bot: WireBot, { requestId }: OptionCardData, what: string, isShown: (card: OptionCardData) => boolean): Promise<OptionCardData> {
+    return await this.#live.until(`the card of ${bot.name} shows ${what}`, async () => {
+      const card = (await this.chatWith(bot)).find((message) => message.card?.requestId === requestId)?.card;
+      return card && isShown(card) && card;
+    });
+  }
+
+  async choosesMode(mode: "auto" | "full" | "supervised"): Promise<void> {
+    await this.asks("PUT", "/api/config", { permissions: { mode } });
   }
 
   async savesLogin(host: string, username: string, password: string, bots: WireBot[]): Promise<void> {

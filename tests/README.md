@@ -79,7 +79,14 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   its files, the live connection, what the pretend AI was given, and what the server answers about the chats, exports,
   notifications, settings and the Vault. Expect a harmless word in the same places first, so you see that it looks there.
 - **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer.
+- **Connect a mailbox.** `const certificate = certificateForThisFile()`, `takoForThisFile({ permissionMode, trusts: certificate })`,
+  then `await tako.connects(new PretendMailbox("ada@example.com", certificate))`. `mailbox.receives({ id, from, subject, text, file })`
+  puts a letter in it, `mailbox.sent` is every letter that went out, and it can lose or hold its next answer. A bot uses it
+  with `turn.uses("email_send_message", { account: "ada@example.com", to, subject, text })`. `person.isShownTheMail(bot)` waits
+  for the mail's card and first says yes when Tako asks about the step itself; `saysYes` on that card is Send.
 - **Choose what the AI that checks steps does.** It allows every step until `tako.checkingAi.fromNowOn("never answers")`.
+  With `"goes by the rules and the person's words"` a rule covers a step that holds the words the rule has in quotes, and a
+  mail may go when each of its words and addresses stands in what the person wrote last. All else it stops.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
 
 ## See it red once

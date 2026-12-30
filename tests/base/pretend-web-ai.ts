@@ -23,7 +23,7 @@ class TurnOverTheWeb implements Turn {
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
     this.#result = Promise.withResolvers();
     this.#resultOf.set(this.#calls(tool, input), this);
-    return await this.#result.promise;
+    return (JSON.parse(await this.#result.promise) as { result: string }).result;
   }
 
   goesOn(result: string, reply: ServerResponse): void {
@@ -81,7 +81,7 @@ export class PretendWebAi {
     const { model, stream, messages, tools = [] } = JSON.parse(given) as Asked;
     const newest = messages.at(-1)!.content!;
     if (!stream) {
-      const content = await this.#ai.answerToSideRequest(messages[0]!.content!);
+      const content = await this.#ai.answerToSideRequest(messages.map(({ content }) => content).join("\n"));
       reply.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] }));
       return;
     }

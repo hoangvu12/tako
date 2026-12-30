@@ -49,7 +49,7 @@ export class PretendAi {
 
   async answerToSideRequest(prompt: string): Promise<string> {
     this.hears("beside the chat", prompt.slice(0, LINE_LENGTH));
-    if (prompt.startsWith(CHECK_OF_A_STEP)) return await this.checking.answers();
+    if (prompt.startsWith(CHECK_OF_A_STEP)) return await this.checking.answersTo(prompt);
     const fitting = Object.entries(SIDE_REQUESTS).find(([opening]) => prompt.startsWith(opening));
     if (!fitting) throw new Error(`it does not know this kind of request: "${prompt.slice(0, LINE_LENGTH)}"`);
     return fitting[1];

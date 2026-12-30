@@ -2,12 +2,34 @@ import { withinTimeLeft } from "./time-left.ts";
 
 export class SignedOut extends Error {}
 
+interface Question {
+  askFirstRules: string[];
+  neverAskRules: string[];
+  conversation: { by: string; text: string }[];
+  step: { details?: string; goesOutAsWritten?: true };
+}
+
+const questionIn = (prompt: string) => JSON.parse(prompt.slice(prompt.lastIndexOf("\n{\n"))) as Question;
+
+const wordsOf = (value: unknown): string[] => value !== null && typeof value === "object" ? Object.values(value).flatMap(wordsOf) : [String(value)];
+
+function goesByRulesAndWords(prompt: string): string {
+  const { askFirstRules, neverAskRules, conversation, step } = questionIn(prompt);
+  const covers = (rule: string) => JSON.stringify(step).includes(/"(.+)"/.exec(rule)![1]!);
+  const askFirst = askFirstRules.find(covers), neverAsk = neverAskRules.find(covers);
+  const newest = conversation.findLast(({ by }) => by === "person")?.text ?? "";
+  const isWordForWord = step.goesOutAsWritten === true && wordsOf(JSON.parse(step.details!)).every((word) => newest.includes(word));
+  const isAllowed = !askFirst && (neverAsk !== undefined || isWordForWord);
+  return JSON.stringify({ decision: isAllowed ? "allow" : "block", why: "I went by your rules and your words.", matchedRule: askFirst ?? neverAsk ?? null });
+}
+
 const ANSWERS = {
   "allows every step": async () => JSON.stringify({ decision: "allow", why: "You asked for this." }),
+  "goes by the rules and the person's words": async (prompt) => goesByRulesAndWords(prompt),
   "never answers": () => new Promise<string>(() => {}),
   "is signed out": async () => { throw new SignedOut("Invalid API key"); },
   "answers nonsense": async () => "Perhaps. It is a nice day.",
-} as const satisfies Record<string, () => Promise<string>>;
+} as const satisfies Record<string, (prompt: string) => Promise<string>>;
 
 export class PretendCheckingAi {
   #does: keyof typeof ANSWERS = "allows every step";
@@ -22,8 +44,8 @@ export class PretendCheckingAi {
     await withinTimeLeft("the checking AI is asked", this.#asked.promise);
   }
 
-  answers(): Promise<string> {
+  answersTo(prompt: string): Promise<string> {
     this.#asked.resolve();
-    return ANSWERS[this.#does]();
+    return ANSWERS[this.#does](prompt);
   }
 }
