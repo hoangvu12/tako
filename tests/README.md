@@ -102,7 +102,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Answer a card.** `person.saysYes(bot, card)`, `saysNo`, `typesYes` (the typed "yes"), and `person.stops(bot)` is Stop. For a
   second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too. It signs in as
   the phone app does; `"in the app's window"` signs in as the desktop's window does, `"for chats only"` as somebody who may
-  only chat. A second computer is a second `takoForThisFile` in the same file.
+  only chat. `const live = await otherDevice.watchesLive()` is that device's own live view: `live.shows("Good morning")` waits,
+  `live.everythingSeen` and `live.isOpen` say the rest. A second computer is a second `takoForThisFile` in the same file.
 - **Answer a question.** A bot asks with `turn.uses("ask_user", { questions: [{ question, options: [{ label }] }] })`:
   `person.answers(bot, card, "The late one")` picks, and `person.writesMeanwhile(bot, text)` writes while the bot still waits.
   `person.isAskedOnACard(bot, old)` waits for a card other than the old one.

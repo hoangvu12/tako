@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { onTestFinished } from "vite-plus/test";
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
-import type { LiveConnection } from "./live-connection.ts";
+import { LiveConnection } from "./live-connection.ts";
 import type { PretendApp } from "./pretend-app.ts";
 import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
@@ -64,6 +64,13 @@ export class Person {
     const app = await openWindow(`${this.#url}/pair#code=${code}`);
     await app.getByRole("button", { name: "Connect" }).click();
     return app;
+  }
+
+  async watchesLive(): Promise<LiveConnection> {
+    const live = new LiveConnection();
+    await live.open(this.#url, { ...this.#signIn });
+    onTestFinished(() => live.close());
+    return live;
   }
 
   async looksAtTheAppAgain(): Promise<void> {
