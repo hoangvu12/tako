@@ -277,6 +277,18 @@ export const MAP = {
       "H2.3": ["After Disconnect no bot can use the account, also not after a restart"],
     },
   },
+  "T-J2": {
+    says: "Each bot works with its own account of an AI, and keeps working when an account is renewed, signed out or taken away",
+    code: [
+      "apps/server/claude-accounts.ts", "apps/server/provider-auth-sessions.ts", "apps/server/routes/instances.ts", "apps/server/drivers/claude.ts", "apps/server/drivers/claude-login-auth.ts", "apps/server/drivers/claude-stored-login.ts",
+      "apps/server/drivers/login-renewal.ts", "apps/server/default-model-selection.ts",
+    ],
+    cases: {
+      "J2.1": ["Each of two bots answers with its own account of one AI", "Signed out of one account, the bot on the other one still answers"],
+      "J2.2": ["Two bots start while the sign-in of their account must be renewed: it is renewed once and both answer"],
+      "J2.3": ["An account that a bot uses cannot be removed", "Disconnected, its bots move to another AI and answer there"],
+    },
+  },
   "T-J9": {
     says: "A spending limit stops routines, and leaves the person what is theirs",
     code: [
