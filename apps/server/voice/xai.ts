@@ -375,17 +375,18 @@ const verdictOf = (status: number): KeyVerdict => ({
 });
 
 async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promise<readonly Voice[]> {
-  const list = async (path: string) => {
+  const list = async (path: string, { mayBeRefused = false } = {}) => {
     const response = await fetch(`${apiUrl}${path}`, { headers: { authorization: `Bearer ${key}` }, redirect: "error", signal });
     if (!response.ok) {
       await response.body?.cancel();
+      if (mayBeRefused && response.status < 500 && response.status !== 429) return [];
       throw new CallRefused(refusedBy(response.status), `HTTP ${response.status}`);
     }
     const { voices = [] } = await response.json() as { voices?: Array<{ voice_id?: string; name?: string; description?: string }> };
     return voices.flatMap(({ voice_id: id, name, description }): Voice[] => id && name ? [{ id, name, ...(description ? { line: description } : {}) }] : []);
   };
   // A key may lack the right to the person's own voices and still hold calls.
-  const [own, shared] = await Promise.all([list("/custom-voices").catch(() => []), list("/tts/voices")]);
+  const [own, shared] = await Promise.all([list("/custom-voices", { mayBeRefused: true }), list("/tts/voices")]);
   return [...own, ...shared];
 }
 

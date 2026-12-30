@@ -1382,6 +1382,22 @@ describe("telling the bot that the call ended", () => {
     expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: ["thanks", "remind me about the dentist"], unheardResults: [] }]]);
   });
 
+  it("keeps what was said after two jobs that were on their way at the same time", async () => {
+    const t = await onCall();
+    const arrive: Array<() => void> = [];
+    t.send.mockImplementation(() => new Promise((resolve) => { arrive.push(() => resolve({ kind: "started", messageId: `m${arrive.length}` })); }));
+    t.hear("check my mail");
+    await t.ask("j1", "Check the mail.");
+    t.hear("and book a table");
+    await t.ask("j2", "Book a table.");
+    t.hear("remind me about the dentist");
+    for (const arrives of arrive) { arrives(); await t.settle(); }
+    t.controller.end(t.controller.current()!.callId);
+    await t.settle();
+    expect(t.sent()).toEqual(["Check the mail.", "Book a table."]);
+    expect(t.callEnded.mock.calls[0]![0].saidSinceTask).toEqual(["remind me about the dentist"]);
+  });
+
   it("keeps what was said for a job that never reached the bot", async () => {
     const t = await onCall();
     t.send.mockRejectedValueOnce(new Error("offline"));

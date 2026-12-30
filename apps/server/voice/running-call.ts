@@ -80,7 +80,7 @@ export interface Call {
   stoppedTurn: string | undefined;
   queuedIds: Set<string>;
   typedTexts: Map<string, string>;
-  saidSinceTask: string[];
+  saidSinceTask: Array<{ text: string }>;
   toldByBot: boolean;
   batches: Map<string, string[]>;
   drainBatch: string[] | null;

@@ -18,7 +18,7 @@ import { fileToDownloadFor, forgetItWasRemoved, forgetThinkingThatLeft, modelOnT
 import { PartList, type FollowsCalls, type ThisPhone } from "./PartList";
 import { CalmUntilInUse, DownloadsWithThePagesOwnButton, PartRow, PartSize, partTitle, type AddKey } from "./PartRow";
 
-export interface ForDictation { followsCalls?: FollowsCalls; thisPhone?: ThisPhone; hint: string; besideALiveVoice: boolean }
+export interface ForDictation { followsCalls?: FollowsCalls; thisPhone?: ThisPhone; hint: string; besideALiveVoice: boolean; pickTrouble?: { why: string; forget(): void } }
 
 export function DictationRowShell({ besideALiveVoice, hint, warning, children }: { besideALiveVoice: boolean; hint: ReactNode; warning?: string; children: ReactNode }) {
   if (besideALiveVoice) return <PartRow part="hears" joins={false} warning={warning} subtitle={hint}>{children}</PartRow>;
@@ -31,7 +31,7 @@ export function ListedPartRow({ part, preset: asThePageReadIt, offers: asThePage
   const preset = answered?.to === asThePageReadIt ? answered.preset : asThePageReadIt;
   const { state, dispatch } = useStore();
   const { open } = useSubPage();
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusedHere, setRefusal] = useState<string | null>(null), refusal = refusedHere ?? dictation?.pickTrouble?.why;
   const saved = preset.parts[part], from = saved.from, asSavedNow = JSON.stringify(preset.parts);
   useEffect(() => { setRefusal(null); }, [preset.id, asSavedNow]);
   useEffect(() => () => forgetThinkingThatLeft(preset.id), [preset.id]);
@@ -55,7 +55,7 @@ export function ListedPartRow({ part, preset: asThePageReadIt, offers: asThePage
     if (arrived && !sawItArrive.current) void showAsTheServerHasIt();
     sawItArrive.current = arrived;
   });
-  const download = (id: string) => { setRefusal(null); forgetItWasRemoved(id); downloadModel(id).catch((cause) => setRefusal(friendlyError(cause))); };
+  const download = (id: string) => { setRefusal(null); dictation?.pickTrouble?.forget(); forgetItWasRemoved(id); downloadModel(id).catch((cause) => setRefusal(friendlyError(cause))); };
   const cancel = (id: string) => { cancelDownload(id).catch((cause) => setRefusal(friendlyError(cause))); };
   const pick = async (next: PartPick) => {
     setRefusal(null);

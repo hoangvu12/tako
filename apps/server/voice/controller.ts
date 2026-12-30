@@ -288,7 +288,7 @@ export class CallController {
     this.writeRecord(call, reason);
     const unheardResults = call.results.readableNowhere.map(({ text }) => text);
     if (!UNTOLD_ENDS.has(reason) && (call.saidSinceTask.length || call.stats.sentToBot || unheardResults.length)) {
-      call.jobs.whenAllAreWithTheBot(() => this.deps.callEnded({ botId: call.state.botId, threadId: call.state.threadId, saidSinceTask: call.saidSinceTask, unheardResults }));
+      call.jobs.whenAllAreWithTheBot(() => this.deps.callEnded({ botId: call.state.botId, threadId: call.state.threadId, saidSinceTask: call.saidSinceTask.map(({ text }) => text), unheardResults }));
     }
     const { errors, ...counts } = call.stats;
     this.deps.log(`[call] ended bot=${call.state.botId} service=${call.state.service} client=${call.state.client} seconds=${secondsOf(call, this.now())} ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(" ")} end=${reason} errors=${errors.join(",") || "none"}`);
@@ -357,7 +357,7 @@ export class CallController {
         if (event.final) {
           call.personSpokeOverVoice = false;
           this.keep(call, { id: event.turnId, who: "person", text: event.text, at: at ?? this.now() });
-          if (event.text.trim()) call.saidSinceTask.push(event.text.trim());
+          if (event.text.trim()) call.saidSinceTask.push({ text: event.text.trim() });
         }
         call.page?.tell({ type: "words", id: event.turnId, who: "person", text: event.text, final: event.final });
         this.touch(call);
@@ -619,12 +619,12 @@ export class CallController {
 
   private async handOver(call: Call, { id: jobId, request }: HandedOver, said: string): Promise<void> {
     const { botId, threadId, callId } = call.state;
-    const heardBefore = call.saidSinceTask.length;
+    const saidForThis = new Set(call.saidSinceTask);
     call.stats.sentToBot += 1;
     try {
       const text = request ?? (isStopCommand(said) && this.stopsOwnWork(call) ? said : await this.deps.writeTask(botId, withLastWords(call.said, said)) ?? said);
       const result = await this.deps.send({ auth: call.auth, botId, threadId, text, callId });
-      call.saidSinceTask.splice(0, heardBefore);
+      call.saidSinceTask = call.saidSinceTask.filter((one) => !saidForThis.has(one));
       if (result.kind === "queued") call.queuedIds.add(result.queueId);
       else if (!call.followedRequests.has(result.messageId)) follow(call, result.messageId);
       if (result.kind === "steered") call.claimNextTerminal = true;

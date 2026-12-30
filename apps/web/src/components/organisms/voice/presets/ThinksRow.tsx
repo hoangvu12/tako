@@ -49,7 +49,7 @@ function ThinksOfOwnPreset({ preset }: { preset: MixOnTheWire }) {
   const [sent, setSent] = useState<Thinks | null>(null);
   const [answered, setAnswered] = useState<MixOnTheWire | null>(null);
   const saves = useRef(Promise.resolve());
-  const asRead = JSON.stringify(preset.parts.thinks);
+  const asRead = JSON.stringify(preset);
   useEffect(() => setAnswered(null), [asRead]);
   const now = answered ?? preset;
   const { id, parts, models, thinksUnpicked, thinksPickHere, thinksFrom } = now;

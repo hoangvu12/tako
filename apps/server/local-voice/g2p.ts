@@ -19,7 +19,7 @@ const VOWELS = new Set("AIOQWYaiuæɑɒɔəɛɜɪʊʌᵻ");
 const TAUS = new Set("AIOWYiuæɑəɛɪɹʊʌ");
 const PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "—", "…", "(", ")", "\""]);
 
-const OWN_WORDS: Record<string, string> = {
+const OWN_WORDS = new Map(Object.entries({
   tako: "tˈɑkO",
   github: "ɡˈɪthˌʌb",
   gmail: "ʤˈimˌAl",
@@ -44,7 +44,7 @@ const OWN_WORDS: Record<string, string> = {
   notion: "nˈOʃən",
   figma: "fˈɪɡmə",
   vercel: "vˈɜɹsəl",
-};
+}));
 
 const demoteStress = (ps: string): string => ps.replaceAll(SECONDARY, "").replaceAll(PRIMARY, SECONDARY);
 
@@ -187,8 +187,9 @@ export function createG2p(lexicons: Lexicons): (text: string) => string {
     if (lower === "an") return "ɐn";
     if (lower === "to") return nextVowel === null ? "tˈu" : nextVowel ? "tʊ" : "tə";
     if (word === "I") return `${SECONDARY}I`;
-    if (OWN_WORDS[lower]) return OWN_WORDS[lower]!;
-    const owner = lower.endsWith("'s") && OWN_WORDS[lower.slice(0, -2)];
+    const own = OWN_WORDS.get(lower);
+    if (own) return own;
+    const owner = lower.endsWith("'s") && OWN_WORDS.get(lower.slice(0, -2));
     if (owner) return plural(owner);
     const acronym = /^[A-Z]+$/.test(word) && word !== "I";
     if (acronym && (word.length <= 4 || !entryFor(lower))) {

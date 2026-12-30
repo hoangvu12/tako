@@ -34,6 +34,11 @@ describe("createG2p", () => {
     expect(g2p("read")).toBe("ɹˈid");
   });
 
+  it("says a word that every JavaScript object also knows, alone and with an 's", () => {
+    expect(g2p("constructor")).toBe(soundedOut("constructor"));
+    expect(g2p("constructor's")).toContain(soundedOut("constructor").slice(0, 4));
+  });
+
   it("says the app's own name as TAH-koh, also when something is Tako's", () => {
     expect(g2p("Tako")).toBe("tˈɑkO");
     expect(g2p("Tako's calendar")).toBe("tˈɑkOz kˈæləndəɹ");

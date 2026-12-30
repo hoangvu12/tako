@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { Thinks, ThinksOffer, ThinksPick } from "../../../../../../../packages/shared/voice-presets";
 import { letGoOfSlider, stepSliderTo } from "@/testing/slider";
-import { setLocale } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/config-status";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore, type InstanceInfo } from "@/state/store";
@@ -132,6 +132,17 @@ describe("the Thinks row of a person's own preset", () => {
     await press(row("Claude Sonnet 5.5"));
     expect(document.body.textContent).toContain("Calls can't use a preset that mixes services yet.");
     expect(thinksButton()!.textContent).toBe("Claude Haiku 5.5");
+  });
+
+  it("follows a later change of the other parts after the ticked model was picked again", async () => {
+    const mine = { ...MINE, thinksUnpicked: undefined, parts: { ...MINE.parts, thinks: { by: "tako", pick: SONNET } }, models: { ...MINE.models, thinks: "Claude Sonnet 5.5" } } as MixOnTheWire;
+    await show(mine);
+    await press(thinksButton()!);
+    await press(row("Claude Sonnet 5.5"));
+    expect(saved).toEqual([{ by: "tako", pick: SONNET }]);
+    await act(async () => root.render(createElement(StoreProvider, null, createElement(Page, { preset: { ...mine, needs: [{ kind: "engine", why: "no-functions" }] } as MixOnTheWire }))));
+    await settle();
+    expect(document.body.textContent).toContain(t("voice.presets.noFunctions"));
   });
 
   it("does not call a saved pick failed when only reading the settings again fails", async () => {
