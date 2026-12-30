@@ -186,7 +186,7 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
         </span>
       ) : field}
       <SelectContent container={home} align={isHeading ? "start" : "end"} sideOffset={4} collisionPadding={POPUP_EDGE} data-dropdown-list="" initialFocus={(isHeading || opensAt) && rowToOpenAt} finalFocus={focusAfterPick && (() => (hasPicked.current && focusAfterPick()) || trigger.current)} onKeyDown={keepEscapeInside}
-        className={cn("tako-popup flex w-max min-w-[max(200px,var(--anchor-width))] max-w-[min(320px,calc(100vw-16px))] flex-col max-h-[min(360px,var(--available-height))]", look === "card" && "tabular-nums", listClassName)}>
+        className={cn("tako-popup flex w-max min-w-[max(200px,var(--anchor-width))] max-w-[min(320px,calc(100vw-16px))] flex-col max-h-[min(360px,var(--popup-room))]", look === "card" && "tabular-nums", listClassName)}>
         <SelectList ref={list} className={LIST}>{isDrawn ? drawRows() : null}</SelectList>
       </SelectContent>
     </Select>

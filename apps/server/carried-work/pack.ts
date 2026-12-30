@@ -7,6 +7,8 @@ import { gitLine, gitRecords, runGit } from "./run-git.ts";
 export const MOVED_WORK_MAX_BYTES = 50 * 1024 * 1024;
 export const COMMITS_OFFERED = 5_000;
 export const WORK_REF = "refs/carried/work";
+export const ARRIVED_WORK = "refs/worktree/tako-arrived";
+const PLAIN_FILE = "100644", NOTHING = "000000";
 
 const commit = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/u);
 export const carriedWork = z.object({ branch: z.string().nullable(), tip: commit, staged: commit, files: commit, leftBehind: z.array(z.string()) });
@@ -81,6 +83,18 @@ async function lookAtEveryFile(cwd: string, env: Record<string, string>): Promis
   for (const flag of ["--no-skip-worktree", "--no-assume-unchanged"]) await runGit(root, ["update-index", flag, "-z", "--stdin"], { env, stdin: `${unwatched.join("\0")}\0` });
 }
 
+async function restoreLostKinds(cwd: string, env: Record<string, string>): Promise<void> {
+  const arrived = await gitLine(cwd, ["for-each-ref", "--format=%(objectname)", ARRIVED_WORK]);
+  if (!arrived) return;
+  const records = await gitRecords(cwd, ["diff-index", "--cached", "-R", "-z", "--no-renames", "--diff-filter=d", arrived], { env });
+  const lost = records.flatMap((record, at) => {
+    if (at % 2) return [];
+    const [here, there, , blob] = record.slice(1).split(" ");
+    return here === NOTHING || there !== PLAIN_FILE ? [`${there} ${blob}\t${records[at + 1]}\0`] : [];
+  });
+  if (lost.length) await runGit(cwd, ["update-index", "-z", "--index-info"], { env, stdin: lost.join("") });
+}
+
 async function savedState(cwd: string, scratch: string, tip: string): Promise<Pick<CarriedWork, "staged" | "files" | "leftBehind">> {
   const index = join(scratch, "carried-index");
   const own = await gitPath(cwd, "index");
@@ -93,6 +107,7 @@ async function savedState(cwd: string, scratch: string, tip: string): Promise<Pi
   const commitOf = async (parent: string, message: string) => gitLine(cwd, ["commit-tree", await gitLine(cwd, ["write-tree"], { env }), "-p", parent, "-m", message], { env });
   const staged = await commitOf(tip, "Staged changes");
   await lookAtEveryFile(cwd, env);
+  await restoreLostKinds(cwd, env);
   const envFiles = await newEnvFiles(cwd);
   await runGit(cwd, ["add", "--all", "--", ":/", ...envFiles.map((path) => `:(top,exclude,literal)${path}`)], { env });
   const files = await commitOf(staged, "Changes not committed yet");

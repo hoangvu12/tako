@@ -16,6 +16,8 @@ export const movedThread = z.object({
   bot: z.object({ ownerDeviceId: z.string().min(1), botId: z.string().min(1) }),
   botName: z.string(),
   parent: remoteParent.optional(),
+  trackedBy: z.string().min(1),
+  plain: z.boolean().optional(),
   depth: z.number().int().min(1),
   toolScope: remoteScope.optional(),
   apps: botApps.optional(),
@@ -27,7 +29,7 @@ export const movedThread = z.object({
 export type MovedThread = z.infer<typeof movedThread>;
 
 export const threadMoveLook = linkRoute("thread-move-look",
-  z.object({ modelSelection, askedByPerson: z.boolean(), path: z.string().min(1), offered: z.array(z.string()).max(5_000) }),
+  z.object({ botId: z.string(), modelSelection, askedByPerson: z.boolean(), path: z.string().min(1), offered: z.array(z.string()).max(5_000) }),
   z.object({ held: z.array(z.string()) }));
 
 export const threadMoveArrive = linkRoute("thread-move-arrive",
@@ -44,5 +46,7 @@ export const threadMoveArrive = linkRoute("thread-move-arrive",
   z.object({}));
 
 export const threadMoveLive = linkRoute("thread-move-live", z.object({ threadId }), z.object({}));
+
+export const threadMovedTo = linkRoute("thread-moved-to", z.object({ threadId, to: z.string().min(1), goesOn: z.boolean() }), z.object({}));
 
 export const threadMoveDrop = linkRoute("thread-move-drop", z.object({ threadId }), z.object({}));

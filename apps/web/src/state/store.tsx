@@ -450,7 +450,7 @@ export interface AppState {
   error: string | null;
   errorsShown: number;
   errorHelperThreadId?: string;
-  notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string; threadId?: string;
+  notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string; threadId?: string; movingThread?: string;
     found?: { instanceId: string; name: string }; connect?: true } | null;
   revealThread: { threadId: string; nonce: number } | null;
   mascotMotion: {
@@ -2444,6 +2444,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "message": {
           rawDispatch({ type: "messageAdded", threadId: frame.threadId, message: frame.message as Message });
+          if ((frame.message as Message).event?.kind === "moved" && stateRef.current.notice?.movingThread === frame.threadId) rawDispatch({ type: "notice", notice: null });
           if (frame.message?.role === "user" && typeof frame.message.queueId === "string") {
             rawDispatch({
               type: "consumePendingQueued",

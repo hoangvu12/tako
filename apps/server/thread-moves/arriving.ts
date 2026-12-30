@@ -42,9 +42,10 @@ export interface ArrivingDeps {
   worktrees: Pick<ThreadWorktrees, "openArrived" | "undo">;
   engines(): Promise<DeviceEngine[]>;
   engineContext: DefaultSelectionContext;
+  clearLeftCopy(threadId: string): void;
   isHere(threadId: string): boolean;
   neverHere(): string | null;
-  host(thread: MovedThread, task: TaskRecord, from: string, place: WorkBroughtHere): void;
+  host(thread: MovedThread, task: TaskRecord, place: WorkBroughtHere): void;
   arrivedLine(threadId: string): void;
   goOn(botId: string, threadId: string): Promise<boolean>;
 }
@@ -54,6 +55,8 @@ export function createArrivingThreads(deps: ArrivingDeps) {
   const folder = join(deps.dataDir, "thread-moves-in");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const { entries, save } = savedById(join(deps.dataDir, "thread-moves-in.json"), arrivedSchema);
+  const { entries: wentLive, save: saveWentLive } = savedById(join(deps.dataDir, "thread-moves-done.json"), z.object({}));
+  const sentBy = (threadId: string, deviceId: string) => `${threadId} from ${deviceId}`;
   const folderOf = (threadId: string) => join(folder, Buffer.from(threadId).toString("hex"));
 
   const inTurn = oneAtATime();
@@ -67,14 +70,14 @@ export function createArrivingThreads(deps: ArrivingDeps) {
 
   async function drop(threadId: string): Promise<void> {
     const arrived = entries.get(threadId);
-    if (arrived?.phase === "live") throw new DeviceLinkError(409, `That thread runs on ${link.name} already.`);
-    if (arrived) await deps.worktrees.undo(arrived.opened);
+    if (arrived?.phase === "live" && deps.isHere(threadId)) throw new DeviceLinkError(409, `That thread runs on ${link.name} already.`);
+    if (arrived?.phase === "arrived") await deps.worktrees.undo(arrived.opened);
     rmSync(folderOf(threadId), { recursive: true, force: true });
     if (entries.delete(threadId)) save();
   }
 
-  link.handle(threadMoveLook, async ({ modelSelection, askedByPerson, path, offered }) => {
-    const refused = askedByPerson ? null : deps.neverHere();
+  link.handle(threadMoveLook, async ({ botId, modelSelection, askedByPerson, path, offered }) => {
+    const refused = askedByPerson || store.ownBot(botId) ? null : deps.neverHere();
     if (refused) throw new DeviceLinkError(409, refused);
     await engineFor(modelSelection);
     return { held: await commitsHeld(path, offered) };
@@ -82,6 +85,7 @@ export function createArrivingThreads(deps: ArrivingDeps) {
 
   link.handle(threadMoveArrive, async ({ thread, project, path, subfolder, commitsGoBack, work, chats, files }, caller) => inTurn(thread.threadId, async () => {
     const { threadId } = thread;
+    deps.clearLeftCopy(threadId);
     if (deps.isHere(threadId)) throw new DeviceLinkError(409, `That thread runs on ${link.name} already.`);
     await drop(threadId);
     const modelSelection = await engineFor(thread.modelSelection), into = folderOf(threadId);
@@ -98,6 +102,7 @@ export function createArrivingThreads(deps: ArrivingDeps) {
       await deps.files.bring(caller.id, files.work, bundle);
       opened = await deps.worktrees.openArrived({ repo: path, subfolder }, async (worktrees) => (await unpackWork({ repo: path, file: bundle, work, into: worktrees })).worktree);
       rmSync(bundle);
+      if (wentLive.delete(sentBy(threadId, caller.id))) saveWentLive();
       entries.set(threadId, { from: caller.id, phase: "arrived", thread: { ...thread, modelSelection }, project, opened, place, chats, shown: files.shown.map(({ path: shown }) => shown) });
       save();
     } catch (error) {
@@ -109,9 +114,9 @@ export function createArrivingThreads(deps: ArrivingDeps) {
     return {};
   }));
 
-  async function settleIn(threadId: string, { thread, from, project, opened, place, chats, shown }: Arrived): Promise<void> {
+  async function settleIn(threadId: string, { thread, project, opened, place, chats, shown }: Arrived): Promise<void> {
     try { await placeChat(threadId, thread.bot.botId, chats, shown); } catch (error) { throw new DeviceLinkError(409, (error as Error).message); }
-    deps.host(thread, { ...movedChat(chats, deps.dataDir), modelSelection: thread.modelSelection, cwd: opened.cwd, project }, from, place);
+    deps.host(thread, { ...movedChat(chats, deps.dataDir), modelSelection: thread.modelSelection, cwd: opened.cwd, project }, place);
     deps.arrivedLine(threadId);
   }
 
@@ -128,9 +133,10 @@ export function createArrivingThreads(deps: ArrivingDeps) {
   }
 
   async function goOn(threadId: string): Promise<void> {
-    const { thread } = entries.get(threadId)!;
+    const arrived = entries.get(threadId)!, { thread } = arrived;
     rmSync(folderOf(threadId), { recursive: true, force: true });
-    if (!thread.goesOn || !await deps.goOn(thread.bot.botId, threadId)) forget(threadId);
+    if (thread.goesOn && await deps.goOn(thread.bot.botId, threadId)) return;
+    if (entries.get(threadId) === arrived) forget(threadId);
   }
 
   function forget(threadId: string): void {
@@ -139,13 +145,16 @@ export function createArrivingThreads(deps: ArrivingDeps) {
 
   link.handle(threadMoveLive, async ({ threadId }, caller) => inTurn(threadId, async () => {
     const arrived = entries.get(threadId);
+    if (wentLive.has(sentBy(threadId, caller.id))) return {};
     if (arrived && arrived.from !== caller.id) throw new DeviceLinkError(409, "That thread came from another device.");
     if (arrived?.phase === "arrived") {
       if (!deps.isHere(threadId)) await settleIn(threadId, arrived);
       entries.set(threadId, { ...arrived, phase: "live" });
       save();
+      wentLive.set(sentBy(threadId, caller.id), {});
+      saveWentLive();
       void goOn(threadId);
-    } else if (!arrived && !deps.isHere(threadId)) throw new DeviceLinkError(409, `${link.name} no longer has what was sent.`);
+    } else if (!arrived) throw new DeviceLinkError(409, `${link.name} no longer has what was sent.`);
     return {};
   }));
 

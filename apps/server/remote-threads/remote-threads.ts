@@ -32,7 +32,7 @@ import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.t
 import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { WorkBroughtHere } from "../runtime/types.ts";
-import type { MovedThread } from "../thread-moves/link-routes.ts";
+import { threadMovedTo, type MovedThread } from "../thread-moves/link-routes.ts";
 import { limitRemoteThreads, livesOnThisDevice, remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
 import { appsOf, botApps, botLimits, createPersonas, hostedBot, readOnlyApprovals, readOnlyOf, remoteScope, UNKNOWN_LIMITS, type BotLimits, type HostedBot, type PersonasDeps } from "./persona.ts";
 import { createThreadMessages } from "./thread-messages.ts";
@@ -105,7 +105,7 @@ type Opened = { state: "running" } | { state: "queued"; position?: number } | { 
 export interface RemoteThreadsDeps {
   dataDir: string;
   link: DeviceLink;
-  store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "patchTask" | "taskByThread" | "activePath" | "appendMessage" | "onChange" | "tasks" | "placeThread">;
+  store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "deleteTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "patchTask" | "taskByThread" | "activePath" | "appendMessage" | "onChange" | "tasks" | "placeThread">;
   movedOut: PersonasDeps["movedOut"];
   ownerNow: PersonasDeps["ownerNow"];
   skills: PersonasDeps["skills"];
@@ -363,9 +363,13 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return waits;
   }
 
-  function owesResult(threadId: string): boolean {
+  function reportOnItsWay(threadId: string): boolean {
     settle();
-    return unsettled.has(threadId) || saved.hosted.some((record) => record.threadId === threadId && record.reported?.delivered === false);
+    return saved.hosted.some((record) => record.threadId === threadId && record.reported?.delivered === false);
+  }
+
+  function owesResult(threadId: string): boolean {
+    return reportOnItsWay(threadId) || unsettled.has(threadId);
   }
 
   let settling = false;
@@ -727,21 +731,56 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     save();
   }
 
-  function hostMoved({ threadId, title, bot, botName, parent, depth, toolScope, apps, approvals, askedByPerson, goesOn }: MovedThread, task: TaskRecord, from: string, place: WorkBroughtHere): void {
+  function hostMoved({ threadId, title, bot, botName, parent, trackedBy, depth, toolScope, apps, approvals, plain, askedByPerson, goesOn }: MovedThread, sent: TaskRecord, place: WorkBroughtHere): void {
+    const own = store.ownBot(bot.botId), opener = parent && { botId: parent.botId, threadId: parent.threadId };
+    const isAtHome = trackedBy === link.id || (opener !== undefined && Boolean(store.taskByThread(opener.botId, opener.threadId)));
+    const task = { ...sent, parent: opener && !isAtHome ? { ...sent.parent, ...opener } : undefined, ...(parent && isAtHome ? { openedBy: sent.openedBy ?? { botId: parent.botId, name: parent.botName, threadId: parent.threadId, at: sent.createdAt } } : {}) };
+    saved.started = saved.started.filter((one) => one.threadId !== threadId);
+    if (own) store.patchBot(own.id, { tasks: [task, ...(own.tasks ?? []).filter((one) => one.threadId !== threadId)] });
+    else hostedBotRecord(bot, botName, task);
+    if (isAtHome) {
+      if (!own) saved.kept.push({ threadId, bot, limits: { ...UNKNOWN_LIMITS, ...(apps ? { apps } : {}), toolScope, approvals } });
+      return save();
+    }
     const record: HostedRemoteThread = {
-      threadId, bot, botName, title, parentDeviceId: from, parent: parent ?? { botId: bot.botId, botName, threadId }, ...(parent ? {} : { answersNobody: true }),
+      threadId, bot, botName, title, parentDeviceId: trackedBy, parent: parent ?? { botId: bot.botId, botName, threadId }, ...(parent ? {} : { answersNobody: true }), ...(plain ? { plain } : {}),
       depth, toolScope, apps, approvals, startedAt: task.createdAt, place,
     };
     const toldBefore = goesOn ? null : lastOutcome(store.activePath(threadId));
     if (toldBefore) record.reported = { ...toldBefore, delivered: true };
     saved.hosted = [...saved.hosted.filter((one) => one.threadId !== threadId), record];
     unsettled.add(threadId);
-    hosted.set(threadId, record);
-    hostedBotRecord(bot, botName, { ...task, ...(parent ? { parent: { botId: parent.botId, threadId: parent.threadId } } : {}) });
+    if (!own) hosted.set(threadId, record);
     save();
     if (askedByPerson && deps.neverHere()) personWentAhead(threadId);
     store.patchTask(bot.botId, threadId, { unread: task.unread });
   }
+
+  function moveIdentity(from: BotRecord, threadId: string): Omit<MovedThread, "threadId" | "title" | "modelSelection" | "goesOn" | "askedByPerson"> {
+    const record = saved.hosted.find((one) => one.threadId === threadId);
+    if (record) return { bot: record.bot, botName: record.botName, ...(record.answersNobody ? {} : { parent: record.parent }), trackedBy: record.parentDeviceId, ...(record.plain ? { plain: true } : {}), depth: record.depth, ...limitsOf(from, threadId) };
+    const parentId = store.taskByThread(from.id, threadId)?.openedBy?.threadId;
+    return {
+      bot: hostedFor(threadId) ?? { ownerDeviceId: link.id, botId: from.id }, botName: from.name, trackedBy: link.id,
+      ...(parentId ? { parent: { botId: from.id, botName: from.name, threadId: parentId } } : {}), depth: Math.max(1, deps.threadDepth(threadId)), ...limitsOf(from, threadId),
+    };
+  }
+
+  function letGo(botId: string, threadId: string): void {
+    saved.hosted = saved.hosted.filter((one) => one.threadId !== threadId);
+    saved.kept = saved.kept.filter((one) => one.threadId !== threadId);
+    hosted.delete(threadId);
+    unsettled.delete(threadId);
+    store.deleteTask(botId, threadId);
+    save();
+  }
+
+  link.handle(threadMovedTo, async ({ threadId, to, goesOn }, caller) => {
+    const record = saved.started.find((one) => one.threadId === threadId && [one.deviceId, to].includes(caller.id));
+    if (record) Object.assign(record, { deviceId: to, state: goesOn ? "running" : "done" });
+    save();
+    return {};
+  });
 
   function movedAway(from: BotRecord, thread: TaskRecord, deviceId: string, project: string, goesOn: boolean): void {
     const parent = { botId: from.id, botName: from.name, threadId: thread.openedBy?.threadId ?? thread.threadId };
@@ -776,5 +815,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return record && { title: deps.indexedTitle(threadId) ?? record.title, state: record.state };
   };
   const startedLive = (threadId: string) => ["running", "queued", "waiting-on-you"].includes(startedThread(threadId)?.state ?? "");
-  return { whyNotOn, mayReadOn, whyNotAgainHere, personWentAhead, wentAheadOnNever: (threadId: string) => wentAhead.has(threadId), forgetWhoWentAhead, worksForABotOn, startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, hosts, hostedBots, keepOpened, keepUnder, hostMoved, movedAway, stayedAfterAll, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { whyNotOn, mayReadOn, whyNotAgainHere, personWentAhead, wentAheadOnNever: (threadId: string) => wentAhead.has(threadId), forgetWhoWentAhead, worksForABotOn, startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, hosts, hostedBots, keepOpened, keepUnder, hostMoved, moveIdentity, letGo, movedAway, stayedAfterAll, settleSoon, families: saved, owesResult, reportOnItsWay, waitsElsewhere, stopThreads: workers.stopThreads };
 }

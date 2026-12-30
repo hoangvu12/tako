@@ -77,6 +77,7 @@ export interface HostedHere {
   botOf(threadId: string): { botId: string } | undefined;
   hosts(botId: string): boolean;
   threads(): Array<{ botId: string; task: { threadId: string; title: string } }>;
+  hasLeft(threadId: string): boolean;
 }
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
@@ -119,17 +120,18 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     broadcast({ kind: "waits", [RELAYED_FIELD]: deviceId });
   };
 
+  const isOutdated = (threadId: unknown, owner: unknown): boolean => typeof threadId === "string" && owner !== link.id && threadIsHere(threadId) && !hostedHere.hasLeft(threadId);
   const hostedMap = (view: KnownView | null) => {
     const byBot = new Map<string, Task[]>();
     for (const row of view?.threads ?? []) {
-      if (row.hostedTask) byBot.set(row.botId, [...byBot.get(row.botId) ?? [], { ...row.hostedTask, hostedOn: row.owner }]);
+      if (row.hostedTask) byBot.set(row.botId, [...(byBot.get(row.botId) ?? []).filter(({ threadId }) => threadId !== row.id), { ...row.hostedTask, hostedOn: row.owner }]);
     }
     return byBot;
   };
 
   function withHosted(bot: Wire): Wire {
     const own = new Map<unknown, Task>(hostedHere.threads().map(({ task }) => [task.threadId, task]));
-    const hosted = hostedTasks.get(bot.id)?.map((task) => (task.hostedOn === link.id ? { ...own.get(task.threadId) ?? task, hostedOn: link.id } : task));
+    const hosted = hostedTasks.get(bot.id)?.filter((task) => !isOutdated(task.threadId, task.hostedOn)).map((task) => (task.hostedOn === link.id ? { ...own.get(task.threadId) ?? task, hostedOn: link.id } : task));
     if (!hosted) return bot;
     const ids = new Set(hosted.map((task) => task.threadId));
     const tasks = (Array.isArray(bot.tasks) ? bot.tasks as Task[] : []).filter((task) => !ids.has(task.threadId));
@@ -643,7 +645,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   function hostOf(botId: string, threadId: string): string | undefined {
     if (hostedHere.botOf(threadId)?.botId === botId) return link.id;
     const row = hostedRows.get(threadId);
-    return row && row.botId === botId && row.owner !== link.id ? row.owner : undefined;
+    return row && row.botId === botId && row.owner !== link.id && !isOutdated(threadId, row.owner) ? row.owner : undefined;
   }
 
   function asHostedBot(botId: string, hosted: Wire): Wire {
@@ -798,7 +800,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return row ? { kind: "bot", bot: withHosted(shown(row)), [RELAYED_FIELD]: row.owner } : { ...payload, bot: withHosted(bot) };
   }
 
-  function livesElsewhere({ res, path, json }: RouteContext): typeof PASS | void {
+  function livesElsewhere({ req, res, path, json }: RouteContext): typeof PASS | void {
+    if (req.headers[THREAD_ROUTED_HEADER]) return PASS;
     const inPath = /^\/api\/bots\/([^/]+)/.exec(path)?.[1];
     const threadId = /^\/api\/threads\/([^/]+)/.exec(path)?.[1];
     const botId = inPath ? decodeURIComponent(inPath) : threadId && threadBots.get(decodeURIComponent(threadId));
@@ -833,7 +836,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
   function tasksElsewhere(): TaskRow[] {
     const view = index.lastRead();
-    return [...remoteBots(view).flatMap(({ tasks }) => tasks ?? []), ...(view?.threads ?? []).flatMap(({ owner, hostedTask }) => hostedTask && owner !== link.id ? [hostedTask] : [])];
+    return [...remoteBots(view).flatMap(({ tasks }) => tasks ?? []), ...(view?.threads ?? []).flatMap(({ owner, hostedTask }) => hostedTask && owner !== link.id && !isOutdated(hostedTask.threadId, owner) ? [hostedTask] : [])];
   }
   function busyElsewhere(botId: string): boolean | "not known" | undefined {
     const row = remoteBots(index.lastRead()).find((bot) => bot.id === botId);

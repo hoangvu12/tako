@@ -54,7 +54,7 @@ function OpenablePopover({ open, onClose, anchor, alsoInside, label, sheet, side
         align={align}
         sideOffset={POPUP_GAP}
         collisionPadding={POPUP_EDGE}
-        className={cn("tako-popup flex max-h-(--available-height) flex-col overflow-hidden", className)}
+        className={cn("tako-popup flex max-h-(--popup-room) flex-col overflow-hidden", className)}
       >
         {children}
       </PopoverContent>

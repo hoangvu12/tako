@@ -11,6 +11,7 @@ export interface ThreadOutcome { messageId: string; ok: boolean; result: string 
 export interface ThreadResultsDeps {
   store: Pick<Store, "bots" | "bot" | "activePath" | "onChange" | "taskByThread">;
   hostedBots(): BotRecord[];
+  answersElsewhere(threadId: string): boolean;
   busy(botId: string, threadId: string): boolean;
   awaitsAnswerOrHandOff(threadId: string): boolean;
   workUnder(botId: string, threadId: string): boolean;
@@ -47,7 +48,7 @@ export function createThreadResults(deps: ThreadResultsDeps) {
   const starting = new Set<string>();
   const quietSince = new Map<string, number>();
   for (const bot of [...store.bots, ...deps.hostedBots()]) for (const task of bot.tasks ?? []) {
-    if (!openedOnItself(bot, task) || task.archivedAt !== undefined) continue;
+    if (!openedOnItself(bot, task) || task.archivedAt !== undefined || deps.answersElsewhere(task.threadId)) continue;
     const deliveredThrough = lastRecorded(task.threadId);
     watched.set(task.threadId, { botId: bot.id, ...(deliveredThrough ? { deliveredThrough } : {}) });
     if (deliveredThrough) unsettled.add(task.threadId);
@@ -141,6 +142,11 @@ export function createThreadResults(deps: ThreadResultsDeps) {
 
   return {
     settleSoon,
+    watchAgain(botId: string, threadId: string): void {
+      const bot = store.bot(botId), task = bot && store.taskByThread(botId, threadId);
+      if (!bot || !task || !openedOnItself(bot, task) || deps.answersElsewhere(threadId)) return;
+      watched.set(threadId, { botId, deliveredThrough: store.activePath(threadId).at(-1)?.id });
+    },
     async open<S extends { state: string }>(botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin, start: () => Promise<S>): Promise<S> {
       const job: { botId: string; origin: WorkOrigin; deliveredThrough?: string } = { botId, origin };
       watched.set(threadId, job);

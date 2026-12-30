@@ -51,7 +51,7 @@ export function TimePicker({ value, min, max, step, placeholder = t("widget.time
     <Dropdown
       {...field}
       look="card"
-      listClassName="touch:max-h-[min(270px,var(--available-height))]"
+      listClassName="touch:max-h-[min(270px,var(--popup-room))]"
       start={<Clock aria-hidden="true" size={14} />}
       value={held}
       placeholder={placeholder}

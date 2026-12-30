@@ -14,19 +14,20 @@ import { savedById } from "../device-move/saved-by-id.ts";
 import type { ProjectPlace } from "../host/project-place.ts";
 import { writtenByPersonOf } from "../memory-trust.ts";
 import type { Store, TaskRecord } from "../store.ts";
-import { threadMoveArrive, threadMoveDrop, threadMoveLive, threadMoveLook, type MovedThread } from "./link-routes.ts";
+import { threadMoveArrive, threadMoveDrop, threadMovedTo, threadMoveLive, threadMoveLook, type MovedThread } from "./link-routes.ts";
 
 const LONG_MS = 31 * 60_000;
 const RETRY_MS = 2_000;
 const LOOK_AGAIN_MS = 250;
 const LISTED_MS = 15_000;
+const REPORTED_MS = 15_000;
 
-const moveSchema = z.object({ to: z.string(), name: z.string(), botId: z.string(), goesOn: z.boolean(), askedByPerson: z.boolean(), phase: z.enum(["waiting", "copying", "left", "dropping"]), project: z.string().optional() });
+const moveSchema = z.object({ to: z.string(), name: z.string(), botId: z.string(), goesOn: z.boolean(), askedByPerson: z.boolean(), phase: z.enum(["waiting", "copying", "left", "dropping"]), project: z.string().optional(), trackedBy: z.string().optional() });
 type Move = z.infer<typeof moveSchema>;
 
 export function savedThreadMoves(dataDir: string) {
   const { entries, save } = savedById(join(dataDir, "thread-moves-out.json"), moveSchema);
-  return { entries, save, holds: (threadId: string): boolean => ["copying", "left"].includes(entries.get(threadId)?.phase ?? "") };
+  return { entries, save, holds: (threadId: string): boolean => ["copying", "left"].includes(entries.get(threadId)?.phase ?? ""), hasLeft: (threadId: string): boolean => entries.get(threadId)?.phase === "left" };
 }
 
 export type Answer = { status: number; body: Record<string, unknown> };
@@ -37,17 +38,19 @@ export interface LeavingDeps {
   saved: ReturnType<typeof savedThreadMoves>;
   link: DeviceLink;
   files: LinkFiles;
-  store: Pick<Store, "bot" | "ownBot" | "taskByThread" | "messagesFor" | "activeLeaf" | "deleteTask">;
+  store: Pick<Store, "bot" | "taskByThread" | "messagesFor" | "activeLeaf">;
   placeElsewhere: ProjectPlace["elsewhere"];
   projectsElsewhere: Pick<ProjectsElsewhere, "put">;
   whyItStays(botId: string, thread: TaskRecord): string | null;
   runs(botId: string, threadId: string): boolean;
   workUnder(botId: string, threadId: string): boolean;
+  reportOnItsWay(threadId: string): boolean;
   hasQueuedMessages(botId: string, threadId: string): boolean;
   identity(botId: string, threadId: string): Omit<MovedThread, "threadId" | "title" | "modelSelection" | "goesOn" | "askedByPerson">;
   listedThere(threadId: string, deviceId: string): boolean;
   handOver(botId: string, thread: TaskRecord, deviceId: string, project: string, goesOn: boolean): void;
   takeBack(threadId: string): void;
+  letGo(botId: string, threadId: string): void;
   stopCommands(botId: string, threadId: string): void;
   tellStayed(threadId: string, device: string, why: string): void;
   goOnHere(botId: string, threadId: string, why: string): void;
@@ -67,6 +70,7 @@ export function createLeavingThreads(deps: LeavingDeps) {
   mkdirSync(tmp, { recursive: true, mode: 0o700 });
   const { entries: moves, save } = deps.saved;
   const linesWhenAsked = new Map<string, string | undefined>();
+  const liveThere = new Set<string>();
 
   function put(threadId: string, move: Move): void {
     moves.set(threadId, move);
@@ -88,11 +92,17 @@ export function createLeavingThreads(deps: LeavingDeps) {
     try { return await Promise.race([spoke, step()]); } finally { clearInterval(watch); }
   }
 
+  const done = (deviceId: string, call: Promise<unknown>) => call.then(() => true, () => !link.devices().some(({ id }) => id === deviceId));
+
   async function forgetThere(threadId: string): Promise<void> {
     for (let move = moves.get(threadId); move?.phase === "dropping"; move = moves.get(threadId)) {
-      const dropped = await link.call(move.to, threadMoveDrop, { threadId }).then(() => true, () => !link.devices().some(({ id }) => id === move!.to));
+      const { to, trackedBy, goesOn } = move;
+      const isSettled = await Promise.all([
+        done(to, link.call(to, threadMoveDrop, { threadId })),
+        trackedBy === undefined || done(trackedBy, link.call(trackedBy, threadMovedTo, { threadId, to: link.id, goesOn })),
+      ]);
       if (moves.get(threadId) !== move) return;
-      if (dropped) {
+      if (isSettled.every(Boolean)) {
         moves.delete(threadId);
         return save();
       }
@@ -113,14 +123,14 @@ export function createLeavingThreads(deps: LeavingDeps) {
 
   async function copy(threadId: string, move: Move): Promise<string> {
     const step = <T>(work: () => Promise<T>): Promise<T> => unlessPersonSpeaks(threadId, move, work);
-    const { botId, to } = move, thread = store.taskByThread(botId, threadId)!, bot = store.ownBot(botId)!, cwd = thread.cwd!;
+    const { botId, to } = move, thread = store.taskByThread(botId, threadId)!, bot = store.bot(botId)!, cwd = thread.cwd!;
     const asked = await step(() => deps.placeElsewhere(threadId, to, cwd));
     if (!asked || "notThere" in asked) throw new Error("This thread works in no project.");
     if ("error" in asked) throw new Error(asked.error);
     const { project, subfolder } = asked, there = await step(() => deps.projectsElsewhere.put(to, { project }));
     if ("error" in there) throw new Error(there.error);
     const modelSelection = thread.modelSelection ?? bot.modelSelection;
-    const { held } = await step(async () => link.call(to, threadMoveLook, { modelSelection, askedByPerson: move.askedByPerson, path: there.path, offered: await commitsToOffer(cwd) }, { timeoutMs: LONG_MS }));
+    const { held } = await step(async () => link.call(to, threadMoveLook, { botId, modelSelection, askedByPerson: move.askedByPerson, path: there.path, offered: await commitsToOffer(cwd) }, { timeoutMs: LONG_MS }));
     const folder = join(tmp, randomUUID());
     mkdirSync(folder, { mode: 0o700 });
     const bundle = join(folder, "work.bundle"), transcript = join(folder, "transcript.json");
@@ -152,6 +162,10 @@ export function createLeavingThreads(deps: LeavingDeps) {
       while (deps.runs(botId, threadId)) await later(LOOK_AGAIN_MS);
       if (!store.taskByThread(botId, threadId)) return stay(threadId, move, "It was deleted.");
       if (deps.workUnder(botId, threadId)) throw new Error("Its subagents are still working.");
+      for (const until = Date.now() + REPORTED_MS; deps.reportOnItsWay(threadId);) {
+        if (Date.now() > until) throw new Error("Its last answer hasn't reached the bot that opened it yet.");
+        await later(LOOK_AGAIN_MS);
+      }
       const project = await copy(threadId, move);
       if (personSpoke(threadId, move)) throw new PersonSpoke();
       put(threadId, { ...move, phase: "left", project });
@@ -163,25 +177,36 @@ export function createLeavingThreads(deps: LeavingDeps) {
 
   async function finish(threadId: string, mayRunThere: boolean): Promise<void> {
     const move = moves.get(threadId)!, { botId, to } = move, thread = store.taskByThread(botId, threadId);
-    if (thread) deps.handOver(botId, thread, to, move.project!, move.goesOn);
     for (;;) {
+      let isHandedOver = false;
       try {
+        if (move.trackedBy === undefined) {
+          if (thread) deps.handOver(botId, thread, to, move.project!, move.goesOn);
+        } else if (move.trackedBy !== to) await link.call(move.trackedBy, threadMovedTo, { threadId, to, goesOn: move.goesOn });
+        isHandedOver = true;
         await link.call(to, threadMoveLive, { threadId });
         break;
       } catch (error) {
-        const status = error instanceof DeviceLinkError ? error.status : undefined, neverAsked = status === 503;
-        if (status === 409 || status === 404 || (neverAsked && !mayRunThere)) {
-          deps.takeBack(threadId);
-          return stay(threadId, move, (error as DeviceLinkError).message);
+        const status = error instanceof DeviceLinkError ? error.status : undefined, neverAsked = !isHandedOver || status === 503;
+        if ((isHandedOver && (status === 409 || status === 404)) || (neverAsked && !mayRunThere)) {
+          if (move.trackedBy === undefined) deps.takeBack(threadId);
+          return stay(threadId, move, (error as Error).message);
         }
         if (!neverAsked) mayRunThere = true;
       }
       await later(RETRY_MS);
     }
-    for (const until = Date.now() + LISTED_MS; !deps.listedThere(threadId, to) && Date.now() < until;) await later(LOOK_AGAIN_MS);
+    liveThere.add(threadId);
+    for (const until = Date.now() + (mayRunThere ? 0 : LISTED_MS); liveThere.has(threadId) && !deps.listedThere(threadId, to) && Date.now() < until;) await later(LOOK_AGAIN_MS);
+    clearLeftCopy(threadId);
+  }
+
+  function clearLeftCopy(threadId: string): void {
+    if (!liveThere.delete(threadId)) return;
+    const { botId } = moves.get(threadId)!;
     if (store.taskByThread(botId, threadId)) {
       deps.stopCommands(botId, threadId);
-      store.deleteTask(botId, threadId);
+      deps.letGo(botId, threadId);
     }
     moves.delete(threadId);
     save();
@@ -191,9 +216,10 @@ export function createLeavingThreads(deps: LeavingDeps) {
   const isMoving = (threadId: string) => ["waiting", "copying", "left"].includes(moves.get(threadId)?.phase ?? "");
 
   return {
+    clearLeftCopy,
     async move(botId: string, threadId: string, wanted: string, by: AskedBy): Promise<Answer> {
       const refuse = (status: number, error: string): Answer => ({ status, body: { error } });
-      const thread = store.ownBot(botId) ? store.taskByThread(botId, threadId) : null;
+      const thread = store.taskByThread(botId, threadId);
       if (!thread) return refuse(404, "That thread doesn't run on this computer.");
       const stays = deps.whyItStays(botId, thread);
       if (stays) return refuse(409, stays);
@@ -206,9 +232,9 @@ export function createLeavingThreads(deps: LeavingDeps) {
       if (engines instanceof Error) return refuse(502, engines.message);
       if (!engines.some(({ connected }) => connected)) return refuse(409, `No AI is signed in on ${device.name}. Sign one in there first.`);
       if (isMoving(threadId)) return refuse(409, `This thread is moving to ${moves.get(threadId)!.name} already.`);
-      const isWorking = deps.runs(botId, threadId);
+      const isWorking = deps.runs(botId, threadId), { trackedBy } = deps.identity(botId, threadId);
       linesWhenAsked.set(threadId, lastPersonLine(threadId));
-      put(threadId, { to: device.id, name: device.name, botId, goesOn: isWorking || by === "bot", askedByPerson: by === "person", phase: "waiting" });
+      put(threadId, { to: device.id, name: device.name, botId, goesOn: isWorking || by === "bot", askedByPerson: by === "person", phase: "waiting", ...(trackedBy === link.id ? {} : { trackedBy }) });
       if (!isWorking) void leave(threadId);
       return { status: 200, body: { device: device.name, afterReply: isWorking, told: isWorking ? `The thread moves to ${device.name} when this turn ends, and goes on there by itself: end the turn now.` : `The thread is moving to ${device.name}.` } };
     },

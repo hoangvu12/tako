@@ -11,11 +11,16 @@ import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import type { HomeView } from "../../../../../../packages/shared/home";
 import { NOT_CHECKED, SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../../../packages/shared/device-move";
 
-export function useMoveTargets(bot: Pick<Bot, "device" | "deviceOffline"> | undefined): WireDevice[] {
+type MovableBot = Pick<Bot, "device" | "deviceOffline">;
+
+export function useThreadMoveTargets(bot: MovableBot | undefined): (hostedOn?: string) => WireDevice[] {
   const devices = useDevices().value?.devices ?? [];
-  if (!bot || bot.deviceOffline) return [];
-  return devices.filter((device) => device.online && (bot.deviceOffline === undefined ? !device.self : device.id !== bot.device?.id));
+  if (!bot || bot.deviceOffline) return () => [];
+  const home = bot.device?.id ?? devices.find(({ self }) => self)?.id;
+  return (hostedOn = home) => devices.filter(({ online, id }) => online && id !== hostedOn);
 }
+
+export const useMoveTargets = (bot: MovableBot | undefined): WireDevice[] => useThreadMoveTargets(bot)();
 
 const planIn = <Plan extends DeviceMovePlan | HomePlan>(error: unknown): Plan | null =>
   error instanceof ApiError && error.status === 409 && Array.isArray(error.body?.staysBehind) ? error.body as unknown as Plan : null;

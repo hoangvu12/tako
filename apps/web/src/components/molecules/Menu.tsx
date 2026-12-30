@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   createMenuController, Menu as MenuRoot, MenuCheckboxItem, MenuContent, MenuContextTrigger, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger,
   type MenuController,
@@ -6,7 +6,8 @@ import {
 import { Icon } from "@/components/atoms/icons/Icon";
 import { useOpenWhileOn } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
-import { usePhoneLayout } from "@/lib/use-media-query";
+import { t } from "@/lib/i18n";
+import { useOpensAsDrawer } from "./PickerFrame";
 import { keepEscapeInside, POPUP_EDGE, POPUP_GAP, usePopupHome, useClosesOnBack } from "./popup";
 import { HEADING, popupRow, SHEET } from "./popup-look";
 import { submenuPatience } from "./submenu-patience";
@@ -33,9 +34,46 @@ export interface MenuRow {
   onSelect?: () => unknown;
 }
 
-const ROOM = "max-h-(--available-height)";
+const ROOM = "max-h-(--popup-room)";
 const NARROW = "min-w-[200px] max-w-[min(320px,calc(100vw-16px))]";
 const WIDE = "min-w-[260px] max-w-[min(400px,calc(100vw-16px))]";
+
+const DOUBLE_TAP_MS = 300;
+
+interface Level {
+  inside: string | null;
+  slidesFrom?: "ahead" | "behind";
+  keeps?: { side: "top" | "bottom"; width: number; maxHeight: number };
+}
+
+const FIRST: Level = { inside: null };
+const Levels = createContext<{ level: Level; enter: (key: string) => void; back: () => void } | null>(null);
+
+function useLevels(side: "top" | "bottom") {
+  const [level, setLevel] = useState(FIRST);
+  const sheet = useRef<HTMLDivElement>(null);
+  const isInside = level.inside !== null;
+  const back = () => setLevel({ inside: null, slidesFrom: "behind" });
+  const enter = (key: string) => {
+    const box = sheet.current!;
+    const room = parseFloat(box.style.getPropertyValue("--available-height"));
+    setLevel({ inside: key, slidesFrom: "ahead", keeps: { side: box.dataset.side === "top" ? "top" : "bottom", width: box.offsetWidth, maxHeight: Math.floor(room) - 1 } });
+  };
+  useClosesOnBack(isInside, back);
+  return {
+    levels: { level, enter, back },
+    place: { ref: sheet, side: level.keeps?.side ?? side, style: level.keeps && { width: level.keeps.width, maxHeight: `calc(${level.keeps.maxHeight}px - var(--popup-covered))` } },
+    staysOpen(next: boolean, details: { reason: string; cancel: () => void }): boolean {
+      if (next || !isInside || details.reason !== "escape-key") {
+        if (next) setLevel(FIRST);
+        return false;
+      }
+      details.cancel();
+      back();
+      return true;
+    },
+  };
+}
 
 const isChoice = (row: MenuRow) => row.checked !== undefined && !row.toggles;
 
@@ -60,7 +98,7 @@ function RowFace({ row }: { row: MenuRow }) {
 }
 
 function Submenu({ row, rows, dense }: { row: MenuRow; rows: readonly MenuRow[]; dense: boolean }) {
-  const [open, setOpen] = useState(false), phone = usePhoneLayout();
+  const [open, setOpen] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   const [patience] = useState(() => submenuPatience(() => sheet.current, () => setOpen(false)));
   useEffect(() => {
@@ -82,16 +120,18 @@ function Submenu({ row, rows, dense }: { row: MenuRow; rows: readonly MenuRow[];
       <MenuSubTrigger data-menu-key={row.key} title={row.title} disabled={row.disabled} className={rowCls(row, dense)} onPointerMove={(event) => patience.startsFrom({ x: event.clientX, y: event.clientY })}>
         <RowFace row={row} />
       </MenuSubTrigger>
-      <MenuSubContent ref={sheet} aria-label={row.label} data-submenu={row.key} side={phone ? "bottom" : undefined} align={phone ? "end" : undefined} sideOffset={phone ? POPUP_GAP : 10} alignOffset={0} collisionPadding={POPUP_EDGE} onPointerEnter={patience.arrived} onKeyDown={keepEscapeInside} className={cn(SHEET, ROOM, NARROW)}>
-        <MenuRows rows={rows} dense={dense} />
+      <MenuSubContent ref={sheet} aria-label={row.label} data-submenu={row.key} sideOffset={10} alignOffset={-6} collisionPadding={POPUP_EDGE} onPointerEnter={patience.arrived} onKeyDown={keepEscapeInside} className={cn(SHEET, ROOM, NARROW)}>
+        <RowList rows={rows} dense={dense} />
       </MenuSubContent>
     </MenuSub>
   );
 }
 
 function Row({ row, dense }: { row: MenuRow; dense: boolean }) {
-  if (row.submenu) return <Submenu row={row} rows={row.submenu} dense={dense} />;
+  const levels = useContext(Levels), opensInPlace = useOpensAsDrawer() && levels;
+  if (row.submenu && !opensInPlace) return <Submenu row={row} rows={row.submenu} dense={dense} />;
   const shared = { "data-menu-key": row.key, value: row.key, label: row.label, title: row.title, disabled: row.disabled, closeOnSelect: !row.keepsOpen, className: rowCls(row, dense) };
+  if (row.submenu && opensInPlace) return <MenuItem {...shared} aria-haspopup="menu" closeOnSelect={false} onSelect={() => opensInPlace.enter(row.key)}><RowFace row={row} /></MenuItem>;
   if (row.toggles) return <MenuCheckboxItem {...shared} checked={row.checked === true} onCheckedChange={() => row.onSelect?.()}><RowFace row={row} /></MenuCheckboxItem>;
   if (row.checked === undefined) return <MenuItem {...shared} onSelect={() => row.onSelect?.()}><RowFace row={row} /></MenuItem>;
   return <MenuRadioItem {...shared}><RowFace row={row} /></MenuRadioItem>;
@@ -112,13 +152,48 @@ export function menuGroups(groups: readonly (readonly (MenuRow | null | undefine
   return groups.flatMap((group) => group.filter((row) => row != null).map((row, at) => (at === 0 ? { ...row, startsGroup: true } : row)));
 }
 
+const HAIRLINE = "mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]";
+
+function LevelRows({ slidesFrom, children }: { slidesFrom: Level["slidesFrom"]; children: ReactNode }) {
+  const [takesPress, setTakesPress] = useState(!slidesFrom);
+  const rows = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!slidesFrom) return;
+    const sheet = rows.current!.closest<HTMLElement>("[role=menu]")!;
+    sheet.scrollTop = 0;
+    sheet.focus({ preventScroll: true });
+    const timer = setTimeout(() => setTakesPress(true), DOUBLE_TAP_MS);
+    return () => clearTimeout(timer);
+  }, [slidesFrom]);
+  return <div ref={rows} data-slides-from={slidesFrom} className={cn("menu-level flex shrink-0 flex-col gap-0.5", !takesPress && "pointer-events-none")}>{children}</div>;
+}
+
 export function MenuRows({ rows, dense = false }: { rows: readonly MenuRow[]; dense?: boolean }) {
+  const levels = useContext(Levels), inPlace = useOpensAsDrawer();
+  if (!levels || !inPlace) return <RowList rows={rows} dense={dense} />;
+  const { level, back } = levels;
+  const inside = rows.find((row) => row.key === level.inside);
+  if (!inside?.submenu) return <LevelRows key="first" slidesFrom={level.slidesFrom}><RowList rows={rows} dense={dense} /></LevelRows>;
+  return (
+    <LevelRows key={inside.key} slidesFrom={level.slidesFrom}>
+      <div className="sticky -top-1.5 z-1 -mx-1.5 -mt-1.5 flex shrink-0 flex-col gap-0.5 bg-(--popup-surface) px-1.5 pt-1.5">
+        <MenuItem data-menu-key="back" value="back" label={inside.label} aria-label={t("menu.back", { name: inside.label })} closeOnSelect={false} className={rowCls(inside, dense)} onSelect={back}>
+          <RowFace row={{ key: "back", label: inside.label, icon: <Icon name="chevron-left" size={16} className="rtl:-scale-x-100" /> }} />
+        </MenuItem>
+        <MenuSeparator className={HAIRLINE} />
+      </div>
+      <RowList rows={inside.submenu.map((row) => (row.icon ? row : { ...row, icon: <></> }))} dense={dense} />
+    </LevelRows>
+  );
+}
+
+function RowList({ rows, dense }: { rows: readonly MenuRow[]; dense: boolean }) {
   return choicesTogether(rows).map((run, at) => {
     const first = run[0]!;
     const list = run.map((row) => <Row key={row.key} row={row} dense={dense} />);
     return (
       <Fragment key={first.key}>
-        {first.startsGroup && at > 0 && <MenuSeparator className="mx-2 my-1 h-[0.5px] shrink-0 bg-ink/[0.12]" />}
+        {first.startsGroup && at > 0 && <MenuSeparator className={HAIRLINE} />}
         {first.heading && <div className={HEADING}>{first.heading}</div>}
         {!isChoice(first) ? list : (
           <MenuRadioGroup value={run.find((row) => row.checked)?.key ?? null} onValueChange={(key) => run.find((row) => row.key === key)?.onSelect?.()} className="contents">{list}</MenuRadioGroup>
@@ -134,8 +209,8 @@ interface MenuPlace {
   wide?: boolean;
 }
 
-const useSheetProps = ({ side = "bottom", align = "end", wide = false }: MenuPlace) => ({
-  container: usePopupHome(), side, align, sideOffset: POPUP_GAP, collisionPadding: POPUP_EDGE, onKeyDown: keepEscapeInside, className: cn(SHEET, ROOM, wide ? WIDE : NARROW),
+const useSheetProps = ({ align = "end", wide = false }: MenuPlace) => ({
+  container: usePopupHome(), align, sideOffset: POPUP_GAP, collisionPadding: POPUP_EDGE, onKeyDown: keepEscapeInside, className: cn(SHEET, ROOM, wide ? WIDE : NARROW),
 });
 
 export function Menu({ label, rows, dense, onOpenChange, children, ...place }: MenuPlace & {
@@ -148,10 +223,15 @@ export function Menu({ label, rows, dense, onOpenChange, children, ...place }: M
   const [open, setOpen] = useOpenWhileOn();
   useClosesOnBack(open, () => setOpen(false));
   const sheet = useSheetProps(place);
+  const { levels, place: levelPlace, staysOpen } = useLevels(place.side ?? "bottom");
   return (
-    <MenuRoot modal="pointer" open={open} onOpenChange={(next) => { setOpen(next); onOpenChange?.(next); }}>
+    <MenuRoot modal="pointer" open={open} onOpenChange={(next, details) => {
+      if (staysOpen(next, details)) return;
+      setOpen(next);
+      onOpenChange?.(next);
+    }}>
       {children}
-      <MenuContent aria-label={label} {...sheet}><MenuRows rows={rows} dense={dense} /></MenuContent>
+      <MenuContent aria-label={label} {...sheet} {...levelPlace}><Levels value={levels}><MenuRows rows={rows} dense={dense} /></Levels></MenuContent>
     </MenuRoot>
   );
 }
@@ -166,11 +246,18 @@ export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShown
   children: (of: Of) => ReactNode;
 }) {
   const sheet = useSheetProps({ align });
+  const [open, setOpen] = useState(false);
+  useClosesOnBack(open, () => controller.close());
+  const { levels, place, staysOpen } = useLevels("bottom");
   return (
     <MenuRoot
       modal="pointer"
       controller={controller}
-      onOpenChange={onShownFor && ((open) => onShownFor(open ? controller.getPayload() ?? null : null))}
+      onOpenChange={(next, details) => {
+        if (staysOpen(next, details)) return;
+        setOpen(next);
+        onShownFor?.(next ? controller.getPayload() ?? null : null);
+      }}
       onPayloadChange={(of) => {
         onShow?.(of as Of);
         if (controller.isOpen()) onShownFor?.(of as Of);
@@ -179,10 +266,11 @@ export function SharedMenu<Of>({ controller, label, triggerArea, onShow, onShown
       {triggerArea}
       <MenuContent<Of>
         {...sheet}
+        {...place}
         anchor={anchor}
         render={(props, { payload }) => <div {...props} aria-label={payload === undefined ? undefined : label(payload)} />}
       >
-        {({ payload }) => (payload === undefined ? null : children(payload))}
+        {({ payload }) => (payload === undefined ? null : <Levels value={levels}>{children(payload)}</Levels>)}
       </MenuContent>
     </MenuRoot>
   );

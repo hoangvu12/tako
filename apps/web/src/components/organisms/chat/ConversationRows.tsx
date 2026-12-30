@@ -13,7 +13,7 @@ import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import { stampClock, threadUpdatedLabel } from "@/lib/thread-times";
 import { useRelativeNow } from "@/lib/use-relative-now";
-import { useMoveTargets } from "@/components/organisms/computers/BotDeviceMove";
+import { useThreadMoveTargets } from "@/components/organisms/computers/BotDeviceMove";
 import { moveThreadToDevice } from "@/state/server-data/devices";
 import { useProjectRename } from "@/state/server-data/projects";
 import { useStore } from "@/state/store";
@@ -51,9 +51,9 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
   const [controller] = useState(() => createMenuController<string>());
   const [renaming, setRenaming] = useState<string | null>(null);
   const store = useStoreRef(), renameProject = useProjectRename();
-  const bot = useStore().state.bots.find((one) => one.id === botId), devices = useMoveTargets(bot);
+  const bot = useStore().state.bots.find((one) => one.id === botId), devicesFor = useThreadMoveTargets(bot);
   const moveTo = (threadId: string, { id, name }: WireDevice) => moveThreadToDevice(botId, threadId, id)
-    .then(({ afterReply }) => store.dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t(afterReply ? "chat.conversations.movesAfterReply" : "chat.conversations.moving", { name }) } }))
+    .then(({ afterReply }) => store.dispatch({ type: "notice", notice: { kind: "note", botName: null, movingThread: threadId, text: t(afterReply ? "chat.conversations.movesAfterReply" : "chat.conversations.moving", { name }) } }))
     .catch((error: unknown) => store.dispatch({ type: "error", message: friendlyError(error) }));
   const listed = (threadId: string) => conversations.find((conversation) => conversation.threadId === threadId);
   const conversationOf = (threadId: string) => {
@@ -67,12 +67,13 @@ export function ConversationRows({ botId, conversations, grouped, kind, onOpen, 
     if (title) onRename?.(threadId, title);
   };
   const projectOfKey = (key: string) => grouped?.projects.find(({ project }) => projectKey(project.id) === key)?.project;
+  const devicesToMoveTo = ({ main, threadId, hostedOn }: BotConversation) => (main || !isInProject(threadId) ? [] : devicesFor(hostedOn));
   const actionsOf = (conversation: BotConversation) => menuGroups([[
     onSetMain && listed(conversation.threadId) && isInProject(conversation.threadId) ? { key: "main", label: t("sidebar.bot.simple.setMainThread"), icon: <Star size={16} />, onSelect: () => onSetMain(conversation.threadId) } : null,
     onRename && !conversation.main ? { key: "rename", label: t("chat.conversations.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(conversation.threadId) } : null,
-    onRename && devices.length && !conversation.main && !conversation.hostedOn && isInProject(conversation.threadId) ? {
+    onRename && devicesToMoveTo(conversation).length ? {
       key: "device", label: t("sidebar.grok.moveToDevice"), icon: <Monitor size={16} />,
-      submenu: devices.map((device) => ({ key: device.id, label: device.name, onSelect: () => moveTo(conversation.threadId, device) })),
+      submenu: devicesToMoveTo(conversation).map((device) => ({ key: device.id, label: device.name, onSelect: () => moveTo(conversation.threadId, device) })),
     } : null,
     onArchive && !conversation.main ? { key: "archive", label: t("chat.conversations.archive"), icon: <Archive size={16} />, disabled: conversation.busy, onSelect: () => onArchive(conversation.threadId) } : null,
     onDelete ? { key: "delete", label: t("chat.conversations.delete"), icon: <Trash2 size={16} />, danger: true, disabled: conversation.busy, onSelect: () => onDelete(conversation) } : null,

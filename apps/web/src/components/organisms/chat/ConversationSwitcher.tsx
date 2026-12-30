@@ -73,7 +73,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
       initialFocus={() => firstFocus(sheet.current)}
       onKeyDown={walkRows}
       data-conversation-switcher=""
-      className="max-h-[min(380px,var(--available-height))] touch:max-h-[min(384px,var(--available-height))] w-[300px] max-w-[calc(100vw-24px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
+      className="max-h-[min(380px,var(--popup-room))] touch:max-h-[min(384px,var(--popup-room))] w-[300px] max-w-[calc(100vw-24px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
     >
       <Conversations bot={bot} onClose={onClose} />
     </Popover>

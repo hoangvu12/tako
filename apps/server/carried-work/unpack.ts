@@ -3,7 +3,7 @@ import { existsSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 
 import { moveFolder } from "../projects/folder.ts";
 import { makeWorktree, undoWorktree, type MadeWorktree } from "../worktrees/make.ts";
-import { branchesOf, CannotCarry, WORK_REF, type Branch, type CarriedWork } from "./pack.ts";
+import { ARRIVED_WORK, branchesOf, CannotCarry, WORK_REF, type Branch, type CarriedWork } from "./pack.ts";
 import { GitError, gitLine, runGit } from "./run-git.ts";
 
 const ARRIVED_HEAD = "refs/tako/arrived-head";
@@ -28,6 +28,8 @@ async function withArrived<T>(repo: string, file: string, ref: string, use: () =
   try { return await use(); } finally { await runGit(repo, ["update-ref", "-d", arrived]); }
 }
 
+const knowsFileKinds = async (repo: string) => await gitLine(repo, ["config", "--type=bool", "--default=true", "core.fileMode"]) === "true";
+
 export interface UnpackedWork { worktree: MadeWorktree; undo(): Promise<void> }
 
 async function moveBranchForward(repo: string, branch: string, tip: string): Promise<{ branch?: string; back(): Promise<void> }> {
@@ -51,6 +53,7 @@ export async function unpackWork({ repo, file, work, into }: { repo: string; fil
       await runGit(worktree.root, ["read-tree", "-m", "-u", work.tip, work.files]);
       await runGit(worktree.root, ["read-tree", work.staged]);
       await runGit(worktree.root, ["status", "--porcelain"]);
+      if (!await knowsFileKinds(worktree.root)) await runGit(worktree.root, ["update-ref", ARRIVED_WORK, work.files]);
       return { worktree, undo };
     } catch (error) {
       await undo();

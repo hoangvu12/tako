@@ -9,6 +9,8 @@
   --popup-from: var(--dm-menu-scale, 0.97);
   --popup-slide: -4px;
   --popup-surface: var(--color-menu);
+  --popup-covered: 0px;
+  --popup-room: calc(var(--available-height) - var(--popup-covered));
   inset: auto;
   margin: 0;
   border: 0;
@@ -20,6 +22,8 @@
   transform-origin: var(--transform-origin);
   transition: opacity var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), transform var(--popup-in) var(--motion-ease-out, var(--tako-ease-out));
 }
+.tako-popup[data-side="top"] { --popup-covered: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); }
+.tako-popup[data-side="bottom"] { --popup-covered: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
 .tako-popup > * { --focus-tint: initial; }
 :is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { box-shadow: 0 0 0 0.5px rgb(245 245 245 / 0.1), 0 18px 44px -16px rgb(0 0 0 / 0.93); }
 :root:not([data-mobile-app]):is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { --popup-surface: #262626; }
@@ -36,10 +40,15 @@
 .tako-popup[data-nested][data-side="left"] { --popup-slide: 4px; }
 .tako-popup[data-nested][data-open] { animation-name: popup-fade-in, popup-slide-in; }
 .tako-popup[data-nested][data-ending-style] { transform: none; transition-duration: 0ms; }
+.menu-level[data-slides-from] { animation: popup-fade-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), popup-slide-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)); }
+.menu-level[data-slides-from="ahead"] { --popup-slide: calc(4px * var(--tako-inline-sign, 1)); }
+.menu-level[data-slides-from="behind"] { --popup-slide: calc(-4px * var(--tako-inline-sign, 1)); }
 
 @media (prefers-reduced-motion: reduce) {
+  .menu-level[data-slides-from] { animation-name: popup-fade-in; }
   .tako-popup { transform: none !important; animation-name: popup-fade-in !important; }
 }
+:root[data-reduced-motion="true"] .menu-level[data-slides-from] { animation-name: popup-fade-in; }
 :root[data-reduced-motion="true"] .tako-popup { transform: none !important; animation-name: popup-fade-in !important; }
 
 .tako-tip {
