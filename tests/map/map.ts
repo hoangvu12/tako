@@ -120,6 +120,14 @@ export const MAP = {
       "I3.1": ["Of two people with one name the bot gets no address, only the question which one", "Told which one, it gets that address and not the other"],
     },
   },
+  "T-H2": {
+    says: "An app's sign-in runs out, is refused, or is the wrong one",
+    code: ["apps/server/app-accounts", "apps/server/app-actions", "apps/server/app-door", "apps/server/app-sign-ins.ts", "apps/server/routes/app-accounts.ts", "packages/shared/connected-apps.ts"],
+    cases: {
+      "H1.2": ["A sign-in that the app no longer takes is renewed without the person", "One the app does not renew is shown as signed out, the bot is told, and it goes on by itself after a new sign-in"],
+      "H1.3": ["A wrong key connects nothing, the right one does", "An answer that belongs to another sign-in connects nothing"],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;
