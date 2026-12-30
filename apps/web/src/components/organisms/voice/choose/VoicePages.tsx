@@ -13,6 +13,7 @@ import { TextField } from "@/components/atoms/TextField";
 import { ItemRow, rowArrowCls, rowCls, RowText } from "@/components/molecules/Row";
 import { useSubPage, type SubPage } from "@/components/molecules/sub-page";
 import { Dropdown } from "@/components/molecules/Dropdown";
+import { OwnVoicesInSettings } from "../own/OwnVoicesInSettings";
 import { DictationHears } from "../presets/DictationHears";
 import { KeepsRoomForWarnings } from "../presets/PartRow";
 import { PresetList } from "../presets/PresetList";
@@ -78,6 +79,7 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   return (
     <>
       <PresetList presets={presets} troubleInUse={troubleInUse} onOpen={toService} />
+      <OwnVoicesInSettings />
       <Card label={t("voice.services.dictation")} data-settings-block="voice-dictation-use">
         <DictationHears presets={presets} besideALiveVoice={false} />
         {hearOnly.map((service) => (

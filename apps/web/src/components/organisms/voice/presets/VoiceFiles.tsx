@@ -21,6 +21,8 @@ export const VOICE_FILES = "voice-files";
 
 const TILE = "flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-secondary";
 
+const WHAT_IT_DOES = { hear: "voice.files.hears", speak: "voice.files.speaks", copy: "voice.files.copies" } as const;
+
 const bytesHere = ({ bytes, bytesLeft }: ModelOnThisComputer): number => bytes - bytesLeft;
 const isOneOfSeveralFiles = ({ id, pickedAs }: ModelOnThisComputer): boolean => id !== pickedAs;
 const takesUpSpace = (model: ModelOnThisComputer): boolean => bytesHere(model) > 0 && model.state.phase !== "downloading";
@@ -84,7 +86,7 @@ export function VoiceFilesPage() {
       <Card label={t("voice.local.downloaded")} data-settings-block="voice-files" footnote={refusal ? <Warning>{refusal}</Warning> : total > 0 ? t("voice.files.note") : undefined}
         action={<span className={cn("flex min-h-[18px] shrink-0 items-center tabular-nums", QUIET_NOTE)}>{total > 0 && <span data-voice-files-total="">{t("voice.files.total", { size: downloadSize(total) })}</span>}</span>}>
         {models.map((model) => {
-          const size = downloadSize(bytesHere(model)), part = t(model.part === "hear" ? "voice.files.hears" : "voice.files.speaks", { size }), use = usedBy(model);
+          const size = downloadSize(bytesHere(model)), part = t(WHAT_IT_DOES[model.part], { size }), use = usedBy(model);
           return (
             <div key={model.id} data-voice-file={model.id} className={cn(rowCls, "gap-x-3")}>
               <span className={TILE}>{model.part === "hear" ? <Mic size={15} aria-hidden="true" /> : <AudioLines size={15} aria-hidden="true" />}</span>

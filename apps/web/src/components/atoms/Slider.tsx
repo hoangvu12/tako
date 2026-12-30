@@ -2,6 +2,16 @@ import type { CSSProperties, ReactNode } from "react";
 import { Slider as SliderPart, SliderControl, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { cn } from "@/lib/cn";
 
+type Told = (value: number) => void;
+const changes = (onValueChange: Told, onRelease: Told | undefined) => ({
+  onValueChange: (next: number, { reason }: { reason: string }) => {
+    onValueChange(next);
+    const isAScreenReadersStep = reason === "accessibility-adjust";
+    if (isAScreenReadersStep) onRelease?.(next);
+  },
+  onValueCommit: (next: number) => onRelease?.(next),
+});
+
 export function Slider({ value, onValueChange, onRelease, min = 0, max = 100, step = 1, label, valueText, dots = [], tint = "var(--color-accent)", fill = "from-start", disabled, className }: {
   value: number;
   onValueChange: (value: number) => void;
@@ -22,12 +32,7 @@ export function Slider({ value, onValueChange, onRelease, min = 0, max = 100, st
   return (
     <SliderPart
       value={value}
-      onValueChange={(next, { reason }) => {
-        onValueChange(next);
-        const isAScreenReadersStep = reason === "accessibility-adjust";
-        if (isAScreenReadersStep) onRelease?.(next);
-      }}
-      onValueCommit={(next) => onRelease?.(next)}
+      {...changes(onValueChange, onRelease)}
       min={min}
       max={max}
       step={step}
@@ -70,9 +75,10 @@ export function Slider({ value, onValueChange, onRelease, min = 0, max = 100, st
   );
 }
 
-export function BareSlider({ value, onValueChange, max, step, label, valueText, disabled, children, className }: {
+export function BareSlider({ value, onValueChange, onRelease, max, step, label, valueText, disabled, children, className }: {
   value: number;
   onValueChange: (value: number) => void;
+  onRelease?: (value: number) => void;
   max: number;
   step: number;
   label: string;
@@ -82,7 +88,7 @@ export function BareSlider({ value, onValueChange, max, step, label, valueText, 
   className?: string;
 }) {
   return (
-    <SliderPart value={value} onValueChange={(next) => onValueChange(next)} max={max} step={step} format={valueText} disabled={disabled} className={cn("flex", className)}>
+    <SliderPart value={value} {...changes(onValueChange, onRelease)} max={max} step={step} format={valueText} disabled={disabled} className={cn("flex", className)}>
       <SliderControl data-stop-slider="" className="relative flex w-full cursor-pointer items-center rounded-square touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1.5 touch:before:content-[''] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus off:cursor-default">
         <SliderTrack className="w-full">
           {children}

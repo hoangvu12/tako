@@ -38,7 +38,7 @@ export function CallGear({ bot, link }: { bot: Bot; link: CallLink }) {
           {own === "failed" && <ReadVoicesAgain onPress={voice.readAgain} />}
         </div>
       )}
-      {offers && <VoiceGrid voices={offers.offered} value={offers.inUse?.id} columns={2} height={gridHeight} onPick={(next) => link.change(offers.patchFor(next))} />}
+      {offers && <VoiceGrid voices={[...(offers.mine?.canSpeak ? offers.mine.voices.map(({ id, name }) => ({ id, name, saidInChat: offers.mine!.saidInChat })) : []), ...offers.offered]} value={offers.inUse?.id} columns={2} height={gridHeight} onPick={(next) => link.change(offers.patchFor(next))} />}
       {saysWhoSpeaks && <p data-voice-now="" className={cn(NOTE, "line-clamp-2 h-8")}>{voiceHint(voice)}</p>}
       {pickWaits && <p data-voice-next-call="" className={NOTE}>{t("call.gear.nextCall")}</p>}
       <hr className="m-0 my-1 border-0 border-t border-edge" />

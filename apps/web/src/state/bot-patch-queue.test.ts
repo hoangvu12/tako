@@ -393,6 +393,17 @@ describe("bot patch queue", () => {
     expect(sent).toEqual([{ title: "still saves" }]);
   });
 
+  it.each([
+    ["the ready-made voice picked before comes back in place of the person's own", { "pokka-mini": "maya", kokoro: "bella" }, { "pokka-mini": "maya" }],
+    ["a voice of a model that can't copy leaves the person's own as it is", { "pokka-mini": "maya", kokoro: "nicole", own: "own-1" }, { kokoro: "nicole" }],
+  ])("tells the server enough so that %s", async (_what, picked, told) => {
+    const saved = bot({ voices: { "pokka-mini": "maya", kokoro: "bella", own: "own-1" } }), sent: BotUpdatePatch[] = [];
+    const queue = createBotPatchQueue({ send: async (_botId, patch) => { sent.push(patch); return saved; }, reconcile: async () => saved, onAuthoritative: vi.fn(), onError: vi.fn() });
+    queue.enqueue("bot-1", { voices: picked }, saved);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sent).toEqual([{ voices: told }]);
+  });
+
   it("saves only the lists whose voice changed, so a pick made elsewhere stays", async () => {
     const saved = bot({ voices: { deepgram: "ada", xai: "eve" } }), sent: BotUpdatePatch[] = [];
     const queue = createBotPatchQueue({

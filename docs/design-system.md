@@ -38,7 +38,7 @@ A new part, look or size goes on that page, unless it draws nothing by itself or
 | `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
 | `BareButton` | A button of the island, the dock or the box for pointing. Those windows load neither the app's styles nor its words, so `className` names a rule of `ambient/ambient.css` or `ambient/point/point.css`. Every other button brings the app's words; the bare fields don't | | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour; `BotSwitch` in `molecules/` takes a bot's `color` | 20 high, 32 wide |
-| `Checkbox` | Yes or no, saved later | | 16 |
+| `Checkbox` | Yes or no, saved later | `wrong` | 16 |
 | `ChoiceLabel` | A `Checkbox` or `Radio` as `box` with its words, one line of a list; on touch the whole line is pressed, and the lines stand without a gap (`touch:gap-0`) | | `window`, `card` |
 | `CheckboxRow` | A whole row, card or chip that is ticked, several at once; `className` lays out what is in it | | its content |
 | `RadioGroup`, `Radio` | One of a few, each with room for words; `fades={false}` where it stays as easy to see when it is off | | 16 |

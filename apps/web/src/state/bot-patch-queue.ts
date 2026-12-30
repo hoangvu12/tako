@@ -1,3 +1,4 @@
+import { isACopyingModel } from "../../../../packages/shared/own-voices";
 import type { VoiceListId } from "../../../../packages/shared/wire";
 import type { Bot, BotAnnouncement } from "./store";
 
@@ -102,8 +103,12 @@ export interface BotPatchQueue {
 }
 
 const hasFields = (patch: BotUpdatePatch): boolean => Object.keys(patch).length > 0;
-const withChangedVoicesOnly = (patch: BotUpdatePatch, saved: Pick<Bot, "voices">): BotUpdatePatch =>
-  patch.voices ? { ...patch, voices: Object.fromEntries((Object.entries(patch.voices) as Array<[VoiceListId, string]>).filter(([list, id]) => id !== saved.voices?.[list])) } : patch;
+const withChangedVoicesOnly = (patch: BotUpdatePatch, saved: Pick<Bot, "voices">): BotUpdatePatch => {
+  if (!patch.voices) return patch;
+  const replacesTheOwnVoice = saved.voices?.own !== undefined && patch.voices.own === undefined;
+  const isToBeSent = ([list, id]: [VoiceListId, string]) => id !== saved.voices?.[list] || (replacesTheOwnVoice && isACopyingModel(list));
+  return { ...patch, voices: Object.fromEntries((Object.entries(patch.voices) as Array<[VoiceListId, string]>).filter(isToBeSent)) };
+};
 const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   const {
     keepThreadModels: _keepThreadModels,

@@ -132,7 +132,7 @@ try {
       await page.until(`Boolean(document.querySelector("[data-voice-open]"))`, 20_000);
       await delay(1_200);
       await save(`${name}-tab-${width}`);
-      if (width !== "phone") expectSame(`${name} ${width}: the sentence under Voice`, String(await sentence()).includes(isThere ? `${saysWhere} Press play to hear it.` : saysWhere) && String(await sentence()).includes("Press play") === isThere, true);
+      if (width !== "phone") expectSame(`${name} ${width}: the sentence under Voice`, String(await sentence()).includes(saysWhere) && String(await sentence()).includes("Press play") === (isThere && onAnotherComputer), true);
       await press("[data-voice-open]");
       await save(`${name}-list-${width}`);
       expectSame(`${name} ${width}: play buttons are offered`, Number(await samplesOffered()) > 0, isThere);

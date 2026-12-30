@@ -31,9 +31,9 @@ const FADE_OVER_ITS_LAST_ROW = "pointer-events-none sticky -bottom-1.5 z-10 col-
 const LIST_EDGE = 6;
 const GOES_ON_BELOW_PX = 4;
 
-function placeInsideItsWindow(anchor: Element): { side: "top" | "bottom"; maxHeight: number } {
+function placeInsideItsWindow(anchor: Element, reachesOverItsWindow: boolean): { side: "top" | "bottom"; maxHeight: number } {
   const box = anchor.getBoundingClientRect();
-  const settings = anchor.closest("[aria-modal=true]")?.getBoundingClientRect();
+  const settings = reachesOverItsWindow ? undefined : anchor.closest("[aria-modal=true]")?.getBoundingClientRect();
   const below = Math.min(window.innerHeight, settings?.bottom ?? Infinity) - box.bottom - POPUP_GAP - POPUP_EDGE;
   const above = box.top - Math.max(0, settings?.top ?? 0) - POPUP_GAP - POPUP_EDGE;
   const side = below < ROOM_FOR_A_FEW_ROWS && above > below ? "top" : "bottom";
@@ -77,7 +77,7 @@ export interface FollowsCalls { picked: boolean; hears: string | undefined; onPi
 export interface ThisPhone { picked: boolean; onPick(): void }
 interface LanguageFiles { download(file: string): void; cancel(file: string): void }
 
-export function PartList({ part, title, offers, picked, mark, value, followsCalls, thisPhone, languageFiles, onPick }: {
+export function PartList({ part, title, offers, picked, mark, value, followsCalls, thisPhone, languageFiles, reachesOverItsWindow = false, onPick }: {
   part: ListedPart;
   title: string;
   offers: readonly Offer[];
@@ -87,6 +87,7 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
   followsCalls?: FollowsCalls;
   thisPhone?: ThisPhone;
   languageFiles?: LanguageFiles;
+  reachesOverItsWindow?: boolean;
   onPick(pick: PartPick): void;
 }) {
   const [unfolded, setUnfolded] = useState<Unfolded>(ALL_FOLDED);
@@ -109,7 +110,7 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
       const closed = rowsOf(offers, picked, ALL_FOLDED, read, here);
       const first = [...closed.onComputer, ...closed.services].find(isPickedHere) ?? (followsCalls ? undefined : closed.onComputer[0] ?? closed.services[0]);
       setLandsOn(thisPhone?.picked ? THIS_PHONE : first ? idOf(first) : followsCalls ? SAME_AS_CALLS : null);
-      setPlace(placeInsideItsWindow(button.ref.current!));
+      setPlace(placeInsideItsWindow(button.ref.current!, reachesOverItsWindow));
     },
   });
 

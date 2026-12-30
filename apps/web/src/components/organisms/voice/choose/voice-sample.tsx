@@ -16,22 +16,26 @@ function show(next: typeof now): void {
   for (const changed of watchers) changed();
 }
 
-function stopSample(): void {
+export function stopSample(): void {
   current.abort();
   show(null);
 }
 
-async function saidSentence({ id: voice, saidInChat }: HeardVoice, stop: AbortSignal): Promise<string> {
+export async function sampleOf({ id: voice, saidInChat }: Pick<HeardVoice, "id" | "saidInChat">, stop: AbortSignal): Promise<Blob> {
   const answer = await fetch(saidInChat ? `/api/threads/${encodeURIComponent(saidInChat)}/voice-sample` : "/api/voice/samples", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voice }), signal: stop });
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-  const url = URL.createObjectURL(await answer.blob());
+  return answer.blob();
+}
+
+export function urlUntil(stop: AbortSignal, sound: Blob): string {
+  const url = URL.createObjectURL(sound);
   if (stop.aborted) URL.revokeObjectURL(url);
   else stop.addEventListener("abort", () => URL.revokeObjectURL(url), { once: true });
   return url;
 }
 
 async function play(voice: HeardVoice, stop: AbortSignal): Promise<void> {
-  const { id, sampleUrl } = voice, sound = new Audio(sampleUrl || await saidSentence(voice, stop));
+  const { id, sampleUrl } = voice, sound = new Audio(sampleUrl || urlUntil(stop, await sampleOf(voice, stop)));
   if (stop.aborted) return;
   stop.addEventListener("abort", () => sound.pause(), { once: true });
   sound.onended = () => { if (!stop.aborted) stopSample(); };

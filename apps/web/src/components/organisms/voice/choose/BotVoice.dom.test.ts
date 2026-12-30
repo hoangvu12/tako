@@ -3,6 +3,7 @@ import { act, createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { isACopyingModel } from "../../../../../../../packages/shared/own-voices";
 import type { SpeedChoice, Voice } from "../../../../../../../packages/shared/voice-services";
 import { isVoiceSpeed, SPEEDS_TAKEN } from "../../../../../../../packages/shared/voice-speeds";
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
@@ -42,7 +43,7 @@ function Shown({ link }: { link?: StandInLink }) {
 
 async function speaksWith({ list, speeds }: Pick<VoicesInUse, "list" | "speeds">, answer: () => Response | Promise<Response>, hasKey = true): Promise<void> {
   voicesAnswer = answer;
-  await act(async () => store.dispatch({ type: "configStatus", config: { voice: { callService: list === "openai-speaking" ? "openai" : list === "kokoro" ? "local" : list, speaks: { list, speeds, hasKey } } } as ConfigStatus }));
+  await act(async () => store.dispatch({ type: "configStatus", config: { voice: { callService: list === "openai-speaking" ? "openai" : list === "kokoro" || isACopyingModel(list) ? "local" : list, speaks: { list, speeds, hasKey } } } as ConfigStatus }));
   await settle();
 }
 const answered = (inUse: VoicesInUse) => () => Response.json({ inUse });
@@ -102,6 +103,50 @@ describe("a bot's voice on its page", () => {
     await speaksWith(OPENAI, answered(OPENAI));
     expect(opener()!.textContent).toBe("Cedar");
     expect(shownBot()!.voices).toEqual({ elevenlabs: "adam", "openai-speaking": "cedar" });
+  });
+
+  const MINE = { id: "own-1", name: "My voice", madeWith: "pokka-mini", worksWith: ["pokka-mini"], recording: null, usedBy: [] } as const;
+  const POKKA: VoicesInUse = { list: "pokka-mini", speeds: NORMAL_ONLY, voices: voices("Maya", "Noah"), usual: "maya", own: { voices: [MINE], canSpeak: true } };
+  it("can be one the person made, and a ready-made one takes its place again", async () => {
+    bot.voices = { "pokka-mini": "noah" };
+    await show(POKKA);
+    await press(opener()!);
+    await press(radios().find(({ textContent }) => textContent!.startsWith("My voice"))!);
+    expect(opener()!.textContent).toBe("My voice");
+    await pick("Noah");
+    expect(opener()!.textContent).toBe("Noah");
+    expect(shownBot()!.voices).toEqual({ "pokka-mini": "noah" });
+  });
+
+  it("is listed with the app's own language first, then by name, and Female before Male in each", async () => {
+    const named = (name: string, language: string): Voice => ({ id: name, name, languages: [language] });
+    const listed = [named("German, Male", "de"), named("English (US), Male", "en"), named("English (US), Female", "en"), named("French, Female", "fr"), named("English (UK), Male 10", "en"), named("English (UK), Male 2", "en"), named("English (UK), Female", "en"), named("Arabic, Female", "ar")];
+    await show({ ...POKKA, voices: listed, usual: listed[0]!.id, own: { voices: [], canSpeak: true } });
+    await press(opener()!);
+    expect(radios().map(({ textContent }) => textContent)).toEqual(["English (US)Female", "English (US)Male", "English (UK)Female", "English (UK)Male 2", "English (UK)Male 10", "Arabic, Female", "French, Female", "German, Male"].map((name) => name.replace(", ", "")));
+  });
+
+  it("stays the person's own while calls speak with a model that can't use it", async () => {
+    bot.voices = { own: "own-1" };
+    const kokoro: VoicesInUse = { list: "kokoro", speeds: NORMAL_ONLY, voices: voices("Bella", "Nicole"), usual: "bella", own: { voices: [MINE], canSpeak: false } };
+    await show(kokoro);
+    expect(opener()!.textContent).toBe("Bella");
+    await pick("Nicole");
+    await speaksWith(POKKA, answered(POKKA));
+    expect(opener()!.textContent).toBe("My voice");
+  });
+
+  it("is the one just made even when the list doesn't have it yet, and the window that makes it outlives a change of the model", async () => {
+    const work = { id: "work-1", name: "My voice", model: "pokka-mini", models: [], askedBy: null, forBot: null, recording: { name: "My voice", seconds: 8, bars: [1], read: true, noisy: false }, state: { phase: "ready", voice: { ...MINE, id: "own-2" }, part: { from: 0, to: 8 }, words: null, otherParts: [] } };
+    const others = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => (String(input) === "/api/voice/own" ? Response.json({ voices: [], works: [work] }) : others(input, init)));
+    await show(POKKA);
+    await press(opener()!);
+    await press(document.querySelector<HTMLElement>("[data-voice-own-add]")!);
+    await speaksWith({ ...POKKA, list: "pokka" }, () => new Promise(() => {}));
+    expect(text()).toContain("Here’s your voice");
+    await press([...document.querySelectorAll("button")].find(({ textContent }) => textContent === "Use for Ada")!);
+    expect(shownBot()!.voices).toEqual({ own: "own-2" });
   });
 
   it("cannot be picked while the new list is read, and after a failure can be read again", async () => {
@@ -351,7 +396,7 @@ describe("hearing a voice before it is picked", () => {
   });
 
   it.each([
-    { where: "on this computer", device: undefined, without: "A voice on this computer.", withFiles: "A voice on this computer. Press play to hear it." },
+    { where: "on this computer", device: undefined, without: "A voice on this computer.", withFiles: "A voice on this computer." },
     { where: "on another computer", device: { id: "workshop", name: "Workshop PC" }, without: "A voice on Workshop PC.", withFiles: "A voice on Workshop PC. Press play to hear it." },
   ])("of a bot $where asks that computer for the voice, names it, and offers the voice once its files are there", async ({ device, without, withFiles }) => {
     bot.device = device;

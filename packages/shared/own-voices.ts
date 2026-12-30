@@ -2,6 +2,7 @@ import type { DictationServiceId } from "./voice-services.ts";
 
 export const COPYING_MODEL_IDS = ["neutts", "pokka-mini", "pokka", "reverb"] as const;
 export type CopyingModelId = (typeof COPYING_MODEL_IDS)[number];
+export const isACopyingModel = (id: string | undefined): id is CopyingModelId => COPYING_MODEL_IDS.some((one) => one === id);
 
 export const RUNS_ON_PICKS = ["automatic", "gpu", "cpu"] as const;
 export type RunsOnPick = (typeof RUNS_ON_PICKS)[number];

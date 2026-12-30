@@ -23,7 +23,7 @@ export interface CallTarget {
 export interface PickedInCall { voices?: Bot["voices"]; speed?: number; language?: string }
 
 export const waitsForNextCall = ({ callId, picksFrom }: Pick<CallView, "callId" | "picksFrom">, { voices, speed, language }: PickedInCall): boolean =>
-  callId !== undefined && (language !== undefined || (speed !== undefined && !picksFrom) || (voices !== undefined && !(picksFrom && picksFrom in voices)));
+  callId !== undefined && (language !== undefined || (speed !== undefined && !picksFrom) || (voices !== undefined && !(picksFrom && (picksFrom in voices || "own" in voices))));
 
 export interface CallView extends CallTarget {
   callId?: string;

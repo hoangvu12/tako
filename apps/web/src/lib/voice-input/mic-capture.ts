@@ -18,13 +18,14 @@ export function micFailureReason(error: unknown): MicError["reason"] {
   return "microphone-failed";
 }
 
-export async function openMic(onFrame: (frame: Float32Array) => void): Promise<MicCapture> {
+interface MicChoice { sampleRate?: number; sound?: MediaTrackConstraints }
+const SPEECH_ONLY: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+
+export async function openMic(onFrame: (frame: Float32Array) => void, { sampleRate = MIC_SAMPLE_RATE, sound = SPEECH_ONLY }: MicChoice = {}): Promise<MicCapture> {
   let stream: MediaStream | undefined;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
-    const context = new AudioContext({ sampleRate: MIC_SAMPLE_RATE });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: sound });
+    const context = new AudioContext({ sampleRate });
     const source = context.createMediaStreamSource(stream);
     const processor = context.createScriptProcessor(FRAME_SAMPLES, 1, 1);
     let open = true;

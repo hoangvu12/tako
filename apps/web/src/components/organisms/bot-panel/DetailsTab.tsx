@@ -20,6 +20,8 @@ import { UsageMeterRow } from "@/components/organisms/usage/UsageMeter";
 import { answeringModel, ownModel, useThreadBackup } from "@/lib/thread-backup";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
+import { WindowPresence } from "@/components/molecules/Window";
+import { AddVoice } from "../voice/own/AddVoice";
 import { anotherVoiceSpeaks, BotSpeed, BotVoicePicker, languageOptions, ReadVoicesAgain, useBotVoice, voiceHint } from "../voice/choose/BotVoice";
 import { useVoiceSample } from "../voice/choose/voice-sample";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../../../../packages/shared/messengers";
@@ -81,6 +83,7 @@ const BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH = cn(
 export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   const voice = useBotVoice(bot);
   const own = voice?.own;
+  const [isAddingAVoice, setAddingAVoice] = useState(false);
   const { phaseOf } = useVoiceSample();
   const didNotPlay = own && typeof own === "object" && own.inUse && phaseOf(own.inUse) === "failed";
   const hint = voice && (didNotPlay ? t("voice.sampleFailed") : voiceHint(voice));
@@ -89,10 +92,10 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   return (
     <Card label={t("botPanel.section.voiceChat")} anchor="call" footnote={rowHidesTheHint && <span className="block min-h-[2lh]">{hint && (mustBeSaid || didNotPlay) ? hint : t("voice.bot.ownVoice", { name: bot.name })}</span>}>
       {voice && own && (
-        <div data-panel-row="voice" className={cn(rowCls, "gap-1.5", !rowHidesTheHint && cn("max-md:min-h-[86px]!", BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH))}>
+        <div data-panel-row="voice" className={cn(rowCls, "gap-1.5", typeof own === "object" && own.mine && "[--row-hint-space:normal] [--row-hint-overflow:visible]", !rowHidesTheHint && cn("max-md:min-h-[86px]!", BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH))}>
           <RowText title={t("voice.bot.voice")} hint={hint} />
           {own === "failed" && <ReadVoicesAgain onPress={voice.readAgain} />}
-          {typeof own === "object" && <BotVoicePicker own={own} onPick={(next) => patch({ voices: { ...bot.voices, ...own.patchFor(next).voices } })} />}
+          {typeof own === "object" && <BotVoicePicker own={own} onPick={(next) => patch(own.picksWith(next))} onAdd={() => setAddingAVoice(true)} />}
         </div>
       )}
       {voice && (
@@ -110,6 +113,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           onValueChange={(language) => patch({ voiceLanguage: language })}
         />
       </ItemRow>
+      <WindowPresence>{isAddingAVoice && <AddVoice key="add" forBot={{ name: bot.name, threadId: bot.threadId, use: ({ id }) => patch({ voices: { ...bot.voices, own: id } }) }} onClose={() => setAddingAVoice(false)} />}</WindowPresence>
     </Card>
   );
 }

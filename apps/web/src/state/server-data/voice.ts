@@ -53,7 +53,7 @@ export const useServiceModels = (service: string | null, use: ModelUse): Shown<V
 export const serviceModelsNow = (service: string, use: ModelUse | "voice"): Promise<VoiceModels> => now(modelsPath(service, use));
 
 export const useVoicesOfThePresetInUse = (list: string | null): Shown<{ inUse: VoicesInUse | null }> =>
-  useVoiceRead(list ? ofThisServer("/api/voice/presets/in-use/voices", (body) => body as { inUse: VoicesInUse | null }, { workedOutFrom: list }) : null);
+  useVoiceRead(list ? { ...ofThisServer("/api/voice/presets/in-use/voices", (body) => body as { inUse: VoicesInUse | null }, { workedOutFrom: list }), due: { on: ["config", "own-voices"] } } : null);
 
 export interface ModelOnThisComputer {
   id: string;
@@ -122,9 +122,9 @@ export function useSavedPresets(): Shown<VoicePresets> {
   return useVoiceRead(workedOutFrom === null ? null : ofThisServer(PRESETS_PATH, (body) => snapshotArrays(body as VoicePresets, "builtIn", "own"), { workedOutFrom }));
 }
 
-export function useOfferedParts(): Shown<VoiceParts> {
+export function useOfferedParts(isWanted = true): Shown<VoiceParts> {
   const workedOutFrom = useWhatPresetsAreWorkedOutFrom();
-  return useVoiceRead(workedOutFrom === null ? null : ofThisServer("/api/voice/parts", (body) => snapshotArrays(body as VoiceParts, "thinks", "hears", "speaks"), { workedOutFrom }));
+  return useVoiceRead(!isWanted || workedOutFrom === null ? null : ofThisServer("/api/voice/parts", (body) => snapshotArrays(body as VoiceParts, "thinks", "hears", "speaks"), { workedOutFrom }));
 }
 
 export function useVoiceReadsThatFailed(): { nothingToShow: boolean; askAgain(): Promise<unknown> } {

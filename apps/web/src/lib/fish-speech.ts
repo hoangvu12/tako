@@ -67,7 +67,7 @@ export function createClip() {
   };
 }
 
-export function encodeWav(frames: Float32Array[]): Uint8Array<ArrayBuffer> {
+export function encodeWav(frames: readonly Float32Array[], sampleRate = SAMPLE_RATE): Uint8Array<ArrayBuffer> {
   const samples = frames.reduce((n, frame) => n + frame.length, 0);
   const out = new DataView(new ArrayBuffer(44 + samples * 2));
   const text = (at: number, value: string) => [...value].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
@@ -77,8 +77,8 @@ export function encodeWav(frames: Float32Array[]): Uint8Array<ArrayBuffer> {
   out.setUint32(16, 16, true);
   out.setUint16(20, 1, true);
   out.setUint16(22, 1, true);
-  out.setUint32(24, SAMPLE_RATE, true);
-  out.setUint32(28, SAMPLE_RATE * 2, true);
+  out.setUint32(24, sampleRate, true);
+  out.setUint32(28, sampleRate * 2, true);
   out.setUint16(32, 2, true);
   out.setUint16(34, 16, true);
   text(36, "data");
