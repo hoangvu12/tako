@@ -6,6 +6,7 @@ export interface Turn {
   readonly heard: string;
   readonly knows: string;
   uses(tool: string, input: Record<string, unknown>): Promise<string>;
+  writes(piece: string): void;
 }
 export type Answer = (turn: Turn) => Promise<string>;
 export type Answers = Readonly<Record<string, Answer>>;

@@ -49,6 +49,10 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   several keys fit, the one said last counts. When none fits, the pretend AI refuses and the test goes red at once. A last `"program"` gives the bot the pretend
   Claude program instead of the pretend web AI; each of its turns costs one dollar, and a turn of the web AI has no price. When a tool failed, let the answer say so ("I can't …", "It was blocked"),
   or Tako asks the bot again.
+- **Let a bot write in pieces.** `turn.writes("The owl sleeps ")` sends a piece at once, and the returned text is the last one.
+  Only in a thread that a bot started: there `page.showsBeingWritten(bot)` is what stands there so far, and the first 24
+  characters come together. In its own chat a bot speaks with `send_message`, so an answer comes whole and written pieces stay
+  hidden.
 - **Wait until something is seen.** `person.sees(bot, text)`, `person.isAskedOnACard(bot)`, `post.getsOne()`, and in a window
   `shows(…)`. They end the moment it is there. Need another? Add it to the base with `until` of `live-connection.ts`, which
   looks again at each piece of news. Never wait for a time.

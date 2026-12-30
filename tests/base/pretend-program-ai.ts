@@ -40,6 +40,10 @@ class TurnInTheProgram implements Turn {
     this.#tools = tools;
   }
 
+  writes(): void {
+    throw new Error("the pretend Claude program does not write in pieces yet");
+  }
+
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
     const id = `toolu-${++TurnInTheProgram.#made}`;
     this.#says({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__agents__${tool}`, input }] } });

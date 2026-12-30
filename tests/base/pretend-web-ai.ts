@@ -42,8 +42,13 @@ class TurnOverTheWeb implements Turn {
     this.#result.resolve(result);
   }
 
+  writes(piece: string): void {
+    this.#sends({ content: piece }, null);
+  }
+
   says(text: string): void {
-    if (this.#offered("send_message")) this.#calls("send_message", { text, end_turn: true });
+    const isWritingAlready = this.#reply.headersSent;
+    if (!isWritingAlready && this.#offered("send_message")) this.#calls("send_message", { text, end_turn: true });
     else this.#streams({ content: text }, "stop");
   }
 
@@ -60,9 +65,14 @@ class TurnOverTheWeb implements Turn {
   }
 
   #streams(said: Record<string, unknown>, ending: "stop" | "tool_calls"): void {
-    const frame = (delta: Record<string, unknown>, finish_reason: string | null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
-    this.#reply.writeHead(200, { "content-type": "text/event-stream" });
-    this.#reply.end(frame(said, null) + frame({}, ending) + "data: [DONE]\n\n");
+    this.#sends(said, null);
+    this.#sends({}, ending);
+    this.#reply.end("data: [DONE]\n\n");
+  }
+
+  #sends(delta: Record<string, unknown>, finish_reason: "stop" | "tool_calls" | null): void {
+    if (!this.#reply.headersSent) this.#reply.writeHead(200, { "content-type": "text/event-stream" });
+    this.#reply.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
   }
 }
 

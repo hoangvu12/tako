@@ -63,6 +63,17 @@ export const MAP = {
       "K4.1": ["Asked to copy a voice, a bot only puts a card in the chat", "Whatever the bot sends, no voice is made without the person's own press"],
     },
   },
+  "T-A1": {
+    says: "A person writes, and the bot answers",
+    code: ["apps/server/routes/bot-messages.ts", "apps/server/store.ts", "apps/server/host/sse-replay.ts", "apps/server/drivers/openai-chat.ts", "apps/server/runtime"],
+    cases: {
+      "A1.1": [
+        "A message that is sent shows at once, before the bot has answered, and then the answer under it",
+        "In a thread that the bot started, the answer arrives piece by piece while the bot writes it",
+        "Both answers are still there, whole and once, when the chat is opened again",
+      ],
+    },
+  },
   "T-A6": {
     says: "Words added while a bot works are read once, in the order typed",
     code: ["apps/server/host/turn-sends.ts", "apps/server/host/quick-replies.ts", "apps/server/steer-queue.ts", "apps/server/routes/bot-messages.ts", "apps/server/drivers/openai-chat.ts", "apps/server/drivers/steered-messages.ts"],
@@ -71,6 +82,11 @@ export const MAP = {
         "Words added while the bot writes its last words are answered, also when it needs a tool for them",
         "So are words added while it writes the end of that answer",
         "Each answer comes once, and then the bot is done",
+      ],
+      "A5.3": [
+        "Words that are to wait stand in the queue, and not yet in the chat",
+        "Send now gives all of them to the bot in the work it is doing, in the order typed",
+        "Each stands in the chat once, and nothing waits or is answered a second time",
       ],
     },
   },
