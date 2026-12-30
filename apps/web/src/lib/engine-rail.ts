@@ -1,15 +1,7 @@
 import type { InstanceInfo } from "@/state/store";
-import { phoneApp } from "./store-app";
-
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+import { onServerMachine } from "./server-machine";
 
 /** A ChatGPT plan sign-in opens a browser on the server's machine and waits on that machine's loopback. */
-function onServerMachine(): boolean {
-  if (phoneApp()) return false;
-  const host = globalThis.location?.hostname;
-  return !host || LOOPBACK.has(host);
-}
-
 export function signInRefusedHere(instance: Pick<InstanceInfo, "snapshot">, here = onServerMachine()): boolean {
   if (instance.snapshot.chatgptPlan !== true || instance.snapshot.authenticated === true) return false;
   return Boolean(instance.snapshot.authenticationUnavailableReason) || !here;

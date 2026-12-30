@@ -5,6 +5,7 @@ import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe"
 import { noteTurnEvent } from "@/state/turn-status"; import { noteContextEvent } from "@/state/live-context";
 import { noteReplyEvent, noteReplyLanded, noteReplyMissed } from "@/state/live-reply";
 import { saidOnACall } from "@/lib/hidden-chat-line";
+import { onServerMachine } from "@/lib/server-machine";
 
 export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_EVENTS_STALE_MS = 40_000;
@@ -220,7 +221,7 @@ function browserPlatform(overrides: Partial<LiveEventsPlatform>): LiveEventsPlat
         : undefined),
     isVisible:
       overrides.isVisible ?? (() => !browserDocument || browserDocument.visibilityState === "visible"),
-    isOnline: overrides.isOnline ?? (() => globalThis.navigator?.onLine !== false),
+    isOnline: overrides.isOnline ?? (() => onServerMachine() || globalThis.navigator?.onLine !== false),
     now: overrides.now ?? Date.now,
     random: overrides.random,
     cloudAnswers: overrides.cloudAnswers ?? (() => fetch("/api/health", { cache: "no-store", headers: BACKGROUND_HEADERS, signal: AbortSignal.timeout(LIVE_EVENTS_ANSWER_WAIT_MS) })

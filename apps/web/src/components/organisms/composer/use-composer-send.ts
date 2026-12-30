@@ -16,6 +16,7 @@ import { phoneApp } from "@/lib/store-app";
 import { serializeThreadRefs } from "@/lib/thread-refs";
 import { takeMarkedPictures } from "@/lib/unsent-marks";
 import { phoneOffline } from "@/mobile/network";
+import { needsNoNetwork } from "@/lib/server-machine";
 import { useStore, type Bot, type Message } from "@/state/store";
 import type { FollowUp } from "../../../../../../packages/shared/follow-up";
 import type { useBoxDictation } from "./use-box-dictation";
@@ -49,7 +50,7 @@ export function useComposerSend({ bot, threadId, field, files, attachments, setA
   onConsumeReply?: () => void;
   onRestoreReply?: (message: Message, threadId: string) => void;
 }) {
-  const { dispatch } = useStore();
+  const { state: { connected }, dispatch } = useStore();
   const ask = useAskOnBotDevice();
   const { threads, currentBotId } = useThreadRefs();
   const { draftId } = field;
@@ -101,7 +102,7 @@ export function useComposerSend({ bot, threadId, field, files, attachments, setA
       ...(sentMode === "goal" ? {} : { refs: refPicks.refs(body) }),
     };
     const followUp = chosen ?? usualFollowUp;
-    const settled = phoneApp() || phoneOffline() ? () => {} : holdUntilTurn(sent.sendId);
+    const settled = phoneApp() || (phoneOffline() && !needsNoNetwork(connected)) ? () => {} : holdUntilTurn(sent.sendId);
     if (bot) {
       const points = sentMode === "goal" ? null : takePointedChips(threadId), inView = sentMode === "goal" || points ? undefined : canvasInView(threadId);
       const putMarksBack = takeMarkedPictures(attachments.flatMap((one) => attachmentUnsent(one) ? [] : [one.id]));

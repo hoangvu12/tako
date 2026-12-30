@@ -29,7 +29,8 @@ it("says the app is reconnecting once the live stream has been down for a moment
   expect(container.textContent).toBe("");
 });
 
-it("says the device is offline at once when the stream is down", () => {
+it("says the device is offline at once when the stream to a Tako elsewhere is down", () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("https://bots.example.test/");
   draw(false);
   act(() => { window.dispatchEvent(new Event("offline")); });
   expect(container.textContent).toContain(t("liveConnection.offline"));

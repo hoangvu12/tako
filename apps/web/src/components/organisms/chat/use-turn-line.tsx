@@ -16,6 +16,7 @@ import { personStoppedLastTurn } from "@/lib/stop-tail";
 import { phoneApp } from "@/lib/store-app";
 import { lineBackAfterReplyMs, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "@/lib/turn-tail";
 import { useOffline } from "@/mobile/network";
+import { needsNoNetwork } from "@/lib/server-machine";
 import { useLiveReplyActive } from "@/state/live-reply";
 import { waitsForNetwork } from "@/state/network-wait";
 import { followSentTurn, useSentTurn } from "@/state/sent-turn";
@@ -79,7 +80,7 @@ export function useTurnLine({ bot, messages, windowed, lastTyped, showsRows, sho
   const mountDelay = sent ? 0 : lifeDraw(seed, "mount", STATUS_MOUNT_MS);
   const mountDue = useReached(!turnBusy ? null : turnStartedAt && messages.length > 0 ? turnStartedAt + mountDelay : 0);
 
-  const networkWait = waitsForNetwork(messages, useOffline());
+  const networkWait = waitsForNetwork(messages, useOffline() && !needsNoNetwork(state.connected));
   const teammatesWorking = !bot.busy && Boolean(bot.waitingForTeammates);
   const importing = useNotesWork(bot.id);
   const greetingWritten = useGreetingPending(threadId, showsRows);
