@@ -28,7 +28,8 @@ async function offerOf<Id extends string>(from: Id, shelf: ModelShelf, hasKey: b
   return { from, hasKey, recommended: offered(shelf.recommended), rest, models: models.map(offered) };
 }
 
-const offeredHere = ({ line, downloadedAs, bytes, state, runsOn, slowWithoutGpu, ...model }: ModelToPick): OfferedModel => ({ ...offered(model), line, onComputer: { downloadedAs, bytes, state, ...(runsOn ? { runsOn } : {}), ...(slowWithoutGpu ? { slowWithoutGpu } : {}) } });
+const offeredHere = ({ line, downloadedAs, bytes, state, runsOn, copiesVoices, notForCommercialUse, slowWithoutGpu, ...model }: ModelToPick): OfferedModel =>
+  ({ ...offered(model), line, onComputer: { downloadedAs, bytes, state, runsOn, copiesVoices, notForCommercialUse, slowWithoutGpu } });
 
 function localOffer(part: ModelGroup, { bundle }: Offering): PartOffer<"local">[] {
   const used = modelUsedHere(part, undefined, bundle);

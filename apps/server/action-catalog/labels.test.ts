@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { SAVED_MODEL_USES } from "../../../packages/shared/voice-services.ts";
@@ -40,6 +40,9 @@ function notFoundByLabel(labels: ActionLabels<ActionLabel>, language?: string): 
     return !choice || hit.choices.some((line) => line.endsWith(`: ${choice}`)) ? [] : [`searching "${words}" shows ${id} without ${choice}`];
   }));
 }
+
+beforeAll(() => { vi.stubEnv("TAKO_FOUR_VOICES", "1"); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 describe("an Action's labels", () => {
   it("name the control of every Action that changes something, or say why it has none", () => {

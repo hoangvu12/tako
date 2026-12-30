@@ -31,6 +31,7 @@ import { CalmUntilInUse, LiveRows, PartRow, partTitle, PartValue, type AddKey } 
 import { PresetName, UnsavedHead } from "./PresetName";
 import { downloadOf, nameOf, partsLine, serviceOf } from "./presets";
 import { usePresetChanges, usePresetsAsSavedNow, type PresetsRead } from "./preset-calls";
+import { RunsOnRow } from "./RunsOnRow";
 import { SpeaksRow } from "./SpeaksRow";
 import { ThinksPicker } from "./ThinksPicker";
 import { Card } from "@/components/molecules/RowGroup";
@@ -190,7 +191,7 @@ function UnsavedPreset({ draft, presets, offers, services }: { draft: Draft; pre
         line={madeFrom ? t("voice.presets.madeFrom", { preset: nameOf(madeFrom) }) : t("voice.presets.yourPreset")} triesToLeave={draft.triesToLeave} saving={saving} problem={problem}
         onName={nameDraft} onSave={() => void saveIt()} onDiscard={() => { dropDraft(); if (draft.from === NEW_PRESET) back(); }} />
       <div inert={saving} className="contents">
-        <Card label={t("voice.presets.theCall")} data-settings-block="voice-preset-unsaved"><CalmUntilInUse.Provider value>{changeableRows({ ...shown, needs: needsToSay }, offers, changes, setKeyFor, { thinksWas: draft.thinksWas })}</CalmUntilInUse.Provider></Card>
+        <Card label={t("voice.presets.theCall")} data-settings-block="voice-preset-unsaved"><CalmUntilInUse.Provider value>{changeableRows({ ...shown, needs: needsToSay }, offers, changes, setKeyFor, { thinksWas: draft.thinksWas })}<RunsOnRow preset={shown} offers={offers} /></CalmUntilInUse.Provider></Card>
       </div>
       {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused onItsWay={keyIsOnItsWay(keyToAdd.id)} />}
     </>
@@ -289,7 +290,7 @@ export function PresetPage({ id }: { id: string }) {
           <>
             <UseGroup inUse={inUse} worksNow={!cannotBeUsedYet} action={t("voice.settings.useForCalls")} actions={actions} busy={busy}
               blocked={cannotBeUsedYet || agentsWanted} size={aDownloadRuns ? null : downloadOf(preset)} sizeWhenShown={downloadOf(preset)}
-              onAct={() => void change(useForCalls)} onStop={() => void change(stopUsing)} rows={[...rows, <ProgramTheModelsRunOn key="program" preset={preset} offers={offers} />]}
+              onAct={() => void change(useForCalls)} onStop={() => void change(stopUsing)} rows={[...rows, <RunsOnRow key="runs-on" preset={preset} offers={offers} />, <ProgramTheModelsRunOn key="program" preset={preset} offers={offers} />]}
               footnote={underTheCall && <span className="block max-sm:min-h-[2lh]">{underTheCall}</span>} />
             {keyToAdd && <KeyGroup key={keyToAdd.id} service={keyToAdd} agentStays={false} startsFocused onItsWay={keyIsOnItsWay(keyToAdd.id)} />}
             {dictationGroup}

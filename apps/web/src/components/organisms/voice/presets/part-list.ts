@@ -144,7 +144,7 @@ export async function downloadWhatItMisses(preset: Pick<WirePreset, "needs">): P
 
 function asHereNow(model: OfferedModel, here: readonly ModelOnThisComputer[]): OfferedModel {
   const now = here.find(({ id }) => id === model.onComputer?.downloadedAs);
-  return now ? { ...model, onComputer: { downloadedAs: now.id, bytes: now.bytes, state: now.state } } : model;
+  return now ? { ...model, onComputer: { ...model.onComputer, downloadedAs: now.id, bytes: now.bytes, state: now.state } } : model;
 }
 
 export const offersAsOnThisComputerNow = <Offered extends Offer>(offers: readonly Offered[], here: readonly ModelOnThisComputer[]): Offered[] =>

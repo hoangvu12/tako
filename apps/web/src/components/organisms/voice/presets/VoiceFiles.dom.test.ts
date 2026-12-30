@@ -109,7 +109,7 @@ describe("Voice files", () => {
     await showTheVoicePage();
     expect(opener().textContent).toBe("Voice files2 models, 185 MB");
     await press(opener());
-    expect(files().map((file) => file.textContent)).toEqual(["MoonshineHears, 67 MB. Used by calls and dictationRemove", "KokoroSpeaks, 106 MB. Used by callsRemove", "What the models run on12 MB. The models need it"]);
+    expect(files().map((file) => file.textContent)).toEqual(["MoonshineHears, 67 MB. Used by calls and dictationRemove", "KokoroSpeaks, 106 MB. Used by callsRemove", "Files the models share12 MB. The models need it"]);
     expect(total()).toBe("185 MB in total");
   });
 
@@ -118,7 +118,7 @@ describe("Voice files", () => {
     await press(opener());
     await press(removeButton("kokoro"));
     expect(home.removed).toEqual(["kokoro"]);
-    expect(files().map((file) => file.textContent)).toEqual(["MoonshineHears, 67 MB. Used by calls and dictationRemove", "What the models run on12 MB. The models need it"]);
+    expect(files().map((file) => file.textContent)).toEqual(["MoonshineHears, 67 MB. Used by calls and dictationRemove", "Files the models share12 MB. The models need it"]);
     expect(total()).toBe("79 MB in total");
     await press(removeButton("moonshine"));
     expect(files()).toEqual([]);
@@ -130,7 +130,7 @@ describe("Voice files", () => {
     await showTheVoicePage();
     expect(opener().textContent).toBe("Voice files2 models, 82 MB");
     await press(opener());
-    expect(files().map((file) => file.textContent)).toEqual(["TinyASR, EnglishHears, 33 MBRemove", "TinyASR, VietnameseHears, 37 MBRemove", "What the models run on12 MB. The models need it"]);
+    expect(files().map((file) => file.textContent)).toEqual(["TinyASR, EnglishHears, 33 MBRemove", "TinyASR, VietnameseHears, 37 MBRemove", "Files the models share12 MB. The models need it"]);
   });
 
   it("lets the person remove the program the models run on when no model is left beside it", async () => {
@@ -138,7 +138,7 @@ describe("Voice files", () => {
     await showTheVoicePage();
     expect(opener().textContent).toBe("Voice filesNo models downloaded yet.");
     await press(opener());
-    expect(files().map((file) => file.textContent)).toEqual(["What the models run on12 MBRemove"]);
+    expect(files().map((file) => file.textContent)).toEqual(["Files the models share12 MBRemove"]);
     expect(total()).toBe("12 MB in total");
     await press(removeButton("program"));
     expect(home.removed).toEqual(["everything"]);

@@ -9,8 +9,8 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import { secondLine, Warning } from "../choose/ModelRow";
-import { cancelDownload, downloadSize, useModelsOnThisComputer } from "../choose/services";
-import { DownloadBar, megabytes } from "./DownloadBar";
+import { cancelDownload, downloadSize, sizesSoFar, useModelsOnThisComputer } from "../choose/services";
+import { DownloadBar } from "./DownloadBar";
 import { downloadWhatItMisses, missesOnlyTheProgram, modelOnThisComputer, programItMisses, type ListedPart, type Offer } from "./part-list";
 import { CalmUntilInUse, PartSize } from "./PartRow";
 
@@ -34,7 +34,7 @@ export function ProgramTheModelsRunOn({ preset, offers }: { preset: WirePreset; 
   const waitedFor = programFiles.filter(({ path }) => waitedForOnThisVisit.current.has(path));
   const whole = waitedFor.reduce((sum, { bytes }) => sum + bytes, 0), received = waitedFor.reduce((sum, { bytes, bytesLeft }) => sum + bytes - bytesLeft, 0);
   const arrivingWith = itsModels.filter(({ state }) => state.phase === "downloading");
-  const soFar = { done: megabytes(received), size: downloadSize(whole) };
+  const soFar = sizesSoFar(received, whole);
   const downloading = arrivingWith.length > 0 ? t("voice.parts.downloading", soFar) : undefined;
   const waitOnlyForIt = itsModels.filter(({ state, bytes }) => (state.phase === "failed" || state.phase === "unfinished" || state.phase === "downloading") && state.received >= bytes);
   const failed = waitOnlyForIt.flatMap(({ state }) => (state.phase === "failed" ? [state] : []))[0];
@@ -48,7 +48,7 @@ export function ProgramTheModelsRunOn({ preset, offers }: { preset: WirePreset; 
   return (
     <div data-setting-row="" data-voice-program-line="" className={cn(rowCls, "min-h-[52px] gap-x-3 max-sm:flex-wrap")}>
       <span aria-hidden="true" className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-ink-secondary"><HardDrive size={15} /></span>
-      <RowText title={t("voice.files.program")} hint={refusal ? <Warning>{refusal}</Warning> : !missing ? secondLine(t("voice.local.downloaded")) : stopped ?? (calm ? undefined : secondLine(downloading ?? downloadSize(need.bytes)))} />
+      <RowText title={t("voice.files.shared")} hint={refusal ? <Warning>{refusal}</Warning> : !missing ? secondLine(t("voice.local.downloaded")) : stopped ?? (calm ? undefined : secondLine(downloading ?? downloadSize(need.bytes)))} />
       {missing && (calm || (onlyTheProgramIsLeft && (downloading || offersDownload))) && (
         <div className={cn(rowEndCls, "max-sm:basis-full")}>
           {calm && <PartSize>{downloadSize(need.bytes)}</PartSize>}

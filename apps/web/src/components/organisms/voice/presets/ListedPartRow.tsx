@@ -9,10 +9,10 @@ import { phoneApp } from "@/lib/store-app";
 import { settingsAsSavedNow } from "@/state/server-data/voice";
 import { useStore } from "@/state/store";
 import { secondLine, Warning } from "../choose/ModelRow";
-import { cancelDownload, downloadedSoFar, downloadModel, downloadSize, serviceName, useModelsOnThisComputer } from "../choose/services";
+import { cancelDownload, downloadedSoFar, downloadModel, downloadSize, serviceName, sizesSoFar, useModelsOnThisComputer } from "../choose/services";
 import { ServiceLogo } from "../choose/ServiceLogo";
 import { servicePage } from "../choose/VoicePages";
-import { DownloadBar, megabytes } from "./DownloadBar";
+import { DownloadBar } from "./DownloadBar";
 import type { MixOnTheWire } from "./HearsRow";
 import { fileToDownloadFor, forgetItWasRemoved, forgetThinkingThatLeft, modelOnThisComputer, offersAsOnThisComputerNow, OWN_SERVER, savePart, wasRemovedByThePerson, type ListedPart, type Offer, type PartPick } from "./part-list";
 import { PartList, type FollowsCalls, type ThisPhone } from "./PartList";
@@ -73,7 +73,7 @@ export function ListedPartRow({ part, preset: asThePageReadIt, offers: asThePage
     if (!onPick) await showAsTheServerHasIt();
   };
   const properName = saved.model === undefined ? undefined : offers.flatMap((offer) => (offer.from === from ? [offer.recommended, ...offer.models] : [])).find(({ id }) => id === saved.model)?.name;
-  const soFar = arriving && { done: megabytes(arriving.received), size: downloadSize(arriving.whole) };
+  const soFar = arriving && sizesSoFar(arriving.received, arriving.whole);
   const downloading = phase === "downloading" && soFar && arriving ? (waitsQuietly ? downloadedSoFar(arriving.received, arriving.whole) : t("voice.parts.downloading", soFar)) : undefined;
   const stoppedWithoutAFault = phase === "unfinished" && soFar ? t("voice.parts.downloadStopped", soFar) : undefined;
   const stopped = !soFar || !here ? undefined

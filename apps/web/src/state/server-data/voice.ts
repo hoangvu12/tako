@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import type { ConfigStatus } from "@/state/config-status";
 import type { ChangedPreset, PartsChange, PresetParts, VoiceParts, VoicePresets, WirePreset } from "../../../../../packages/shared/voice-presets";
+import type { RunsOnPick } from "../../../../../packages/shared/own-voices";
 import type { ElevenLabsAgent, ElevenLabsAgentRefusal, ElevenLabsAgentState, KeyVerdict, LocalModelState, ModelUse, SpeedChoice, Voice, VoiceModels, VoiceServiceStatus, VoiceSettings } from "../../../../../packages/shared/voice-services";
 import type { VoicesInUse } from "../../../../../packages/shared/wire";
 import { snapshotArrays } from "../api";
@@ -88,6 +89,8 @@ export async function changeVoiceFiles(act: "prepare" | "cancel" | "remove", mod
   if (act === "remove") await saved("DELETE", model === undefined ? LOCAL_PATH : `${LOCAL_PATH}?model=${encodeURIComponent(model)}`);
   else await saved("POST", `${LOCAL_PATH}/${act}`, model === undefined ? {} : { model });
 }
+
+export const pickWhatItRunsOn = (model: string, on: RunsOnPick): Promise<unknown> => saved("PUT", `${LOCAL_PATH}/runs-on`, { model, on });
 
 export type AgentChoice = { whose: "tako" } | { whose: "own"; id: string };
 export type OwnAgents = { agents: readonly ElevenLabsAgent[] } | { trouble: Exclude<ElevenLabsAgentRefusal["reason"], "not-ready"> };

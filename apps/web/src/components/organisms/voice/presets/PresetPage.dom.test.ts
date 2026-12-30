@@ -231,23 +231,23 @@ describe("a preset opened", () => {
     home.programStillToCome = { left: 12 * MB, arriving: false };
     home.presets = { ...home.presets, inUse: "daily-calls" };
     await open("daily-calls");
-    expect(programLine()!.textContent).toBe("What the models run on12 MBDownload");
+    expect(programLine()!.textContent).toBe("Files the models share12 MBDownload");
     expect(part("hears").textContent).toBe("HearsTurns what you say into text.Moonshine");
     expect(theCall().querySelector("[data-settings-group-head]")!.textContent).toBe("The callIn use12 MB to downloadStop using");
     await press(programLine()!.querySelector("button")!);
     expect(home.askedOfThisComputer).toEqual(["download moonshine"]);
-    expect(programLine()!.textContent).toBe("What the models run onDownloading, 3 of 12 MBCancel");
+    expect(programLine()!.textContent).toBe("Files the models shareDownloading, 3 of 12 MBCancel");
     expect(programLine()!.querySelector("[role='progressbar']")!.getAttribute("aria-valuenow")).toBe("25");
     await press(programLine()!.querySelector("button")!);
     expect(home.askedOfThisComputer).toEqual(["download moonshine", "cancel moonshine"]);
-    expect(programLine()!.textContent).toBe("What the models run on12 MBDownload");
+    expect(programLine()!.textContent).toBe("Files the models share12 MBDownload");
   });
 
   it("shows the program's size and no Download in a preset nobody uses", async () => {
     home.downloaded = true;
     home.programStillToCome = { left: 12 * MB, arriving: false };
     await open("daily-calls");
-    expect(programLine()!.textContent).toBe("What the models run on12 MB");
+    expect(programLine()!.textContent).toBe("Files the models share12 MB");
     expect(programLine()!.querySelector("button")).toBeNull();
     expect(theCall().querySelector("[data-settings-group-head]")!.textContent).toBe("The call12 MB to downloadUse for calls");
   });
@@ -260,7 +260,7 @@ describe("a preset opened", () => {
     expect(part("hears").textContent).toBe("HearsTurns what you say into text.Moonshine");
     await press([...programLine()!.querySelectorAll("button")].find((one) => one.textContent === "Resume")!);
     expect(home.askedOfThisComputer).toEqual(["download moonshine"]);
-    expect(programLine()!.textContent).toBe("What the models run onDownloading, 3 of 12 MBCancel");
+    expect(programLine()!.textContent).toBe("Files the models shareDownloading, 3 of 12 MBCancel");
   });
 
   it("names the program under the card when calls wait for nothing else", async () => {
@@ -274,7 +274,7 @@ describe("a preset opened", () => {
   it("shows the program's line with its size and no button of its own while a model is missing too", async () => {
     home.programStillToCome = { left: 12 * MB, arriving: false };
     await open("daily-calls");
-    expect(programLine()!.textContent).toBe("What the models run on12 MB");
+    expect(programLine()!.textContent).toBe("Files the models share12 MB");
     expect(theCall().querySelector("[data-settings-group-head]")!.textContent).toBe("The call197 MB to downloadUse for calls");
   });
 
@@ -283,11 +283,11 @@ describe("a preset opened", () => {
     home.programStillToCome = { left: 12 * MB, arriving: false };
     home.programFiles = { moonshine: [shared, forMoonshine], kokoro: [shared, forKokoro] };
     await open("daily-calls");
-    expect(programLine()!.textContent).toBe("What the models run on12 MB");
+    expect(programLine()!.textContent).toBe("Files the models share12 MB");
     home.downloading = true;
     home.programFiles = { moonshine: [{ ...shared, bytesLeft: 0 }, { ...forMoonshine, bytesLeft: 1 * MB }], kokoro: [{ ...shared, bytesLeft: 0 }, forKokoro] };
     await open("daily-calls");
-    expect(programLine()!.textContent).toBe("What the models run onDownloading, 5 of 12 MB");
+    expect(programLine()!.textContent).toBe("Files the models shareDownloading, 5 of 12 MB");
   });
 
   it("has no line for the program once the program is there", async () => {

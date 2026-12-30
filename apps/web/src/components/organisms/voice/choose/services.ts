@@ -3,7 +3,7 @@ import {
   type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
 } from "../../../../../../../packages/shared/voice-services";
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
 import type { ConfigStatus } from "@/state/config-status";
 import {
@@ -95,9 +95,13 @@ export function useCallVoices(): CallVoices | null {
   };
 }
 
-const megabytes = (bytes: number): string => String(Math.round(bytes / 1_000_000));
-export const downloadSize = (bytes: number): string => `${megabytes(bytes)} MB`;
-export const downloadedSoFar = (received: number, whole: number): string => t("voice.local.progress", { done: megabytes(received), size: downloadSize(whole) });
+const megabytes = (bytes: number): number => Math.round(bytes / 1_000_000);
+const countsInGigabytes = (bytes: number): boolean => megabytes(bytes) >= 1_000;
+export const downloadSize = (bytes: number): string =>
+  countsInGigabytes(bytes) ? `${new Intl.NumberFormat(activeLocale(), { maximumFractionDigits: 1 }).format(bytes / 1_000_000_000)} GB` : `${megabytes(bytes)} MB`;
+export const sizesSoFar = (received: number, whole: number): { done: string; size: string } =>
+  ({ done: countsInGigabytes(whole) ? downloadSize(received) : String(megabytes(received)), size: downloadSize(whole) });
+export const downloadedSoFar = (received: number, whole: number): string => t("voice.local.progress", sizesSoFar(received, whole));
 
 export const useLocalVoice = (): LocalVoice | null => useVoiceOnThisComputer().value;
 

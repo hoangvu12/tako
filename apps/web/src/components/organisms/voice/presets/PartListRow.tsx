@@ -6,9 +6,9 @@ import { InDrawer } from "@/components/molecules/Window";
 import { Check, Monitor } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
-import { downloadedSoFar, downloadSize, serviceName, type ModelOnThisComputer } from "../choose/services";
+import { downloadedSoFar, downloadSize, serviceName, useVoiceSettings, type ModelOnThisComputer } from "../choose/services";
 import { ServiceLogo } from "../choose/ServiceLogo";
-import { languagesIn } from "./hearing-languages";
+import { languagesIn, whatACopyingModelSpeaks } from "./hearing-languages";
 import { OWN_SERVER, type ListedRow } from "./part-list";
 
 export const BEFORE_THE_NAME = "shrink-0 drawer:me-4";
@@ -39,10 +39,16 @@ export const opensOf = (row: ListedRow): boolean => row.kind === "add-language" 
 export const isOpen = (row: ListedRow): boolean => "open" in row && row.open;
 export const isStrayClick = (row: ListedRow, on: EventTarget | null): boolean => on !== null && row.kind === "language-file" && row.file.state.phase === "downloading" && !(on instanceof Element && on.closest("[data-voice-part-list-cancel]"));
 
+function linesUnder({ model, offer }: Extract<ListedRow, { kind: "on-computer" }>, language: string): string[] {
+  const { line, onComputer } = model;
+  const limits = [onComputer?.notForCommercialUse && t("voice.models.notCommercial"), onComputer?.slowWithoutGpu && t("voice.models.slowWithoutGpu")].filter((one) => typeof one === "string");
+  return [...(onComputer?.copiesVoices ? [whatACopyingModelSpeaks(model, offer.models, language, activeLocale())] : line ? [t(`voice.models.${line}`)] : []), ...limits];
+}
+
 export function RowBody({ row, reading }: { row: ListedRow; reading: boolean }) {
-  const isInDrawer = use(InDrawer);
+  const isInDrawer = use(InDrawer), language = useVoiceSettings().voice?.language ?? "auto";
   if (row.kind === "on-computer") {
-    const { line, onComputer } = row.model, size = onComputer && (row.opens || onComputer.state.phase !== "downloading") ? downloadSize(onComputer.bytes) : null;
+    const { onComputer } = row.model, size = onComputer && (row.opens || onComputer.state.phase !== "downloading") ? downloadSize(onComputer.bytes) : null;
     const says = size && row.opens ? t("voice.parts.sizePerLanguage", { size }) : size;
     return (
       <>
@@ -52,7 +58,7 @@ export function RowBody({ row, reading }: { row: ListedRow; reading: boolean }) 
             <span className="flex min-w-0 items-center gap-x-2"><span className="min-w-0 truncate">{row.model.name}</span>{row.opens && <Chevron open={row.open} />}</span>
             {isInDrawer && says && <span className="text-body text-ink-secondary tabular-nums">{says}</span>}
           </span>
-          {line && <span data-voice-part-list-hint="" className={SECOND_LINE}>{t(`voice.models.${line}`)}</span>}
+          {linesUnder(row, language).map((words) => <span key={words} data-voice-part-list-hint="" className={SECOND_LINE}>{words}</span>)}
         </span>
         {!isInDrawer && <span data-voice-part-list-size="" className={cn(AT_THE_END, "tabular-nums", row.open && "max-sm:col-span-2")}>{says}</span>}
         {!row.open && <OnComputerState model={row.model} />}

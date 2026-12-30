@@ -4,9 +4,9 @@ import { KOKORO, LOCAL_MODELS, MOONSHINE, NEUTTS, PEEL, PHONON, POKKA, POKKA_MIN
 import { fileToHearWith, type SpokenLanguages } from "../../local-voice/tinyasr-languages.ts";
 import { heardOnThisComputer } from "../languages.ts";
 
-const BEST_FIRST: Readonly<Record<ModelGroup, readonly string[]>> = { hear: [TINYASR_ID, MOONSHINE.id, PEEL.id], speak: [PHONON.id, KOKORO.id, POKKA_MINI.id, NEUTTS.id, POKKA.id, REVERB.id] };
+const BEST_FIRST: Readonly<Record<ModelGroup, readonly string[]>> = { hear: [TINYASR_ID, MOONSHINE.id, PEEL.id], speak: [PHONON.id, KOKORO.id, NEUTTS.id, POKKA_MINI.id, POKKA.id, REVERB.id] };
 
-export interface ModelToPick extends Pick<ShelvedModel, "id" | "name" | "languages" | "line" | "bytes" | "bytesLeft" | "state"> {
+export interface ModelToPick extends Pick<ShelvedModel, "id" | "name" | "languages" | "line" | "copiesVoices" | "notForCommercialUse" | "bytes" | "bytesLeft" | "state"> {
   downloadedAs: string;
   knowsTheLanguage: boolean;
   runsOn?: RunsOn;
@@ -21,10 +21,10 @@ export function modelsToPick(part: ModelGroup, onTheShelf: readonly ShelvedModel
   return BEST_FIRST[part].flatMap((id) => {
     const files = onTheShelf.filter(({ pickedAs, runsHere }) => pickedAs === id && runsHere), wanted = files.length > 1 ? fileToHearWith(spoken, files) : files[0];
     if (!wanted) return [];
-    const { name, line, bytes, bytesLeft, state } = wanted;
+    const { name, line, copiesVoices, notForCommercialUse, bytes, bytesLeft, state } = wanted;
     const knowsTheLanguage = part === "speak" || id === TINYASR_ID || heardOnThisComputer(spoken.ofCalls);
     const runsOn = state.phase === "ready" ? runsOnOf(id) : undefined, usesTheGpu = runsOn?.choice === "open" && runsOn.now === "gpu";
-    return [{ id, name, line, bytes, bytesLeft, state, knowsTheLanguage, downloadedAs: wanted.id, languages: [...new Set(files.flatMap(({ languages }) => languages))], ...(runsOn ? { runsOn } : {}), ...(id === REVERB.id && !usesTheGpu ? { slowWithoutGpu: true } : {}) }];
+    return [{ id, name, line, copiesVoices, notForCommercialUse, bytes, bytesLeft, state, knowsTheLanguage, downloadedAs: wanted.id, languages: [...new Set(files.flatMap(({ languages }) => languages))], ...(runsOn ? { runsOn } : {}), ...(id === REVERB.id && !usesTheGpu ? { slowWithoutGpu: true } : {}) }];
   });
 }
 

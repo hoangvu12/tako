@@ -22,7 +22,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import type { KeyId } from "@/components/organisms/keys/key-catalog";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
-import { downloadedSoFar, downloadSize, serviceName, type ServiceId } from "@/components/organisms/voice/choose/services";
+import { downloadedSoFar, downloadSize, serviceName, sizesSoFar, type ServiceId } from "@/components/organisms/voice/choose/services";
 import { CallFace, HangUpButton } from "./CallBar";
 import { CallShape, type CallSeat, type Shape } from "./morph";
 import "./call.css";
@@ -133,7 +133,7 @@ function DownloadNotice({ call, need, ...placed }: Placed & { call: CallView; ne
     return <Notice {...placed} warns data-call-voice="cannot-run" text={t(CANNOT_RUN.text, { device })}
       fix={{ label: t(IN_VOICE_SETTINGS.label), run: () => { currentLink()?.hangUp(); dispatch(openSettings("voice")); } }} last={close} />;
   }
-  const soFar = voice && { done: String(Math.round(voice.received / 1_000_000)), size: downloadSize(voice.bytes) };
+  const soFar = voice && sizesSoFar(voice.received, voice.bytes);
   if (phase === "downloading") {
     return <Notice {...placed} warns={false} data-call-voice="downloading" text={device ? t("call.trouble.downloadingTo", { device }) : t("call.trouble.downloading")}
       detail={refusal ?? (voice ? downloadedSoFar(voice.received, voice.bytes) : "")} fix={phoneApp() ? undefined : { label: t("voice.key.cancel"), run: stop }} last={close} />;

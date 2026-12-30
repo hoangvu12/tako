@@ -504,7 +504,7 @@ try {
       };
       const HALF: LocalModelState = { phase: "downloading", received: 48 * MB }, READY: LocalModelState = { phase: "ready" };
       const calm = await shown("parts-75--not-in-use-nothing-downloaded", { programLeft: PROGRAM_BYTES }, false);
-      if (calm.warnings || calm.buttons.join() !== "Use for calls" || !calm.parts[0]?.includes("120 MB") || !calm.parts[2]?.includes("65 MB") || calm.program !== "What the models run on12 MB") wrong.push(`a preset nobody uses reads ${JSON.stringify(calm)}`);
+      if (calm.warnings || calm.buttons.join() !== "Use for calls" || !calm.parts[0]?.includes("120 MB") || !calm.parts[2]?.includes("65 MB") || calm.program !== "Files the models share12 MB") wrong.push(`a preset nobody uses reads ${JSON.stringify(calm)}`);
       await shown("parts-05--in-use-model-downloading", { moonshine: HALF, kokoro: READY }, true);
       const failed = await shown("parts-06--in-use-download-failed", { moonshine: { phase: "failed", received: 48 * MB, offline: false }, kokoro: READY }, true);
       if (failed.buttons.join() !== "Stop using,Resume") wrong.push(`a failed download offers ${failed.buttons}`);
@@ -513,7 +513,7 @@ try {
       const both = await shown("f1--in-use-both-parts-missing", { programLeft: PROGRAM_BYTES }, true);
       if (both.buttons.join() !== "Stop using,Download,Download" || both.warnings !== 2) wrong.push(`both parts missing in use reads ${JSON.stringify(both)}`);
       const program = await shown("f1--in-use-program-failed", { moonshine: { phase: "failed", received: HEARS_BYTES, offline: false }, kokoro: { phase: "unfinished", received: SPEAKS_BYTES }, programLeft: MB }, true);
-      if (program.program !== "What the models run onDownload failed at 11 of 12 MB.Resume" || program.buttons.join() !== "Stop using,Resume") wrong.push(`a failed download of the program reads ${JSON.stringify(program)}`);
+      if (program.program !== "Files the models shareDownload failed at 11 of 12 MB.Resume" || program.buttons.join() !== "Stop using,Resume") wrong.push(`a failed download of the program reads ${JSON.stringify(program)}`);
       const removedUnused = await shown("f1--not-in-use-model-was-removed", { moonshine: READY }, false, ["kokoro"]);
       if (!removedUnused.parts[2]?.includes("You removed Kokoro.")) wrong.push(`a removed model in a preset nobody uses reads ${JSON.stringify(removedUnused)}`);
     } else if (flags.scenes === "unsaved") {
@@ -826,7 +826,7 @@ try {
     await save("75-on-this-computer-program-downloaded");
     const programLine = await page.evaluate(`document.querySelector("[data-voice-program-line]")?.textContent ?? null`);
     report.programLineAfterItsDownload = programLine;
-    if (programLine !== "What the models run onDownloaded") wrong.push(`after its download ended the line of what the models run on says ${JSON.stringify(programLine)}`);
+    if (programLine !== "Files the models shareDownloaded") wrong.push(`after its download ended the line of what the models run on says ${JSON.stringify(programLine)}`);
     for (const [id, name] of [["xai", "grok"], ["openai", "openai"]] as const) {
       now = scene({ keys: [id], inUse: id });
       now.voice.callService = id;

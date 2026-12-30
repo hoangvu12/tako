@@ -169,10 +169,10 @@ try {
       await open();
       await save("74-voice-page", ["TinyASR hears", `${megabytes(bytesOf(ENGLISH, SPEAKS_HERE))} MB to download`]);
       await open("local");
-      await save("74b-on-this-computer", [`${megabytes(sizeOf(ENGLISH.files))} MBTinyASR`, `${megabytes(sizeOf(SPEAKS_HERE.files))} MB${SPEAKS_HERE.name}`, `What the models run on${programOfBoth} MB`]);
+      await save("74b-on-this-computer", [`${megabytes(sizeOf(ENGLISH.files))} MBTinyASR`, `${megabytes(sizeOf(SPEAKS_HERE.files))} MB${SPEAKS_HERE.name}`, `Files the models share${programOfBoth} MB`]);
       comesNow = [ENGLISH.id, SPEAKS_HERE.id];
       await open("computer");
-      await save("74c-on-this-computer-downloading", [`What the models run onDownloading, 0 of ${programOfBoth} MB`]);
+      await save("74c-on-this-computer-downloading", [`Files the models shareDownloading, 0 of ${programOfBoth} MB`]);
       comesNow = [];
       allOf([...ENGLISH.files, ...ENGLISH.needs.flat()]);
       await open(calls.id);
@@ -195,7 +195,7 @@ try {
       allOf([...VIETNAMESE.files, ...SPEAKS_HERE.files, ...SPEAKS_HERE.needs.flat()]);
       await open();
       await press("[data-voice-files-open]");
-      await save("16-voice-files-languages", [`TinyASR, ${sentences}`, "TinyASR, Vietnamese", "What the models run on"]);
+      await save("16-voice-files-languages", [`TinyASR, ${sentences}`, "TinyASR, Vietnamese", "Files the models share"]);
       await press(`[data-voice-file="${VIETNAMESE.id}"] button`);
       await delay(1200);
       const left = (await api("GET", "/api/voice/local")).models.filter((model: { state: { phase: string } }) => model.state.phase === "ready").map((model: { id: string }) => model.id);
@@ -211,7 +211,7 @@ try {
       await api("PUT", "/api/voice/presets/in-use", { id: own.id });
 
       await open(own.id);
-      await save("17a-nothing-downloaded-yet", [`Not downloaded, ${hearing} MB.`, `The callIn use${forThePreset} MB to downloadStop using`, `What the models run on${program} MB`, WITHOUT_BOTH]);
+      await save("17a-nothing-downloaded-yet", [`Not downloaded, ${hearing} MB.`, `The callIn use${forThePreset} MB to downloadStop using`, `Files the models share${program} MB`, WITHOUT_BOTH]);
 
       keepWhatArrived();
       moonshineInsteadOfTheServers = { bytesLeft: sizeOf(MOONSHINE.files) - partlyHere, state: { phase: "downloading", received: partlyHere } };
@@ -222,11 +222,11 @@ try {
       allOf(MOONSHINE.files);
       moonshineInsteadOfTheServers = { bytesLeft: 0, state: { phase: "downloading", received: sizeOf(MOONSHINE.files) }, runsOn: MOONSHINE.needs.flat().map(({ path, bytes }) => ({ path, bytes, bytesLeft: Math.round(bytes * 0.75) })) };
       await open(own.id);
-      await save("05b-only-the-program-still-downloading", ["HearsTurns what you say into text.Moonshine", `What the models run onDownloading, 3 of ${program} MBCancel`, `The callIn useStop using`, "Calls start when the download ends."]);
+      await save("05b-only-the-program-still-downloading", ["HearsTurns what you say into text.Moonshine", `Files the models shareDownloading, 3 of ${program} MBCancel`, `The callIn useStop using`, "Calls start when the download ends."]);
       wholeVoiceInsteadOfTheServers = null;
       moonshineInsteadOfTheServers = null;
       await open(own.id);
-      await save("05c-only-the-program-missing", ["HearsTurns what you say into text.Moonshine", `What the models run on${program} MBDownload`, `The callIn use${program} MB to downloadStop using`, cannotStartUntil(`${PROGRAM} is`)]);
+      await save("05c-only-the-program-missing", ["HearsTurns what you say into text.Moonshine", `Files the models share${program} MBDownload`, `The callIn use${program} MB to downloadStop using`, cannotStartUntil(`${PROGRAM} is`)]);
       emptyTheDisk();
 
       moonshineInsteadOfTheServers = { bytesLeft: sizeOf(MOONSHINE.files), state: { phase: "failed", received: 0, offline: false } };
@@ -251,7 +251,7 @@ try {
       allOf(MOONSHINE.needs.flat());
       await open();
       await press("[data-voice-files-open]");
-      await save("16d-voice-files-only-the-program-left", [`What the models run on${program} MBRemove`, `${program} MB in total`, "Remove frees the space at once."]);
+      await save("16d-voice-files-only-the-program-left", [`Files the models share${program} MBRemove`, `${program} MB in total`, "Remove frees the space at once."]);
 
       allOf(MOONSHINE.files);
       await open(own.id);
@@ -266,7 +266,7 @@ try {
       await delay(500);
       await save("01-voice-page-with-voice-files", [`2 models, ${everything} MB`]);
       await press("[data-voice-files-open]");
-      const files = await save("16-voice-files", [`Hears, ${hearing} MB. Used by calls`, `Speaks, ${speaking} MB`, `What the models run on${program} MB. The models need it`, `${everything} MB in total`]);
+      const files = await save("16-voice-files", [`Hears, ${hearing} MB. Used by calls`, `Speaks, ${speaking} MB`, `Files the models share${program} MB. The models need it`, `${everything} MB in total`]);
       if (files.files.length !== 3) wrong.push(`Voice files lists ${files.files.length} lines, not two models and the program`);
 
       await press(`[data-voice-file="${MOONSHINE.id}"] button`);
@@ -288,7 +288,7 @@ try {
       const speaksHere: WirePreset = await api("POST", "/api/voice/presets", { name: "Evening calls", parts: { hears: { from: "local", model: MOONSHINE.id }, thinks: { by: "tako" }, speaks: { from: "local", model: KOKORO.id } } });
       emptyTheDisk();
       await open(speaksHere.id);
-      await save("30-speaks-on-this-computer-not-downloaded", [`HearsTurns what you say into text.${hearing} MBMoonshine`, `SpeaksTurns the answers into speech.${speaking} MBKokoro`, `What the models run on${program} MB`, `The call${everything} MB to downloadUse for calls`]);
+      await save("30-speaks-on-this-computer-not-downloaded", [`HearsTurns what you say into text.${hearing} MBMoonshine`, `SpeaksTurns the answers into speech.${speaking} MBKokoro`, `Files the models share${program} MB`, `The call${everything} MB to downloadUse for calls`]);
       allOf(MOONSHINE.files);
       allOf(KOKORO.files);
       allOf(MOONSHINE.needs.flat());

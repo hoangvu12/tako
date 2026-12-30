@@ -97,7 +97,7 @@ export function VoiceFilesPage() {
         {program > 0 && (
           <div data-voice-file="program" className={cn(rowCls, "gap-x-3")}>
             <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
-            <RowText title={t("voice.files.program")} hint={models.length > 0 ? t("voice.files.programNeeded", { size: downloadSize(program) }) : downloadSize(program)} />
+            <RowText title={t("voice.files.shared")} hint={models.length > 0 ? t("voice.files.programNeeded", { size: downloadSize(program) }) : downloadSize(program)} />
             {models.length === 0 && <Button size="row" data-voice-file-remove="" onClick={() => void remove(removeLocalVoice)}>{t("voice.local.remove")}</Button>}
           </div>
         )}

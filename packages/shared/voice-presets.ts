@@ -102,7 +102,7 @@ export interface OfferedModel {
   /** Only a model that runs on the computer. */
   line?: ModelLine;
   /** Only a model that runs on the computer. `downloadedAs`: the file it needs, by its name at /api/voice/local. `slowWithoutGpu`: it wants a GPU and doesn't run on one now. */
-  onComputer?: { downloadedAs: string; bytes: number; state: LocalModelState; runsOn?: RunsOn; slowWithoutGpu?: true };
+  onComputer?: { downloadedAs: string; bytes: number; state: LocalModelState; runsOn?: RunsOn; copiesVoices?: true; notForCommercialUse?: true; slowWithoutGpu?: true };
 }
 
 export interface PartOffer<Id extends string> {

@@ -18,12 +18,14 @@ export interface LocalModel {
   name: string;
   part: ModelGroup;
   languages: readonly string[];
-  line: ModelLine;
+  line?: ModelLine;
+  copiesVoices?: true;
+  notForCommercialUse?: true;
   files: Files;
   needs: readonly Files[];
 }
 
-export interface ShelvedModel extends Pick<LocalModel, "id" | "pickedAs" | "name" | "part" | "languages" | "line"> {
+export interface ShelvedModel extends Pick<LocalModel, "id" | "pickedAs" | "name" | "part" | "languages" | "line" | "copiesVoices" | "notForCommercialUse"> {
   bytes: number;
   bytesLeft: number;
   runsHere: boolean;
@@ -35,10 +37,10 @@ export const PEEL: LocalModel = { id: "peel", pickedAs: "peel", name: "Peel", pa
 export const KOKORO: LocalModel = { id: "kokoro", pickedAs: "kokoro", name: "Kokoro", part: "speak", languages: ["en"], line: "englishOnly", files: SPEAKING_FILES, needs: [RUNTIME_FILES] };
 export const PHONON: LocalModel = { id: "phonon", pickedAs: "phonon", name: "Phonon", part: "speak", languages: ["en"], line: "quickEnglishOnly", files: PHONON_FILES, needs: [SPEAKING_PROGRAM_FILES] };
 const POKKA_MINI_LANGUAGES = ["en", "ar", "cs", "de", "es", "fa", "fr", "hi", "it", "ko", "pt", "ru", "uk", "zh"];
-export const NEUTTS: LocalModel = { id: "neutts", pickedAs: "neutts", name: "NeuTTS Mini 1", part: "speak", languages: ["en", "de", "es", "fr", "it", "ko", "pt", "zh"], line: "smallManyLanguages", files: NEUTTS_FILES, needs: [NEUTTS_PROGRAM_FILES] };
-export const POKKA_MINI: LocalModel = { id: "pokka-mini", pickedAs: "pokka-mini", name: "Pokka Mini", part: "speak", languages: POKKA_MINI_LANGUAGES, line: "smallManyLanguages", files: POKKA_MINI_FILES, needs: [POKKA_PROGRAM_FILES] };
-export const POKKA: LocalModel = { id: "pokka", pickedAs: "pokka", name: "Pokka", part: "speak", languages: [...POKKA_MINI_LANGUAGES, "bn", "id", "nl", "pl", "sv", "th", "tr", "ur", "vi", "yue"], line: "smallManyLanguages", files: POKKA_FILES, needs: [POKKA_PROGRAM_FILES] };
-export const REVERB: LocalModel = { id: "reverb", pickedAs: "reverb", name: "Reverb-TTS", part: "speak", languages: ["en", "de", "es", "fr", "it", "pl", "pt"], line: "smallManyLanguages", files: REVERB_FILES, needs: [LLAMA_SERVER_FILES] };
+export const NEUTTS: LocalModel = { id: "neutts", pickedAs: "neutts", name: "NeuTTS Mini 1", part: "speak", languages: ["en", "de", "es", "fr", "it", "ko", "pt", "zh"], copiesVoices: true, files: NEUTTS_FILES, needs: [NEUTTS_PROGRAM_FILES] };
+export const POKKA_MINI: LocalModel = { id: "pokka-mini", pickedAs: "pokka-mini", name: "Pokka Mini", part: "speak", languages: POKKA_MINI_LANGUAGES, copiesVoices: true, files: POKKA_MINI_FILES, needs: [POKKA_PROGRAM_FILES] };
+export const POKKA: LocalModel = { id: "pokka", pickedAs: "pokka", name: "Pokka", part: "speak", languages: [...POKKA_MINI_LANGUAGES, "bn", "id", "nl", "pl", "sv", "th", "tr", "ur", "vi", "yue"], copiesVoices: true, files: POKKA_FILES, needs: [POKKA_PROGRAM_FILES] };
+export const REVERB: LocalModel = { id: "reverb", pickedAs: "reverb", name: "Reverb-TTS", part: "speak", languages: ["en", "de", "es", "fr", "it", "pl", "pt"], copiesVoices: true, notForCommercialUse: true, files: REVERB_FILES, needs: [LLAMA_SERVER_FILES] };
 const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB];
 
 export const TINYASR_ID = "tinyasr";
@@ -78,9 +80,9 @@ export class LocalShelf {
 
   list(): ShelvedModel[] {
     return this.rows.map((row) => {
-      const { id, pickedAs, name, part, languages, line } = row.model;
+      const { id, pickedAs, name, part, languages, line, copiesVoices, notForCommercialUse } = row.model;
       const bytes = allFilesOf(row.model).reduce((sum, file) => sum + file.bytes, 0);
-      return { id, pickedAs, name, part, languages, line, bytes, bytesLeft: this.bytesLeft([id]), runsHere: canRunHere(row.model), state: this.stateOf(row) };
+      return { id, pickedAs, name, part, languages, line, copiesVoices, notForCommercialUse, bytes, bytesLeft: this.bytesLeft([id]), runsHere: canRunHere(row.model), state: this.stateOf(row) };
     });
   }
 
