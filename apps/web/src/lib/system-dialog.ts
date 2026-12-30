@@ -59,23 +59,6 @@ export function systemDialogs(): SystemDialogs | null {
   return installed;
 }
 
-export async function confirmWithSystem(
-  message: string,
-  confirmLabel: string,
-  options?: { cancelLabel?: string; tone?: "danger" | "neutral" },
-): Promise<boolean> {
-  if (installed) {
-    const outcome = await installed.alert({
-      title: message,
-      confirmLabel,
-      cancelLabel: options?.cancelLabel,
-      tone: options?.tone ?? "danger",
-    });
-    return outcome === "confirm";
-  }
-  return window.confirm(message);
-}
-
 export function plainDialogText(node: ReactNode): string | null {
   if (node === null || node === undefined || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);

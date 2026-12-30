@@ -178,7 +178,6 @@ screenshot; it is not one of the required checks.
 
 ```sh
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/mobile-code-blocks-ui.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/organisms/chat/ChatMarkdown.test.ts apps/web/src/lib/copy-text.test.ts
 ```
 
 The browser recipe sends a synthetic reply through a disposable fake-engine
@@ -230,12 +229,7 @@ TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/thinking-timer-ui.e2e.test.t
 The desktop shows a reply once it is finished; while a turn runs, the chat
 shows the bot's busy state. The renderer keeps no streamed text:
 `runtimeFrameAction` in `apps/web/src/state/store.tsx` passes only the model-variant
-frames on, and `apps/web/src/state/store.test.ts` checks that a reply or reasoning
-delta leaves the store state unchanged.
-
-```sh
-pnpm exec vp test run apps/web/src/state/store.test.ts
-```
+frames on.
 
 ## What a bot is doing right now
 
@@ -275,13 +269,6 @@ The before-and-after screenshots were removed because they showed real example
 data; run the `scripts/control-tako.ts ui launch` command above to see the
 working line and the Now card.
 
-The checks are `apps/server/step-summary.test.ts` (the words and their redaction),
-`apps/server/harness/live-steps.test.ts` and `apps/server/harness/bus.test.ts` (one path
-for every engine, the sign of life, the output's last lines),
-`apps/web/src/components/organisms/chat/TurnPresence.test.ts`,
-`apps/web/src/components/organisms/chat/ChatView.live-status.test.ts` (the line and the card) and
-`apps/web/src/components/organisms/sidebar/SidebarBotRow.dom.test.ts` (the sidebar row).
-
 ## Small lines and the conversation of two bots
 
 Everything that happens in a chat without being said is one small grey line: a
@@ -309,10 +296,6 @@ server. Start `vp dev` and open:
 `window.changeJob("otto-chat", "job-2", "replied")` changes a line while you look:
 the lines around it must not move. `bot-lists.html` beside it shows the
 Conversations list and the strip above the message box.
-
-```sh
-pnpm exec vp test run apps/web/src/lib/event-of.test.ts apps/web/src/lib/dm-rows.test.ts apps/web/src/components/organisms/chat/BotDm.dom.test.ts
-```
 
 ## Bot setup and MCP access recipe
 

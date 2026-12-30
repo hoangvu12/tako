@@ -49,7 +49,7 @@ tools.
 Run the isolated request/continuation checks:
 
 ```sh
-pnpm exec vp test run apps/server/guarded-requests.test.ts apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/team-setup.e2e.test.ts apps/server/turn-dispatch-guard.test.ts apps/server/request-auth.test.ts
+pnpm exec vp test run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/team-setup.e2e.test.ts apps/server/request-auth.test.ts
 pnpm exec tsc -p apps/server/tsconfig.json --noEmit
 ```
 

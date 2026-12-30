@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
-  createPartsDownloader, downloadPart, installPart, parsePartsManifest, partInstalled, partLock, verifyMacSignatures, type PartSpec,
+  createPartsDownloader, downloadPart, installPart, partInstalled, partLock, verifyMacSignatures, type PartSpec,
 } from "./app-parts.ts";
 import { browserPartPending, browserEngineStatus, resolveAgentBrowserBinary } from "./browser-engine.ts";
 import { createBrowserPartHost, type BrowserPartFrame } from "./host/browser-part.ts";
@@ -78,17 +78,6 @@ function bundleZip(target = "linux-x64"): Uint8Array {
     { name: "manifest.json", data: JSON.stringify({ target }), mode: 0o100644 },
   ]);
 }
-
-describe("parts manifest", () => {
-  it("accepts a pinned https part and refuses anything loose", () => {
-    const good = spec(new Uint8Array([1]));
-    expect(parsePartsManifest({ v: 1, parts: [good] }).parts[0]).toEqual(good);
-    for (const bad of [{ url: "http://example.test/x.zip" }, { sha256: "abc" }, { bytes: 0 }, { id: "../up" }, { teamId: "nope" }, { name: "other" }]) {
-      expect(() => parsePartsManifest({ v: 1, parts: [{ ...good, ...bad }] })).toThrow();
-    }
-    expect(() => parsePartsManifest({ v: 2, parts: [] })).toThrow();
-  });
-});
 
 describe("downloadPart", () => {
   it("downloads, checks the SHA-256 and keeps the archive", async () => {

@@ -303,8 +303,5 @@ OK") is preferred over one that did not answer or was not tested.
   the connected models; a Not connected row hands its connect to the Connect
   an AI dialog on that provider (`ConnectAiDialog` with `start`), and links to
   the directory for the rest.
-- Tests: `packages/shared/model-providers.test.ts`, `packages/shared/model-search.test.ts`,
-  `apps/server/model-providers.test.ts`, `apps/server/routes/model-providers.test.ts`,
-  and `apps/web/src/components/organisms/engines/ModelDirectory.dom.test.ts`. The live check against a real
-  gateway, which sends one short message, is
+- The live check against a real gateway, which sends one short message, is
   `TAKO_LIVE_GATEWAY_URL=http://127.0.0.1:8317/v1 TAKO_LIVE_GATEWAY_KEY=… pnpm exec vp test run apps/server/model-providers.live.test.ts`.

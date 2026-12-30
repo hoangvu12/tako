@@ -6,7 +6,7 @@ background jobs. Each has its output and, while it runs, a stop that leaves the 
 ## Automated checks
 
 ```sh
-pnpm exec vp test run apps/server/running-commands.e2e.test.ts apps/server/command-text.test.ts apps/server/drivers/codex.test.ts apps/server/jobs
+pnpm exec vp test run apps/server/running-commands.e2e.test.ts apps/server/drivers/codex.test.ts apps/server/jobs
 ```
 
 ## In a fixture

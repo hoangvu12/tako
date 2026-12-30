@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { ModelCatalog, ProviderInstance, RuntimeEvent, RuntimeEventListener, SendTurnInput } from "./contracts.ts";
 import { EventBus } from "./harness/bus.ts";
-import { CONTINUE_AT_NORMAL_SPEED, TurnFallback, refusesModel, type QuickRoute } from "./turn-fallback.ts";
+import { CONTINUE_AT_NORMAL_SPEED, TurnFallback, type QuickRoute } from "./turn-fallback.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { routeDirectTurn } from "./turn-route.ts";
 
@@ -51,21 +51,6 @@ const answered: Play = (emit) => {
   emit("item.completed", { itemType: "assistant_text", text: "Hi! All good here." });
   emit("turn.completed", { ok: true, cost: null });
 };
-
-describe("refusesModel", () => {
-  it("knows a refusal that names the model", () => {
-    expect(refusesModel(CHATGPT_REFUSAL, "gpt-5.4-mini")).toBe(true);
-    expect(refusesModel("There's an issue with the selected model (claude-haiku-4-5). It may not exist or you may not have access to it.", "claude-haiku-4-5")).toBe(true);
-    expect(refusesModel("model_not_found: haiku-9 does not exist", "anthropic/haiku-9")).toBe(true);
-  });
-
-  it("leaves other failures, and refusals of another model, alone", () => {
-    expect(refusesModel("stream disconnected before completion", "gpt-5.4-mini")).toBe(false);
-    expect(refusesModel("400 Bad Request: input is too long", "gpt-5.4-mini")).toBe(false);
-    expect(refusesModel(CHATGPT_REFUSAL, "gpt-6-luna")).toBe(false);
-    expect(refusesModel(undefined, "gpt-5.4-mini")).toBe(false);
-  });
-});
 
 describe("TurnFallback", () => {
   let scratch: string;

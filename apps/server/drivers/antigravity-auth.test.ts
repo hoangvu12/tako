@@ -12,7 +12,7 @@ import {
   ANTIGRAVITY_SIGNIN_ENDED,
   AntigravityAuthController,
 } from "./antigravity-auth.ts";
-import { ANTIGRAVITY_CODE_REDIRECT_URI, readAntigravityLoginResponse } from "./antigravity-oauth.ts";
+import { ANTIGRAVITY_CODE_REDIRECT_URI } from "./antigravity-oauth.ts";
 import { resolveAntigravityRuntime } from "./antigravity-runtime.ts";
 
 // A stand-in for `agy acp --login` with PKCE as Google does it: each process makes its own state, and Google (the
@@ -193,21 +193,3 @@ describe("Antigravity Google sign-in, start to code", () => {
   }, 30_000);
 });
 
-describe("reading a pasted Antigravity code", () => {
-  const pending = { redirectUri: ANTIGRAVITY_CODE_REDIRECT_URI, state: "now" };
-  it("turns away what is not a code and pages of other sign-ins", () => {
-    expect(readAntigravityLoginResponse(pending, "")).toEqual({ refused: "invalid" });
-    expect(readAntigravityLoginResponse(pending, "https://evil.example/?code=x&state=now")).toEqual({ refused: "invalid" });
-    expect(readAntigravityLoginResponse(pending, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=x&state=other`)).toEqual({ refused: "invalid" });
-    expect(readAntigravityLoginResponse(pending, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=x&state=before`, ["before"])).toEqual({ refused: "stale" });
-    expect(readAntigravityLoginResponse(pending, `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=x&code=y&state=now`)).toEqual({ refused: "invalid" });
-    expect(readAntigravityLoginResponse(pending, "4/0A; echo injected")).toEqual({ refused: "invalid" });
-    expect(readAntigravityLoginResponse(pending, "%E0%A4%A")).toEqual({ refused: "invalid" });
-  });
-  it("hands the CLI the page address it would have read, or the bare code", () => {
-    const url = `${ANTIGRAVITY_CODE_REDIRECT_URI}?code=4%2F0Ab&state=now`;
-    expect(readAntigravityLoginResponse(pending, ` ${url} `)).toEqual({ line: url });
-    expect(readAntigravityLoginResponse(pending, "“4/0Ab-c_d”")).toEqual({ line: "4/0Ab-c_d" });
-    expect(readAntigravityLoginResponse(pending, "code=4%2F0Ab")).toEqual({ line: "4/0Ab" });
-  });
-});

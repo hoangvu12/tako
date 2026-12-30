@@ -287,12 +287,6 @@ export function beatPrompt(kind: BeatKind, input: { name: string; soul?: string;
 /** A line about the bot's own reply ("a brief confirmation", "check it matches your message") rather than the work. */
 const ABOUT_ITSELF = /\ba (?:brief |short |quick )?confirmation\b|\bmy (?:reply|response|answer)\b|\bmatch(?:es)? your (?:message|request)\b/i;
 
-/** The model's reply as a chat line, or null when it declined or wrote something that is not one short message. */
-export function cleanBeat(kind: BeatKind, reply: string): string | null {
-  const line = cleanBeatLine(kind, reply);
-  return line ? line.general ? "GENERAL" : line.text : null;
-}
-
 export function cleanBeatLine(kind: BeatKind, reply: string, ask = ""): { text: string; general?: true } | null {
   let text = reply.replace(/\r/g, "").trim();
   text = text.replace(/^(?:message|ack|reply|answer)\s*:\s*/i, "").replace(/^["“'‘]+|["”'’]+$/g, "").trim();

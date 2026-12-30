@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
 
-const E2E = /\.e2e\.test\.[cm]?[jt]s$/;
+const E2E = /\.(?:e2e|integration)\.test\.[cm]?[jt]s$/;
 
 export const SHARD_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 

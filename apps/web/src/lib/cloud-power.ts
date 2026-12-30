@@ -34,10 +34,6 @@ export function cloudWaking(): boolean {
   return waking || sendsHeld > 0;
 }
 
-export function cloudSendWaiting(): boolean {
-  return sendsHeld > 0;
-}
-
 export function holdCloudWaking(): () => void {
   sendsHeld++;
   let ended = false;
@@ -118,14 +114,4 @@ export function asleepAnswer(response: Pick<Response, "status" | "headers">): bo
 
 export function sleepingFrame(frame: { kind: string; state?: unknown }): boolean {
   return frame.kind === "power" && frame.state === "sleeping";
-}
-
-export function resetCloudPowerForTests(): void {
-  detach?.();
-  detach = null;
-  asleep = false;
-  waking = false;
-  lastActive = 0;
-  sendsHeld = 0;
-  listeners.clear();
 }

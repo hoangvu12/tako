@@ -86,6 +86,5 @@ bubble. With `FAKE_CLAUDE_QUICK_REPLY_MS` longer than the turn's next step the
 row never gets `quickReply`.
 
 The permanent form is in `apps/server/steer-e2e.test.ts` (the quick reply
-cases), `apps/server/quick-reply-other-device.e2e.test.ts` (a bot on another
-of the person's devices, reached over the device link) and
-`apps/server/host/quick-replies.test.ts`.
+cases) and `apps/server/quick-reply-other-device.e2e.test.ts` (a bot on another
+of the person's devices, reached over the device link).

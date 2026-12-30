@@ -30,7 +30,7 @@ desktop bridge and staged AI list.
 The current offline checks are:
 
 ```sh
-pnpm exec vp test run apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts apps/web/src/components/organisms/onboarding/ConnectAi.test.ts apps/web/src/components/organisms/onboarding/funnel.test.ts apps/web/src/components/organisms/onboarding/HelperIntro.test.ts apps/web/src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs apps/web/src/components/organisms/message-cards/CardHint.test.ts
+pnpm exec vp test run apps/server/routes/helper-followup.test.ts
 ```
 
 They cover navigation, AI readiness and sign-in errors, talking-style saves,
@@ -66,7 +66,7 @@ only; the fixture has no OpenCode free model. Stop the fixture launcher with Ctr
 ## Providers connected after first launch
 
 ```sh
-pnpm exec vp test run apps/server/onboarding-model-default.e2e.test.ts apps/server/default-model-selection.test.ts
+pnpm exec vp test run apps/server/onboarding-model-default.e2e.test.ts
 ```
 
 The server tests launch only disposable homes and repository-owned fake engines.
@@ -87,9 +87,9 @@ What each first-run surface depends on, and how it was checked:
 
 | Who opens the app | What they get | Checked by |
 |---|---|---|
-| Desktop app, own server (full bridge, `app.ownPage` true) | The current first run, decided without a new request | `apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts` |
-| A server opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | `apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts` |
-| Browser, a device paired for chat only | Nothing: the flow does not open itself (it could not be saved) | `apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
+| Desktop app, own server (full bridge, `app.ownPage` true) | The current first run, decided without a new request | Try it by hand |
+| A server opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | Try it by hand |
+| Browser, a device paired for chat only | Nothing: the flow does not open itself (it could not be saved) | Try it by hand |
 
 On a fresh `ui launch` fixture, the recipe above still passed end to end
 through the new session check. In the same fixture browser, a client-scope
@@ -109,7 +109,7 @@ import: a bot uses them where they are ([skills](../skills.md)). Its MCP servers
 bringing them in ([MCP servers](../custom-mcp-servers.md#the-mcp-servers-of-your-own-ai-apps)).
 
 ```sh
-pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/own-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/organisms/onboarding/ImportSettings.test.ts apps/web/src/components/organisms/onboarding/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
+pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/own-skills.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,
@@ -121,19 +121,13 @@ refuses a paired device, a service loopback and a hosted or Cloud server; the
 end-to-end test runs the real server from `launchVerificationServer` against a
 planted home, as the desktop app runs it (`TAKO_TEST_DESKTOP_OWNER_TOKEN`), checks
 that a headless server (`tako serve`) refuses the step, and that an MCP server it
-finds is in every bot's list. The rows, working, failed
-and with their result, are covered in Settings by
-`apps/web/src/components/organisms/onboarding/ImportSettings.test.ts`; the chip by
-`apps/web/src/components/organisms/onboarding/HelperIntro.test.ts`. Not covered here: the packaged Electron
+finds is in every bot's list. Try the rows in Settings
+(working, failed and with their result) and the chip by hand. Not covered here: the packaged Electron
 window itself.
 
 ## First-run state checks
 
-```sh
-pnpm exec vp test run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welcome-draft.test.ts apps/web/src/lib/default-bot.test.ts apps/web/src/components/organisms/onboarding apps/web/src/components/organisms/onboarding/HelperIntro.test.ts apps/web/src/components/organisms/app-frame/AppNotices.test.ts
-```
-
-The current flow components cover first-run state and replay. The
+The
 retired Chief selector, app tour, first-conversation spotlight component and Meet
 Tako popup have no current renderer fixture; their removed tests must not
 be treated as acceptance evidence.
@@ -146,10 +140,6 @@ their switches are in Settings → General. Closing the app's window closes them
 notch and dock tour (`IslandIntro`) is in no step and no Settings row: dev builds play it with
 `window.takoIslandIntro()`. "Keep the notch on" saves `{ island: true }`, "Just the side dock" saves
 `{ island: false, dock: true }`, and leaving with neither puts the island back as it was.
-
-```sh
-pnpm exec vp test run apps/web/src/components/organisms/onboarding/IslandIntro.test.ts apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts
-```
 
 For a look without the app, `pnpm dev` and open `/src/windows/previews/island-intro-preview.html` (fake bridge; `?reduced=1`,
 `?fail=1`, `?lang=de`, `?w=760&h=600`). The real island lighting up on a display is not covered by these checks.
@@ -174,7 +164,7 @@ section named after it. Logins, keys, sessions, transcripts and chat history (`.
 nothing in the app's folder is written, and a file that can't be read is skipped and counted.
 
 ```sh
-pnpm exec vp test run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts apps/web/src/lib/bot-move.test.ts apps/web/src/lib/grok-move.test.ts packages/shared/grok-import.test.ts apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts
+pnpm exec vp test run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts
 ```
 
 The fixtures (`apps/server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in

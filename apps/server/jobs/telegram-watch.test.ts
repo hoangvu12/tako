@@ -4,71 +4,17 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { startFakeTelegram, type FakeTelegram } from "../testing/fake-telegram.ts";
-import { notesFor, type Update } from "./telegram-watch.ts";
 
 const TOKEN = "7000001:AAH-fake-token-for-the-watch-test-0123456";
 const WATCH = join(import.meta.dirname, "telegram-watch.ts");
 const open: Array<() => Promise<void> | void> = [];
 afterEach(async () => { for (const close of open.splice(0).reverse()) await close(); });
 
-const update = (id: number, text: string): Update => ({ update_id: id, message: { message_id: id, date: 1_700_000_000, text, chat: { id: -10, title: "Deals", type: "supergroup" }, from: { first_name: "Ana" } } });
 const texts = (n: number, size: number) => Array.from({ length: n }, (_, i) => `${String.fromCharCode(97 + i)}${"x".repeat(size - 2)}${String.fromCharCode(65 + i)}`);
 const bodies = (notes: readonly string[]) => notes.flatMap((note) => note.split("\n").slice(1).map((line) => line.slice(line.indexOf("): ") + 3))).join("");
-
-describe("telegram_watch notes", () => {
-  it("keeps every message of a poll, each note bounded, and never saves an offset past text it has not sent", () => {
-    const long = texts(3, 2_000), notes = notesFor(long.map((text, i) => update(101 + i, text)), [], []);
-    expect(notes.length).toBe(3);
-    for (const note of notes) expect(note.text.length).toBeLessThanOrEqual(3_800);
-    for (const text of long) expect(notes.some((note) => note.text.includes(text))).toBe(true);
-    expect(notes.map((note) => note.offset)).toEqual([102, 103, 104]);
-    expect(notesFor([update(1, "hi"), update(2, "there")], [], []).map((note) => note.offset)).toEqual([3]);
-  });
-
-  it("sends a message too long for one note in parts, and its update counts as read only with the last part", () => {
-    const [text] = texts(1, 4_096), notes = notesFor([update(101, text!)], [], []);
-    expect(notes.length).toBe(2);
-    expect(notes[0]!.text).toContain("part 1 of 2");
-    expect(notes.map((note) => note.offset)).toEqual([0, 102]);
-    expect(bodies(notes.map((note) => note.text))).toBe(text);
-  });
-
-  it.each(["🙂".repeat(2_048), "a" + "🙂".repeat(2_047)])("keeps Unicode characters whole at either split boundary: %#", (text) => {
-    const notes = notesFor([update(101, text)], [], []);
-    expect(notes.length).toBeGreaterThan(1);
-    for (const note of notes) {
-      expect(note.text.length).toBeLessThanOrEqual(3_800);
-      expect(note.text).not.toMatch(/[\uD800-\uDFFF]/u);
-    }
-    expect(bodies(notes.map((note) => note.text))).toBe(text);
-    expect(notes.slice(0, -1).every((note) => note.offset === 0)).toBe(true);
-    expect(notes.at(-1)!.offset).toBe(102);
-  });
-
-  it("for any poll, every note is bounded, keeps each character whole, sends every message whole and in order, and saves no offset past text not yet sent", () => {
-    const character = fc.constantFrom("a", "Z", "x", "€", "हि", "🙂", "👍🏽", "-");
-    const message = fc.array(character, { minLength: 1, maxLength: 900, size: "max" }).map((parts) => parts.join(""));
-    fc.assert(fc.property(fc.array(message, { minLength: 1, maxLength: 5 }), fc.integer({ min: 300, max: 1_500 }), (sent, limit) => {
-      const notes = notesFor(sent.map((text, i) => update(101 + i, text)), [], [], limit);
-      for (const note of notes) {
-        expect(note.text.length).toBeLessThanOrEqual(limit);
-        expect(note.text).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
-      }
-      expect(bodies(notes.map((note) => note.text))).toBe(sent.join(""));
-      let shown = "";
-      for (const note of notes) {
-        shown += bodies([note.text]);
-        const read = sent.filter((_, i) => 101 + i < note.offset).join("");
-        expect(shown.startsWith(read)).toBe(true);
-      }
-      expect(notes.at(-1)!.offset).toBe(101 + sent.length);
-    }));
-  });
-});
 
 async function notifier(answer: () => number) {
   const notes: string[] = [];

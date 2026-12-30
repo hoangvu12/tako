@@ -65,13 +65,6 @@ export function warmChatImages(messages: ReadonlyArray<{ media?: Record<string, 
   else setTimeout(() => void run(), 200);
 }
 
-export function __resetImageCacheForTests(): void {
-  __resetMediaSizesForTests();
-  decoded.clear();
-  pending.clear();
-  rendered = null;
-}
-
 const RENDERED_KEY = "tako.rendered-sizes";
 const RENDERED_MAX = 200;
 let rendered: Map<string, MediaSize> | null = null;

@@ -81,7 +81,3 @@ export function stopIdleClose(key: string, timer: ReturnType<typeof setTimeout> 
   if (timer) clearTimeout(timer);
   warmEngines.delete(key);
 }
-
-export function warmEngineKeys(): string[] {
-  return [...warmEngines.keys()];
-}

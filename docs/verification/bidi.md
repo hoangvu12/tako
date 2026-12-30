@@ -41,13 +41,7 @@ quote or a table whose children each resolved their own direction would find
 no text left to judge and fall back to the app's LTR. Checks 2 and 3 are what
 catch that regression.
 
-## Permanent regression checks
-
-```sh
-pnpm exec vp test run apps/web/src/components/organisms/chat/ChatMarkdown.test.ts apps/web/src/components/organisms/chat/ChatView.controls.test.ts
-```
-
-These cover first-strong-character resolution, per-block direction, the
+Try by hand first-strong-character resolution, per-block direction, the
 table's single direction, logical box properties, and code pinned
 left-to-right and isolated.
 

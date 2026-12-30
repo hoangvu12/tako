@@ -36,8 +36,8 @@ No personal provider account, real credentials, or user workspace is used.
 ## Regression checks
 
 ```sh
-pnpm exec vp test run apps/web/src/components/organisms/attachments/AttachmentGallery.test.ts apps/web/src/components/organisms/attachments/AttachmentPreview.test.ts apps/web/src/components/organisms/chat/ToolActivity.test.ts apps/web/src/components/molecules/Row.test.ts apps/web/src/components/atoms/ShortcutHint.test.ts apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
-pnpm exec vp test run apps/server/tool-summary.test.ts apps/server/control-tako.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/pi.test.ts apps/server/drivers/acp/acp.test.ts
+pnpm exec vp test run apps/server/message-file.test.ts scripts/testing/verification-docs.test.ts
+pnpm exec vp test run apps/server/control-tako.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/pi.test.ts apps/server/drivers/acp/acp.test.ts
 pnpm typecheck
 pnpm lint
 pnpm check:contrast

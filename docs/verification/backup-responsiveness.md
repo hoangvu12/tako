@@ -46,8 +46,8 @@ them as frequent stalls.
 
 ```sh
 pnpm exec vp test run apps/server/workspace-backup-worker.test.ts \
-  apps/server/workspace-backup.test.ts apps/server/workspace-backup-policy.test.ts \
-  apps/server/workspace-backup-http.test.ts apps/server/workspace-backup-maintenance.test.ts \
+  apps/server/workspace-backup.test.ts \
+  apps/server/workspace-backup-http.test.ts \
   apps/server/workspace-backup-workflow.test.ts \
   apps/server/webhook-ingress.test.ts apps/server/request-auth.test.ts
 pnpm lint

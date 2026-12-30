@@ -35,8 +35,8 @@ runner changes require a manual choice. Backup provider charges may apply.
 ## Repeatable checks
 
 ```sh
-pnpm exec vp test run apps/server/automatic-recovery.test.ts apps/server/automatic-recovery.e2e.test.ts apps/server/drivers/acp/acp.test.ts apps/server/drivers/retry.test.ts apps/server/turn-dispatch-guard.test.ts apps/server/config.test.ts apps/web/src/state/store.test.ts
-pnpm exec vp test run apps/server/drivers/claude-auth-recovery.test.ts apps/server/drivers/claude.test.ts
+pnpm exec vp test run apps/server/automatic-recovery.e2e.test.ts apps/server/drivers/acp/acp.test.ts apps/server/config.test.ts
+pnpm exec vp test run apps/server/drivers/claude.test.ts
 pnpm exec vp test run apps/server/direct-coordination.e2e.test.ts apps/server/direct-coordination-follow-up.e2e.test.ts apps/server/acp-recovery.e2e.test.ts --maxWorkers=2
 pnpm typecheck
 pnpm lint

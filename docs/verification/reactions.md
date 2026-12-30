@@ -107,13 +107,7 @@ keyboard, Enter on a focused **Add reaction** opens the row, Arrow keys move,
 Enter chooses and focus returns to the button. The console has no `error`
 entries.
 
-The components themselves:
-
-```sh
-pnpm exec vp test run apps/web/src/components/organisms/chat/Reactions.test.ts apps/web/src/lib/activity-runs.test.ts
-```
-
-These mount the real components: the **Add reaction** button opens a toolbar
+Try the components by hand: the **Add reaction** button opens a toolbar
 of six labelled toggle buttons, Arrow keys, Home and End move between them,
 Escape closes it and returns focus to the button, and a choice is shown at once
 and sent with `on`. Chips list each reaction once with its count and who chose

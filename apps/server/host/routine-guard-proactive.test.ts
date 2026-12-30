@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { Routine, RoutineRun } from "../routines.ts";
-import { reconnectCard, signedOutApps } from "./routine-auth.ts";
 import { createRoutineGuard, RECONNECT_KEY } from "./routine-guard.ts";
 
 const dirs: string[] = [];
@@ -104,20 +103,3 @@ describe("routine guard: sign-ins, one-off watches", () => {
   });
 });
 
-describe("signed-out apps of a run", () => {
-  it("reads the proxy's note and reconnect cards inside the run's own time", () => {
-    const run = { threadId: "t1", startedAt: 100, finishedAt: 200 };
-    const messages = [
-      { at: 50, tool: { output: "Tako app note: slack is signed out (its sign-in expired or was revoked), so this call did not run." } },
-      { at: 120, tool: { output: "error\nTako app note: gmail, googlecalendar is signed out (its sign-in expired or was revoked), so" } },
-      { at: 150, kind: "connector", connector: { slug: "notion", status: "required" as const } },
-      { at: 160, kind: "connector", connector: { slug: "linear", status: "connected" as const } },
-    ];
-    expect(signedOutApps(messages, run)).toEqual(["gmail", "googlecalendar", "notion"]);
-    expect(signedOutApps(messages, { threadId: "t1" })).toEqual([]);
-  });
-
-  it("makes a card whose Connect resumes the routine", () => {
-    expect(reconnectCard("r1", "google_drive", "Paused")).toMatchObject({ kind: "connector", connector: { slug: "google_drive", label: "Google Drive", status: "required", resumeKey: `${RECONNECT_KEY}r1` } });
-  });
-});

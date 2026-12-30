@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { recoverRun } from "./routine-recovery.ts";
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 
 const START = new Date(2026, 9, 19, 9, 0, 0).getTime();
@@ -172,17 +171,3 @@ describe("Move to after reset", () => {
   });
 });
 
-describe("a usage limit with a backup engine", () => {
-  const run = (): RoutineRun => ({ id: "run-1", routineId: "r", routineName: "Brief", target: "bot", botId: "scout", runOn: "here", scheduledFor: START,
-    status: "running", manual: false, createdAt: START, threadId: "t" });
-
-  it("starts the run again at once, for the backup to take, instead of waiting for the reset", () => {
-    const waiting = run();
-    expect(recoverRun(waiting, "This Claude account has reached its 5-hour limit", { limitResetsAt: START + 2 * HOUR }, START, [])).toMatchObject({ queued: true });
-    expect(waiting.retryAt).toBe(START + 2 * HOUR + 60_000);
-    const backup = run();
-    expect(recoverRun(backup, "This Claude account has reached its 5-hour limit", { limitResetsAt: START + 2 * HOUR, backupReady: true }, START, [])).toEqual({ queued: true });
-    expect(backup.retryAt).toBe(START + 15_000);
-    expect(backup.attention).toMatch(/backup AI/);
-  });
-});

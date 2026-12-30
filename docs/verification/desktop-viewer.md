@@ -86,7 +86,7 @@ upstream rejection/timeouts, and stripping workspace credentials from the
 upstream request:
 
 ```sh
-pnpm exec vp test run apps/server/routes/desktop-viewer.test.ts apps/server/request-auth.test.ts apps/server/vps-computer.test.ts
+pnpm exec vp test run apps/server/routes/desktop-viewer.test.ts apps/server/request-auth.test.ts
 pnpm exec vp test run scripts/testing/verification-docs.test.ts
 ```
 

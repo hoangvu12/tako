@@ -160,56 +160,6 @@ export const ferryJob = (id: string, botId: string): DesignJob => ({
   ],
 });
 
-const section = (name: string, look: Node, ...children: Node[]): Node => column({ name, padding: "72px 96px", gap: 28, ...look }, ...children);
-const nav = (): Node => row({ justifyContent: "space-between", padding: "28px 96px" }, words("Tidewater", { fontSize: 24, fontWeight: 700, color: INK }),
-  row({ gap: 36 }, ...["Routes", "Tickets", "Visit"].map((name) => words(name, { fontSize: 17, color: QUIET }))));
-const place = (name: string, line: string, look: string): Node => column({ gap: 14, flexGrow: 1, flexBasis: 0 },
-  box({ height: 240, borderRadius: 24, background: look }), words(name, { fontSize: 24, fontWeight: 700, color: INK }), words(line, { fontSize: 17, lineHeight: 1.45, color: QUIET }));
-
-export const teamJob = (id: string, botId: string): DesignJob => ({
-  name: "team",
-  design: emptyDesign(id, botId, "Tidewater"),
-  steps: [
-    { waits: 0, draws: ({ put, ids }) => {
-      ids.site = put("canvas", column({ name: "Website", left: 0, top: 0, width: 1280, height: 1500, background: "#ffffff" }));
-      ids.home = put("canvas", phone("Home", 0, { left: 2600 }));
-      ids.trip = put("canvas", phone("Trip", 0, { left: 3070, background: FOAM }));
-      ids.board = put("canvas", column({ name: "Pier sign", left: 2600, top: 1100, width: 860, height: 520, padding: 48, gap: 24, background: DEEP }));
-    } },
-    { waits: 2100, draws: ({ put, ids }) => { put(ids.site!, nav()); } },
-    { waits: 900, by: "helper 1", draws: ({ put, ids }) => {
-      put(ids.home!, title("Where to?"));
-      ids.search = put(ids.home!, row({ height: 52, padding: "0 18px", borderRadius: 26, background: FOAM }, words("Search a harbour", { fontSize: 16, color: QUIET })));
-    } },
-    { waits: 400, draws: ({ put, ids }) => {
-      ids.headline = put(ids.site!, section("Hero", { background: `linear-gradient(160deg, ${SEA}, ${DEEP})` },
-        words("The islands are closer than you think", { fontSize: 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -1.6, color: "#ffffff" }),
-        words("Nine boats, four islands, one ticket that works on all of them.", { fontSize: 22, color: "#cfe6ee" }),
-        row({ gap: 16 }, row({ padding: "18px 30px", borderRadius: 30, background: CORAL }, words("Plan a day", { fontSize: 18, fontWeight: 600, color: "#ffffff" })), row({ padding: "18px 30px", borderRadius: 30, border: "1px solid #7fb0c1" }, words("See the boats", { fontSize: 18, fontWeight: 600, color: "#ffffff" })))));
-    } },
-    { waits: 700, by: "helper 2", draws: ({ put, ids }) => {
-      put(ids.board!, words("Pier 3", { fontSize: 84, fontWeight: 700, letterSpacing: -2, color: "#ffffff" }));
-      put(ids.board!, words("Old harbour and Lighthouse", { fontSize: 34, color: "#a9cad6" }));
-    } },
-    { waits: 800, by: "helper 1", draws: ({ put, ids }) => {
-      put(ids.home!, column({ gap: 12 }, crossing("Old harbour", "24 minutes", "07:15", chip("On time", "#ffffff")), crossing("Lighthouse", "41 minutes", "07:50", chip("On time", "#ffffff")), crossing("Pine island", "55 minutes", "09:40", chip("New", "#fdeae5", CORAL))));
-    } },
-    { waits: 600, by: "helper 2", draws: ({ put, ids }) => { ids.times = put(ids.board!, row({ gap: 20 }, ...["07:15", "07:50", "08:30"].map((at) => row({ padding: "20px 28px", borderRadius: 20, background: "#134d64" }, words(at, { fontSize: 40, fontWeight: 700, color: "#ffffff" }))))); } },
-    { waits: 1500, draws: ({ put, ids }) => {
-      put(ids.site!, section("Islands", {}, words("Pick an island", { fontSize: 44, fontWeight: 700, letterSpacing: -0.8, color: INK }),
-        row({ gap: 28, alignItems: "flex-start" }, place("Lighthouse", "A steep path, a small museum and the best view of the bay.", "linear-gradient(160deg, #f8d9a8, #f26a4b)"), place("Seal bay", "Bring binoculars. The seals rest on the north side.", "linear-gradient(160deg, #a9d5e0, #0b6e8f)"), place("Pine island", "Woods, a beach and a bakery that sells out by ten.", "linear-gradient(160deg, #dcebbf, #5d8f4e)"))));
-    } },
-    { waits: 900, by: "helper 1", draws: ({ put, ids }) => { ids.go = put(ids.home!, button("Find a boat")); put(ids.trip!, title("Lighthouse")); put(ids.trip!, box({ height: 250, borderRadius: 28, background: "linear-gradient(160deg, #f8d9a8, #f26a4b)" })); } },
-    { waits: 2200, by: "helper 2", draws: ({ change, ids }) => change(ids.times!, { gap: 28 }) },
-    { waits: 300, by: "helper 1", draws: ({ put, ids }) => {
-      put(ids.trip!, words("Forty-one minutes on the water, then a short walk up to the light. The last boat back leaves at 18:20.", { fontSize: 17, lineHeight: 1.5, color: QUIET }));
-      put(ids.trip!, row({ gap: 10 }, chip("Cafe", "#ffffff"), chip("Museum", "#ffffff"), chip("Steep path", "#ffffff")));
-      put(ids.trip!, button("Buy a ticket", CORAL));
-    } },
-    { waits: 1400, draws: ({ change, ids }) => change(ids.go!, { background: CORAL }) },
-    { waits: 5200, draws: ({ put, ids }) => { put(ids.site!, row({ padding: "36px 96px", justifyContent: "space-between", background: FOAM }, words("Tidewater ferries", { fontSize: 17, color: QUIET }), words("Open every day from six", { fontSize: 17, color: QUIET }))); } },
-  ],
-});
 
 export const changeJob = (before: Design): DesignJob => {
   const named = (name: string) => Object.values(before.nodes).find((node) => node.name === name)!;

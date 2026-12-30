@@ -34,10 +34,6 @@ export async function serverHas(feature: ServerFeature, fetchImpl: typeof fetch 
   return levelHas(level, feature) !== false;
 }
 
-export async function whenServerHas<T>(feature: ServerFeature, read: () => Promise<T>): Promise<T | null> {
-  return (await serverHas(feature)) ? read() : null;
-}
-
 export function serverBehind(compat: ServerCompat): boolean {
   return compat.level !== null && compat.level < SERVER_API_LEVEL;
 }
@@ -51,9 +47,4 @@ export function useServerCompat(): ServerCompat {
     return () => { listeners.delete(update); };
   }, []);
   return compat;
-}
-
-export function resetServerCompat(): void {
-  reading = null;
-  described = null;
 }

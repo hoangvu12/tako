@@ -6,13 +6,6 @@ export const MASCOT_BODY_IDS = PIXEL_BODY_IDS;
 
 export type MascotBodyId = PixelBodyId;
 
-/** What a body is called in a picker and its accessible name. */
-export const TAKO_BODY_NAMES: Record<MascotBodyId, string> = {
-  kit: "Kit", pip: "Pip", hop: "Hop", bruin: "Bruin", boo: "Boo", mochi: "Mochi", loaf: "Loaf", cheep: "Cheep",
-  ribbit: "Ribbit", goo: "Goo", puff: "Puff", sprout: "Sprout", drip: "Drip", hearty: "Hearty", starry: "Starry",
-  hoot: "Hoot", boxo: "Boxo", egg: "Egg", wisp: "Wisp", tofu: "Tofu",
-};
-
 /** The body a new bot wears, and what an unknown or missing id draws as. */
 export const DEFAULT_BOT_BODY: MascotBodyId = "kit";
 

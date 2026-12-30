@@ -29,13 +29,9 @@ closed Android app is reached by FCM, from the workspace's own key
 
 | Contract | Test |
 |---|---|
-| Per-agent off means quiet; empty completions stay quiet; summaries are bounded | `apps/server/notify.test.ts` |
-| Browser click returns the exact bot/task target | `apps/web/src/lib/notify.test.ts` |
-| Store navigation selects the bot and switches the task | `apps/web/src/state/store.test.ts` |
 | Opening a conversation reads only its own feed entries, live in every open app | `apps/server/notification-read.e2e.test.ts` |
 | Routine failure receipt and callback occur once | `apps/server/routines.test.ts` |
 | Real failed routine emits one `routine-failed` notification and no duplicate `done` | `apps/server/notification-wiring.test.ts` |
-| Paired-device route policy remains default-deny | `apps/server/device-link/companion-routes.test.ts` |
 | Suggestions: schedule, cap, quiet hours, delivery, Do it, learning | `apps/server/host/offers.test.ts` |
 
 ## Manual release pass

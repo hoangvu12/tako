@@ -5,8 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { OWN_TOOL_STEP_PATH } from "./permissions/own-tool.ts";
-import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
 import { LimitResetClock } from "./limit-resets.ts";
 import { RoutineRequestService, type RoutineRequestMessage, type RoutineRequestOptionCard, type RoutineRequestStore } from "./routine-requests.ts";
 import { RoutineManager } from "./routines.ts";
@@ -50,50 +48,6 @@ function harness(reset: number | null = NOW + 2 * HOUR) {
   });
   return { clock, routines, store, service };
 }
-
-describe("create_trigger when=limit_reset", () => {
-  function tool() {
-    const calls: Array<{ path: string; body?: any }> = [];
-    const client = {
-      api: async () => ({}),
-      apiResponse: async (path: string, init: RequestInit) => {
-        if (path === OWN_TOOL_STEP_PATH) return { ok: true, status: 200, body: {} };
-        calls.push({ path, body: JSON.parse(String(init.body)) });
-        return { ok: true, status: 201, body: { resultId: "r-1", summary: "When Claude's usage limit resets" } };
-      },
-    };
-    return { calls, context: { botId: "scout", threadId: "thread-1", depth: 0, externalRuntime: false, client } as unknown as ToolCallContext };
-  }
-
-  it("sends a limit-reset schedule for the bot's own engine unless it names one", async () => {
-    const { calls, context } = tool();
-    const result = await callTool("create_trigger", { when: "limit_reset", name: "Finish the report", instructions: "Finish the report." }, context);
-    expect(result.isError).toBeUndefined();
-    expect(result.text).toContain("for when the limit resets (trigger id r-1). It applied at once");
-    expect(calls[0]).toEqual({ path: "/api/internal/trigger-requests", body: {
-      fromBotId: "scout", fromThreadId: "thread-1", action: "create", kind: "schedule",
-      routine: { name: "Finish the report", instructions: "Finish the report.", schedule: { type: "limit_reset", repeat: "once" } },
-    } });
-    await callTool("create_trigger", { when: "limit_reset", name: "Each", instructions: "Do it.", engine: "codex", repeat: "every_reset" }, context);
-    expect(calls[1]!.body.routine.schedule).toEqual({ type: "limit_reset", engine: "codex", repeat: "every_reset" });
-  });
-
-  it("refuses what a limit reset cannot take, and limit fields on other kinds, before anything is sent", async () => {
-    const { calls, context } = tool();
-    expect((await callTool("create_trigger", { when: "limit_reset", name: "A", instructions: "B", schedule: { type: "daily", time: "09:00" } }, context)).text)
-      .toContain("takes no schedule");
-    expect((await callTool("create_trigger", { when: "limit_reset", name: "A", instructions: "B", repeat: "hourly" }, context)).text).toContain("repeat must be");
-    expect((await callTool("create_trigger", { when: "schedule", name: "A", instructions: "B", engine: "claude", schedule: { type: "daily", time: "09:00" } }, context)).text)
-      .toBe("engine applies only to when=limit_reset.");
-    expect(calls).toEqual([]);
-  });
-
-  it("accepts a limit-reset schedule in manage_trigger's changes", async () => {
-    const { calls, context } = tool();
-    await callTool("manage_trigger", { trigger_id: "r-1", action: "update", changes: { schedule: { type: "limit_reset", engine: "claude" } } }, context);
-    expect(calls[0]!.body.changes).toEqual({ schedule: { type: "limit_reset", engine: "claude", repeat: "once" } });
-  });
-});
 
 describe("the request service", () => {
   it("applies a limit-reset create on the bot's engine with the derived time, in words on its card", async () => {

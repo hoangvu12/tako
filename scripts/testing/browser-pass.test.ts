@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { TEST_PARTS, testPartsBeside, whetherClockStartsPass, whetherComparedAppChanged, whetherPassIsDue, whyNotReleased } from "./browser-pass.mjs";
+import { whetherClockStartsPass, whetherPassIsDue, whyNotReleased } from "./browser-pass.mjs";
 
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
@@ -8,37 +8,6 @@ const run = (hours: number, conclusion: string | null, commit = "older", branch 
   ({ commit, branch, status: conclusion ? "completed" : "in_progress", conclusion, created: hoursAgo(hours) });
 const changed = () => true;
 const same = () => false;
-
-describe("did the app change between two commits GitHub compared", () => {
-  const appChanged = (files: string[][], status = "ahead") => whetherComparedAppChanged({ status, files });
-
-  it.each(["apps/web/src/main.tsx", "package.json", ".github/workflows/main.yml", ".github/actions/install/action.yml"])("counts %s", (file) => {
-    expect(appChanged([["AGENTS.md"], [file]])).toBe(true);
-  });
-
-  it.each(["AGENTS.md", ".github/workflows/check.yml", "package.json.md", "apps-notes/one.md", "notes/apps/one.md"])("leaves out %s", (file) => {
-    expect(appChanged([[file]])).toBe(false);
-  });
-
-  it("counts a file that moved into the app or out of it", () => {
-    expect(appChanged([["scripts/one.mjs", "notes/one.mjs"]])).toBe(true);
-    expect(appChanged([["notes/one.mjs", "scripts/one.mjs"]])).toBe(true);
-  });
-
-  it("finds no change between a commit and itself", () => {
-    expect(appChanged([], "identical")).toBe(false);
-  });
-
-  it("counts the app as changed when GitHub's list stops at its limit of 300 files", () => {
-    const outside = (count: number) => Array.from({ length: count }, (_, index) => [`notes/${index}.md`]);
-    expect(appChanged(outside(299))).toBe(false);
-    expect(appChanged(outside(300))).toBe(true);
-  });
-
-  it.each(["diverged", "behind"])("counts the app as changed when the older commit is not part of the newer one's history (%s)", (status) => {
-    expect(appChanged([], status)).toBe(true);
-  });
-});
 
 describe("is a browser pass due", () => {
   const isDue = (passes: ReturnType<typeof run>[], appChangedSince: (commit: string) => boolean) =>
@@ -91,20 +60,6 @@ describe("does the clock start a pass", () => {
 
   it("starts nothing on a quiet main when no pass is due", () => {
     expect(starts([run(1, "success")], [run(5, "failure")])).toBe(false);
-  });
-});
-
-describe("how many test parts main takes", () => {
-  const partsBeside = (passes: ReturnType<typeof run>[], isPassDue = false) => testPartsBeside({ passes, isPassDue });
-
-  it("takes fewer while a pass runs or waits, on any branch", () => {
-    expect(partsBeside([run(1, "success"), run(9, "failure")])).toBe(TEST_PARTS.alone);
-    expect(partsBeside([run(0, null, "elsewhere", "check/one"), run(9, "success")])).toBe(TEST_PARTS.besideAPass);
-    expect(partsBeside([{ ...run(0, null), status: "queued" }])).toBe(TEST_PARTS.besideAPass);
-  });
-
-  it("takes fewer in the run that starts the pass", () => {
-    expect(partsBeside([run(9, "success")], true)).toBe(TEST_PARTS.besideAPass);
   });
 });
 

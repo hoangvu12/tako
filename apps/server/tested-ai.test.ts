@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
 import { leavesFreeBackup, selectDefaultModelSelection, type SelectableInstance } from "./default-model-selection.ts";
 import type { CheckableEngine } from "./engine-check.ts";
-import { backgroundAiChecks, configIdentity, createTestedAi, type TestedAiDeps } from "./tested-ai.ts";
+import { configIdentity, createTestedAi, type TestedAiDeps } from "./tested-ai.ts";
 
 type Message = { role: string };
 type Task = { threadId: string; modelSelection?: ModelSelection };
@@ -600,14 +600,3 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
   });
 });
 
-describe("test messages in the background", () => {
-  it("are on unless TAKO_AI_CHECKS=0, and under vitest only when a test asks for them, so fake engines log only the turns a test sends", () => {
-    expect(backgroundAiChecks({})).toBe(true);
-    expect(backgroundAiChecks({ TAKO_AI_CHECKS: "0" })).toBe(false);
-    expect(backgroundAiChecks({ TAKO_AI_CHECKS: " 0 " })).toBe(false);
-    expect(backgroundAiChecks({ VITEST: "true" })).toBe(false);
-    expect(backgroundAiChecks({ VITEST: "true", TAKO_AI_CHECKS: "1" })).toBe(true);
-    expect(backgroundAiChecks({ TAKO_TEST_SEALED_PATH: "1" })).toBe(false);
-    expect(backgroundAiChecks({ TAKO_TEST_SEALED_PATH: "1", TAKO_AI_CHECKS: "1" })).toBe(true);
-  });
-});

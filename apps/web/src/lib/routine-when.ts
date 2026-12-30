@@ -50,25 +50,6 @@ export function whenDraftFor(schedule: RoutineSchedule | undefined, now = Date.n
   return { ...draft, preset: "keep" };
 }
 
-function sameWindow(a: WhenDraft["window"], b: WhenDraft["window"]): boolean {
-  return a === b || (!!a && !!b && a.start === b.start && a.end === b.end);
-}
-
-function sameWhen(a: WhenDraft, b: WhenDraft): boolean {
-  if (a.preset !== b.preset) return false;
-  switch (a.preset) {
-    case "keep": return true;
-    case "hourly": return sameWindow(a.window, b.window);
-    case "once": return a.date === b.date && a.time === b.time;
-    case "weekly": return a.day === b.day && a.time === b.time;
-    default: return a.time === b.time;
-  }
-}
-
-export function editedSchedule(saved: WhenDraft, draft: WhenDraft, now = Date.now()): ReturnType<typeof scheduleFromDraft> {
-  return sameWhen(saved, draft) ? {} : scheduleFromDraft(draft, now);
-}
-
 export function nextLocalHour(now = Date.now()): number {
   const date = new Date(now);
   date.setMinutes(0, 0, 0);
@@ -91,16 +72,4 @@ export function scheduleFromDraft(draft: WhenDraft, now = Date.now()): { schedul
   }
   const weekdays = draft.preset === "daily" ? ALL_DAYS : draft.preset === "weekdays" ? WEEKDAYS : [draft.day];
   return { schedule: { type: "daily", time: draft.time, weekdays: [...weekdays] } };
-}
-
-const NAME_CHARS = 48;
-
-export function autoRoutineName(prompt: string): string {
-  const clause = prompt.trim().replace(/^please\s+/i, "").split(/[.!?:;](?=\s|$)|\n/)[0]?.trim() ?? "";
-  if (!clause) return "";
-  const named = clause.charAt(0).toLocaleUpperCase() + clause.slice(1);
-  if (named.length <= NAME_CHARS) return named;
-  const cut = named.slice(0, NAME_CHARS);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > 16 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

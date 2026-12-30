@@ -38,15 +38,7 @@ Expected:
 
 `apps/server/routine-checks-engine.test.ts` covers the routine engine with checks:
 quiet ticks, one batched run, overlap, catch-up, wake times, backoff, the daily
-cap, busy bots, and Run now. The others:
-
-- `apps/server/host/routine-checks.test.ts`, `apps/server/host/check-plan.test.ts` and
-  `apps/server/host/check-prompts.test.ts`: the checks, planner and prompts;
-- `apps/server/connected-reads.test.ts` and `apps/server/records-block.test.ts`: the
-  readers and the sanitiser;
-- `apps/server/read-and-draft.test.ts`: the fence;
-- `apps/server/routes/presence.test.ts`: presence;
-- `apps/web/src/lib/automations.test.ts`: the routine display helpers.
+cap, busy bots, and Run now. Try the planner, the readers and the presence rows by hand.
 
 Not verified this way: a real Google account. The paths and answer shapes
 follow Google's documentation and the fixtures.

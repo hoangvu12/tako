@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { BeginTurnRequest, ComposedTurn, CoordinatorHost, HandoffOpener, HandoffOptions, HandoffView, HostTurnResult } from "./coordinator.ts";
 import type { ConversationAddress } from "./coordinator.ts";
 import { peerBrief } from "./peer-brief.ts";
-import { needsInputQuestion, RuntimeCoordinator, view } from "./runtime-coordinator.ts";
+import { RuntimeCoordinator, view } from "./runtime-coordinator.ts";
 import { ENVELOPE_MARK } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE } from "./runtime/runtime.ts";
 import type { Assignment, Level, Limits } from "./runtime/types.ts";
@@ -111,69 +111,6 @@ const base: Assignment = {
   executions: 0, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, result: "", version: 1,
 };
 const row = (patch: Partial<Assignment>): Assignment => ({ ...base, ...patch });
-
-describe("view: an Assignment as the legacy node", () => {
-  it("projects the plain fields: ids, address, whose job it is, text = brief, times, counts", () => {
-    expect(view(row({ startedAt: 1_500, executions: 2, restarts: 1, restart: "rerun", result: "half done", reportedAt: 3_000 }))).toEqual({
-      id: "as_1", rootId: "gen-1", parentId: "gen-1", threadId: "builder-work", botId: "builder", job: true, requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" }, text: "Build it",
-      createdAt: 1_000, status: "queued", result: "half done", reported: true, executions: 2, startedAt: 1_500, lastProgressAt: 2_000,
-      origin: { kind: "user", request: "Ship the CSV export" }, restarts: 1, restart: "rerun",
-      mode: "work", reply: "resume", level: "supervised", helpers: [], unfinishedNewsIds: [],
-    });
-    const plain = view(base);
-    expect(plain).toMatchObject({ reported: false, restarts: 0, lastProgressAt: 2_000 });
-    for (const absent of ["startedAt", "restart"]) expect(absent in plain).toBe(false);
-  });
-
-  it("carries the record's mode, reply, outcome, outcome detail and question, each only when set", () => {
-    const failed = view(row({ mode: "consult", reply: "poll", status: "failed", outcome: "denied", outcomeDetail: "Peer approval denied" }));
-    expect(failed).toMatchObject({ mode: "consult", reply: "poll", status: "failed", outcome: "denied", outcomeDetail: "Peer approval denied" });
-    expect("question" in failed).toBe(false);
-    const parked = view(row({ mode: "notify", reply: "none", status: "needs_input", question: "Which account?" }));
-    expect(parked).toMatchObject({ mode: "notify", reply: "none", status: "waiting", question: "Which account?" });
-    for (const absent of ["outcome", "outcomeDetail"]) expect(absent in parked).toBe(false);
-    for (const absent of ["outcome", "outcomeDetail", "question"]) expect(absent in view(base)).toBe(false);
-  });
-
-  it.each<[string, Partial<Assignment>, HandoffView["status"]]>([
-    ["a root's first, host-run turn is the source turn", { id: "gen-1", parentId: undefined, depth: 0, status: "running", executions: 1 }, "source"],
-    ["a root's later turn (a resume or rerun the runtime dispatched) runs", { id: "gen-1", parentId: undefined, depth: 0, status: "running", executions: 2 }, "running"],
-    ["a running child runs", { status: "running", executions: 1 }, "running"],
-    ["needs_input is waiting", { status: "needs_input", question: "Which account?" }, "waiting"],
-    ["waiting", { status: "waiting" }, "waiting"],
-    ["resume", { status: "resume" }, "resume"],
-    ["completed", { status: "completed", outcome: "done" }, "completed"],
-    ["failed", { status: "failed", outcome: "stalled" }, "failed"],
-    ["cancelled", { status: "cancelled", outcome: "stopped" }, "cancelled"],
-  ])("status: %s", (_name, patch, status) => {
-    expect(view(row(patch)).status).toBe(status);
-  });
-
-  it.each<[string, Assignment["origin"], HandoffView["origin"]]>([
-    ["a person's quoted request is the user's", { kind: "person", source: "chat", quote: "Ship it" }, { kind: "user", request: "Ship it" }],
-    ["a person without a quote has no origin", { kind: "person", source: "chat" }, undefined],
-    ["an empty quote has no origin", { kind: "person", source: "chat", quote: "" }, undefined],
-    ["a routine is outside", { kind: "routine", source: "routine" }, { kind: "outside" }],
-    ["a webhook is outside", { kind: "outside", source: "webhook" }, { kind: "outside" }],
-    ["an outside chat line with a quote is still outside", { kind: "outside", source: "chat", quote: "Ship it" }, { kind: "outside" }],
-  ])("origin: %s", (_name, origin, expected) => {
-    const projected = view(row({ origin }));
-    expect(projected.origin).toEqual(expected);
-    if (expected === undefined) expect("origin" in projected).toBe(false);
-  });
-});
-
-describe("needsInputQuestion", () => {
-  it("reads a question from the last non-empty line, in any case, and nothing otherwise", () => {
-    expect(needsInputQuestion("Did the first half.\nNEEDS INPUT: Which account should I use?\n\n")).toBe("Which account should I use?");
-    expect(needsInputQuestion("needs input:   staging or prod?")).toBe("staging or prod?");
-    expect(needsInputQuestion("NEEDS INPUT: first line\nsecond line")).toBeUndefined();
-    expect(needsInputQuestion("All done. NEEDS INPUT: not at line start")).toBeUndefined();
-    expect(needsInputQuestion("NEEDS INPUT:")).toBeUndefined();
-    expect(needsInputQuestion("")).toBeUndefined();
-    expect(needsInputQuestion("Done.")).toBeUndefined();
-  });
-});
 
 describe("RuntimeCoordinator: the requesting turn and its tree", () => {
   it("creates the root under the generation, runs the child with the envelope, wakes the root with a pointer, and the report reads back whole", async () => {

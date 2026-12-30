@@ -51,10 +51,6 @@ export function supportsLinearEasing(): boolean {
   return linearEasing;
 }
 
-export function setLinearEasingSupport(supported: boolean | undefined): void {
-  linearEasing = supported;
-}
-
 export function bezierOf(easing: string): number[] | null {
   const written = /cubic-bezier\(([^)]+)\)/.exec(easing)?.[1]?.split(",").map(Number);
   if (written?.length === 4 && written.every(Number.isFinite)) return written;

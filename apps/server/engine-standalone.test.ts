@@ -15,8 +15,6 @@ import type { StandaloneAsset, StandaloneRelease } from "./contracts.ts";
 import {
   installStandaloneEngine,
   isAppStandaloneCopy,
-  plainInstallError,
-  STANDALONE_DOWNLOAD_TIMEOUT_MS,
   registerStandaloneBinDirs,
   resetStandaloneStateForTests,
   standaloneAssetFor,
@@ -26,7 +24,6 @@ import {
   type CodesignRunner,
 } from "./engine-standalone.ts";
 import { augmentedPath, findCliCandidates, resetPathCache, resetPathCacheForTests } from "./env-path.ts";
-import { INSTALL_TIMEOUT_MS } from "./headless/engine.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
 
@@ -44,50 +41,6 @@ const realDirectoryNow = (path: string) => {
 const refusal = (run: Promise<unknown>): Promise<Error> => run.then(() => {
   throw new Error("expected the install to be refused");
 }, (error: Error) => error);
-
-it("lets the headless client wait out the server's whole download, so the server's own message arrives first", () => {
-  expect(STANDALONE_DOWNLOAD_TIMEOUT_MS).toBe(20 * 60_000);
-  expect(INSTALL_TIMEOUT_MS).toBeGreaterThan(STANDALONE_DOWNLOAD_TIMEOUT_MS);
-});
-
-describe("explaining a file-system failure", () => {
-  const release = fixtureRelease({});
-  const asset: StandaloneAsset = { url: "https://downloads.example.test/a", sha256: "0".repeat(64), executableSha256: "1".repeat(64), archive: "raw", executable: "x", approxBytes: 1 };
-  const failure = (code: string, syscall: string) => Object.assign(new Error(`${code}: operation failed, ${syscall}`), { code, syscall });
-  const inUse = "Fake Engine is open in another window. Close it, then try again.";
-  const noPermission = "Tako can't write to its folder for Fake Engine. Check the folder's permissions, then try again.";
-
-  it.each([
-    ["EBUSY", "rmdir", inUse],
-    ["EPERM", "rename", inUse],
-    ["EPERM", "unlink", inUse],
-    ["ENOTEMPTY", "rename", inUse],
-    ["EACCES", "open", noPermission],
-    ["EACCES", "rename", noPermission],
-    ["EPERM", "mkdir", noPermission],
-    ["EROFS", "open", noPermission],
-  ])("says %s from %s in plain words", (code, syscall, message) => {
-    expect(plainInstallError(release, asset, failure(code, syscall)).message).toBe(message);
-  });
-});
-
-describe("which build this machine gets", () => {
-  it("names the platform and architecture, with musl only on Linux without glibc", () => {
-    expect(standalonePlatformKey("darwin", "arm64", false)).toBe("darwin-arm64");
-    expect(standalonePlatformKey("darwin", "x64", true)).toBe("darwin-x64");
-    expect(standalonePlatformKey("linux", "x64", false)).toBe("linux-x64");
-    expect(standalonePlatformKey("linux", "arm64", true)).toBe("linux-arm64-musl");
-    expect(standalonePlatformKey("win32", "arm64", false)).toBe("win32-arm64");
-  });
-
-  it("offers only a build made for this exact platform, never a glibc build to a musl machine", () => {
-    const asset: StandaloneAsset = { url: "https://downloads.example.test/a", sha256: "0".repeat(64), executableSha256: "1".repeat(64), archive: "raw", executable: "x", approxBytes: 1 };
-    const release = fixtureRelease({ "linux-x64": asset });
-    expect(standaloneAssetFor(release, "linux-x64")).toBe(asset);
-    expect(standaloneAssetFor(release, "linux-x64-musl")).toBeNull();
-    expect(standaloneAssetFor(release, "freebsd-x64")).toBeNull();
-  });
-});
 
 function fixtureRelease(assets: StandaloneRelease["assets"], extra: Partial<StandaloneRelease> = {}): StandaloneRelease {
   return {

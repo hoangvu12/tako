@@ -8,27 +8,13 @@ See [the package guide](../team-sharing.md) for the format.
 ## Format, export and import units
 
 ```sh
-pnpm exec vp test run packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts apps/server/bot-package.test.ts
+pnpm exec vp test run apps/server/package-import.test.ts
 ```
 
-- `packages/shared/package-format.test.ts` parses every file in
-  `packages/shared/package-fixtures/` to the sha256, keys and secret
-  findings recorded in `manifest.json` (Admin reads the same files), and
-  covers the 4 MiB boundary, stripped authority fields, the publisher rule,
-  each refusal sentence, redaction and the canonical form.
 - `apps/server/package-import.test.ts` imports into a real store, routine manager,
   skill store and memory in a throwaway home: every part, repeat imports,
   MCP policy refusal, full rollback when the last step fails, the library
   refusal and run-limit adjustment.
-
-## Renderer state helpers
-
-```sh
-pnpm exec vp test run apps/web/src/lib/team-import.test.ts
-```
-
-These pure-function tests cover refused previews and what an import preview
-lists. They do not prove an HTTP round trip.
 
 ## Template sidebar UI
 

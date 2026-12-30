@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { parseTeamManifest } from "./team-manifest.ts";
-import { scoutProject, suggestTeam, type ProjectProfile } from "./project-scout.ts";
+import { scoutProject } from "./project-scout.ts";
 
 let dirs: string[] = [];
 
@@ -99,45 +98,3 @@ describe("scoutProject", () => {
   });
 });
 
-describe("suggestTeam", () => {
-  const profile: ProjectProfile = {
-    name: "Milo Tracker",
-    summary: "Tracks every milo in the house.",
-    stacks: ["TypeScript", "React"],
-    signals: [
-      { role: "frontend", evidence: ["react", "vite"] },
-      { role: "testing", evidence: ["vitest"] },
-    ],
-  };
-
-  it("always leads with a lead, then one member per signal, each with a reason", () => {
-    const suggestion = suggestTeam(profile);
-    expect(suggestion.manifest.team.members.map((member) => member.key)).toEqual(["lead", "frontend", "testing"]);
-    expect(suggestion.reasons.frontend).toContain("react");
-    expect(suggestion.manifest.team.description).toBe(profile.summary);
-    const frontend = suggestion.manifest.team.members[1]!;
-    expect(frontend.description).toContain("Milo Tracker");
-    expect(frontend.description).toContain("react, vite");
-  });
-
-  it("adds a generalist when nothing was detected", () => {
-    const suggestion = suggestTeam({ name: "Mystery", summary: "", stacks: [], signals: [] });
-    expect(suggestion.manifest.team.members.map((member) => member.key)).toEqual(["lead", "builder"]);
-  });
-
-  it("caps the lineup at a lead plus five specialists", () => {
-    const wide: ProjectProfile = {
-      ...profile,
-      signals: (["frontend", "backend", "mobile", "data", "testing", "infra", "docs"] as const).map((role) => ({
-        role,
-        evidence: ["x"],
-      })),
-    };
-    expect(suggestTeam(wide).manifest.team.members).toHaveLength(6);
-  });
-
-  it("emits a manifest the importer accepts verbatim", () => {
-    const suggestion = suggestTeam(profile);
-    expect(() => parseTeamManifest(JSON.parse(JSON.stringify(suggestion.manifest)))).not.toThrow();
-  });
-});

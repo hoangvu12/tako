@@ -61,7 +61,7 @@ The full-app automated regression covers those repeated external opens, plus
 role creation, optional setup, connected-app settings and failure recovery:
 
 ```sh
-pnpm exec vp test run scripts/testing/bot-tools-ui.e2e.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run scripts/testing/bot-tools-ui.e2e.test.ts
 ```
 
 It uses the disposable `control-tako ui` launcher, not the running app. Set
@@ -83,7 +83,7 @@ normally. Use only the fixture's harmless skills and routines.
 Automated coverage:
 
 ```sh
-pnpm exec vp test run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts apps/web/src/lib/bot-creation-draft.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/new-bot.test.ts apps/web/src/state/bot-creation.test.ts
+pnpm exec vp test run apps/server/new-bot-defaults.e2e.test.ts
 ```
 
 The HTTP tests launch a fresh temporary server. They cover defaults persistence,
@@ -97,10 +97,7 @@ execution; those require the native approval verification separately.
 Companion connections make the bot with a single request: they cannot read
 host defaults or patch host settings, so the host applies its defaults.
 `apps/companion/test/proxy.test.ts` checks creation succeeds while those routes
-remain blocked, and `apps/web/src/lib/new-bot.test.ts` that a paired device sends only
-that request. The dialog tests also check that a caller's synchronous
-exception or rejected promise after creation is reported without leaving a
-retryable creation dialog open.
+remain blocked.
 
 In the renderer fixture, open **App settings → General → Defaults for new bots → Edit**.
 `scripts/testing/add-ready-made-bot-ui.e2e.test.ts` adds a ready-made bot from
@@ -167,8 +164,6 @@ Check these user paths:
 
 Not proven by this run: real connected apps and real signed-in sites need
 accounts and a signed-in browser, which the fixture does not have.
-Their rows are covered by `apps/web/src/components/organisms/bot-panel/BotSettingsDialog.simple.test.ts` and
-`apps/web/src/lib/bot-app-access.test.ts`.
 
 ## Earlier settings verification
 

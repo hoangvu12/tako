@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 const TOO_BROAD_TO_TELL = 80;
 const TESTS_PER_FILE = 5;
 const TESTS_AT_MOST = 24;
-const E2E = /^apps\/server\/.*\.e2e\.test\.ts$/;
+const E2E = /^apps\/server\/.*\.(?:e2e|integration)\.test\.ts$/;
 const SERVER_CODE = /^(apps\/server|packages\/shared)\/(?!.*(?:\.test\.|\/testing\/)).*\.ts$/;
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });

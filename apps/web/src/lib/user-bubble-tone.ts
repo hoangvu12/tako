@@ -201,16 +201,8 @@ export function userBubbleTone(color: TakoColor, scheme?: Scheme): UserBubbleTon
   ) as UserBubbleTone;
 }
 
-export function mentionChipBackground(mention: string, inset: string): string {
-  return mixSrgb(mention, inset, MENTION_CHIP_MIX);
-}
-
 export function selectionBackground(background: string): string {
   return mixSrgb(BLACK, background, SELECTION_BLACK_MIX);
-}
-
-export function quoteSurface(inset: string, background: string): string {
-  return mixSrgb(inset, background, 0.7);
 }
 
 export function userBubbleStyle(color: TakoColor, { flat = false }: { flat?: boolean } = {}): CSSProperties {

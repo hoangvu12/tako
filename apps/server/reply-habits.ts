@@ -58,8 +58,6 @@ export function replyHabitsPrompt(quickUpdates: boolean): string {
   return TALK_HABITS_PROMPT + workHabitsPrompt(quickUpdates);
 }
 
-export const REPLY_HABITS_PROMPT = replyHabitsPrompt(false);
-
 export function workHabitsPrompt(quickUpdates: boolean, forWorkerThread = false): string {
   return workHabits(quickUpdates) + TASK_FIDELITY_PROMPT + TOOL_HABITS_PROMPT + (forWorkerThread ? "" : HEAVY_WORK_PROMPT);
 }

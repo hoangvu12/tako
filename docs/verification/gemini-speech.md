@@ -3,7 +3,7 @@
 Run the offline provider and isolated server fixtures:
 
 ```sh
-pnpm exec vp test run apps/server/tts/gemini.test.ts scripts/testing/key-readback.e2e.test.ts
+pnpm exec vp test run scripts/testing/key-readback.e2e.test.ts
 ```
 
 The server fixture uses `launchVerificationServer`, a temporary home and the

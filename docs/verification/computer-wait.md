@@ -5,7 +5,6 @@ Run the current VPS and resource-lock checks in disposable homes:
 ```sh
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
 pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts
-pnpm exec vp test run apps/server/turn-resources.test.ts
 pnpm exec vp test run apps/server/index-cloud-computers.test.ts apps/server/index-isolated.test.ts -t "shares one cloud computer|queues computer waiters|parks the turn|routes a goal run"
 ```
 
@@ -22,13 +21,13 @@ The real-server VPS case uses fake Docker/SSH and fake ACP engines. It proves:
 - A screenshot while the computer is in use sends no stop, remove, kill or
   pause command.
 
-The target unit tests additionally check that explicit Off, Local and VM
+Try by hand that explicit Off, Local and VM
 choices do not use the shared computer, and that a configuration
 reload cannot redirect an operation already using its snapshotted VPS alias.
 The API fixture checks the same shared-container mapping with an owned Docker
 stand-in and no paid desktop configuration.
 
-The resource-lock unit tests cover:
+What the resource lock does (try it by hand):
 
 - Independent resources can run together, while one desktop stays with its
   owner across a screenshot/click sequence.

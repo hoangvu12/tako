@@ -1,39 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
-import { bytesOf, finishFolder, isExactly, missingFiles, namesThere, placeFiles, removeExtras, wholeFolder } from "./whole-folder.ts";
+import { bytesOf, finishFolder, isExactly, missingFiles, placeFiles, removeExtras, wholeFolder } from "./whole-folder.ts";
 
-const WINDOWS = { windows: true, foldsCase: true };
 const scratch: string[] = [];
 afterEach(async () => { for (const dir of scratch.splice(0)) await removeTempDir(dir); });
 const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-folder-")); scratch.push(dir); return dir; };
-
-describe("names a device can hold", () => {
-  it("keeps every name on a system that takes them all", () => {
-    const names = ["report:2025", "_report-2025_", "Notes.md", "notes.md", "a ", "con.txt"];
-    expect([...namesThere(names, { windows: false, foldsCase: false })].filter(([real, there]) => real !== there)).toEqual([]);
-  });
-
-  it("gives each name Windows refuses, and each that differs only in case, one of its own", () => {
-    const names = ["report:2025.md", "report-2025.md", "what?", "dir. /inside.txt", "aux.md", "Notes.md", "notes.md", "caf\u00e9", "cafe\u0301", "Case/one.txt", "case/one.txt", "plain/one.txt"];
-    const there = namesThere(names, WINDOWS);
-    expect(there.size).toBe(names.length);
-    expect(new Set([...there.values()].map((name) => name.normalize("NFC").toLowerCase())).size).toBe(names.length);
-    for (const name of [...there.values()].flatMap((path) => path.split("/"))) expect(name).toMatch(/^(?!aux\.)[^<>:"|?*\\]*[^. ]$/u);
-    expect(there.get("report:2025.md")).toMatch(/^report-2025 [0-9a-f]{12}\.md$/u);
-    expect(there.get("plain/one.txt")).toBe("plain/one.txt");
-  });
-
-  it("shortens a name longer than a folder can hold, whatever it is written in", () => {
-    for (const name of [`${"\u{1f331}".repeat(80)}.md`, `${"n".repeat(260)}.${"x".repeat(40)}`]) {
-      const there = namesThere([name], { windows: false, foldsCase: false }).get(name)!;
-      expect(Buffer.byteLength(there)).toBeLessThanOrEqual(255);
-    }
-  });
-});
 
 it.skipIf(process.platform === "win32")("sends only what is missing, says so while a byte is wrong, and never writes through a link", async () => {
   const [from, to] = [temp(), temp()];

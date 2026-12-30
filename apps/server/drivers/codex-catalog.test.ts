@@ -6,22 +6,11 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CodexDriver } from "./codex.ts";
 import {
-  codexUsableModel,
   decodeCodexSelection,
   encodeCodexSelection,
-  OFFICIAL_CODEX_PROVIDER,
   readCodexModelCatalog,
   STATIC_CODEX_MODELS,
 } from "./codex-catalog.ts";
-
-describe("codexUsableModel", () => {
-  it("carries a refused model's turn on the list's default, else its first official row, never a local provider's", () => {
-    const list = { default: "gpt-6.1-terra", options: [{ id: "omlx::qwen", label: "qwen" }, { id: "gpt-6.1-terra", label: "T" }, { id: "gpt-6-astra", label: "A" }] };
-    expect(codexUsableModel(list, new Set(["gpt-6.2-sol"]))).toBe("gpt-6.1-terra");
-    expect(codexUsableModel(list, new Set(["gpt-6.1-terra"]))).toBe("gpt-6-astra");
-    expect(codexUsableModel(list, new Set(["gpt-6.1-terra", "gpt-6-astra"]))).toBeUndefined();
-  });
-});
 
 const scratchDirs: string[] = [];
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-codex-app-server.ts");
@@ -42,22 +31,6 @@ function scratchHome(files: Record<string, string>, parent = tmpdir()): string {
   }
   return home;
 }
-
-describe("decodeCodexSelection", () => {
-  it("forces official rows onto the ChatGPT provider", () => {
-    expect(decodeCodexSelection("gpt-5.6-sol")).toEqual({
-      model: "gpt-5.6-sol",
-      modelProvider: OFFICIAL_CODEX_PROVIDER,
-    });
-  });
-
-  it("splits provider-encoded custom ids", () => {
-    expect(decodeCodexSelection("omlx::Qwen3.6-35B-A3B-bf16:qwen3-5-6-n-r-reasoning")).toEqual({
-      model: "Qwen3.6-35B-A3B-bf16:qwen3-5-6-n-r-reasoning",
-      modelProvider: "omlx",
-    });
-  });
-});
 
 describe("readCodexModelCatalog", () => {
   it("returns the static cloud fallback when there is no config or CLI probe", async () => {

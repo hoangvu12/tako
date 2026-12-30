@@ -28,5 +28,5 @@ if still unread; a read sends the iPhone a read for that conversation; the notif
 node --experimental-strip-types scripts/notification-seen-once-e2e.ts
 ```
 
-A harness restart between the push and the read, the desktop's banners and the phone apps themselves are covered by
-`apps/server/mobile/link.test.ts`, `apps/desktop/desktop-notifications.node-test.mjs` and `apps/web/src/lib/notify.test.ts`, not here.
+A harness restart between the push and the read, the desktop's banners and the phone apps themselves are not covered
+here: `apps/server/mobile/link.test.ts` has the server's side; try the banners by hand.

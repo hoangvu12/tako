@@ -135,7 +135,6 @@ export function useBringRun(): BringRun {
 }
 
 export const bringRunNow = (): BringRun => run;
-export function resetBringRunForTests() { run = { kind: "idle" }; }
 export function forgetBringRun() { if (run.kind === "done") set({ kind: "idle" }); }
 
 export async function bringChosen(finds: readonly LocalFind[], context: {

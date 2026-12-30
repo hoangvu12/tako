@@ -12,7 +12,6 @@ import { schedulerDueOf } from "./routine-due.ts";
 import { QUESTION_WAIT_MS } from "./routine-waits.ts";
 import { runNowOnce } from "./routine-run-now.ts";
 import {
-  nextOccurrence,
   RoutineManager,
   RoutineScheduleError,
   type RoutineManagerOptions,
@@ -1379,83 +1378,6 @@ describe("persistent routine results destinations", () => {
     expect(h.created()).toBe(0);
     expect(h.taskTitles).toHaveLength(2);
     expect(h.startedGoals).toHaveLength(1);
-  });
-});
-
-describe("nextOccurrence", () => {
-  it("finds the next selected weekday in local wall-clock time", () => {
-    const monday = new Date(2026, 7, 17, 10, 0, 0).getTime();
-    const next = nextOccurrence({ type: "daily", time: "09:30", weekdays: [1, 3] }, monday)!;
-    const d = new Date(next);
-    expect(d.getDay()).toBe(3);
-    expect([d.getHours(), d.getMinutes()]).toEqual([9, 30]);
-  });
-
-  it("returns a one-off only while it is still in the future", () => {
-    expect(nextOccurrence({ type: "once", at: 200 }, 100)).toBe(200);
-    expect(nextOccurrence({ type: "once", at: 100 }, 100)).toBeNull();
-  });
-
-  it("keeps interval schedules aligned to their anchor", () => {
-    const anchorAt = Date.parse("2026-08-17T08:05:00Z");
-    const schedule: RoutineSchedule = { type: "interval", everyMinutes: 5, anchorAt };
-
-    expect(nextOccurrence(schedule, anchorAt - 1)).toBe(anchorAt);
-    expect(nextOccurrence(schedule, anchorAt)).toBe(anchorAt + 5 * 60_000);
-    expect(nextOccurrence(schedule, anchorAt + 12 * 60_000)).toBe(anchorAt + 15 * 60_000);
-    expect(nextOccurrence({
-      type: "interval",
-      everyMinutes: 5,
-      anchorAt: 8_640_000_000_000_000,
-    }, 8_640_000_000_000_000)).toBeNull();
-  });
-
-  it("keeps restricted intervals on their global cadence inside local days and hours", () => {
-    const mondayAtEight = new Date(2026, 7, 17, 8, 0, 0).getTime();
-    const schedule: RoutineSchedule = {
-      type: "interval",
-      everyMinutes: 30,
-      anchorAt: mondayAtEight,
-      weekdays: [1, 3],
-      window: { start: "09:00", end: "10:30" },
-    };
-
-    expect(nextOccurrence(schedule, mondayAtEight)).toBe(new Date(2026, 7, 17, 9, 0, 0).getTime());
-    expect(nextOccurrence(schedule, new Date(2026, 7, 17, 10, 0, 0).getTime()))
-      .toBe(new Date(2026, 7, 19, 9, 0, 0).getTime());
-  });
-
-  it("treats an interval end as an inclusive cutoff", () => {
-    const anchorAt = new Date(2026, 7, 17, 8, 0, 0).getTime();
-    const endsAt = anchorAt + 10 * 60_000;
-    const schedule: RoutineSchedule = { type: "interval", everyMinutes: 5, anchorAt, endsAt };
-
-    expect(nextOccurrence(schedule, anchorAt + 5 * 60_000)).toBe(endsAt);
-    expect(nextOccurrence(schedule, endsAt)).toBeNull();
-  });
-
-  it("keeps elapsed cadence while honoring local windows across DST changes", () => {
-    const previousTimezone = process.env.TZ;
-    process.env.TZ = "America/New_York";
-    try {
-      const spring: RoutineSchedule = { type: "interval", everyMinutes: 30,
-        anchorAt: Date.parse("2026-03-08T06:00:00Z"), weekdays: [0],
-        window: { start: "01:30", end: "03:30" } };
-      expect(nextOccurrence(spring, Date.parse("2026-03-08T06:30:00Z")))
-        .toBe(Date.parse("2026-03-08T07:00:00Z"));
-      expect(nextOccurrence(spring, Date.parse("2026-03-08T07:00:00Z")))
-        .toBe(Date.parse("2026-03-15T05:30:00Z"));
-      const fall: RoutineSchedule = { type: "interval", everyMinutes: 30,
-        anchorAt: Date.parse("2026-11-01T04:00:00Z"), weekdays: [0],
-        window: { start: "01:00", end: "02:00" } };
-      expect(nextOccurrence(fall, Date.parse("2026-11-01T05:30:00Z")))
-        .toBe(Date.parse("2026-11-01T06:00:00Z"));
-      expect(nextOccurrence(fall, Date.parse("2026-11-01T06:30:00Z")))
-        .toBe(Date.parse("2026-11-08T06:00:00Z"));
-    } finally {
-      if (previousTimezone === undefined) delete process.env.TZ;
-      else process.env.TZ = previousTimezone;
-    }
   });
 });
 

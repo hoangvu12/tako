@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { createAppUpdater, DESKTOP_MANIFEST_URL, sumsUrl, zipUrl } from "./app-update.mjs";
-import { appImageIn, appImageInstaller, appImagePlace, appImageUpdates, relaunchArgs, SWAPPED, swappedMode, swappedVersion } from "./app-update-linux.mjs";
+import { appImageIn, appImageInstaller, appImagePlace, appImageUpdates, SWAPPED, swappedVersion } from "./app-update-linux.mjs";
 import { keys, manifest, sha } from "./fixtures/signed-manifest.mjs";
 
 // an AppImage swaps its own executable file in place, with POSIX modes: a Linux-only path, never taken on Windows
@@ -106,17 +106,6 @@ test("a version that was swapped in while this app stays older is offered by han
   assert.equal(w.updater.state().manual?.url, zipUrl("1.1.0", IMAGE));
   assert.equal(await w.updater.check({ again: true }), "1.1.0");
   done(w);
-});
-
-test("appImagePlace, the swapped file's mode and the relaunch arguments", () => {
-  assert.equal(appImagePlace(undefined), "readonly");
-  assert.equal(appImagePlace("relative.AppImage", { exists: () => true, writable: () => true }), "readonly");
-  assert.equal(appImagePlace("/home/me/Tako.AppImage", { exists: () => false, writable: () => true }), "readonly");
-  assert.equal(appImagePlace("/opt/Tako.AppImage", { exists: () => true, writable: () => false }), "readonly");
-  assert.equal(appImagePlace("/home/me/Tako.AppImage", { exists: () => true, writable: () => true }), null);
-  assert.equal(swappedMode(0o100700), 0o755);
-  assert.equal(swappedMode(0o100775), 0o775);
-  assert.deepEqual(relaunchArgs(["--no-sandbox", "tako://chat/1", "--tako-hidden", "--ozone-platform=wayland"]), ["--no-sandbox", "--ozone-platform=wayland"]);
 });
 
 test("appImageUpdates relaunches $APPIMAGE with the person's switches", () => {

@@ -9,6 +9,9 @@ const HAND_WRITTEN = "scripts/testing/hand-written-controls.json";
 const EXEMPT = "scripts/server-data/rule.ts";
 const SERVER_CODE = /^(?:apps\/server|packages\/shared)\/.*\.ts$/;
 const CAST_TO_A_LINE = /\bas (?:AppText|ServerLineKey|PlaceLabel|SettingLabel|ActionLabel)\b/;
+const RULE_LIST = "scripts/testing/rule-tests.ts";
+const TEST_ENDING = /\.(?:(?:integration|e2e)\.test|node-test|test|spec)\.[cm]?[jt]sx?$/;
+const WELCOME = /\.(?:integration|e2e)\.test\.ts$/;
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
 const git = (...args) => execFileSync("git", args, options);
 
@@ -25,6 +28,20 @@ function oldNames(base, commit) {
   const renames = git("diff", "--name-status", "-z", "-M", "-l0", "--diff-filter=R", base, commit).matchAll(/R\d+\0([^\0]+)\0([^\0]+)\0/g);
   const oldNameOf = new Map([...renames].map(([, from, to]) => [to, from]));
   return (file) => oldNameOf.get(file) ?? file;
+}
+
+const endingOf = (file) => TEST_ENDING.exec(file)?.[0];
+
+function newTestFiles(base, commit, read) {
+  const added = git("diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", base, commit).split("\0")
+    .filter((file) => endingOf(file) && !WELCOME.test(file));
+  if (added.length === 0) return [];
+  const oldNameOf = oldNames(base, commit);
+  const rules = [...read(RULE_LIST).matchAll(/"([^"]+)"/g)].map(([, path]) => path);
+  const isRule = (file) => rules.some((rule) => rule.endsWith("/") ? file.startsWith(rule) : file === rule);
+  const isMoved = (file) => oldNameOf(file) !== file && endingOf(oldNameOf(file)) === endingOf(file);
+  return added.filter((file) => !isRule(file) && !isMoved(file))
+    .map((file) => `${file}: no new unit tests; try your change for real, and only where a person would notice the fault extend or add an *.integration.test.ts or *.e2e.test.ts (docs/development.md, Tests)`);
 }
 
 function missingGerman(read) {
@@ -99,6 +116,7 @@ export function problemsOf(main, commit) {
   const problems = leftoverMarkers(base, commit);
   if (problems.length > 0) return problems;
   return [
+    ...newTestFiles(base, commit, read),
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
     ...changed.filter((file) => PAGE_STYLES.test(file)).flatMap((file) => recheckedPages(file, read(file))),
     ...changed.filter((file) => SERVER_CODE.test(file)).flatMap((file) => castLines(file, read(file))),

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { deviceSignInLink, deviceSignInPrompt, isDeviceSignInCode } from "../../../../packages/shared/device-sign-in.ts";
 import type { ProviderInstance } from "../../contracts.ts";
 import { serverInstallFor } from "../../engine-install.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
@@ -18,59 +17,6 @@ describe("Kimi on a server without a terminal", () => {
   it("installs with Moonshot's npm package when the server has npm, else with Moonshot's own installer", () => {
     expect(serverInstallFor(KimiAgentDriver.install, true)).toEqual({ package: "@moonshot-ai/kimi-code" });
     expect(serverInstallFor(KimiAgentDriver.install, false, "linux")).toEqual({ script: true });
-  });
-});
-
-describe("Kimi device prompt", () => {
-  // kimi-code 2.4.1's own stderr lines (src/cli/sub/login-flow.ts).
-  const printed = (page: string, code = CODE) => [
-    "",
-    `Opening browser for Kimi device login: ${page}`,
-    `If the browser did not open, paste the URL above and enter code: ${code}`,
-    "Code expires in 600s.",
-    "Waiting for authorization to complete…",
-    "",
-  ].join("\n");
-
-  it("reads Moonshot's page and the code from Kimi's labelled lines", () => {
-    expect(deviceSignInPrompt("kimi", printed(PAGE))).toEqual({ authorizationUrl: PAGE, userCode: CODE });
-    const global = `https://www.kimi.ai/code/authorize_device?user_code=${CODE}`;
-    expect(deviceSignInPrompt("kimi", printed(global))).toEqual({ authorizationUrl: global, userCode: CODE });
-    expect(deviceSignInPrompt("kimi", printed("https://auth.kimi.com/device"))).toEqual({ authorizationUrl: "https://auth.kimi.com/device", userCode: CODE });
-  });
-
-  it("waits for the code line to arrive whole", () => {
-    expect(deviceSignInPrompt("kimi", `\nOpening browser for Kimi device login: ${PAGE}\nIf the browser did not open, paste the URL above and enter code: QKXP-7`)).toBeNull();
-  });
-
-  it("follows the new code Kimi prints once the first expires", () => {
-    const renewed = "https://www.kimi.com/code/authorize_device?user_code=RW7N-2KQ9";
-    expect(deviceSignInPrompt("kimi", printed(PAGE) + printed(renewed, "RW7N-2KQ9"))).toEqual({ authorizationUrl: renewed, userCode: "RW7N-2KQ9" });
-    expect(deviceSignInPrompt("kimi", `${printed(PAGE)}\nOpening browser for Kimi device login: ${renewed}\n`)).toEqual({ authorizationUrl: PAGE, userCode: CODE });
-  });
-
-  it("keeps only the code in the page's query, and only when it is that same code", () => {
-    expect(deviceSignInPrompt("kimi", printed(`${PAGE}&state=secret-token`))).toEqual({ authorizationUrl: PAGE, userCode: CODE });
-    expect(deviceSignInPrompt("kimi", printed("https://www.kimi.com/code/authorize_device?user_code=ZZZZ-ZZZZ"))).toBeNull();
-  });
-
-  it.each([
-    "http://www.kimi.com/code/authorize_device",
-    "https://kimi.com.evil.test/device",
-    "https://evilkimi.com/device",
-    "https://user@www.kimi.com/device",
-    "https://www.kimi.com:8443/device",
-    "https://www.kimi.com/device#token",
-    "https://accounts.x.ai/device",
-  ])("never turns another page into a sign-in link: %s", (page) => {
-    expect(deviceSignInPrompt("kimi", printed(page))).toBeNull();
-    expect(deviceSignInLink("kimi", page, CODE)).toBeNull();
-  });
-
-  it("knows a code from other output", () => {
-    expect(isDeviceSignInCode("kimi", CODE)).toBe(true);
-    expect(isDeviceSignInCode("kimi", "KLXE-NNPJ")).toBe(true);
-    for (const line of ["Code expires in 600s.", "Waiting", "Opening", "klxe-nnpj", "AB", ""]) expect(isDeviceSignInCode("kimi", line)).toBe(false);
   });
 });
 

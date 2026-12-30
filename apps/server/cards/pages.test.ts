@@ -2,13 +2,27 @@ import type { LookupAddress } from "node:dns";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { pngWithAlpha } from "../link-preview/image.test.ts";
 import type { Answer, PinnedRequest } from "../link-preview/net.ts";
 import { createLinkPreviews } from "../link-preview/service.ts";
 import { linksMakerFrom, LEAVE_PAGE_TO_APP_AFTER_MS } from "./links.ts";
 import { shoppingMakerFrom } from "./shopping.ts";
+
+const chunk = (name: string, body: Buffer) => {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(body.length);
+  return Buffer.concat([length, Buffer.from(name, "latin1"), body, Buffer.alloc(4)]);
+};
+
+function pngWithAlpha(left: [number, number, number, number], right: [number, number, number, number]): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(2, 0);
+  header.writeUInt32BE(1, 4);
+  header.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.from([0, ...left, ...right]))), chunk("IEND", Buffer.alloc(0))]);
+}
 
 const dirs: string[] = [];
 afterEach(() => {

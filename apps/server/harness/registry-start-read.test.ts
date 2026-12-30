@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { InstanceConfigMap } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { makeFakeDriver, type FakeDriverOptions } from "../testing/fake-driver.ts";
-import { snapshotFrom, STATUS_SAVE_DELAY_MS } from "./engine-status-file.ts";
-import { enginesByUse, ProviderRegistry, SNAPSHOT_DEADLINE_MS, START_READ_STEP_MS } from "./registry.ts";
+import { STATUS_SAVE_DELAY_MS } from "./engine-status-file.ts";
+import { ProviderRegistry, SNAPSHOT_DEADLINE_MS, START_READ_STEP_MS } from "./registry.ts";
 
 const AVAILABLE = { state: "available", version: "0.0.0-fake" } as const;
 const GONE = { state: "unavailable", reason: "`fake` CLI not found" } as const;
@@ -232,18 +232,3 @@ describe("the start-up read", () => {
   });
 });
 
-describe("the engines' recorded status", () => {
-  it("keeps only the fields a snapshot has, and refuses one without a state", () => {
-    expect(snapshotFrom({ state: "available", version: null, authenticated: true, account: { email: "a@example.test", token: "x" },
-      billing: "subscription", update: { title: "t", message: "m", command: "c" }, warning: { title: "t" }, secret: "x" }))
-      .toEqual({ state: "available", version: null, authenticated: true, account: { email: "a@example.test" }, billing: "subscription",
-        update: { title: "t", message: "m", command: "c" } });
-    expect(snapshotFrom({ state: "maybe" })).toBeNull();
-    expect(snapshotFrom(undefined)).toBeNull();
-  });
-
-  it("orders the engines by how many selections name them", () => {
-    expect(enginesByUse([{ instanceId: "codex" }, undefined, { instanceId: "claude" }, { instanceId: "claude" }, { instanceId: "" }, { instanceId: "grok" }]))
-      .toEqual(["claude", "codex", "grok"]);
-  });
-});

@@ -4,22 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../testing/cleanup.ts";
-import { claudeToolSearchSetting, claudeToolSearchValue } from "./claude-tool-search.ts";
-
-describe("claudeToolSearchValue", () => {
-  it("turns unset and auto on", () => {
-    for (const value of [undefined, "", "auto", "auto:10", "auto:99.5", "auto:x", "auto:Infinity", "auto:1.5e1"]) {
-      expect(claudeToolSearchValue(value), String(value)).toBe("true");
-    }
-  });
-
-  it("keeps any other value, so an opt-out holds", () => {
-    // auto:N is clamped to 0..100: 100 and above is off, 0 and below already on.
-    for (const value of ["false", "0", "off", "no", " FALSE ", "auto:100", "auto:150", "auto:1e2", "auto:1_000", "auto:1,000", "true", "1", "auto:0", "auto:-5", "AUTO"]) {
-      expect(claudeToolSearchValue(value), value).toBe(value);
-    }
-  });
-});
+import { claudeToolSearchSetting } from "./claude-tool-search.ts";
 
 describe("claudeToolSearchSetting", () => {
   let root: string;

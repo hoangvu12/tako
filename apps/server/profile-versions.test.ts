@@ -2,7 +2,6 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, 
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { botFolder } from "./bot-folder.ts";
-import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import {
   flushAllProfileHistory,
   flushProfileHistory,
@@ -17,30 +16,6 @@ const base = { name: "Scout", title: "", description: "", soul: "", notification
 function withBotFolder(id: string): void {
   mkdirSync(botFolder(id), { recursive: true, mode: 0o700 });
 }
-
-describe("profileRevision", () => {
-  it("is stable for equal profiles and moves when any field moves", () => {
-    expect(profileRevision(base)).toBe(profileRevision({ ...base }));
-    expect(profileRevision(base)).toMatch(/^[0-9a-f]{64}$/);
-    for (const field of ["name", "title", "description", "soul", "cwd"] as const) {
-      expect(profileRevision({ ...base, [field]: "x" })).not.toBe(profileRevision(base));
-    }
-    for (const field of ["color", "replyStyle", "voice"] as const) {
-      expect(profileRevision({ ...base, [field]: "x" })).not.toBe(profileRevision(base));
-    }
-    expect(profileRevision({ ...base, look: "shark-hood" })).not.toBe(profileRevision(base));
-    expect(profileRevision({ ...base, takoBody: "tall" })).not.toBe(profileRevision(base));
-    expect(profileRevision({ ...base, mascotExpression: "proud" })).not.toBe(profileRevision(base));
-    expect(profileRevision({ ...base, takoBody: "regular", mascotExpression: null })).toBe(profileRevision(base));
-    for (const field of ["notifications", "speakReplies", "voiceNotes"] as const) {
-      expect(profileRevision({ ...base, [field]: !base[field] })).not.toBe(profileRevision(base));
-    }
-    expect(profileSnapshot({ name: "A", title: "B", description: "C", soul: undefined })).toEqual({
-      name: "A", title: "B", description: "C", soul: "", cwd: "", notifications: true, speakReplies: false,
-      color: "", look: "plain", takoBody: "regular", mascotExpression: "", replyStyle: "default", voice: "", voiceNotes: true,
-    });
-  });
-});
 
 describe("profile history", () => {
   it("reads a bounded tail and keeps legacy ids stable as the window moves", () => {

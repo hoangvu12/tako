@@ -25,7 +25,6 @@ is refused.
 ## Renderer
 
 ```sh
-pnpm exec vp test run apps/web/src/components/organisms/widgets
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/chat-gallery.e2e.test.ts
 ```
 

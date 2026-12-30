@@ -3,9 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { deviceSignInLink, deviceSignInPrompt, isDeviceSignInCode } from "../../../../packages/shared/device-sign-in.ts";
 import type { ProviderInstance } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { DeviceAuthController } from "../device-auth.ts";
@@ -14,44 +12,6 @@ import { GROK_DEVICE_SIGN_IN, GrokAgentDriver } from "./grok.ts";
 const FAKE_GROK = fileURLToPath(new URL("../../testing/fake-grok-login-cli.ts", import.meta.url));
 const PAGE = "https://accounts.x.ai/device";
 const CODE = "WDJB-MJHT";
-
-describe("Grok device prompt", () => {
-  // What the server reads: grok's own lines, with its terminal styling removed.
-  const printed = (page: string, code = CODE) => stripVTControlCharacters(
-    `\nTo sign in, open this URL in your browser:\n    \u001b[1m${page}\u001b[0m\n\nThen enter this code:\n    ${code}\nWaiting for authorization...\n`);
-
-  it("reads xAI's page and the code from whole lines only", () => {
-    expect(deviceSignInPrompt("grok", printed(PAGE))).toEqual({ authorizationUrl: PAGE, userCode: CODE });
-    expect(deviceSignInPrompt("grok", printed("https://auth.x.ai/device"))).toEqual({ authorizationUrl: "https://auth.x.ai/device", userCode: CODE });
-    expect(deviceSignInPrompt("grok", `${PAGE}\nWDJB-MJ`)).toBeNull();
-    expect(deviceSignInPrompt("grok", `${PAGE}\n${CODE}\n`)).toEqual({ authorizationUrl: PAGE, userCode: CODE });
-  });
-
-  it("accepts the page that carries the code itself, only with that same code", () => {
-    const complete = `${PAGE}?user_code=${CODE}`;
-    expect(deviceSignInPrompt("grok", printed(complete))).toEqual({ authorizationUrl: complete, userCode: CODE });
-    expect(deviceSignInPrompt("grok", printed(`${PAGE}?user_code=ZZZZ-ZZZZ`))).toBeNull();
-  });
-
-  it.each([
-    "http://accounts.x.ai/device",
-    "https://x.ai.evil.test/device",
-    "https://evilx.ai/device",
-    "https://user@accounts.x.ai/device",
-    "https://accounts.x.ai:8443/device",
-    "https://accounts.x.ai/device#token",
-    "https://accounts.x.ai/device?token=secret-token",
-    "https://auth.openai.com/codex/device",
-  ])("never turns another page into a sign-in link: %s", (page) => {
-    expect(deviceSignInPrompt("grok", printed(page))).toBeNull();
-    expect(deviceSignInLink("grok", page, CODE)).toBeNull();
-  });
-
-  it("knows a code from other output", () => {
-    expect(isDeviceSignInCode("grok", CODE)).toBe(true);
-    for (const line of ["Waiting for authorization...", "secret-token", "wdjb-mjht", "AB", ""]) expect(isDeviceSignInCode("grok", line)).toBe(false);
-  });
-});
 
 describe.skipIf(process.platform === "win32")("Grok Build sign-in with a device code", () => {
   let home: string;

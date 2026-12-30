@@ -1,4 +1,3 @@
-import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 import { boundedContextText, MAX_SUMMARY_BYTES, type ReplayEntry } from "./context-rebuild.ts";
 import { writtenByPersonOf } from "./memory-trust.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -13,24 +12,6 @@ export function foldPoint(history: readonly ReplayEntry[], keepExchanges = 2): {
   if (users.length <= keepExchanges) return null;
   const cut = users[users.length - keepExchanges]!;
   return cut > 0 ? { folded: history.slice(0, cut), firstKeptId: history[cut]!.id } : null;
-}
-
-/** A provider-independent fallback: the newest source excerpts with provenance; never normalize text inside the quotes. */
-export function deterministicSummary(history: readonly ReplayEntry[], maxBytes = MAX_SUMMARY_BYTES): string {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 512) throw new Error("invalid summary budget");
-  let available = maxBytes - Buffer.byteLength(EXCERPT_SUMMARY_HEADER) - 96;
-  const lines: string[] = [];
-  let omitted = 0;
-  for (let i = history.length - 1; i >= 0; i--) {
-    const entry = history[i]!;
-    if (!entry.text.trim()) continue;
-    const text = `${entry.role === "user" ? "User message" : "Assistant/record"}: ${JSON.stringify(entry.text)}`;
-    const line = boundedContextText(text, Math.min(1_600, available));
-    if (available < 128) { omitted++; continue; }
-    lines.unshift(line);
-    available -= Buffer.byteLength(line) + 1;
-  }
-  return [EXCERPT_SUMMARY_HEADER, ...(omitted ? [`[${omitted} earlier excerpts omitted]`] : []), ...lines].join("\n");
 }
 
 const CHECKPOINT_HEADINGS = ["Goal", "Constraints and preferences", "Corrections", "Progress", "Decisions", "Open items and next steps", "Critical context"] as const;

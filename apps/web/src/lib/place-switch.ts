@@ -15,7 +15,3 @@ export function usePlaceSwitchQuiet(): boolean {
   useEffect(() => window.takoDesktop?.workspaces?.onSwitching?.(setSwitching), []);
   return switching || openedBySwitch();
 }
-
-export function forgetPlaceSwitch(): void {
-  opened = undefined;
-}

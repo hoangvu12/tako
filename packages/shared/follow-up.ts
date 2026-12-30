@@ -36,10 +36,3 @@ export function resolveFollowUp(input: {
 export function sentFollowUp(input: { running: boolean; alternate: boolean; preferred?: FollowUpDefault }): FollowUp | null {
   return resolveFollowUp({ ...input, canSteer: true });
 }
-
-/** The send menu while a turn runs: what Enter does first, then the other one where the turn can be steered, then restart. */
-export function followUpChoices(preferred: FollowUpDefault, canSteer: boolean): FollowUp[] {
-  const first = resolveFollowUp({ running: true, alternate: false, preferred, canSteer })!;
-  const other = resolveFollowUp({ running: true, alternate: true, preferred, canSteer })!;
-  return [...new Set<FollowUp>([first, other, "restart"])];
-}

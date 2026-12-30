@@ -19,10 +19,6 @@ export function noteRefusedRequest(): void {
   }).finally(() => { checking = null; });
 }
 
-export function sessionCheck(): Promise<void> {
-  return checking ?? Promise.resolve();
-}
-
 export function sessionEnded(): boolean {
   return ended;
 }

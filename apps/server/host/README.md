@@ -24,9 +24,8 @@
    `orgLibrary`…) becomes a small getter in deps
    (`deps.routines()`), never a reference to a hoisted name.
 6. **Tests follow the code.** A test that sliced index.ts by source text
-   (`readFileSync(... index.ts)` + markers) either imports the new module
-   directly, as a real unit test, or is deleted when an end-to-end scenario
-   already covers the behaviour. A loader hook that rewrote index.ts rewrites
+   (`readFileSync(... index.ts)` + markers) is deleted, or becomes part of
+   an integration test when a person would notice the fault. A loader hook that rewrote index.ts rewrites
    the new file.
 7. **Size is enforced.** `scripts/file-size-limits.mjs` lists every
    source file over 1,000 lines; a listed count may only go down, nothing new

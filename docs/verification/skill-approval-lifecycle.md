@@ -1,7 +1,7 @@
 # Learned-skill approval lifecycle
 
 ```sh
-pnpm exec vp test run apps/web/src/state/store.test.ts apps/web/src/components/organisms/chat/ChatView.controls.test.ts apps/web/src/components/organisms/message-cards/ApprovalCard.test.ts apps/server/app-skills/written.test.ts apps/server/independent-task-store.test.ts
+pnpm exec vp test run apps/server/app-skills/written.test.ts apps/server/independent-task-store.test.ts
 pnpm exec vp test run apps/server/index-bot-requests.test.ts -t 'learned skill'
 pnpm typecheck
 pnpm lint

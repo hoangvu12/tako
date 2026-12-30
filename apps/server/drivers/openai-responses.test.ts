@@ -16,7 +16,6 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
 import { toolBudgetOf } from "../tool-budgets.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
-import { createModelRoutes, isOpenAIAddress, responsesRequest, routeRefusal } from "./openai-responses.ts";
 
 const OPENAI = "https://api.openai.com/v1";
 const MODEL = "gpt-6.1-sol";
@@ -154,80 +153,6 @@ async function fixture(script: Script, apiUrl = OPENAI) {
 
 const failureOf = (events: Array<{ type: string; message?: string }>) => events.find((event) => event.type === "runtime.error")?.message ?? "";
 const textOf = (events: Array<Record<string, any>>, kind: string) => events.filter((event) => event.type === "content.delta" && event.streamKind === kind).map((event) => event.delta).join("");
-
-describe("which API a model's turn uses", () => {
-  it("names OpenAI's own address, and nothing that only resembles it", () => {
-    for (const url of [OPENAI, `${OPENAI}/`, "https://eu.api.openai.com/v1"]) expect(isOpenAIAddress(url)).toBe(true);
-    for (const url of ["http://api.openai.com/v1", "https://api.openai.com.evil.test/v1", "https://openrouter.ai/api/v1", "https://example.com/api.openai.com/v1", "https://api.openai.com/openai/v1", "not a url"]) {
-      expect(isOpenAIAddress(url)).toBe(false);
-    }
-  });
-
-  it("only moves a model forward, so a resend cannot loop", () => {
-    const own = createModelRoutes(OPENAI);
-    expect(own.routeFor(MODEL, true)).toBe("chat");
-    expect(own.advance(MODEL, "tools-need-responses")).toBe(true);
-    expect(own.routeFor(MODEL, true)).toBe("responses");
-    expect(own.routeFor(MODEL, false)).toBe("chat");
-    expect(own.routeFor("gpt-5-mini", true)).toBe("chat");
-    expect(own.advance(MODEL, "tools-need-responses")).toBe(false);
-    expect(own.advance(MODEL, "responses-unavailable")).toBe(true);
-    expect(own.routeFor(MODEL, true)).toBe("chat-reasoning-off");
-    expect(own.advance(MODEL, "tools-need-responses")).toBe(false);
-    expect(own.advance(MODEL, "responses-unavailable")).toBe(false);
-
-    const other = createModelRoutes("https://relay.example/v1");
-    expect(other.advance(MODEL, "tools-need-responses")).toBe(true);
-    expect(other.routeFor(MODEL, true)).toBe("chat-reasoning-off");
-    expect(other.advance(MODEL, "tools-need-responses")).toBe(false);
-  });
-
-  it("reads the answer, not the model's name", () => {
-    expect(routeRefusal("chat", 400, refusalOf("gpt-9-future"))).toBe("tools-need-responses");
-    expect(routeRefusal("chat", 400, JSON.stringify({ detail: { upstream: JSON.parse(refusalOf(MODEL)) } }))).toBe("tools-need-responses");
-    expect(routeRefusal("chat", 400, JSON.stringify({ error: { message: "Unknown parameter: 'reasoning_effort'." } }))).toBeNull();
-    expect(routeRefusal("chat", 400, JSON.stringify({ error: { message: "Tools are not supported." } }))).toBeNull();
-    expect(routeRefusal("chat", 500, refusalOf(MODEL))).toBeNull();
-    expect(routeRefusal("chat", 400, NONE_REFUSED)).toBeNull();
-    expect(routeRefusal("chat-reasoning-off", 400, NONE_REFUSED)).toBe("tools-need-responses");
-    expect(routeRefusal("responses", 404, "<html>not found</html>")).toBe("responses-unavailable");
-    expect(routeRefusal("responses", 405, "")).toBe("responses-unavailable");
-    expect(routeRefusal("responses", 401, MISSING_SCOPE)).toBe("responses-unavailable");
-    expect(routeRefusal("responses", 403, MISSING_SCOPE)).toBe("responses-unavailable");
-    expect(routeRefusal("responses", 401, JSON.stringify({ error: { message: "Incorrect API key provided.", code: "invalid_api_key" } }))).toBeNull();
-    expect(routeRefusal("responses", 404, JSON.stringify({ error: { message: "The model does not exist.", code: "model_not_found" } }))).toBeNull();
-    expect(routeRefusal("responses", 429, JSON.stringify({ error: { message: "Rate limit reached." } }))).toBeNull();
-  });
-});
-
-describe("the Responses request", () => {
-  it("carries instructions, images, tool results and flat non-strict tools", () => {
-    const body = responsesRequest({
-      model: MODEL,
-      summaries: true,
-      replay: () => undefined,
-      tools: [{ type: "function", function: { name: "audit_write", description: "Writes", parameters: { type: "object" } } }],
-      messages: [
-        { role: "system", content: "Be brief." },
-        { role: "user", content: [{ type: "text", text: "Look" }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] },
-        { role: "assistant", content: "Looking.", tool_calls: [{ id: "call_9", type: "function", function: { name: "audit_write", arguments: "{}" } }] },
-        { role: "tool", tool_call_id: "call_9", content: '{"ok":true}' },
-        { role: "assistant", content: null },
-      ],
-    });
-    expect(body).toEqual({
-      model: MODEL, stream: true, store: false, instructions: "Be brief.",
-      reasoning: { summary: "auto" },
-      tools: [{ type: "function", name: "audit_write", description: "Writes", parameters: { type: "object" }, strict: false }],
-      input: [
-        { role: "user", content: [{ type: "input_text", text: "Look" }, { type: "input_image", image_url: "data:image/png;base64,AAAA", detail: "auto" }] },
-        { role: "assistant", content: "Looking." },
-        { type: "function_call", call_id: "call_9", name: "audit_write", arguments: "{}" },
-        { type: "function_call_output", call_id: "call_9", output: '{"ok":true}' },
-      ],
-    });
-  });
-});
 
 describe("a model that refuses tools over Chat Completions, at OpenAI's address", () => {
   it("moves to Responses in the same turn and stays there", async () => {

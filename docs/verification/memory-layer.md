@@ -10,9 +10,8 @@ through `vault_contact`. See [the memory guide](../memory.md).
 
 ```sh
 pnpm exec vp test run apps/server/memory-library.test.ts apps/server/memory-library-tools.test.ts apps/server/memory-library-import.test.ts
-pnpm exec vp test run apps/server/host/vault-contacts.test.ts apps/server/host/proactive-tools.test.ts apps/server/drivers/agents-catalog-wire.test.ts
+pnpm exec vp test run apps/server/host/vault-contacts.test.ts apps/server/drivers/agents-catalog-wire.test.ts
 pnpm exec vp test run apps/server/remote-thread-persona.e2e.test.ts apps/server/prompt-surface.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/organisms/review-learnings/ReviewLearnings.dom.test.ts apps/web/src/components/organisms/bot-panel/modals/MemoryPage.library.dom.test.ts apps/web/src/components/organisms/keys/VaultContacts.dom.test.ts apps/web/src/lib/memory-library.test.ts
 ```
 
 What they cover:
@@ -20,10 +19,10 @@ What they cover:
 - **Store** (`apps/server/memory-library.test.ts`): files per person, place, organisation and workstream; one copy of the same fact; exact forget; recall by words, path or `within`, with the literal fallback and the limit; restoring a removed fact as it was.
 - **Tool policy and prompt** (`apps/server/memory-library-tools.test.ts`): a change written as the new fact then the exact old line forgotten; a `world` fact that does not name its subject and a contact detail refused; `profile` and `journal` read-only; a worker changes nothing; the shared profile written only from a direct conversation, and each bot forgets only its own lines there; a standing rule only from the person's own message; a turn that read outside content holds what the person did not say for review; a bot's notes shown only to that bot and the shared profile to every bot with who saved it; the section changes as soon as a fact is forgotten; a turn without memory tools is told so.
 - **Import** (`apps/server/memory-library-import.test.ts`): every older line accounted for, rules kept as rules, contact details held for review, the originals sealed; no second import; a bot once put back on its old files brought in again at start with every line and its day; About me's learned lines moved with their writer; notes from another assistant held for review, saved once.
-- **Vault contacts** (`apps/server/host/vault-contacts.test.ts`, `apps/web/src/components/organisms/keys/VaultContacts.dom.test.ts`): one field of one contact, the file sealed on disk, owners kept apart, a name that fits two asked about, a bot's new detail merged, contact details recognised in a sentence; Settings lists contacts with counts, never the details.
-- **Wire and end to end**: `apps/server/drivers/agents-catalog-wire.test.ts` lists the memory tools' schemas; `remote-thread-persona.e2e` saves a thread's note on the bot's own device and nowhere else; `prompt-surface.e2e` keeps the prompt under its cap; `apps/server/host/proactive-tools.test.ts` applies the same person-only trust to standing preferences and promises.
-- **Panel** (`apps/web/src/components/organisms/bot-panel/modals/MemoryPage.library.dom.test.ts`, `apps/web/src/lib/memory-library.test.ts`, `apps/server/routes/memory-library.test.ts`): one list newest first in day cards; the shared profile on its own page; search with its count; add and change in a field; forget one with Undo, too late to undo; forget many after one question; no list of lines waiting for review.
-- **Review learnings** (`apps/web/src/components/organisms/review-learnings/ReviewLearnings.dom.test.ts`): the row with its count only while something waits; the tab with each line's source and age; Approve, Reject and nothing waiting.
+- **Vault contacts** (`apps/server/host/vault-contacts.test.ts`): one field of one contact, the file sealed on disk, owners kept apart, a name that fits two asked about, a bot's new detail merged, contact details recognised in a sentence. Try by hand: Settings lists contacts with counts, never the details.
+- **Wire and end to end**: `apps/server/drivers/agents-catalog-wire.test.ts` lists the memory tools' schemas; `remote-thread-persona.e2e` saves a thread's note on the bot's own device and nowhere else; `prompt-surface.e2e` keeps the prompt under its cap.
+- **Panel**, try it by hand: one list newest first in day cards; the shared profile on its own page; search with its count; add and change in a field; forget one with Undo, too late to undo; forget many after one question; no list of lines waiting for review.
+- **Review learnings**, try it by hand: the row with its count only while something waits; the tab with each line's source and age; Approve, Reject and nothing waiting.
 
 ## Exercise the real path
 

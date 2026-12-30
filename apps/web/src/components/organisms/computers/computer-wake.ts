@@ -35,11 +35,6 @@ export function computerWake(key: string): ComputerWake | null {
   return wakes.get(key) ?? null;
 }
 
-export function forgetComputerWakes(): void {
-  wakes.clear();
-  publish();
-}
-
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
 export function useComputerWake(key: string): ComputerWake | null {

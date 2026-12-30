@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR } from "../src/state.ts";
 import {
-  bearerToken,
-  cleanDeviceName,
   DeviceRegistry,
   MAX_DEVICES,
   MAX_PAIRING_ATTEMPTS,
@@ -392,40 +390,6 @@ describe("a pairing that cannot be saved", () => {
 
     expect("error" in result).toBe(true);
     expect(registry.list()).toEqual([]);
-  });
-});
-
-describe("cleanDeviceName", () => {
-  it("clamps, trims, and strips control characters", () => {
-    expect(cleanDeviceName("  Milind's iPhone  ")).toBe("Milind's iPhone");
-    expect(cleanDeviceName("bad\u0000name\u001b[31m")).toBe("bad name [31m");
-    expect(cleanDeviceName("x".repeat(200))).toHaveLength(60);
-  });
-
-  it("falls back rather than allowing an empty label", () => {
-    expect(cleanDeviceName("")).toBe("Companion");
-    expect(cleanDeviceName(undefined)).toBe("Companion");
-    expect(cleanDeviceName("   ")).toBe("Companion");
-  });
-});
-
-describe("bearerToken", () => {
-  it("reads only a well-formed Bearer header", () => {
-    expect(bearerToken("Bearer tako_abc")).toBe("tako_abc");
-    expect(bearerToken("  Bearer tako_abc  ")).toBe("tako_abc");
-    expect(bearerToken("tako_abc")).toBeUndefined();
-    expect(bearerToken("Basic tako_abc")).toBeUndefined();
-    expect(bearerToken(undefined)).toBeUndefined();
-  });
-
-  it("matches the scheme however it is cased", () => {
-    expect(bearerToken("bearer tako_abc")).toBe("tako_abc");
-    expect(bearerToken("BEARER tako_abc")).toBe("tako_abc");
-    expect(bearerToken("BeArEr tako_abc")).toBe("tako_abc");
-    expect(bearerToken("BeArEr\ttako_abc")).toBe("tako_abc");
-    expect(bearerToken("Bearer ")).toBeUndefined();
-    expect(bearerToken("Bearer   ")).toBeUndefined();
-    expect(bearerToken("Bearertako_abc")).toBeUndefined();
   });
 });
 

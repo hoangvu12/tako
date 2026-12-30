@@ -11,7 +11,7 @@ makes a PR easy to merge. Read it once before opening anything; it's short on pu
 - **Match the altitude.** This codebase is deliberately small and direct — plain Node, no frameworks
   on the server, one store, one event bus. Don't introduce a dependency where thirty lines of code
   will do. New runtime dependencies need a reason in the PR description.
-- **Keep it green.** `pnpm typecheck && pnpm test` must pass. Server changes need tests (see below).
+- **Keep it green.** `pnpm typecheck && pnpm test` must pass. Try your change for real, always (see [Tests](#tests)).
 - **UI changes need screenshots.** Before/after images in the PR body; video for anything animated.
   Match the existing palette and tone in [`apps/web/src/styles/tokens.css`](../apps/web/src/styles/tokens.css).
 
@@ -33,7 +33,7 @@ pnpm dev:desktop   # Electron shell (macOS/Ubuntu; keep server + Vite running)
 
 pnpm typecheck     # app + server
 pnpm lint          # vp lint; `vp check` is the lint CI runs
-pnpm test          # vitest suite (server unit + driver contract + API smoke)
+pnpm test          # integration, whole-app and rule tests
 pnpm test:watch    # same, in watch mode
 pnpm exec vp test run apps/server/foo.test.ts   # some test files
 pnpm check:electron # syntax-check the plain JS Electron entrypoints
@@ -78,10 +78,17 @@ Data lives in `~/.tako/` (bots, transcripts, per-thread NDJSON event logs, confi
 
 ## Tests
 
-The suite is colocated (`apps/server/**/*.test.ts`) and runs with `pnpm test`. Three layers:
+Try your change for real, always. That leaves no test behind by itself.
 
-- **Unit** — registry, bus, store. Pure in-process, use the fake driver in
-  [`apps/server/testing/fake-driver.ts`](../apps/server/testing/fake-driver.ts).
+Add an integration or whole-app test only where a person would really notice the fault, or where chats, money,
+sign-ins or data are at stake. Extend an existing one first. A new unit test is refused (`scripts/guards.mjs`).
+
+- **Integration**, `*.integration.test.ts`: our real server or a real driver with real files, no screen.
+- **Whole app**, `*.e2e.test.ts`: what a person does, from start to end.
+- **Rule check**: a test that guards a rule of this repository. It gets a line in `scripts/testing/rule-tests.ts`.
+
+The suite is colocated and runs with `pnpm test`. Two places to start:
+
 - **Driver contract**: [`claude.test.ts`](../apps/server/drivers/claude.test.ts) and
   [`codex.test.ts`](../apps/server/drivers/codex.test.ts) spawn the scripted fake CLIs in `apps/server/testing/`
   and assert the canonical event stream, argv/env hygiene, interrupts, and the permission broker.
@@ -112,7 +119,7 @@ The SPI in [`apps/server/contracts.ts`](../apps/server/contracts.ts) is delibera
    events on the floor.
 4. A missing/broken CLI must surface as `snapshot() → { state: "unavailable", reason }`, and a
    failed spawn as a failed turn — never a hang, never a crash.
-5. Bring a contract test following the fake-CLI pattern (scripted fake process + `recordEvents`).
+5. Extend a driver contract test with the fake-CLI pattern (scripted fake process and `recordEvents`).
 
 ## Agent-facing control CLIs
 
@@ -259,7 +266,8 @@ Provider fakes under `apps/server/testing/fake-*.ts` must stay dependency-free: 
 - [ ] Locale changes pass `pnpm i18n:check` and have been reviewed by a speaker
 - [ ] `pnpm check:electron` passes for desktop-shell changes
 - [ ] Ubuntu packaging changes pass `pnpm package:linux` and `node scripts/verify-linux-package.mjs`
-- [ ] New server behavior has a test; driver changes keep the contract tests green
+- [ ] You tried the change for real; a fault that costs chats, money, sign-ins or data has an integration or
+      whole-app test, and the driver contract tests are green
 - [ ] No `dist-server/` churn, no lockfile churn beyond your actual dependency change
 - [ ] macOS-only code is platform-gated; nothing breaks the packaged app
 - [ ] UI changes include before/after screenshots

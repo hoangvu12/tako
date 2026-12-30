@@ -5,10 +5,6 @@ import { useReached } from "./use-reached";
 const MAX_SEEN = 200;
 const seen = new Map<string, { id: string | null; at: number }>();
 
-export function resetLandedReplies(): void {
-  seen.clear();
-}
-
 export function useLandedReply(scope: string, messages: readonly Message[], backAfterMs: number): { reply: Message | undefined; sinceMs: number | null } {
   const reply = landedReply(messages);
   const now = Date.now();

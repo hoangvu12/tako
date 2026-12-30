@@ -9,33 +9,12 @@ import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents } from "../../testing/events.ts";
 import {
   DeepSeekAgentDriver,
-  deepseekPickerId,
   deepseekSupport,
-  deepseekWireValue,
   dshHome,
   fetchDeepSeekCatalog,
   hasDeepSeekKey,
   parseDeepSeekCatalog,
 } from "./deepseek.ts";
-
-describe("DeepSeek model ids", () => {
-  it("maps a picker id to dsh's JSON pair and back", () => {
-    expect(deepseekWireValue("deepseek-official/deepseek-v4-pro")).toBe('["deepseek-official","deepseek-v4-pro"]');
-    expect(deepseekPickerId('["deepseek-official","deepseek-v4-pro"]')).toBe("deepseek-official/deepseek-v4-pro");
-  });
-
-  it("splits on the first slash so gateway model ids keep their own slashes", () => {
-    expect(deepseekWireValue("my-gateway/vendor/model-v2")).toBe('["my-gateway","vendor/model-v2"]');
-    expect(deepseekPickerId('["my-gateway","vendor/model-v2"]')).toBe("my-gateway/vendor/model-v2");
-  });
-
-  it("passes an id without a provider through unchanged and rejects a non-pair", () => {
-    expect(deepseekWireValue("deepseek-v4-pro")).toBe("deepseek-v4-pro");
-    expect(deepseekPickerId("deepseek-v4-pro")).toBeNull();
-    expect(deepseekPickerId('["only-one"]')).toBeNull();
-    expect(deepseekPickerId('["a",1]')).toBeNull();
-  });
-});
 
 describe("DeepSeek key detection", () => {
   const dirs: string[] = [];

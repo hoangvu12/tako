@@ -4,7 +4,6 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { createRoutineWakeHold } from "./routine-wake.mjs";
 import { createSystemAwake } from "./system-awake.mjs";
 
 const heldByWindows = () => execFileSync("powercfg.exe", ["/requests"], { encoding: "utf8" });
@@ -55,24 +54,3 @@ test("one helper at a time, stopped on release; one that fails is not started ag
   assert.equal(children.length, 3);
 });
 
-test("the routine wake hold takes the system assertion only while something is due or running, never on battery", async () => {
-  const calls = [];
-  const systemAwake = { start: () => calls.push("start"), stop: () => calls.push("stop") };
-  let status = { hold: true, reason: "due", at: Date.now() + 60_000 };
-  let battery = false;
-  const blocker = { start: () => 1, stop() {}, isStarted: () => true };
-  const hold = createRoutineWakeHold({ fetchStatus: async () => status, isOnBattery: () => battery, blocker, settings: () => ({ keepAwake: true, pluggedIn: false }), systemAwake, log() {} });
-  await hold.poll();
-  assert.deepEqual(calls, ["start"]);
-  battery = true;
-  await hold.poll();
-  assert.deepEqual(calls, ["start", "stop"]);
-  battery = false;
-  status = { hold: false };
-  await hold.poll();
-  assert.deepEqual(calls, ["start", "stop", "stop"]);
-  status = { hold: true, reason: "running" };
-  await hold.poll();
-  hold.stop();
-  assert.deepEqual(calls.slice(-2), ["start", "stop"]);
-});

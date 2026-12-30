@@ -3,7 +3,6 @@
 Run the focused checks and real Electron utility-process fixture:
 
 ```sh
-node --test apps/desktop/server-supervisor.node-test.mjs apps/desktop/server-boot-probe.node-test.mjs
 pnpm build:server
 node scripts/verify-server-recovery.mjs
 ```

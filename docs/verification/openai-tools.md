@@ -149,7 +149,6 @@ Run the scoped bridge, model tool transport and VPS routing checks:
 
 ```sh
 pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
-pnpm exec vp test run apps/server/computer-selection.test.ts apps/web/src/components/organisms/computers/ComputerPanel.lazy.test.ts
 ```
 
 The real-server VPS fixture uses fake Docker/SSH and fake engines. It proves
@@ -229,7 +228,7 @@ Across turns the whole conversation after the latest checkpoint is replayed
 
 ```sh
 pnpm exec vp test run apps/server/api-turn-budget.e2e.test.ts
-pnpm exec vp test run apps/server/drivers/chat-turn-budget.test.ts apps/server/context-rebuild.test.ts
+pnpm exec vp test run apps/server/context-rebuild.test.ts
 ```
 
 `apps/server/api-turn-budget.e2e.test.ts` replays a 40-turn chat on a fake

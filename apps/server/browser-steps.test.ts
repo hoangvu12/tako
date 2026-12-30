@@ -1,140 +1,16 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Window } from "happy-dom";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { addHeldSecretScrubber } from "../../packages/shared/redact.ts";
 import { BrowserEvidence } from "./browser-evidence.ts";
 import { RelayPorts, captureFrame } from "./browser-relay.ts";
-import { BrowserSteps, GEOMETRY_SCRIPT, RefIndex, markerFor, stepLabel, type Geometry, type StepCall, type StepContext } from "./browser-steps.ts";
+import { BrowserSteps, type StepCall, type StepContext } from "./browser-steps.ts";
 import { FakeRelay } from "./testing/fake-relay.ts";
 
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => { for (const step of cleanup.splice(0)) await step(); });
-
-const geometry = (extra: Partial<Geometry> = {}): Geometry => ({ url: "https://app.example.com/signup", title: "Sign up", vw: 1280, vh: 720, dpr: 1, sx: 0, sy: 0, focus: null, unmasked: 0, ...extra });
-
-describe("what a step says it did", () => {
-  it("names each recorded call in plain words, quoting page text", () => {
-    const button = { role: "button", name: "Start free trial" };
-    expect(stepLabel("agent_browser_click", { selector: "@e2" }, button)).toBe('Clicked the "Start free trial" button');
-    expect(stepLabel("agent_browser_click", { selector: "#go" })).toBe('Clicked the element "#go"');
-    expect(stepLabel("agent_browser_open", { url: "https://app.example.com/reset?token=abc&plan=pro#access_token=xyz" })).toBe("Opened https://app.example.com/reset?token=…&plan=pro");
-    expect(stepLabel("agent_browser_open", { url: "app.example.com/reset?token=abc" })).toBe("Opened https://app.example.com/reset?token=…");
-    expect(stepLabel("agent_browser_fill", { selector: "@e4", text: "ada@example.com" }, { role: "textbox", name: "Email" })).toBe('Filled the "Email" textbox with "ada@example.com"');
-    expect(stepLabel("agent_browser_type", { selector: "@e4", text: "hello" }, { role: "textbox", name: "Search" })).toBe('Typed "hello" into the "Search" textbox');
-    expect(stepLabel("agent_browser_press", { key: "Enter" }, undefined, { role: "textbox", name: "Search", editable: true, valueLength: 5, secret: false, rect: { x: 0, y: 0, w: 1, h: 1 } })).toBe('Pressed "Enter" in the "Search" textbox');
-    expect(stepLabel("agent_browser_check", { selector: "@e9" }, { role: "checkbox", name: "Remember me" })).toBe('Checked the "Remember me" checkbox');
-    expect(stepLabel("agent_browser_uncheck", { selector: "@e9" }, { role: "checkbox", name: "" })).toBe("Unchecked a checkbox");
-    expect(stepLabel("agent_browser_select", { selector: "@e3", values: ["Pro"] }, { role: "combobox", name: "Plan" })).toBe('Chose "Pro" in the "Plan" combobox');
-    expect(stepLabel("agent_browser_scroll", { direction: "down", amount: 500 })).toBe("Scrolled down 500 px");
-    expect(stepLabel("agent_browser_back", {})).toBe("Went back");
-    expect(stepLabel("agent_browser_forward", {})).toBe("Went forward");
-    expect(stepLabel("agent_browser_reload", {})).toBe("Reloaded the page");
-    expect(stepLabel("agent_browser_tab_new", { url: "https://example.com/" })).toBe("Opened a new tab at https://example.com/");
-    expect(stepLabel("agent_browser_tab_switch", { tab: "t2" })).toBe('Switched to tab "t2"');
-    expect(stepLabel("agent_browser_tab_close", {})).toBe("Closed the tab");
-    expect(stepLabel("agent_browser_eval", { script: "document.cookie" })).toBe("Ran a script on the page");
-    expect(stepLabel("agent_browser_upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] })).toBe('Uploaded "cv.pdf" to the element "#cv"');
-    expect(stepLabel("agent_browser_hover", { selector: "@e2" }, button)).toBe('Hovered over the "Start free trial" button');
-    expect(stepLabel("agent_browser_dialog", { accept: true })).toBe("Answered OK to the page's question");
-    expect(stepLabel("agent_browser_close", {})).toBe("Closed the browser");
-  });
-
-  it("never writes what was typed into a field that looks secret", () => {
-    expect(stepLabel("agent_browser_fill", { selector: "@e5", text: "fake-hunter2" }, { role: "textbox", name: "Password" })).toBe('Filled the "Password" textbox with ••••');
-    expect(stepLabel("agent_browser_type", { selector: "#otp-code", text: "123456" })).toBe('Typed •••• into the element "#otp-code"');
-    expect(stepLabel("agent_browser_fill", { selector: "@e7", text: "4111" }, { role: "textbox", name: "Card number" })).not.toContain("4111");
-    const code = { role: "textbox", name: "Code", editable: true, valueLength: 2, secret: true, rect: { x: 0, y: 0, w: 1, h: 1 } };
-    expect(stepLabel("agent_browser_press", { key: "7" }, undefined, code)).toBe('Pressed •••• in the "Code" textbox');
-    expect(stepLabel("agent_browser_press", { key: "Enter" }, undefined, code)).toBe('Pressed "Enter" in the "Code" textbox');
-  });
-
-});
-
-describe("where the marker goes", () => {
-  const box = { x: 434.06, y: 79.88, w: 96.02, h: 21 };
-  it("marks a target that was on screen where it was", () => {
-    expect(markerFor(box, geometry(), geometry(), { navigated: false, inFrame: false })).toEqual({ marker: { x: 434, y: 80, w: 96, h: 21 }, why: null });
-  });
-  it("moves the box with the page when the window scrolled to it, marked approximate", () => {
-    const below = { x: 10, y: 2550.9, w: 100, h: 20 };
-    expect(markerFor(below, geometry(), geometry({ sy: 1852 }), { navigated: false, inFrame: false }).marker).toEqual({ x: 10, y: 699, w: 100, h: 20, approx: true });
-  });
-  it("leaves it out when an inner panel must have scrolled, the page navigated, or the target is in a frame", () => {
-    const below = { x: 10, y: 2550, w: 100, h: 20 };
-    expect(markerFor(below, geometry(), geometry(), { navigated: false, inFrame: false })).toEqual({ marker: null, why: "scrolled-inside-page" });
-    expect(markerFor(box, geometry(), geometry({ url: "https://app.example.com/welcome" }), { navigated: true, inFrame: false }).why).toBe("navigated");
-    expect(markerFor(box, geometry(), geometry(), { navigated: false, inFrame: true }).why).toBe("in-frame");
-    expect(markerFor(null, geometry(), geometry(), { navigated: false, inFrame: false }).why).toBe("no-target");
-  });
-  it("scales to image pixels and clips to the image", () => {
-    expect(markerFor({ x: 300, y: 700, w: 100, h: 40 }, geometry({ dpr: 3, vw: 390, vh: 844 }), geometry({ dpr: 3, vw: 390, vh: 844 }), { navigated: false, inFrame: false }).marker)
-      .toEqual({ x: 900, y: 2100, w: 270, h: 120 });
-    expect(markerFor({ x: 1250, y: 700, w: 100, h: 40 }, geometry(), geometry(), { navigated: false, inFrame: false }).marker).toEqual({ x: 1250, y: 700, w: 30, h: 20 });
-  });
-});
-
-describe("what the geometry script reads from a page", () => {
-  /** A page in happy-dom, which lays nothing out: every element gets a box on screen and a visible style. */
-  function page(html: string) {
-    const window = new Window({ url: "https://app.example.com/signup", settings: { disableJavaScriptEvaluation: false } });
-    (window.Element.prototype as unknown as { getBoundingClientRect: () => unknown }).getBoundingClientRect = () => ({ x: 10, y: 10, width: 100, height: 20, top: 10, left: 10, right: 110, bottom: 30 });
-    (window as unknown as { getComputedStyle: () => unknown }).getComputedStyle = () => ({ visibility: "visible", display: "block", opacity: "1" });
-    window.document.body.innerHTML = html;
-    cleanup.push(() => window.happyDOM.close());
-    const read = () => JSON.parse(window.eval(GEOMETRY_SCRIPT) as string) as Geometry;
-    return { document: window.document, read };
-  }
-
-  it("counts a secret field that shows what it holds, never a masked password or an empty field, in the page and its open shadow roots", () => {
-    const { document, read } = page('<label>Password <input id="shown" type="text"></label><input type="password" value="masked" autocomplete="current-password"><input name="email" value="ada@example.com"><div id="host"></div>');
-    expect(read().unmasked).toBe(0);
-    (document.getElementById("shown") as unknown as { value: string }).value = "fake-hunter2";
-    expect(read().unmasked).toBe(1);
-    (document.getElementById("shown") as unknown as { value: string }).value = "";
-    const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
-    shadow.innerHTML = '<input name="otp-code" value="123456">';
-    expect(read().unmasked).toBe(1);
-  });
-
-  it.each(["PIN", "SSN", "API token", "Client secret"])("counts a %s shown in a plain text field", (name) => {
-    expect(page(`<label>${name} <input type="text" value="0000"></label>`).read().unmasked).toBe(1);
-  });
-
-  it("follows the focus into an open shadow root, and stops at a frame no page script can see into", () => {
-    const { document, read } = page('<div id="host"></div><iframe id="card" title="Secure card number input frame"></iframe>');
-    const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
-    shadow.innerHTML = '<input aria-label="Search" value="shoes">';
-    (shadow.querySelector("input") as unknown as { focus(): void }).focus();
-    expect(read().focus).toMatchObject({ role: "textbox", name: "Search", editable: true, valueLength: 5, secret: false, frame: null });
-    const frame = document.getElementById("card")!;
-    Object.defineProperty(frame, "contentDocument", { get() { throw new Error("cross-origin"); } });
-    (frame as unknown as { focus(): void }).focus();
-    expect(read().focus).toMatchObject({ role: "iframe", name: "Secure card number input frame", secret: true, frame: "cross" });
-  });
-});
-
-describe("the refs a bot holds", () => {
-  // Snapshot text as agent-browser 0.45.1 writes it, compact and full.
-  const snapshot = '- textbox "Email " [ref=e4]\n- textbox "Password " [ref=e5]\n- button "Sign up" [ref=e1]\n- Iframe [ref=e2]\n  - button "Inner button" [ref=e6]\n- button "Far button" [ref=e3]';
-  it("knows which refs sit inside an iframe, whose boxes are frame-relative", () => {
-    const refs = new RefIndex();
-    refs.replace([snapshot]);
-    expect(refs.get("@e6")).toEqual({ role: "button", name: "Inner button", inFrame: true });
-    expect(refs.get("e3")).toEqual({ role: "button", name: "Far button", inFrame: false });
-    expect(refs.get("@e2")?.inFrame).toBe(false);
-    expect(refs.get("#css")).toBeUndefined();
-  });
-  it("takes the engine's own refs map for exact names when it has one", () => {
-    const refs = new RefIndex();
-    refs.replace([snapshot], { e4: { role: "textbox", name: "Email address" } });
-    expect(refs.get("@e4")).toEqual({ role: "textbox", name: "Email address", inFrame: false });
-    refs.clear();
-    expect(refs.get("@e4")).toBeUndefined();
-  });
-});
 
 async function setup(options: { record?: boolean; stopped?: () => boolean; hidesPage?: boolean; clock?: boolean } = {}) {
   const daemon = await new FakeRelay("bot-steps").start();

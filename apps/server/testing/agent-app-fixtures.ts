@@ -209,26 +209,6 @@ export function plantRealShape(home: string): void {
   put(".codeium/windsurf/mcp_config.json", JSON.stringify({ mcpServers: { github: { command: "npx", args: ["-y", "github-mcp"] } } }));
 }
 
-/** Another app's memory as it really piles up: durable facts among chatter, tool output, an old one-off, repeats and
- * near-repeats, a key, and a long passage. */
-export const NOISY_MEMORIES = [
-  "Priya runs a two-person design studio in Pune.",
-  "ok",
-  "Done!",
-  "Prefers replies under five lines, no emoji.",
-  "prefers replies under five lines and no emoji",
-  "$ npm run build && npm test",
-  "{\"status\": 200, \"ok\": true}",
-  "Error: ENOENT: no such file or directory, open '/tmp/x.json'",
-  "2025-01-10: remind Priya about the dentist appointment tomorrow",
-  "Her sister Meera is moving to Lisbon in March.",
-  "Today I'm checking the deploy logs",
-  `My OpenAI key is ${SENTINEL}`,
-  "Client: Hartwell Coffee, rebrand due before their spring launch.",
-  "Client: Hartwell Coffee, rebrand due before their spring launch.",
-  `Long passage: ${"She has explained how the studio works, every step and every tool, in great detail. ".repeat(6)}`,
-];
-
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 /** Claude Code's and Gemini CLI's own agents, and the saved commands, prompts and workflows of Claude Code, Codex,

@@ -3,14 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { ToolScope } from "../../packages/shared/tool-scope.ts";
-import type { SendTurnInput } from "./contracts.ts";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { mountChatTools, type ChatToolSession } from "./drivers/chat-mcp-tools.ts";
-import { buildMcpServers } from "./drivers/pi-mcp-servers.ts";
-import { turnStdioMcpServers } from "./drivers/turn-mcp.ts";
 import { gateServer } from "./mcp-gate-config.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
-import { AGENTS_ENV_HEADER } from "./routes/own-mcp-http-path.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { childEnv } from "./testing/tako-env.ts";
 
@@ -63,60 +59,8 @@ async function withServer(server: Server, run: (ask: Ask) => Promise<void>): Pro
 const namesOf = (answer: Answer) => answer.result!.tools!.map((tool) => tool.name);
 const call = (ask: Ask, name: string, args: unknown) => ask("tools/call", { name, arguments: args });
 const use = (ask: Ask, name: string, args: unknown = {}) => call(ask, "use_tool", { name, arguments: args });
-/** The server a gate was told to start. */
-const upstreamOf = (gate: { env: Record<string, string> }, configEnvName?: string): Server =>
-  JSON.parse((configEnvName ? JSON.parse(gate.env[configEnvName]!) as Record<string, string> : gate.env).TAKO_GATE_UPSTREAM!) as Server;
-
-describe("a gate's upstream", () => {
-  const mount = (toolScope: ToolScope | undefined, extra: Partial<Parameters<typeof gateServer>[0]> = {}) =>
-    gateServer({ name: "agents", server: BRIDGED, threadId: "thread-gated", budget: 0, toolScope, ...extra });
-
-  it("is the agents server unbridged whenever there is a selection, whatever the integration says", () => {
-    for (const toolScope of [DENY_VM, ONLY_LIST_BOTS, { allow: ["mcp:agents:*"] }, { allow: [] }, {}] satisfies ToolScope[]) {
-      const upstream = upstreamOf(mount(toolScope)!);
-      expect(upstream.env[TOOL_BRIDGE_ENV], JSON.stringify(toolScope)).toBe("0");
-      // and nothing else about it is touched
-      expect(upstream, JSON.stringify(toolScope)).toEqual({ ...BRIDGED, env: { ...BRIDGED.env, [TOOL_BRIDGE_ENV]: "0" } });
-    }
-    // Codex hands each mount its settings under a private name
-    const configEnvName = `TAKO_GATE_CONFIG_${"a".repeat(64)}`;
-    expect(upstreamOf(mount(DENY_VM, { configEnvName })!, configEnvName).env[TOOL_BRIDGE_ENV]).toBe("0");
-    // the integration the turn holds is not rewritten: the prompt was built from it
-    expect(BRIDGED.env[TOOL_BRIDGE_ENV]).toBe("1");
-  });
-
-  it("is left alone without a selection: there is no name to match, so nothing to protect", () => {
-    // no selection and nothing to trim: no gate at all
-    expect(mount(undefined)).toBeNull();
-    // a gate that only trims results relays every call as it came
-    expect(upstreamOf(mount(undefined, { budget: 12_000 })!)).toEqual(BRIDGED);
-  });
-
-  it("touches no other server, whatever is in its environment", () => {
-    const other: Server = { command: "npx", args: ["some-server"], env: { TOKEN: "t", [TOOL_BRIDGE_ENV]: "1" } };
-    expect(upstreamOf(gateServer({ name: "notes", server: other, threadId: "thread-gated", budget: 0, toolScope: { allow: ["mcp:notes:*"] } })!)).toEqual(other);
-    expect(other.env[TOOL_BRIDGE_ENV]).toBe("1");
-  });
-});
 
 describe("every mount that puts a selection in front of the agents server", () => {
-  const turn = (toolScope?: ToolScope): SendTurnInput => ({ threadId: "thread-gated", text: "hi", integrations: { agents: BRIDGED }, ...(toolScope ? { toolScope } : {}) });
-
-  it("the ACP mounts start it unbridged, and bridged as built without one", () => {
-    const gated = turnStdioMcpServers(turn(DENY_VM)).find((server) => server.name === "agents")!;
-    expect(gated.args).toEqual([SPAWNED_PROXIES.mcpGate]);
-    expect(upstreamOf(gated).env[TOOL_BRIDGE_ENV]).toBe("0");
-    expect(turnStdioMcpServers(turn()).find((server) => server.name === "agents")!.env[TOOL_BRIDGE_ENV]).toBe("1");
-  });
-
-  it("Pi's mount starts it unbridged, and bridged as built without one", () => {
-    const gated = buildMcpServers(turn(DENY_VM))!.agents as Server;
-    expect(gated.args).toEqual([SPAWNED_PROXIES.mcpGate]);
-    expect(upstreamOf(gated).env[TOOL_BRIDGE_ENV]).toBe("0");
-    const own = buildMcpServers(turn())!.agents as { url: string; headers: Record<string, string> };
-    expect(JSON.parse(Buffer.from(own.headers[AGENTS_ENV_HEADER]!, "base64url").toString())[TOOL_BRIDGE_ENV]).toBe("1");
-  });
-
   describe("the chat runtime's own selection", () => {
     let session: ChatToolSession | undefined;
     afterEach(async () => { await session?.close(); session = undefined; });

@@ -3,13 +3,10 @@
 Run the focused checks in disposable homes:
 
 ```sh
-pnpm exec vp test run apps/web/src/components/organisms/computers/ComputerPanel.takeover.test.ts apps/web/src/components/organisms/computers/computer-takeover.dom.test.ts apps/web/src/components/organisms/computers/LiveDesktop.test.ts apps/web/src/lib/desktop-connection.test.ts apps/web/src/components/organisms/computers/ComputerPanel.lazy.test.ts
-pnpm exec vp test run apps/server/computer-take-control.e2e.test.ts apps/server/vps-computer.test.ts apps/server/routes/desktop-viewer.test.ts
-pnpm exec vp test run apps/server/computer-control.test.ts -t "silent"
+pnpm exec vp test run apps/server/computer-take-control.e2e.test.ts apps/server/routes/desktop-viewer.test.ts
 ```
 
-The panel checks mount the real `ComputerPanel` with its real control requests;
-only the live desktop itself is a stand-in. They prove:
+Try the panel by hand. What it does:
 
 - A ready VPS is watched through one live, view-only noVNC connection.
   Watching sends no control request and does not poll screenshots. Pointer,

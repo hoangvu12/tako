@@ -94,15 +94,6 @@ function remember(key: string, entry: { limit: number; budget?: number }): void 
   learned.set(key, entry);
 }
 
-/** Remembers a model's limit until the server restarts; the oldest entry goes first past LEARNED_MAX. */
-export function learnToolCountLimit(key: string, limit: number): void {
-  remember(key, { limit });
-}
-
-export function learnedToolCountLimit(key: string): number | undefined {
-  return learned.get(key)?.limit;
-}
-
 export function forgetToolCountLimits(): void {
   learned.clear();
 }

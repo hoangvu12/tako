@@ -60,12 +60,6 @@ export function setNotesWork(botId: string, label: string | null): void {
   changed();
 }
 
-export const notesWork = () => work;
 export function useNotesWork(botId: string | undefined): string | null {
   return useSyncExternalStore(subscribe, () => (botId && work?.botId === botId ? work.label : null), () => null);
-}
-
-export function resetNotesArrivalForTests(): void {
-  dismissArrival();
-  work = null;
 }

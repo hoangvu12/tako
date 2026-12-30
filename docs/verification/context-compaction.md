@@ -10,8 +10,8 @@ or summary row.
 
 ```sh
 pnpm exec vp test run apps/server/context-compaction.e2e.test.ts apps/server/chat-commands.e2e.test.ts apps/server/past-chats.e2e.test.ts
-pnpm exec vp test run apps/server/context-overflow.test.ts apps/server/context-rebuild.test.ts apps/server/compaction-summary.test.ts apps/server/compaction-archive.test.ts apps/server/message-db.test.ts
-pnpm exec vp test run apps/server/side-jobs.test.ts apps/server/store.test.ts apps/server/config.test.ts packages/shared/chat-commands.test.ts
+pnpm exec vp test run apps/server/context-rebuild.test.ts apps/server/compaction-archive.test.ts apps/server/message-db.test.ts
+pnpm exec vp test run apps/server/side-jobs.test.ts apps/server/store.test.ts apps/server/config.test.ts
 pnpm test:packaged-server
 ```
 
@@ -132,7 +132,7 @@ off by default, and off the replay is byte-for-byte what it was.
 
 ```sh
 pnpm exec vp test run apps/server/replay-tool-history.e2e.test.ts
-pnpm exec vp test run apps/server/context-rebuild.test.ts apps/server/replay-settings.test.ts apps/server/turn-context.test.ts apps/server/config.test.ts
+pnpm exec vp test run apps/server/context-rebuild.test.ts apps/server/config.test.ts
 ```
 
 The fixture's engine runs a command and reads a file each turn. The test rewinds

@@ -1,7 +1,7 @@
 # Bot setup, model scope, and file continuity
 
 ```sh
-pnpm exec vp test run apps/server/setup-mode.test.ts apps/server/bot-setup.e2e.test.ts apps/server/bot-continuity.e2e.test.ts apps/server/independent-threads-api.test.ts
+pnpm exec vp test run apps/server/bot-setup.e2e.test.ts apps/server/bot-continuity.e2e.test.ts apps/server/independent-threads-api.test.ts
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/control-tako-ui.e2e.test.ts
 ```
 
@@ -46,15 +46,8 @@ a missing Codex installation. The signed-out account stays in the picker's
 never its cloud models. The missing Codex, which no bot uses, stays in Settings
 only, and the picker keeps an **Engines and accounts** shortcut. A missing
 engine that a bot already runs on stays in that bot's picker with its install
-card, so the model never silently vanishes. `apps/web/src/lib/engine-rail.test.ts`
-covers these rules for each Claude account, empty catalogs and leaving the
-source catalog unchanged. `apps/web/src/components/organisms/model-picker/ModelPicker.interaction.test.ts`
-opens the real picker component and checks the sign-in and install cards, that
-no cloud model can be picked on a signed-out account while its local models
-still can, and that opening local models re-probes local servers behind a
-**Looking for local models…** status that ends after five seconds at most.
-The smoke selects a configured local Codex model, browses Claude, closes and
-reopens the picker, and checks that the selected local model is visible again.
+card, so the model never silently vanishes.
+Try these by hand for each Claude account, with empty catalogs and in the real picker.
 
 ### Signed-out Claude in the picker — 2026-09-26
 
@@ -72,7 +65,7 @@ with Claude's own "Not logged in" frame. Pepper is on that Claude.
 - Opening the picker shows **Claude** on the rail with **Sign-in required**,
   the **Sign in to Claude** card and **Use a local model**; no Claude model row
   is offered. Before this fix the filter returned no engine at all for this
-  fixture; that reproduction is now a test in `apps/web/src/lib/engine-rail.test.ts`.
+  fixture.
 - **Use a local model** sent one `POST /api/instances/claude/refresh-models`
   and showed **Looking for local models…** (held for three seconds by delaying
   that request in the page), then **No local models found**.

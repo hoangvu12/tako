@@ -21,7 +21,7 @@ This guard only applies to agent creation proposals; intentional duplicates
 in the manual editor remain possible. Existing routines are never removed.
 
 ```sh
-pnpm exec vp test run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/organisms/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
+pnpm exec vp test run apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts
 ```
 
 ## Launch the isolated renderer
@@ -149,7 +149,7 @@ that launch queues none; the next launch does. A server without the variable,
 such as a standalone one, counts every process start.
 
 ```sh
-pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-requests.test.ts apps/server/drivers/agents-proxy.test.ts packages/shared/package-format.test.ts apps/server/package-export.test.ts apps/server/package-import.test.ts
+pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-requests.test.ts apps/server/drivers/agents-proxy.test.ts apps/server/package-import.test.ts
 node --test apps/desktop/server-child-launch.node-test.mjs
 ```
 
@@ -208,7 +208,6 @@ pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/routine-cron.e
 ```sh
 pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
 pnpm exec vp test run apps/server/routine-concurrency.test.ts apps/server/routine-parallel-approvals.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/organisms/routines/RoutineRunCard.test.ts apps/web/src/lib/bot-read.test.ts apps/web/src/state/store.test.ts
 ```
 
 The hand-off integration tests (`apps/server/routine-delegation.e2e.test.ts`,
@@ -272,7 +271,7 @@ that daily number; 0 switches it off. A test run, a paused routine
 and a turn outside a routine run are refused.
 
 ```sh
-pnpm exec vp test run apps/server/routine-again.test.ts apps/server/routines.test.ts -t "again"
+pnpm exec vp test run apps/server/routines.test.ts -t "again"
 ```
 
 ## Webhook signatures

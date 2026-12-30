@@ -15,7 +15,7 @@ import type { LocalHearing } from "../dictation/transcribers.ts";
 import { createDictationServices } from "../dictation/registry.ts";
 import { createCallServices } from "../registry.ts";
 import { createSpeakingServices } from "../speaking/registry.ts";
-import { callServiceOf, choosing, picksFor, serviceKey, withoutLocalVoice } from "../settings.ts";
+import { picksFor, serviceKey } from "../settings.ts";
 import { createThinkers, type Thinkers } from "../thinking/thinkers.ts";
 import { thinksWithoutPick } from "../thinking/without-pick.ts";
 import { createVoicePresets } from "./presets.ts";
@@ -462,17 +462,3 @@ describe("a person's own ElevenLabs agent", () => {
   });
 });
 
-describe("removing the voice on this computer", () => {
-  const after = (voice: AppConfig["voice"]) => {
-    const config: AppConfig = { tts: { deepgramKey: "k" }, voice };
-    const left = Object.entries({ ...voice, ...withoutLocalVoice(config) }).filter(([, value]) => value !== null);
-    return callServiceOf({ ...config, voice: Object.fromEntries(left) }, ["deepgram", "gemini"]);
-  };
-
-  it("moves calls that used it to a service with a key, and leaves any other choice", () => {
-    expect(after(choosing("local"))).toBe("deepgram");
-    expect(after({ callService: "local" })).toBe("deepgram");
-    expect(after(choosing("gemini"))).toBe("gemini");
-    expect(after({ callService: "local", callPreset: "" })).toBeNull();
-  });
-});

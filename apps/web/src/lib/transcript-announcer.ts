@@ -1,6 +1,5 @@
 // A screen reader re-reads every ticking timer and chip of a polite live region.
 import { t } from "@/lib/i18n";
-import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import type { Message } from "@/state/store";
 import { saidOnACall } from "@/lib/hidden-chat-line";
 import { isCancelledTranscriptRow, isClientCancellation } from "../../../../packages/shared/client-cancel";
@@ -71,18 +70,6 @@ export function latestReply(
     if (message.role === "bot" && message.kind === "text" && message.text?.trim() && !saidOnACall(message) && !isCancelledTranscriptRow(message)) {
       return { id: message.id, name: nameOf(message), text: message.text };
     }
-  }
-  return undefined;
-}
-
-export function latestFailure(
-  messages: readonly Message[],
-  nameOf: (message: Message) => string,
-): TranscriptSnapshot["failure"] {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]!;
-    const cause = message.kind === "activity" && message.tool ? failedTurnCause(message.tool.name) : null;
-    if (cause) return { id: message.id, name: nameOf(message), cause, ...(message.tool!.partial ? { partial: true } : {}) };
   }
   return undefined;
 }

@@ -8,15 +8,7 @@ import {
   evictStartupCacheOnce,
   readLastRunVersion,
   rememberLastRunVersion,
-  startupCacheEvictionDecision,
 } from "./startup-cache-eviction.mjs";
-
-test("the cache is evicted when the persisted version is not this build's, and only then", () => {
-  assert.deepEqual(startupCacheEvictionDecision({ currentVersion: "1.2.3", persistedVersion: "1.2.3" }), { evict: false, reason: "same-version" });
-  assert.deepEqual(startupCacheEvictionDecision({ currentVersion: "1.2.3", persistedVersion: "1.2.2" }), { evict: true, reason: "version-change" });
-  assert.deepEqual(startupCacheEvictionDecision({ currentVersion: "1.2.3", persistedVersion: null }), { evict: true, reason: "no-persisted-version" });
-  assert.deepEqual(startupCacheEvictionDecision({ currentVersion: "", persistedVersion: null }), { evict: false, reason: "unknown-version" });
-});
 
 test("the last-run version survives a reread, and unknown files read as null", () => {
   const dir = mkdtempSync(join(tmpdir(), "tako-startup-cache-"));

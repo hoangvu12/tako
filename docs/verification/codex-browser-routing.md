@@ -5,7 +5,7 @@ Codex bot processes use Tako's selected browser/desktop bridge. Process-local ov
 ## Regression checks
 
 ```sh
-pnpm exec vp test run apps/server/browser-runtime.test.ts apps/server/harness-mcp-proxy.test.ts apps/server/surface.test.ts apps/server/drivers/codex.test.ts scripts/testing/native-search-evidence.test.ts
+pnpm exec vp test run apps/server/browser-runtime.test.ts apps/server/harness-mcp-proxy.test.ts apps/server/drivers/codex.test.ts
 pnpm exec tsc --noEmit -p apps/server/tsconfig.json
 ```
 

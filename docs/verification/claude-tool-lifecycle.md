@@ -114,7 +114,7 @@ resuming the current session. A transient retry after a reset resumes the
 replacement session, not the abandoned one.
 
 ```sh
-pnpm exec vp test run apps/server/drivers/claude.test.ts apps/server/turn-context.test.ts apps/server/resume-recovery.test.ts
+pnpm exec vp test run apps/server/drivers/claude.test.ts
 pnpm exec vp test run apps/server/delta-context.e2e.test.ts -t "resets Claude's native context"
 ```
 

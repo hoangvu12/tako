@@ -31,7 +31,7 @@ Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have 
 ## Recipe
 
 ```sh
-TAKO_VITEST_WORKERS=2 pnpm exec vp test run apps/server/local-voice apps/server/routes/local-voice.test.ts apps/web/src/lib/voice-call apps/web/src/components/organisms/voice/call
+TAKO_VITEST_WORKERS=2 pnpm exec vp test run apps/server/local-voice
 # the real models, once downloaded (any TAKO_VOICE_MODELS_DIR that holds them):
 TAKO_VOICE_MODELS_DIR=~/Library/Caches/io.github.hoangvu12.tako/voice pnpm exec vp test run apps/server/local-voice/engine.e2e.test.ts
 ```

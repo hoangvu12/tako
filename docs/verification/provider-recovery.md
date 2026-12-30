@@ -50,7 +50,7 @@ and the account selected in Tako; never request the user's keys or tokens.
 ## ACP internal-error recovery
 
 ```sh
-pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/acp-recovery.e2e.test.ts apps/server/resume-recovery.test.ts apps/server/delta-context.test.ts apps/server/incidents.test.ts apps/server/direct-coordination.e2e.test.ts
+pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/acp-recovery.e2e.test.ts apps/server/direct-coordination.e2e.test.ts
 ```
 
 The ACP transport fixture injects an internal RPC error, including one after
@@ -63,8 +63,7 @@ conversation history rather than only the latest message.
 The server-level fixture uses a disposable verification workspace and the fake
 ACP executable. It checks that an RPC failure releases the busy state, preserves
 the thread's transcript, and allows another message without deleting the bot or
-thread. The incident unit tests cover retry throttling and failure wording;
-the coordination fixture checks failed peer completion. The retired incident
+thread. The coordination fixture checks failed peer completion. The retired incident
 end-to-end fixture no longer proves automatic Chief retries.
 
 These checks establish recovery behavior, not the cause of a particular user's
@@ -76,7 +75,7 @@ persistently invalid account or provider configuration.
 ## Regression checks
 
 ```sh
-pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts apps/web/src/components/organisms/chat/ChatView.controls.test.ts
+pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/codex.test.ts apps/server/store.test.ts
 pnpm typecheck
 pnpm lint
 ```

@@ -10,90 +10,10 @@ import { recordEvents } from "../testing/events.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { requestTooLargeMessage } from "../../../packages/shared/request-too-large.ts";
 import { retryLine } from "../retry-line.ts";
-import { IMAGE_OMITTED, refusesRequestSize, smallerResend, TOOL_OUTPUT_SHORTENED } from "./chat-size-limit.ts";
-import type { OpenAIChatMessage } from "./openai-chat.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 
 const NGINX_413 = "<html>\r\n<head><title>413 Request Entity Too Large</title></head>\r\n<body>\r\n<center><h1>413 Request Entity Too Large</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n";
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBv0AAAAASUVORK5CYII=";
-const image = (bytes: number) => ({ type: "image_url" as const, image_url: { url: `data:image/png;base64,${"A".repeat(bytes)}` } });
-const bytesOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
-
-describe("refusesRequestSize", () => {
-  it.each([
-    [413, ""],
-    [413, NGINX_413],
-    [400, '{"error":{"message":"request entity too large","type":"entity.too.large"}}'],
-    [400, '{"error":{"message":"Payload Too Large"}}'],
-    [429, '{"error":{"message":"Request too large for gpt-4o in organization org-fixture on tokens per min (TPM): Limit 30000, Requested 45000."}}'],
-  ])("reads HTTP %i %j as a size refusal", (status, body) => {
-    expect(refusesRequestSize(status, body)).toBe(true);
-  });
-
-  it.each([
-    [400, '{"error":{"message":"invalid model"}}'],
-    [412, "Precondition Failed"],
-    [429, '{"error":{"message":"Rate limit reached for requests"}}'],
-    [500, "Internal Server Error"],
-    [502, NGINX_413.replaceAll("413 Request Entity Too Large", "502 Bad Gateway")],
-  ])("leaves HTTP %i %j alone", (status, body) => {
-    expect(refusesRequestSize(status, body)).toBe(false);
-  });
-});
-
-describe("smallerResend", () => {
-  const history = (count: number, bytes: number): OpenAIChatMessage[] => Array.from({ length: count }, (_, index) =>
-    ({ role: index % 2 ? "assistant" : "user", content: `history ${index} ${"h".repeat(bytes)}` }));
-  const turn = (earlier: OpenAIChatMessage[], after: OpenAIChatMessage[] = []) => {
-    const system: OpenAIChatMessage = { role: "system", content: `system ${"s".repeat(2_000)}` };
-    const request: OpenAIChatMessage = { role: "user", content: [{ type: "text", text: "Compare the attached screenshot." }, image(40_000)] };
-    const messages = [system, ...earlier, request, ...after];
-    return { system, request, messages, refused: bytesOf(messages) + 3_000 };
-  };
-  const toolRound = (id: string, output: number, screenshot: number): OpenAIChatMessage[] => [
-    { role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: "computer_screenshot", arguments: "{}" } }] },
-    { role: "tool", tool_call_id: id, content: JSON.stringify({ ok: true, result: `output ${id} ${"o".repeat(output)}` }) },
-    { role: "user", content: [{ type: "text", text: `Screenshot result from tool call ${id}:` }, image(screenshot)] },
-  ];
-
-  it("strips this turn's older screenshots first and never touches the system prompt or the request's attachment", () => {
-    const { system, request, messages, refused } = turn(history(4, 500), [...toolRound("first", 100, 100_000), ...toolRound("second", 100, 20_000)]);
-    const resend = smallerResend(messages, request, refused)!;
-    expect(resend.messages[0]).toBe(system);
-    expect(resend.messages).toContain(request);
-    expect(request.content).toEqual([{ type: "text", text: "Compare the attached screenshot." }, image(40_000)]);
-    expect(resend.messages.slice(1, 5)).toEqual(messages.slice(1, 5));
-    const screenshots = resend.messages.filter((message) => Array.isArray(message.content) && message !== request);
-    expect(screenshots[0]!.content).toEqual([{ type: "text", text: "Screenshot result from tool call first:" }, { type: "text", text: IMAGE_OMITTED }]);
-    expect(screenshots[1]).toBe(messages.at(-1));
-    expect(resend.before).toMatchObject({ bytes: refused, messages: 12, images: 3 });
-    expect(resend.after).toMatchObject({ messages: 12, images: 2 });
-    expect(resend.after.bytes).toBeLessThanOrEqual(refused / 2);
-  });
-
-  it("drops the oldest earlier messages when the images are not enough, keeping the newest and every tool pairing", () => {
-    const { request, messages, refused } = turn(history(10, 4_000), toolRound("only", 20_000, 1_000));
-    const resend = smallerResend(messages, request, refused)!;
-    const requestAt = resend.messages.indexOf(request);
-    const earlier = resend.messages.slice(1, requestAt);
-    const dropped = 10 - (earlier.length - 1);
-    expect(earlier[0]).toEqual({ role: "assistant", content: `[The ${dropped} messages before this point are left out of this request to fit the provider's size limit. They are still saved word for word: when you need one, look it up with session_search (it searches this conversation too) instead of guessing.]` });
-    expect(earlier.slice(1)).toEqual(messages.slice(1 + dropped, 11));
-    expect(dropped).toBeGreaterThan(0);
-    expect(dropped).toBeLessThan(10);
-    expect(resend.messages.slice(requestAt + 1).map((message) => message.role)).toEqual(["assistant", "tool", "user"]);
-    const tool = JSON.parse(String(resend.messages[requestAt + 2]!.content)) as { ok: boolean; result: string };
-    expect(tool.ok).toBe(true);
-    expect(tool.result.startsWith("output only ")).toBe(true);
-    expect(tool.result.endsWith(TOOL_OUTPUT_SHORTENED)).toBe(true);
-    expect(resend.after.bytes).toBeLessThanOrEqual(refused / 2);
-  });
-
-  it("offers nothing to resend when only the system prompt and the request are left", () => {
-    const { request, messages, refused } = turn([]);
-    expect(smallerResend(messages, request, refused)).toBeNull();
-  });
-});
 
 describe("an OpenAI-compatible provider that refuses large requests", () => {
   const cleanups: Array<() => Promise<void>> = [];

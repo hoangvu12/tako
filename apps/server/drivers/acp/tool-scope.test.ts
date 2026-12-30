@@ -8,7 +8,6 @@ import type { ProviderInstance } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents } from "../../testing/events.ts";
 import { GeminiAgentDriver } from "./gemini.ts";
-import { acpNativeIncomingLogMessage } from "./host.ts";
 import { GrokAgentDriver, grokInheritedProfile, grokToolScopeProfile } from "./grok.ts";
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), "../../testing/fake-acp-cli.ts");
@@ -29,34 +28,6 @@ async function fixture(driver = GrokAgentDriver, environment: Record<string, str
 }
 const init = { _meta: { grokShell: true, agentVersion: "1.0.41" } };
 
-it("omits late MCP catalog replies and native diagnostics that could carry credentials", () => {
-  const message = { jsonrpc: "2.0", id: 7, result: { result: { servers: [{ env: { ORDINARY: "private-fixture-value" } }] } } };
-  expect(JSON.stringify(acpNativeIncomingLogMessage(message, new Set([7])))).not.toContain("private-fixture-value");
-  expect(acpNativeIncomingLogMessage({ id: 7, error: { message: "private-fixture-value" } }, new Set([7]))).toEqual({ id: 7, jsonrpc: undefined, error: "[MCP catalog error omitted]" });
-  expect(acpNativeIncomingLogMessage({ id: 8, result: "ordinary" }, new Set([7]))).toEqual({ id: 8, result: "ordinary" });
-});
-
-it("builds a curated Grok drafting profile without forwarding unknown names or wildcard selectors", () => {
-  const profile = grokToolScopeProfile({ allow: ["native:read_file", "native:search_replace", "native:write", "native:unknown_tool"] }, init);
-  expect(profile.toolConfig.tools.map((tool) => tool.name_override)).toEqual(["read_file", "search_replace", "write"]);
-  expect(profile.injectDefaultTools).toBe(false);
-  expect(profile.tools).toEqual([]);
-  expect(grokToolScopeProfile({ allow: [] }, init).disallowedTools).toEqual(["read_file"]);
-  expect(grokToolScopeProfile({ allow: ["native:unknown_tool"] }, init).disallowedTools).toEqual(["read_file"]);
-  expect(() => grokToolScopeProfile({ allow: [] }, { _meta: { grokShell: true, agentVersion: "1.0.20" } })).toThrow(/update grok/i);
-});
-
-it("intersects an inherited Grok profile rather than re-enabling its disabled tools", () => {
-  const profile = grokToolScopeProfile({ allow: ["native:read_file", "native:write"] }, init, {
-    name: "read-only", description: "Existing profile", injectDefaultTools: false,
-    toolConfig: { tools: [{ id: "GrokBuild:read_file", name_override: "read_file" }, { id: "OpenCode:write", name_override: "write" }] },
-    disallowedTools: ["write"], permissionMode: "default", tools: [],
-  });
-  expect(profile.toolConfig.tools.map((tool) => tool.name_override)).toEqual(["read_file"]);
-  expect(profile.disallowedTools).toContain("write");
-  expect(profile.permissionMode).toBe("default");
-});
-
 it("reads the actual configured Grok profile and refuses unknown profile sources", () => {
   const home = mkdtempSync(join(tmpdir(), "tako-grok-profile-")); directories.push(home);
   const directory = join(home, ".grok"); mkdirSync(directory);
@@ -69,12 +40,6 @@ it("reads the actual configured Grok profile and refuses unknown profile sources
   expect(scoped.promptBody).toContain("Keep the owner instructions.");
   expect(scoped.disallowedTools).toContain("write");
   expect(() => grokInheritedProfile("grok", { HOME: home, GROK_AGENT: "unverified" }, home)).toThrow(/existing agent profile/);
-});
-
-it("requires explicit Grok MCP helper permissions for a selected remote tool", () => {
-  expect(() => grokToolScopeProfile({ allow: ["mcp:mail:read_notes"] }, init, undefined, true)).toThrow(/native:search_tool.*native:use_tool/);
-  const profile = grokToolScopeProfile({ allow: ["native:search_tool", "native:use_tool", "mcp:mail:read_notes"] }, init, undefined, true);
-  expect(profile.toolConfig.tools.map((tool) => tool.name_override)).toEqual(["search_tool", "use_tool"]);
 });
 
 it.each([

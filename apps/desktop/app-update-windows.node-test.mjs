@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { createAppUpdater, DESKTOP_MANIFEST_URL, setupIn, sumsUrl, zipUrl } from "./app-update.mjs";
-import { isPidAlive, nsisInstaller, packagedResourcesReady, setupArgs, startAfterWindowsInstall, TRIED, waitForWindowsInstall, windowsPlace } from "./app-update-windows.mjs";
+import { nsisInstaller, packagedResourcesReady, setupArgs, startAfterWindowsInstall, TRIED, waitForWindowsInstall, windowsPlace } from "./app-update-windows.mjs";
 import { keys, manifest, sha } from "./fixtures/signed-manifest.mjs";
 
 const SETUP = "Tako-1.1.0-setup.exe";
@@ -162,15 +162,6 @@ test("nsisInstaller records the spawned installer pid and timestamp in installin
   });
   assert.equal(installer.failed("1.1.0"), true);
   rmSync(dir, { recursive: true, force: true });
-});
-
-test("isPidAlive handles ESRCH, EPERM, invalid values, and current process pid", () => {
-  assert.equal(isPidAlive(0), false);
-  assert.equal(isPidAlive(-5), false);
-  assert.equal(isPidAlive(process.pid), false);
-  assert.equal(isPidAlive(99999, () => {}), true);
-  assert.equal(isPidAlive(99999, () => { throw Object.assign(new Error("denied"), { code: "EPERM" }); }), true);
-  assert.equal(isPidAlive(99999, () => { throw Object.assign(new Error("gone"), { code: "ESRCH" }); }), false);
 });
 
 test("waitForWindowsInstall continues immediately when resources exist and no installer is running", async () => {

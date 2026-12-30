@@ -20,7 +20,7 @@ it goes out.
 ## Run
 
 ```sh
-TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts packages/shared/commit-words.test.ts apps/server/purchase-gate.test.ts apps/server/browser/step-kind.test.ts apps/server/browser/reading-script.test.ts apps/server/computers/step-kind.test.ts apps/server/host/browser-call.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/organisms/message-cards/ReviewCards.dom.test.ts
+TAKO_VITEST_WORKERS=2 pnpm exec vp test run apps/server/host/browser-call.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts
 ```
 
 `TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/browser-shop-ui.e2e.test.ts` runs the
@@ -28,23 +28,25 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
 
 ## What it checks
 
-- `packages/shared/purchase.test.ts`: which app tools buy (create an order, a payment, a
+Try the first five and the two about cards and computers by hand; the others name their test.
+
+- Which app tools buy (create an order, a payment, a
   booking, a subscription, a transfer) and which do not (reads, refunds,
   cancellations, updates); which button names on which pages are a purchase's
   last step, in every language Tako ships, and which only look like one (Add to cart,
   Proceed to checkout, Purchase history, Subscribe outside a checkout); the
   summary masks a full card number; the email review reads Gmail and Outlook
   sends and writes the person's edits where each app reads them.
-- `packages/shared/commit-words.test.ts`: the button names that send, delete, share,
+- The button names that send, delete, share,
   book or save in every language Tako ships, the ones that only open or sort, and
   that a name in a script or language the words do not cover counts as committing.
-- `apps/server/browser/reading-script.test.ts`: which page scripts only read.
-- `apps/server/browser/step-kind.test.ts`: Place order, Buy now, Pay and the like
+- Which page scripts only read.
+- In a browser, Place order, Buy now, Pay and the like
   (by ref, selector, text or point), and Enter or a submitting fill on a
   checkout page, are sorted as buying, also inside a batch; other named buttons
   that send or change something, and buttons without a name, as committing;
   looking, scrolling and filling in as neither.
-- `apps/server/purchase-gate.test.ts`: a confirmation lets exactly one buying step
+- A confirmation lets exactly one buying step
   through, is given back when that step fails, lasts ten minutes and stays with
   its own browser session or, for a computer, its own conversation.
 - `apps/server/host/browser-call.test.ts`: a step that only looks asks nothing, a
@@ -69,13 +71,13 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
   cancelled one none; an email from the person's own mailbox waits on the same
   review card in Auto and Supervised, named by its address, and goes out as edited;
   at Full access an email and a 26th send in a row go out with no card.
-- `apps/web/src/components/organisms/message-cards/ReviewCards.dom.test.ts`: the cards as the composer and the
+- The cards as the composer and the
   transcript draw them, on desktop and phone alike (the phone renders the same
   chat): the whole order with Cancel and Confirm purchase, and Always allow only
   when the card brings a rule;
   the email with Edit and Send email carrying the edits; the record once
   answered.
-- `apps/server/computers/step-kind.test.ts`: on a computer, the window titles and
+- On a computer, the window titles and
   element names the bot last read sort a click on Place order or Buy now, and a
   click by point or Enter on a checkout or payment screen, as buying; a named
   Send or Delete, or an element without a name, as committing. A confirmed
@@ -87,7 +89,7 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
 - `apps/server/app-door/door.test.ts`: a Gmail draft sent by id is read first, so
   its card shows the recipients, subject and text that go out.
 - A purchase card is reviewed on screen: a spoken yes on a voice call and a 👍
-  reaction never confirm one (`packages/shared/purchase.test.ts`).
+  reaction never confirm one.
 
 ## In the real renderer
 

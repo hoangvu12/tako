@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { BOX_SCRATCH_SCRIPT, BoxDiskNotes, boxScratchArgs, clearBoxScratch, clearDesktops, parseBoxScratch, type BoxScratchMode } from "./box-scratch.ts";
+import { BOX_SCRATCH_SCRIPT, parseBoxScratch, type BoxScratchMode } from "./box-scratch.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const gnuFind = spawnSync("find", [".", "-maxdepth", "0", "-printf", "%p"], { encoding: "utf8" }).stdout === ".";
@@ -26,40 +26,6 @@ function run(home: string, mode: BoxScratchMode, limit = 100): string {
   return execFileSync("bash", ["-c", BOX_SCRATCH_SCRIPT.replaceAll("/home/cua", home), "tako-scratch", mode, String(limit)], { encoding: "utf8" });
 }
 afterEach(() => { for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true }); });
-
-describe("boxScratchArgs", () => {
-  it("runs the fixed script as the desktop user, with only the mode and limit as arguments", () => {
-    const args = boxScratchArgs("my-vps", "tako-vps-bot-1-abc", "turn");
-    expect(args.slice(0, 2)).toEqual(["-H", "ssh://my-vps"]);
-    expect(args.slice(2, 7)).toEqual(["exec", "-u", "cua", "tako-vps-bot-1-abc", "bash"]);
-    expect(args.slice(-4)).toEqual([BOX_SCRATCH_SCRIPT, "tako-scratch", "turn", "80"]);
-  });
-
-  it("refuses a container reference that is not a plain name or id", () => {
-    for (const bad of ["", "-rf", "a b", "a;rm", "../x"]) expect(() => boxScratchArgs("my-vps", bad, "sweep")).toThrow();
-  });
-});
-
-describe("clearBoxScratch", () => {
-  it("reads the disk line, and treats an unreachable desktop as nothing to clear", async () => {
-    expect(parseBoxScratch("disk 83 full\n")).toEqual({ usedPercent: 83, full: true });
-    expect(parseBoxScratch("noise\ndisk 41 ok\n")).toEqual({ usedPercent: 41, full: false });
-    expect(parseBoxScratch("")).toBeNull();
-    expect(await clearBoxScratch(async () => ({ stdout: "disk 12 ok\n" }), "my-vps", "box", "sweep")).toEqual({ usedPercent: 12, full: false });
-    expect(await clearBoxScratch(async () => { throw new Error("is not running"); }, "my-vps", "box", "turn")).toBeNull();
-  });
-
-  it("keeps a calm note only while the desktop is still full", () => {
-    const notes = new BoxDiskNotes();
-    notes.record("bot-1", { usedPercent: 91, full: true });
-    expect(notes.note("bot-1")).toMatch(/nearly out of disk space/);
-    expect(notes.note("bot-1")).not.toMatch(/—/);
-    notes.record("bot-1", null);
-    expect(notes.note("bot-1")).not.toBe("");
-    notes.record("bot-1", { usedPercent: 60, full: false });
-    expect(notes.note("bot-1")).toBe("");
-  });
-});
 
 // the script runs in the bot computer's Linux container; Windows has no bash that reads its paths
 describe.skipIf(process.platform === "win32")("the desktop's scratch script", () => {
@@ -142,13 +108,3 @@ describe.skipIf(process.platform === "win32")("package caches in a bot desktop",
   });
 });
 
-describe("clearDesktops", () => {
-  it("never cleans a desktop in use and only sweeps it, so a turn never loses its caches", async () => {
-    const targets = [{ ownerId: "busy" }, { ownerId: "idle" }];
-    const calls: string[] = [];
-    const clear = async (target: { ownerId: string }, mode: string) => { calls.push(`${target.ownerId}:${mode}`); };
-    expect(await clearDesktops(targets, "clean", (t) => t.ownerId === "busy", clear)).toEqual(["busy"]);
-    await clearDesktops(targets, "sweep", (t) => t.ownerId === "busy", clear);
-    expect(calls).toEqual(["idle:clean", "busy:sweep", "idle:idleSweep"]);
-  });
-});

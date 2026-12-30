@@ -54,9 +54,3 @@ export async function loadDesktopCapabilities(): Promise<DesktopCapabilities> {
 export function desktopCapabilitiesNow(): DesktopCapabilities {
   return cached ?? initialDesktopCapabilities();
 }
-
-export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): DesktopCapabilities {
-  cached = capabilities;
-  return capabilities;
-}
-

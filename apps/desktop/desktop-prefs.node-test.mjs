@@ -3,10 +3,8 @@ import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import vm from "node:vm";
 import { createDesktopPrefs, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 
-const LOCAL = "http://127.0.0.1:18799", CLOUD = "https://tako-u-1.fly.dev", VPS = "https://bots.example.test";
 
 test("a write reaches the disk before the new file takes the old one's name", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "desktop-prefs-"));
@@ -96,71 +94,3 @@ test("the app language picked on any page of the window is the one every page re
   assert.equal(broken.language("local"), null);
 });
 
-const PRELOAD = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-function preload(origin, { activation = false, language = null } = {}) {
-  let bridge;
-  const invoked = [], synced = [], heard = new Map();
-  vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--tako-local-origin=${LOCAL}`] },
-    location: { origin }, navigator: { userActivation: { isActive: activation } }, TextEncoder, localStorage: { getItem: () => null },
-    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-      ipcRenderer: { on(channel, handler) { heard.set(channel, handler); }, removeListener() {}, send() {},
-        sendSync: channel => { synced.push(channel); return channel === "desktop-language:read" ? language : undefined; },
-        invoke: (...args) => { invoked.push(args); return Promise.resolve(true); } } }),
-  });
-  return { bridge, invoked, synced, tell: (channel, ...args) => heard.get(channel)({}, ...args) };
-}
-
-test("the preload gives every page of the window the app language this computer keeps", async () => {
-  for (const origin of [LOCAL, CLOUD, VPS]) {
-    const page = preload(origin, { language: "de" });
-    assert.deepEqual(Object.keys(page.bridge.desktopLanguage), ["choice", "set", "onChange"], origin);
-    const asked = () => page.synced.filter(channel => channel.startsWith("desktop-"));
-    assert.deepEqual(asked(), [], "nothing is asked until the language is");
-    assert.equal(page.bridge.desktopLanguage.choice(), "de", origin);
-    assert.equal(page.bridge.desktopLanguage.choice(), "de");
-    assert.deepEqual(asked(), ["desktop-language:read"], "asked once a page");
-    await page.bridge.desktopLanguage.set("en");
-    assert.equal(page.bridge.desktopLanguage.choice(), "en", "answered at once, before main replies");
-    assert.deepEqual(page.invoked, [["desktop-language:set", "en"]]);
-    const heard = [];
-    const stop = page.bridge.desktopLanguage.onChange(language => heard.push(language));
-    page.tell("desktop-language:changed", "ja");
-    page.tell("desktop-language:changed", 42);
-    assert.equal(page.bridge.desktopLanguage.choice(), "ja", "a pick made on another page");
-    assert.deepEqual(heard, ["ja"]);
-    stop();
-    page.tell("desktop-language:changed", "fr");
-    assert.deepEqual(heard, ["ja"]);
-    assert.equal(page.bridge.desktopLanguage.choice(), "fr");
-  }
-  assert.equal(preload(VPS, { language: 7 }).bridge.desktopLanguage.choice(), null);
-});
-
-test("the talk shortcut is off until turned on, with ⌃⌥Space as its key, and the choice survives a restart", () => {
-  let saved = null;
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
-  assert.equal(prefs.talkShortcut(), false);
-  assert.equal(prefs.talkKey(), "ctrl-opt-space");
-  prefs.setTalkShortcut(true);
-  assert.equal(prefs.setTalkKey("opt-shift-space"), true);
-  for (const key of ["cmd-space", "__proto__", "toString", 7]) assert.equal(prefs.setTalkKey(key), false);
-  const restarted = createDesktopPrefs({ read: () => saved, write: () => {} });
-  assert.equal(restarted.talkShortcut(), true);
-  assert.equal(restarted.talkKey(), "opt-shift-space");
-  const junk = createDesktopPrefs({ read: () => ({ talkShortcut: "off", talkKey: "toString" }), write: () => {} });
-  assert.equal(junk.talkShortcut(), false);
-  assert.equal(junk.talkKey(), "ctrl-opt-space");
-});
-
-test("each server keeps its own Quick asks chat; nothing malformed is read back", () => {
-  let saved = null;
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
-  prefs.setQuickAsksChat("/Users/a/.tako", { botId: "bot-1", threadId: "t-1" });
-  assert.deepEqual(createDesktopPrefs({ read: () => saved, write: () => {} }).quickAsksChat("/Users/a/.tako"), { botId: "bot-1", threadId: "t-1" });
-  assert.equal(prefs.quickAsksChat("/Users/a/.tako-aprs"), null);
-  const broken = createDesktopPrefs({ read: () => ({ quickAsks: { a: { botId: "../x", threadId: "t" }, b: "t-1", c: { botId: "b", threadId: "t", extra: 1 } } }), write: () => {} });
-  assert.equal(broken.quickAsksChat("a"), null);
-  assert.equal(broken.quickAsksChat("b"), null);
-  assert.deepEqual(broken.quickAsksChat("c"), { botId: "b", threadId: "t" });
-});

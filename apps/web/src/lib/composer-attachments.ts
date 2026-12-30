@@ -126,10 +126,6 @@ export function uploadTurnedAway(error: unknown): boolean {
   return typeof status === "number" && TURNED_AWAY.has(status);
 }
 
-export function refusedBeforeUpload(error: unknown): error is AttachmentTooLargeError | AttachmentEmptyError {
-  return error instanceof AttachmentTooLargeError || error instanceof AttachmentEmptyError;
-}
-
 export function fileAttachment(name: string, path: string, size: number): FileAttachment {
   return { kind: "file", id: randomUuid(), path, name, size };
 }

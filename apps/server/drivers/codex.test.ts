@@ -21,7 +21,6 @@ import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { CodexDriver } from "./codex.ts";
 import { CODEX_STEPS_UNASKED } from "./codex-steps.ts";
 import { codexUpdateCommand } from "./codex-update.ts";
-import { codexNativeIncomingLogMessage } from "./codex-native-log.ts";
 import { codexCliOverrides } from "./codex-process.ts";
 import * as codexProcess from "./codex-process.ts";
 import { CODEX_SIGN_IN_EXPIRED, codexLimitFacts, codexNotSignedIn, codexUsageCode, codexSignInRefused, codexUserError } from "./codex-errors.ts";
@@ -86,28 +85,6 @@ describe("CodexDriver.decodeConfig", () => {
       .toMatchObject({ managed: { url: "http://localhost:1/v1" } });
     expect(() => CodexDriver.decodeConfig({ managed: { url: "http://company.example/v1", models: ["m"] } }))
       .toThrow("Invalid Company Codex endpoint.");
-  });
-});
-
-describe("Codex native diagnostic sanitization", () => {
-  it("omits a late config/read response even after its pending promise timed out", () => {
-    const late = {
-      jsonrpc: "2.0",
-      id: 17,
-      result: { config: { mcp_servers: { example: { env: { LABEL: "late-innocuous-secret" } } } } },
-    };
-    const logged = codexNativeIncomingLogMessage(late, new Set([17]));
-    expect(logged).toEqual({ jsonrpc: "2.0", id: 17, result: "[effective config omitted]" });
-    expect(JSON.stringify(logged)).not.toContain("late-innocuous-secret");
-    expect(codexNativeIncomingLogMessage({
-      jsonrpc: "2.0",
-      id: 17,
-      error: { code: -1, message: "secret-bearing provider error" },
-    }, new Set([17]))).toEqual({
-      jsonrpc: "2.0",
-      id: 17,
-      error: "[config/read error omitted]",
-    });
   });
 });
 

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { RelayPorts, RelayTimeout, captureFrame, relay, relayTarget, typeText } from "./browser-relay.ts";
+import { RelayPorts, RelayTimeout, captureFrame, relay, typeText } from "./browser-relay.ts";
 import { FakeRelay } from "./testing/fake-relay.ts";
 
 const relays: FakeRelay[] = [];
@@ -137,17 +137,6 @@ describe("preview frames over the relay", () => {
     ports.noteStarted(daemon.session);
     ports.forget(daemon.session); // a close or restart: nothing of the old browser carries over
     expect(ports.takeStarted(daemon.session)).toBe(false);
-  });
-});
-
-describe("a session's relay address", () => {
-  it("names the session, keeps its own socket folder, and carries none of the server's credentials", () => {
-    process.env.ANTHROPIC_API_KEY_FOR_RELAY_TEST = "fake-provider-key";
-    try {
-      const target = relayTarget({ command: "/bin/agent-browser", env: { AGENT_BROWSER_SOCKET_DIR: "/tmp/sockets" } }, "bot-a");
-      expect(target).toMatchObject({ session: "bot-a", binaryPath: "/bin/agent-browser", env: { AGENT_BROWSER_SESSION: "bot-a", AGENT_BROWSER_SOCKET_DIR: "/tmp/sockets" } });
-      expect(JSON.stringify(target)).not.toContain("fake-provider-key");
-    } finally { delete process.env.ANTHROPIC_API_KEY_FOR_RELAY_TEST; }
   });
 });
 

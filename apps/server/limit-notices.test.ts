@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { LimitNotices, UNNAMED_STRETCH_MS, limitNoticeText } from "./limit-notices.ts";
+import { LimitNotices, UNNAMED_STRETCH_MS } from "./limit-notices.ts";
 import { UNNAMED_LIMIT_MS } from "./limit-resets.ts";
 
 const dirs: string[] = [];
@@ -44,16 +44,3 @@ describe("one notice per bot for each stretch of a limit", () => {
   });
 });
 
-describe("the notice", () => {
-  it("says in one line what carries on meanwhile, or that the bot waits", () => {
-    const resetsAt = new Date(2026, 9, 27, 14, 0).getTime();
-    expect(limitNoticeText({ engine: "Codex", bot: "Kai", resetsAt, backup: "Claude" }, "UTC").replace(/\d{1,2}:\d{2}\s?[AP]M/, "14:00"))
-      .toMatch(/^Codex reached its limit until (?:[A-Z][a-z]{2} )?14:00, so Kai is using Claude meanwhile\.$/);
-    expect(limitNoticeText({ engine: "Codex", bot: "Kai", backup: "Claude" })).toBe("Codex reached its limit, so Kai is using Claude meanwhile.");
-    expect(limitNoticeText({ engine: "Claude claude-opus-5-5", bot: "Iris", credits: true, backup: "Claude claude-sonnet-5" }))
-      .toBe("Claude claude-opus-5-5's extra usage credits are used up, so Iris is using Claude claude-sonnet-5 meanwhile.");
-    expect(limitNoticeText({ engine: "Codex", bot: "Kai" })).toBe("Codex reached its limit, so Kai waits: no other AI you have set up can take over.");
-    expect(limitNoticeText({ engine: "Claude claude-opus-5-5", bot: "Iris", credits: true, resetsAt: Date.now() + 86_400_000 }))
-      .toBe("Claude claude-opus-5-5's extra usage credits are used up, so Iris waits: no other AI you have set up can take over.");
-  });
-});

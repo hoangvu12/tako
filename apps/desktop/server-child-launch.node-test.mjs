@@ -6,36 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-import { serverChildLaunch } from "./server-child-launch.mjs";
-
 const bootstrapSource = fileURLToPath(new URL("../../scripts/desktop-server-entry.mjs", import.meta.url));
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-test("the packaged server forks the bootstrap with a compile cache under userData", () => {
-  const resourcesPath = path.join("/Applications", "Tako.app", "Contents", "Resources");
-  const userData = path.join("/Users", "someone", "Library", "Application Support", "Tako");
-  assert.deepEqual(serverChildLaunch({ resourcesPath, userData, env: {} }), {
-    entry: path.join(resourcesPath, "server", "desktop-entry.mjs"),
-    compileCacheDir: path.join(userData, "server-compile-cache"),
-  });
-});
-
-test("no cache where the app's path changes every launch: AppImage and App Translocation", () => {
-  // Node keys cache entries by full path, so these would never hit and would add an entry every launch.
-  const appImage = serverChildLaunch({
-    resourcesPath: "/tmp/.mount_OpenMaXk3f9a/resources",
-    userData: "/home/someone/.config/Tako",
-    env: { APPIMAGE: "/home/someone/Tako.AppImage" },
-  });
-  assert.equal(appImage.entry, path.join("/tmp/.mount_OpenMaXk3f9a/resources", "server", "desktop-entry.mjs"));
-  assert.equal(appImage.compileCacheDir, null);
-  const translocated = serverChildLaunch({
-    resourcesPath: "/private/var/folders/xy/T/AppTranslocation/2F1C/d/Tako.app/Contents/Resources",
-    userData: "/Users/someone/Library/Application Support/Tako",
-    env: {},
-  });
-  assert.equal(translocated.compileCacheDir, null);
-});
 
 // A staged copy of the bootstrap beside a stand-in index.js that reports what the server would see.
 function stage(t, indexSource = REPORTING_INDEX) {

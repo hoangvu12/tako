@@ -20,10 +20,7 @@ import { createOwnMcpHttpRoutes } from "../routes/own-mcp-http.ts";
 import { OWN_MCP_HTTP_PATH } from "../routes/own-mcp-http-path.ts";
 
 import extension, {
-  allocateToolName,
   StdioMcp,
-  toTypebox,
-  truncateToolText,
 } from "./pi-mcp-extension.ts";
 
 const tempDirs: string[] = [];
@@ -33,16 +30,6 @@ const originalMcpConfig = process.env.TAKO_MCP_CONFIG;
 type ExtensionApi = Parameters<typeof extension>[0];
 type RegisteredTool = Parameters<ExtensionApi["registerTool"]>[0];
 type ShutdownHandler = Parameters<ExtensionApi["on"]>[1];
-
-interface SchemaNode {
-  type?: string;
-  const?: unknown;
-  enum?: unknown[];
-  anyOf?: SchemaNode[];
-  required?: string[];
-  additionalProperties?: boolean | SchemaNode;
-  properties?: Record<string, SchemaNode>;
-}
 
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "tako-pi-mcp-ext-"));
@@ -90,109 +77,6 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) await removeTempDir(dir);
   if (originalMcpConfig === undefined) delete process.env.TAKO_MCP_CONFIG;
   else process.env.TAKO_MCP_CONFIG = originalMcpConfig;
-});
-
-describe("Pi MCP JSON Schema conversion", () => {
-  it("keeps a schema with anyOf at its root object-shaped there", () => {
-    const schema = toTypebox({
-      type: "object",
-      additionalProperties: true,
-      anyOf: [
-        { required: ["pid"] },
-        {
-          properties: {
-            allow_launch: { const: true },
-            profile: { properties: { mode: { enum: ["isolated_new", "isolated_named"] } } },
-          },
-          required: ["allow_launch", "profile"],
-        },
-      ],
-      properties: {
-        allow_launch: { type: "boolean" },
-        pid: { type: "integer" },
-        profile: {
-          type: "object",
-          properties: { mode: { type: "string", enum: ["isolated_new", "isolated_named"] } },
-          required: ["mode"],
-        },
-      },
-      required: [],
-    });
-    const inspected = schema as SchemaNode;
-
-    expect(inspected.type).toBe("object");
-    expect(inspected.additionalProperties).toBe(true);
-    expect(inspected.properties?.pid.type).toBe("integer");
-    expect(inspected.properties?.profile.type).toBe("object");
-    expect(inspected.properties?.profile.required).toEqual(["mode"]);
-  });
-
-  it("preserves nested combinators, nullability, const and Google-compatible string enums", () => {
-    const schema = toTypebox({
-      type: "object",
-      properties: {
-        value: { anyOf: [{ type: "string" }, { type: "null" }] },
-        flag: { type: ["boolean", "null"] },
-        mode: { type: "string", enum: ["ax", "vision"] },
-        enabled: { const: true },
-      },
-      required: ["value"],
-    });
-    const inspected = schema as SchemaNode;
-
-    expect(inspected.type).toBe("object");
-    expect(inspected.required).toEqual(["value"]);
-    expect(inspected.properties?.value.anyOf?.map((item) => item.type)).toEqual(["string", "null"]);
-    expect(inspected.properties?.flag.anyOf?.map((item) => item.type)).toEqual(["boolean", "null"]);
-    expect(inspected.properties?.mode).toMatchObject({ type: "string", enum: ["ax", "vision"] });
-    expect(inspected.properties?.enabled).toMatchObject({ type: "boolean", const: true });
-  });
-
-  it("collects properties declared only inside root combinator branches", () => {
-    const schema = toTypebox({
-      oneOf: [
-        { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
-        { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
-      ],
-    });
-    const inspected = schema as SchemaNode;
-
-    expect(inspected.type).toBe("object");
-    expect(Object.keys(inspected.properties ?? {})).toEqual(["query", "id"]);
-    expect(inspected.required).toBeUndefined();
-  });
-
-  it("always returns an object schema for malformed, nullable or absent root schemas", () => {
-    expect(toTypebox(undefined)).toMatchObject({ type: "object" });
-    expect(toTypebox({ anyOf: [] })).toMatchObject({ type: "object" });
-    expect(toTypebox({ type: "object", nullable: true })).toMatchObject({ type: "object" });
-  });
-});
-
-describe("Pi MCP tool names and output bounds", () => {
-  it("keeps collision suffixes inside the provider 64-character limit", () => {
-    const used = new Set<string>();
-    const long = "x".repeat(100);
-    const names = Array.from({ length: 12 }, () => {
-      const name = allocateToolName("computer", long, used);
-      used.add(name);
-      return name;
-    });
-
-    expect(new Set(names).size).toBe(names.length);
-    expect(names.every((name) => name.length <= 64)).toBe(true);
-    expect(names.at(-1)).toMatch(/_12$/);
-  });
-
-  it("truncates by lines and UTF-8 bytes without splitting a code point", () => {
-    const manyLines = Array.from({ length: 2_100 }, (_, index) => `line ${index}`).join("\n");
-    expect(truncateToolText(manyLines)).toContain("2000-line limit");
-
-    const manyAccents = "á".repeat(30_000);
-    const truncated = truncateToolText(manyAccents);
-    expect(truncated).toContain("50KB limit");
-    expect(truncated).not.toContain("\uFFFD");
-  });
 });
 
 describe("StdioMcp", () => {

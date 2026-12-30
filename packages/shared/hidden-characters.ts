@@ -119,8 +119,3 @@ export function revealHiddenCharacters(text: string): RevealedPart[] {
   if (from < text.length) parts.push({ text: text.slice(from) });
   return parts;
 }
-
-/** The text with every hidden character written as its code in brackets, for places that only take a plain string. */
-export function spellOutHiddenCharacters(text: string): string {
-  return revealHiddenCharacters(text).map((part) => ("text" in part ? part.text : `[${part.hidden.code}]`)).join("");
-}

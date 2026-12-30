@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
-import { botSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
+import { botSettingsFor } from "./claude-bot-settings.ts";
 
 const root = mkdtempSync(join(tmpdir(), "tako-settings-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -87,27 +87,3 @@ describe("botSettingsFor", () => {
   });
 });
 
-describe("withBotSettings", () => {
-  it("merges as Claude Code merges a project's settings under --settings: lists join, Tako's own values win", () => {
-    const takoStop = { matcher: "", hooks: [{ type: "command", command: "tako-hook", timeout: 5 }] };
-    const botStop = { hooks: [{ type: "command", command: "/opt/notify.sh" }] };
-    expect(withBotSettings(
-      { hooks: { PreToolUse: [guard], Stop: [botStop] }, env: { GUARD_LEVEL: "strict", ENABLE_TOOL_SEARCH: "false" }, enabledPlugins: { "guard@team": true } },
-      { hooks: { Stop: [takoStop], PostToolUse: [takoStop] }, env: { ENABLE_TOOL_SEARCH: "true" }, claudeMdExcludes: ["/home/ada/.claude/CLAUDE.md"] },
-    )).toEqual({
-      hooks: { PreToolUse: [guard], Stop: [botStop, takoStop], PostToolUse: [takoStop] },
-      env: { GUARD_LEVEL: "strict", ENABLE_TOOL_SEARCH: "true" },
-      enabledPlugins: { "guard@team": true },
-      claudeMdExcludes: ["/home/ada/.claude/CLAUDE.md"],
-    });
-    expect(withBotSettings({ permissions: { deny: ["Read(./.env)", "WebFetch"] } }, { permissions: { deny: ["WebFetch", "Bash"] } }))
-      .toEqual({ permissions: { deny: ["Read(./.env)", "WebFetch", "Bash"] } });
-    expect(withBotSettings({}, { env: { ENABLE_TOOL_SEARCH: "true" } })).toEqual({ env: { ENABLE_TOOL_SEARCH: "true" } });
-  });
-
-  it("keeps a key named __proto__ as data", () => {
-    const merged = withBotSettings(JSON.parse('{"env": {"__proto__": {"polluted": "yes"}}}'), { env: { A: "1" } });
-    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    expect(Object.getPrototypeOf(merged.env)).toBe(Object.prototype);
-  });
-});

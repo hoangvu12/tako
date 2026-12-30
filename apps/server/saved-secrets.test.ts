@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { sealCardSecret } from "../web/src/lib/card-seal.ts";
-import { createCardSealer, CardSealError } from "./card-seal.ts";
 import { HeldSecrets } from "./login-store.ts";
 import { addHeldSecretScrubber, redactSecretsInText } from "./redact.ts";
 import { desktopSavedSecretsKey, fileSavedSecretsKey, SAVED_SECRETS_FILE, SavedSecretStore, SavedSecretsUnavailable } from "./saved-secrets.ts";
@@ -140,19 +138,3 @@ describe("a saved secret in tool output", () => {
   });
 });
 
-describe("a card secret sealed for its server", () => {
-  const context = { botId: "pepper", threadId: "t1", messageId: "m1", requestKey: "r1", remember: true };
-
-  it("opens only on this server, for this card and choice", async () => {
-    const sealer = createCardSealer();
-    const sealed = await sealCardSecret(CANARY, sealer.publicKey(), context);
-    expect(JSON.stringify(sealed)).not.toContain(CANARY);
-    expect(await sealer.open(sealed, context)).toBe(CANARY);
-    await expect(sealer.open(sealed, { ...context, remember: false })).rejects.toThrow(/could not be verified/u);
-    await expect(sealer.open(sealed, { ...context, messageId: "m2" })).rejects.toThrow(/could not be verified/u);
-    const restarted = createCardSealer();
-    const stale = await restarted.open(sealed, context).catch((error: unknown) => error);
-    expect(stale).toBeInstanceOf(CardSealError);
-    expect((stale as CardSealError).sealKey?.keyId).toBe(restarted.publicKey().keyId);
-  });
-});

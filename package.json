@@ -144,7 +144,6 @@
   },
   "devDependencies": {
     "@gravity-ui/icons": "^2.23.1",
-    "@modelcontextprotocol/ext-apps": "2.0.3",
     "@tailwindcss/vite": "^4.1.11",
     "@types/node": "^26.2.0",
     "@types/novnc__novnc": "1.6.0",
@@ -160,7 +159,6 @@
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.0",
     "happy-dom": "^21.0.4",
-    "lucide-react": "^0.539.0",
     "qr": "0.7.2",
     "tailwindcss": "^4.1.11",
     "tsrs": "7.1.0",

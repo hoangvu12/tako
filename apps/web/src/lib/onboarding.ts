@@ -26,10 +26,6 @@ export interface WelcomeViewer {
 
 export const LOCAL_VIEWER: WelcomeViewer = { canSave: true };
 
-export function spotlightsQuiet(viewer: WelcomeViewer | null): boolean {
-  return viewer === null;
-}
-
 export function welcomeViewer(session: unknown): WelcomeViewer {
   const record = session && typeof session === "object" ? (session as { scopes?: unknown }) : {};
   return { canSave: Array.isArray(record.scopes) ? record.scopes.includes("admin") : true };
@@ -124,18 +120,6 @@ export function welcomeFinishedThisLaunch(): boolean {
   } catch {
     return welcomeFinishedRemembered;
   }
-}
-
-interface AiChoice {
-  driverKind: string;
-  access?: string;
-  snapshot?: { freeFallback?: boolean };
-}
-
-export function aiChoices<Instance extends AiChoice>(instances: readonly Instance[]): { recommended?: Instance; others: Instance[] } {
-  const plan = (instance: Instance) => instance.access !== "api" && instance.access !== "custom";
-  const recommended = rankAis(instances.filter(plan))[0] ?? instances[0];
-  return { recommended, others: instances.filter((instance) => instance !== recommended) };
 }
 
 export function welcomeAi<Instance extends RankableAi>(

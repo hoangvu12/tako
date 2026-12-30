@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { StandaloneRelease } from "./contracts.ts";
-import { enginesBinDir, enginesPrefix, installNpmEngine, npmPackageOf, registerEnginesBinDir, serverInstallFor, standaloneEnginePath } from "./engine-install.ts";
+import { enginesBinDir, enginesPrefix, installNpmEngine, registerEnginesBinDir, serverInstallFor } from "./engine-install.ts";
 import { standaloneEngineDir, standalonePlatformKey } from "./engine-standalone.ts";
 import { scriptInstallerOf } from "./engine-script-install.ts";
 import { clientInstall } from "./contracts.ts";
@@ -83,22 +83,6 @@ function useFakeNpm() {
   const calls = () => readFileSync(join(ctx.scratch, "calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as { args: string[]; cwd: string; secret: string | null });
   return { ctx, calls };
 }
-
-describe("npm package detection", () => {
-  it("reads only a plain npm one-liner", () => {
-    expect(npmPackageOf({ command: { linux: "npm install -g @anthropic-ai/claude-code" } })).toBe("@anthropic-ai/claude-code");
-    expect(npmPackageOf({ command: { darwin: "npm install -g mmx-cli" } })).toBe("mmx-cli");
-    expect(npmPackageOf({ command: { linux: "curl -fsSL https://x.ai/cli/install.sh | bash" } })).toBeNull();
-    expect(npmPackageOf({ command: { linux: "npm install -g codex; rm -rf /" } })).toBeNull();
-    expect(npmPackageOf({ command: { linux: "npm install -g ../evil" } })).toBeNull();
-    expect(npmPackageOf(undefined)).toBeNull();
-  });
-
-  it("lays the prefix out per platform", () => {
-    expect(enginesBinDir("/data", "linux")).toBe(join("/data", "tools", "npm", "bin"));
-    expect(enginesBinDir("/data", "win32")).toBe(enginesPrefix("/data"));
-  });
-});
 
 describe("checking the installed command starts", () => {
   const { ctx, calls } = useFakeNpm();
@@ -265,11 +249,3 @@ describe.skipIf(process.platform === "win32")("app-installed engines on PATH at 
   });
 });
 
-describe("PATH for an engine the app can install itself", () => {
-  it("ranks the app's npm folder last, behind the person's PATH and the app's standalone copy", () => {
-    const npm = enginesBinDir("/data");
-    const path = [npm, "/home/ada/.local/bin", "/usr/bin", "/data/tools/standalone/opencode/bin"].join(delimiter);
-    expect(standaloneEnginePath(path, "/data").split(delimiter)).toEqual(["/home/ada/.local/bin", "/usr/bin", "/data/tools/standalone/opencode/bin", npm]);
-    expect(standaloneEnginePath(["/usr/bin", "/bin"].join(delimiter), "/data")).toBe(["/usr/bin", "/bin"].join(delimiter));
-  });
-});

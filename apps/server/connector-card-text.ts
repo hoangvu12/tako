@@ -13,11 +13,6 @@ export function connectorCardDescription(label: string, alias: string | undefine
     : serverLine(language, "server.connect.description", { app: label });
 }
 
-/** The line under a sign-in card, and all a client that does not know the card draws. */
-export function signInCardText(botName: string, site: string, language?: string): string {
-  return serverLine(language, "server.connect.signInCard", { bot: botName, site });
-}
-
 /** A human check card's line, for a client that does not draw the card. */
 export function humanCheckCardText(botName: string, site: string, language?: string): string {
   return serverLine(language, "server.connect.humanCheckCard", { bot: botName, site });

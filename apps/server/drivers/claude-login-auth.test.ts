@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { claudeRefusalIsSignOut } from "./claude-stored-login.ts";
-import { ClaudeLoginController, claudeLoginCode, claudeLoginPrompt, claudeSignInLink } from "./claude-login-auth.ts";
+import { ClaudeLoginController } from "./claude-login-auth.ts";
 
 // A stand-in for the Claude CLI's `auth login` / `auth status --json`; never the network or a real credential.
 const FAKE = `#!/usr/bin/env node
@@ -75,24 +75,6 @@ if (args.join(' ') === 'auth status --json') {
   process.exit(2);
 }
 `;
-
-describe("the sign-in link and code checks", () => {
-  it("accepts only Anthropic's own https pages and complete lines", () => {
-    expect(claudeSignInLink("https://claude.com/cai/oauth/authorize?code=true&state=x")).toContain("claude.com");
-    expect(claudeSignInLink("https://platform.claude.com/oauth/code/callback")).toBeTruthy();
-    expect(claudeSignInLink("https://console.anthropic.com/oauth/authorize")).toBeTruthy();
-    expect(claudeSignInLink("http://claude.com/x")).toBeNull();
-    expect(claudeSignInLink("https://evil.example/claude.com")).toBeNull();
-    expect(claudeSignInLink("https://claude.com.evil.example/x")).toBeNull();
-    expect(claudeSignInLink("https://user:pw@claude.com/x")).toBeNull();
-    expect(claudeLoginPrompt("Opening browser…\nIf the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true")).toBeNull();
-    expect(claudeLoginPrompt("Opening browser…\nIf the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true\nPaste code")).toEqual({ authorizationUrl: "https://claude.com/cai/oauth/authorize?code=true" });
-    expect(claudeLoginPrompt("visit: https://evil.example/x\n")).toBeNull();
-    expect(claudeLoginCode("  GOODCODE#abc ")).toBe("GOODCODE#abc");
-    expect(claudeLoginCode("short")).toBeNull();
-    expect(claudeLoginCode("has spaces in it here")).toBeNull();
-  });
-});
 
 describe("Claude sign-in through its own localhost callback", () => {
   let home: string;

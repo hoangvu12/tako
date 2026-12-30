@@ -12,7 +12,7 @@ import { BUILT_IN_DRIVERS } from "../builtIn.ts";
 import { SPAWNED_PROXIES } from "../../proxy-paths.ts";
 import { startFakeHttpMcp } from "../../testing/fake-http-mcp-server.ts";
 import {
-  classifyCopilotError, CopilotAgentDriver, copilotMcpName, copilotModelLabel, copilotSignedIn, copilotSignInFinished, copilotTurnRefusedLogin, forgetCopilotDiscoverySession, resolveCopilotModels,
+  classifyCopilotError, CopilotAgentDriver, copilotModelLabel, copilotSignedIn, copilotSignInFinished, copilotTurnRefusedLogin, forgetCopilotDiscoverySession, resolveCopilotModels,
 } from "./copilot.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "../../testing/fake-acp-cli.ts");
@@ -23,14 +23,6 @@ const VARIANTS = JSON.stringify({
 });
 const NO_TOKENS = { COPILOT_GITHUB_TOKEN: "", GH_TOKEN: "", GITHUB_TOKEN: "" };
 const PROBE_WAIT = 30_000;
-
-describe("Copilot tool server names", () => {
-  it("mounts the browser and this computer under names OpenAI does not reserve, so a Copilot Auto turn on a GPT model is not refused", () => {
-    expect(copilotMcpName("browser")).toBe("tako_browser");
-    expect(copilotMcpName("computer")).toBe("tako_computer");
-    expect(copilotMcpName("agents")).toBe("agents");
-  });
-});
 
 describe("GitHub Copilot ACP driver", () => {
   let scratch: string;

@@ -9,7 +9,6 @@ import {
   HERMES_CONFIG_MODEL_ID,
   ensureHermesInjectProvider,
   fetchHermesAcpModels,
-  hermesAcpModelId,
   hermesConfiguredModel,
 } from "./hermes.ts";
 
@@ -167,27 +166,6 @@ describe("hermesConfiguredModel", () => {
       custom: true,
     });
   });
-});
-
-describe("hermesAcpModelId", () => {
-  it("forwards Hermes' own provider-scoped ids untouched", () => {
-    expect(hermesAcpModelId("openrouter:qwen/qwen3.8-max")).toBe("openrouter:qwen/qwen3.8-max");
-    expect(hermesAcpModelId("openrouter:deepseek/deepseek-v4-flash")).toBe(
-      "openrouter:deepseek/deepseek-v4-flash",
-    );
-  });
-
-  it("still maps local inject ids to Hermes' custom:<host>:<model> form", () => {
-    expect(hermesAcpModelId("ollama::llama3")).toBe("custom:ollama:llama3");
-  });
-
-  it("returns null for the config sentinel, so Hermes keeps its own default", () => {
-    expect(hermesAcpModelId(HERMES_CONFIG_MODEL_ID)).toBeNull();
-  });
-
-  it("returns null for a bare word that names no provider", () => {
-    expect(hermesAcpModelId("gpt-5")).toBeNull();
-});
 });
 
 describe("fetchHermesAcpModels probe deadline", () => {

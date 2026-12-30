@@ -3,7 +3,7 @@
 Run against disposable homes and loopback providers:
 
 ```sh
-pnpm exec vp test run apps/server/pdf-text.test.ts apps/server/document-reading.e2e.test.ts apps/server/routes/document-text.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts
+pnpm exec vp test run apps/server/document-reading.e2e.test.ts apps/server/routes/document-text.test.ts apps/server/app-skill-turns.e2e.test.ts apps/server/host/app-skills.test.ts
 pnpm exec vp test run apps/server/drivers/acp/shared-process.test.ts
 node scripts/bundle-server.mjs
 node scripts/smoke-packaged-server.mjs

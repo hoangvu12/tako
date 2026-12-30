@@ -7,5 +7,5 @@
 <!-- Commands run, and what you tried by hand. UI changes: before and after screenshots. -->
 
 - [ ] `pnpm typecheck`, `pnpm lint` and `pnpm test` pass
-- [ ] New behaviour has a test
+- [ ] I tried it for real, and wrote above what I saw
 - [ ] No secrets, personal data or local paths in the diff or screenshots

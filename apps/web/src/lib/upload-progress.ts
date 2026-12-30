@@ -61,10 +61,6 @@ export function cancelUpload(id: string): void {
   sources.delete(id);
 }
 
-export function uploadState(id: string): UploadState | undefined {
-  return uploads.get(id);
-}
-
 export function keepUploadSource(id: string, file: File): void {
   sources.set(id, file);
 }

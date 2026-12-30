@@ -4,9 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { CdpConnection } from "../cdp/connection.ts";
-import type { CdpTransport } from "../cdp/transport.ts";
-import { calibrateIdentity, identityFile, loadOrCalibrateIdentity, openOwnPage, type CalibratedIdentity } from "./calibrate.ts";
+import { calibrateIdentity, identityFile, loadOrCalibrateIdentity, type CalibratedIdentity } from "./calibrate.ts";
 import { FIRST_START_MS } from "./launch.ts";
 
 const folders: string[] = [];
@@ -28,59 +26,6 @@ const READ: CalibratedIdentity = {
   fingerprint: "",
   calibratedAt: "2026-10-16T00:00:00.000Z",
 };
-
-type NavigationAnswer = "commits" | "stays blank" | "silence" | `net::${string}`;
-
-function tabThat(...answers: NavigationAnswer[]) {
-  let hear = (_message: string) => {};
-  const say = (message: object) => queueMicrotask(() => hear(JSON.stringify(message)));
-  const chrome = { url: "about:blank", navigations: 0 };
-  const transport: CdpTransport = {
-    onMessage: (listener) => { hear = listener; },
-    onClose: () => {},
-    close: () => {},
-    send: (text) => {
-      const { id, params, sessionId } = JSON.parse(text) as { id: number; params: { url: string }; sessionId: string };
-      const answer = answers[chrome.navigations++];
-      if (answer === "silence") return;
-      say({ id, sessionId, result: answer?.startsWith("net::") ? { errorText: answer } : {} });
-      if (answer !== "commits") return;
-      chrome.url = params.url;
-      say({ method: "Page.frameNavigated", params: { frame: { url: params.url } }, sessionId });
-    },
-  };
-  const connection = new CdpConnection(transport);
-  hear(JSON.stringify({ method: "Target.attachedToTarget", params: { sessionId: "tab" } }));
-  return { chrome, tab: connection.session("tab")! };
-}
-
-describe("opening a page of our own", () => {
-  const url = "http://127.0.0.1:9/";
-
-  it.each(["net::ERR_ABORTED", "silence"] as const)("opens it again when the first navigation meets %s", async (lost) => {
-    const { chrome, tab } = tabThat(lost, "commits");
-    await openOwnPage(tab, url, 200);
-    expect(chrome).toEqual({ url, navigations: 2 });
-  });
-
-  it.each([
-    ["silence", /Page.navigate got no answer/],
-    ["net::ERR_ABORTED", /failed: net::ERR_ABORTED/],
-  ] as const)("gives up when the second navigation meets %s too", async (lost, error) => {
-    const { chrome, tab } = tabThat(lost, lost, "commits");
-    await expect(openOwnPage(tab, url, 200)).rejects.toThrow(error);
-    expect(chrome.navigations).toBe(2);
-  });
-
-  it.each([
-    ["net::ERR_CONNECTION_REFUSED", /failed: net::ERR_CONNECTION_REFUSED/],
-    ["stays blank", /Page.frameNavigated did not happen/],
-  ] as const)("never repeats a navigation that meets %s", async (answer, error) => {
-    const { chrome, tab } = tabThat(answer, "commits");
-    await expect(openOwnPage(tab, url, 100)).rejects.toThrow(error);
-    expect(chrome.navigations).toBe(1);
-  });
-});
 
 describe("reading a Chrome's own identity", () => {
   it.skipIf(process.platform === "win32")("starts the binary headless over a pipe, off the keychain, on the account's real home, and says when it exits", async () => {

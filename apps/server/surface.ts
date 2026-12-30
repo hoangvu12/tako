@@ -71,11 +71,6 @@ function placeOf(input: { destination: Destination; pinnedSurface?: Surface | nu
   return { computer: undefined, browser: browserOn, pinned: null, note: "" };
 }
 
-/** Work another bot handed over: a child node (a person's own root also runs as "work" when it resumes), never a consult. */
-export function isHandedWork(node: { parentId?: string; mode: string } | undefined): boolean {
-  return Boolean(node?.parentId && node.mode !== "consult");
-}
-
 export function browserIsThePlace(plan: SurfacePlan): boolean {
   return plan.computer === "off" && plan.browser;
 }

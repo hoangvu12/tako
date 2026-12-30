@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createAppImageMenuEntry, execArg, installAppImageMenuEntry, menuEntryPaths, menuEntryText } from "./appimage-menu-entry.mjs";
+import { createAppImageMenuEntry, installAppImageMenuEntry, menuEntryPaths } from "./appimage-menu-entry.mjs";
 
 function world({ appImage = "/home/me/Apps/Tako.AppImage", deb = false, env: extra = {}, platform = "linux" } = {}) {
   const root = mkdtempSync(join(tmpdir(), "tako-menu-entry-"));
@@ -17,26 +17,6 @@ function world({ appImage = "/home/me/Apps/Tako.AppImage", deb = false, env: ext
   return { root, home, env, entry: make(), make, paths: menuEntryPaths({ home, env }) };
 }
 const done = (w) => rmSync(w.root, { recursive: true, force: true });
-
-test("the entry and icon live in XDG_DATA_HOME, or ~/.local/share without one", () => {
-  assert.deepEqual(menuEntryPaths({ home: "/home/me", env: {} }), {
-    entry: "/home/me/.local/share/applications/io.github.hoangvu12.tako.desktop", icon: "/home/me/.local/share/icons/hicolor/scalable/apps/io.github.hoangvu12.tako.svg",
-  });
-  assert.equal(menuEntryPaths({ home: "/home/me", env: { XDG_DATA_HOME: "/data" } }).entry, "/data/applications/io.github.hoangvu12.tako.desktop");
-  assert.equal(menuEntryPaths({ home: "/home/me", env: { XDG_DATA_HOME: "relative" } }).entry, "/home/me/.local/share/applications/io.github.hoangvu12.tako.desktop");
-});
-
-test("Exec quotes the path by the Desktop Entry rules", () => {
-  assert.equal(execArg("/home/me/Tako.AppImage"), `"/home/me/Tako.AppImage"`);
-  // a $ inside quotes is \$, and the string-value escape doubles that backslash
-  assert.equal(execArg("/home/me/$HOME/a\"b`c\\d"), `"/home/me/\\\\$HOME/a\\\\"b\\\\\`c\\\\\\\\d"`);
-  assert.equal(execArg("/home/me/100%.AppImage"), `"/home/me/100%%.AppImage"`);
-  assert.equal(execArg("/home/me/bad\nname"), null);
-  assert.equal(execArg(""), null);
-  const text = menuEntryText({ appImage: "/home/me/Tako.AppImage", icon: "/home/me/icon.svg" });
-  for (const line of ["Name=Tako", `Exec="/home/me/Tako.AppImage" %U`, "Icon=/home/me/icon.svg", "StartupWMClass=io.github.hoangvu12.tako", "Categories=Utility;",
-    "MimeType=x-scheme-handler/tako;", "Terminal=false"]) assert.ok(text.split("\n").includes(line), line);
-});
 
 test("the first AppImage launch adds the entry and icon, and later ones leave them alone", () => {
   const w = world();

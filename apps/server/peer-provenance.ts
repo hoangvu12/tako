@@ -145,10 +145,6 @@ export function escapeNotes(text: string): string {
 /** JSON with U+0085, U+2028 and U+2029 escaped too: JSON.stringify keeps them raw, and a model reads each as a line break. */
 export const oneLineJson = (value: unknown): string => JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
-export function withoutDeliveredNote(text: string): string {
-  return text.replace(LEADING_NOTE, "").replace(/^\[From [^\]\n]*\]/u, "").trim();
-}
-
 /** The body is JSON-encoded so it cannot start a line of its own that reads like the user's. */
 export function peerLineText(rawName: string, text: string, kind: "report" | "delivered"): string {
   if (kind === "report") return `${reportNote(rawName)}\n${oneLineJson(escapeNotes(text))}`;

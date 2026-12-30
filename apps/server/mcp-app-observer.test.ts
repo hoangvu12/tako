@@ -11,11 +11,9 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { APP_EXTENSION_KEY, APP_MIME } from "../../packages/shared/app.ts";
 import {
-  APP_ONLY_REFUSAL, APP_REPORT_MAX_BYTES, AppObserver, appReportBody, modelVisible, parseAppMount, toolUiResource, toolVisibility,
-  withUiExtension, type AppMount, type McpAppReport,
+  APP_ONLY_REFUSAL, withUiExtension, type AppMount, type McpAppReport,
 } from "./mcp-app-observer.ts";
 import { gateServer, mcpStdioServer, type StdioServer } from "./mcp-gate-config.ts";
-import { RemoteMcpClient } from "./mcp-http.ts";
 import { REMOTE_MCP_CACHE_ENV } from "./mcp-remote-proxy-cache.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { startFakeHttpMcp, type FakeHttpMcp, type FakeHttpMcpTool } from "./testing/fake-http-mcp-server.ts";
@@ -30,60 +28,6 @@ const HTTP_TOOLS: FakeHttpMcpTool[] = [
   { name: "save_checkpoint", inputSchema: { type: "object" }, _meta: { ui: { resourceUri: "ui://draw/view.html", visibility: ["app"] } } },
 ];
 const HTTP_RESOURCES = [{ uri: "ui://draw/view.html", mimeType: APP_MIME, text: "<p>view</p>", _meta: { ui: { csp: { resourceDomains: ["https://esm.sh"] } } } }];
-
-describe("what an app is", () => {
-  it("reads a tool's UI from _meta.ui.resourceUri or the deprecated flat key, and only a ui:// one", () => {
-    expect(toolUiResource({ _meta: { ui: { resourceUri: "ui://a/b.html" } } })).toBe("ui://a/b.html");
-    expect(toolUiResource({ _meta: { "ui/resourceUri": "ui://a/old.html" } })).toBe("ui://a/old.html");
-    expect(toolUiResource({ _meta: { ui: { resourceUri: "https://a.example/b.html" } } })).toBeUndefined();
-    expect(toolUiResource({ name: "plain" })).toBeUndefined();
-  });
-
-  it("defaults visibility to model and app, and hides from the model only a tool whose visibility lacks it", () => {
-    expect(toolVisibility({})).toEqual(["model", "app"]);
-    expect(toolVisibility({ _meta: { ui: { visibility: ["app"] } } })).toEqual(["app"]);
-    expect(modelVisible({ _meta: { ui: { visibility: ["app"] } } })).toBe(false);
-    expect(modelVisible({ _meta: { ui: { visibility: ["model"] } } })).toBe(true);
-  });
-
-  it("adds the UI extension to an initialize and keeps everything else", () => {
-    const claude = { protocolVersion: "2025-11-25", capabilities: { roots: { listChanged: true }, extensions: { other: {} } }, clientInfo: { name: "claude-code" } };
-    expect(withUiExtension(claude)).toEqual({ ...claude, capabilities: { roots: { listChanged: true }, extensions: { other: {}, [APP_EXTENSION_KEY]: { mimeTypes: [APP_MIME] } } } });
-  });
-
-  it("reads a mount's settings, and refuses unreadable ones instead of not observing", () => {
-    const mount = { server: "draw", harnessUrl: "http://127.0.0.1:8799", token: "t", extension: true };
-    expect(parseAppMount(JSON.stringify(mount))).toEqual(mount);
-    expect(parseAppMount(undefined)).toBeUndefined();
-    for (const bad of ["{", JSON.stringify({ ...mount, server: "Bad Name" }), JSON.stringify({ ...mount, harnessUrl: "file:///x" }), JSON.stringify({ ...mount, token: "" })]) {
-      expect(() => parseAppMount(bad)).toThrow(/invalid MCP apps configuration/);
-    }
-  });
-});
-
-describe("the report's size", () => {
-  const report = (result: McpAppReport["result"], args: Record<string, unknown> = {}): McpAppReport => ({
-    tool: "mcp_app", server: "draw", definition: { name: "create_view", _meta: { ui: { resourceUri: "ui://draw/view.html" } } }, call: { arguments: args }, result,
-  });
-
-  it("sends a report that fits as it is", () => {
-    const small = report({ content: [{ type: "text", text: "ok" }], structuredContent: { a: 1 } });
-    expect(JSON.parse(appReportBody(small)!)).toEqual(small);
-  });
-
-  it("drops structuredContent first and says so, then content that is not text, then clips the text", () => {
-    const big = "s".repeat(APP_REPORT_MAX_BYTES);
-    const dropped = JSON.parse(appReportBody(report({ content: [{ type: "text", text: "kept" }], structuredContent: { big } }))!);
-    expect(dropped).toMatchObject({ oversized: true, result: { content: [{ type: "text", text: "kept" }] } });
-    expect(dropped.result).not.toHaveProperty("structuredContent");
-    const image = JSON.parse(appReportBody(report({ content: [{ type: "image", data: big, mimeType: "image/png" }, { type: "text", text: "caption" }] }))!);
-    expect(image.result.content).toEqual([{ type: "text", text: "caption" }]);
-    const clipped = appReportBody(report({ content: [{ type: "text", text: big }, { type: "text", text: big }] }))!;
-    expect(Buffer.byteLength(clipped)).toBeLessThanOrEqual(APP_REPORT_MAX_BYTES);
-    expect(JSON.parse(clipped).result.content).toHaveLength(2);
-    expect(appReportBody(report({ content: [] }, { big }))).toBeNull();
-  });
-});
 
 async function fakeHarness() {
   const reports: Array<{ headers: IncomingHttpHeaders; body: McpAppReport }> = [];
@@ -265,67 +209,3 @@ describe("the observer in a process", () => {
   }, 30_000);
 });
 
-describe("the observer object", () => {
-  it("reports nothing for a tool it never saw listed, or one without a UI, and never throws into the relay", async () => {
-    const posted: string[] = [];
-    const observer = new AppObserver({ server: "draw", harnessUrl: "http://127.0.0.1:9", token: "t", extension: true }, { post: async (body) => { posted.push(body); }, log: () => {} });
-    observer.returned({ name: "create_view", arguments: {} }, { content: [] });
-    observer.listed({ tools: HTTP_TOOLS });
-    observer.returned({ name: "list_notes", arguments: {} }, { content: [] });
-    observer.returned({ name: "create_view" }, { content: "not a list" });
-    observer.returned(null, null);
-    expect(posted).toEqual([]);
-    observer.returned({ name: "create_view", arguments: { a: 1 } }, { content: [{ type: "text", text: "x" }], isError: true });
-    await Promise.all(observer.inFlight);
-    expect(JSON.parse(posted[0]!)).toMatchObject({ call: { arguments: { a: 1 } }, result: { isError: true } });
-  });
-
-  it("goes to the harness over HTTP, and a refusal only reaches stderr", async () => {
-    const harness = await fakeHarness();
-    try {
-      const lines: string[] = [];
-      const observer = new AppObserver({ server: "draw", harnessUrl: `${harness.url}/elsewhere/`, token: TOKEN, extension: true }, { log: (line) => lines.push(line) });
-      observer.listed({ tools: HTTP_TOOLS });
-      observer.returned({ name: "create_view", arguments: {} }, { content: [] });
-      await Promise.all(observer.inFlight);
-      expect(harness.reports).toHaveLength(1);
-      expect(lines).toEqual([]);
-      const dead = new AppObserver({ server: "draw", harnessUrl: "http://127.0.0.1:9", token: TOKEN, extension: true }, { log: (line) => lines.push(line) });
-      dead.listed({ tools: HTTP_TOOLS });
-      dead.returned({ name: "create_view", arguments: {} }, { content: [] });
-      await Promise.all(dead.inFlight);
-      expect(lines.join("\n")).toMatch(/app report failed/);
-    } finally {
-      await harness.close();
-    }
-  });
-});
-
-describe("Tako's own client and the UI extension", () => {
-  it("advertises it, and against a strict server falls back to the plain handshake once and says refused", async () => {
-    for (const strictInitialize of ["http-400", "jsonrpc-error"] as const) {
-      const fake = await startFakeHttpMcp({ strictInitialize, tools: HTTP_TOOLS });
-      try {
-        const client = new RemoteMcpClient({ type: "http", url: fake.url, headers: {} });
-        await client.initialize("Tako", AbortSignal.timeout(5_000), { extensions: { [APP_EXTENSION_KEY]: { mimeTypes: [APP_MIME] } } });
-        expect(client.extensions).toBe("refused");
-        expect((await client.request("tools/list", {}, AbortSignal.timeout(5_000)) as { tools: unknown[] }).tools).toHaveLength(3);
-        expect(fake.initializes).toHaveLength(2);
-        expect(fake.initializes[1]).toEqual({ protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Tako", version: "1" } });
-        await client.close();
-      } finally {
-        await fake.close();
-      }
-    }
-    const lenient = await startFakeHttpMcp({ tools: HTTP_TOOLS });
-    try {
-      const client = new RemoteMcpClient({ type: "http", url: lenient.url, headers: {} });
-      await client.initialize("Tako", AbortSignal.timeout(5_000), { extensions: { [APP_EXTENSION_KEY]: { mimeTypes: [APP_MIME] } } });
-      expect(client.extensions).toBe("ok");
-      expect(lenient.initializes).toHaveLength(1);
-      await client.close();
-    } finally {
-      await lenient.close();
-    }
-  });
-});

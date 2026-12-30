@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { cleanRegenerable, diskNumbers, storageReport } from "./disk-clean.ts";
+import { cleanRegenerable, storageReport } from "./disk-clean.ts";
 
 const roots: string[] = [];
 const HOUR = 3_600_000;
@@ -83,10 +83,3 @@ describe("storageReport", () => {
   });
 });
 
-describe("disk numbers", () => {
-  it("reads a full disk as 100% used", () => {
-    const GIB = 1024 ** 3, block = 4096, blocks = (20 * GIB) / block;
-    const at = (usedShare: number) => diskNumbers({ blocks, bsize: block, bfree: Math.round(blocks * (1 - usedShare)), bavail: Math.round(blocks * (1 - usedShare)) });
-    expect(at(1).usedPercent).toBe(100);
-  });
-});

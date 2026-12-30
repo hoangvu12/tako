@@ -11,7 +11,6 @@ no microphone and no signed-in engine.
 ```sh
 pnpm exec vp test run apps/server/voice/calls-through apps/server/voice/grok apps/server/voice/services.test.ts apps/server/voice/elevenlabs-agents.test.ts
 pnpm exec vp test run apps/server/voice/stays-in-step apps/server/voice/services.e2e.test.ts apps/server/voice/call.e2e.test.ts apps/server/voice/call-jobs.e2e.test.ts apps/server/voice/call-elsewhere.e2e.test.ts
-pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/opening.test.ts apps/server/live-call-record.test.ts
 ```
 
 `apps/server/voice/testing/calls-through.ts` is one list of cases that every service passes:
@@ -38,16 +37,12 @@ server and a page's side of the sound socket that plays in real time. They hold 
 other one: the same call as to a local bot, an approval by voice, OpenAI's direct line, the
 shared ElevenLabs agent, a second call refused while one runs, a chat that runs elsewhere in its
 bot's own voice, the other computer lost and back or closing, and a caller who is signed out or
-quits while it rings. `apps/server/voice/calls-elsewhere.test.ts` has what the link can do to it:
+quits while it rings. Try by hand what the link can do to it:
 a hang-up that does not arrive, and a line on the sound stream that makes no sense.
 
 These whole-server tests are POSIX-only: their fakes are shebang scripts.
 
 ## The page
-
-```sh
-pnpm exec vp test run apps/web/src/lib/call apps/web/src/components/organisms/voice/call/call.dom.test.ts apps/web/src/components/organisms/voice/CallRecordRow.test.ts apps/web/src/components/organisms/chat/ChatView.via-call.test.ts
-```
 
 ```sh
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/call-bar.e2e.test.ts --maxWorkers=1

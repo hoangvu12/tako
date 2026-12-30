@@ -3,7 +3,7 @@
 Run the isolated regression fixtures:
 
 ```sh
-pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/vps-inventory.test.ts apps/server/kill-tree.test.ts
+pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/vps-computer.runner.test.ts apps/server/vps-ssh.test.ts apps/server/kill-tree.test.ts
 ```
 
 `apps/server/vps-routing.test.ts` launches the real server and a fake engine in a temporary home.
@@ -41,7 +41,7 @@ desktop is healthy. They require no real VPS, Docker daemon, provider key, or li
 ## Shared desktops and VPS-only routines
 
 ```sh
-pnpm exec vp test run apps/server/shared-computer.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/shared-computer-fixture.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
 ```
 
@@ -66,17 +66,13 @@ Neither helper can invoke the host Docker daemon or contact a real VPS.
 
 ## Local startup and the private desktop bridge
 
-```sh
-node --test apps/desktop/local-startup.node-test.mjs
-```
-
 Local IPC waits on the same pending boot and times out without cancelling it; a page
 at a guessed local port gets no private desktop bridge until the server confirms it.
 
 ## Sleeping and waking an idle VPS computer
 
 ```sh
-pnpm exec vp test run apps/server/vps-lifecycle.test.ts apps/server/vps-idle.e2e.test.ts scripts/control-tako.test.ts
+pnpm exec vp test run apps/server/vps-idle.e2e.test.ts scripts/control-tako.test.ts
 ```
 
 The default idle window is ten minutes. Settings may select five, ten or thirty

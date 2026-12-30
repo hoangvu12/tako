@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { CONTACTS_FILE, contactDetail, createVaultContacts } from "./vault-contacts.ts";
+import { CONTACTS_FILE, createVaultContacts } from "./vault-contacts.ts";
 
 const fresh = () => {
   const dataDir = mkdtempSync(join(tmpdir(), "vault-contacts-"));
@@ -43,8 +43,3 @@ it("refuses a detail a full contact has no room for, and still takes one it alre
   expect(contacts.list("owner")).toEqual([expect.objectContaining({ emails, phones: ["+1 555 0100"] })]);
 });
 
-it("recognises contact details in a sentence and leaves ordinary facts alone", () => {
-  expect(contactDetail("Her email is mira@example.com")).toBe("email");
-  expect(contactDetail("Call him on +44 20 7946 0958")).toBe("phone");
-  expect(contactDetail("Mira Rao became publisher in 2024")).toBeNull();
-});

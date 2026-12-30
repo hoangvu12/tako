@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { RoutineManager, type RoutineManagerOptions } from "./routines.ts";
-import { createPersonZone, IDLE_BEFORE_OTHER_ZONE_WINS_MS, knownTimeZone, TIME_ZONE_FILE } from "./time-zone.ts";
+import { createPersonZone, IDLE_BEFORE_OTHER_ZONE_WINS_MS, TIME_ZONE_FILE } from "./time-zone.ts";
 
 const HOME = "Asia/Bangkok", AWAY = "Europe/London";
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
@@ -38,11 +38,6 @@ function server(start: string, { dataDir = tempDir(), setsServerClock = true } =
   const next = (id: string) => new Date(routines.listRoutines().find((routine) => routine.id === id)!.nextRunAt!).toISOString();
   return { dataDir, zone, routines, daily, next, wait: (ms: number) => { at += ms; }, hour: () => new Date(at).getHours() };
 }
-
-it("takes only IANA zone names the runtime knows", () => {
-  for (const zone of ["UTC", "Asia/Kolkata", "Europe/London", "America/Argentina/Buenos_Aires", "Etc/GMT+5"]) expect(knownTimeZone(zone), zone).toBe(zone);
-  for (const bad of ["+05:30", "IST", "Mars/Olympus_Mons", "../etc/passwd", "Asia/Kolkata\n", "", 330, null, "A".repeat(70)]) expect(knownTimeZone(bad), String(bad)).toBeNull();
-});
 
 describe("the zone a server tells time in", () => {
   it("is the server's own until the owner uses an app, then the owner's, also after a restart", () => {

@@ -83,13 +83,11 @@ in to a real provider. Evidence and a 390px screenshot are written under
 
 ```sh
 node --experimental-strip-types scripts/verify-provider-setup.ts
-pnpm exec vp test run apps/web/src/state/engine-refresh.test.ts apps/web/src/components/organisms/engines/EngineSetup.refresh.test.ts apps/server/drivers/acp/probe-errors.test.ts
+pnpm exec vp test run apps/server/drivers/acp/probe-errors.test.ts
 ```
 
 ```sh
-pnpm exec vp test run scripts/verify-engines-ui.test.mjs
-pnpm exec vp test run apps/server/antigravity-account-api.test.ts apps/server/drivers/antigravity-account.test.ts apps/web/src/components/organisms/engines/sign-ins.dom.test.ts
-pnpm exec vp test run apps/web/src/components/organisms/engines/EngineLibrary.test.ts apps/web/src/components/organisms/engines/EnginesSettings.test.ts apps/web/src/components/organisms/engines/EngineSetup.test.ts apps/web/src/components/organisms/engines/ClaudeSignIn.test.ts apps/web/src/components/organisms/engines/sign-ins.dom.test.ts apps/web/src/components/organisms/engines/DeviceSignIn.test.ts apps/web/src/components/organisms/engines/EngineSetup.grok.test.ts apps/web/src/components/organisms/settings/SettingsModal.appearance.test.ts apps/web/src/components/organisms/model-picker/ModelPicker.test.ts
+pnpm exec vp test run apps/server/antigravity-account-api.test.ts apps/server/drivers/antigravity-account.test.ts
 pnpm typecheck
 pnpm i18n:check
 pnpm build

@@ -32,7 +32,3 @@ continued marker back, and Enter still sending the whole message. It saves
 and asserts an error-free renderer console. `control-tako` sends keys over
 CDP, which carries no macOS editing command, so the recipe calls the browser's
 undo command directly rather than pressing ⌘Z.
-
-```sh
-pnpm exec vp test run apps/web/src/lib/composer-markdown.test.ts apps/web/src/lib/composer-markdown.dom.test.ts
-```

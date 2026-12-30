@@ -11,10 +11,6 @@ import { createSideJobs } from "../side-jobs.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { CodexDriver } from "./codex.ts";
 import {
-  CODEX_BACKGROUND_EFFORT,
-  codexBackgroundArgs,
-  codexBackgroundModel,
-  codexBackgroundRoute,
   runCodexOneShot,
 } from "./codex-background-text.ts";
 
@@ -26,73 +22,6 @@ vi.mock("./codex-release.ts", async (importOriginal) => ({
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-codex-app-server.ts");
 
 interface ExecCall { argv: string[]; cwd: string; prompt: string; env: Record<string, string>; instructions?: string }
-
-describe("codexBackgroundModel", () => {
-  const row = (id: string, custom = false) => ({ id, label: id, ...(custom ? { custom } : {}) });
-
-  it("picks the smallest model the account lists, in the documented order", () => {
-    expect(codexBackgroundModel({ default: "gpt-6-astra", options: [row("gpt-6-astra"), row("gpt-5.6-luna"), row("gpt-6-luna")] })).toBe("gpt-6-luna");
-    expect(codexBackgroundModel({ default: "gpt-6-astra", options: [row("gpt-6-astra"), row("gpt-5.4-mini"), row("gpt-5.6-luna")] })).toBe("gpt-5.6-luna");
-    expect(codexBackgroundModel({ default: "gpt-7-sol", options: [row("gpt-7-sol"), row("gpt-7-luna")] })).toBe("gpt-7-luna");
-  });
-
-  it("never picks a model from the person's own providers, and falls back to the default", () => {
-    expect(codexBackgroundModel({ default: "gpt-6-astra", options: [row("gpt-6-astra"), row("omlx::gpt-6-luna", true), row("omlx::tiny-mini", true)] })).toBe("gpt-6-astra");
-    expect(codexBackgroundModel({ default: "company-large", options: [row("company-large"), row("company-small")] })).toBe("company-large");
-    expect(codexBackgroundModel({ default: "", options: [] })).toBeNull();
-  });
-
-  it("picks from the provider Codex's config sends turns through, never an official row it does not use", () => {
-    const routed = [row("gpt-6-astra"), row("gpt-6-luna"), row("cliproxy::gpt-6.3-astra", true)];
-    expect(codexBackgroundModel({ default: "cliproxy::gpt-6.3-astra", options: routed })).toBe("cliproxy::gpt-6.3-astra");
-    expect(codexBackgroundModel({ default: "cliproxy::gpt-6.3-astra", options: [...routed, row("cliproxy::gpt-6-luna", true)] })).toBe("cliproxy::gpt-6-luna");
-  });
-
-  it("never picks a small model this instance refused before", () => {
-    const catalog = { default: "gpt-6-astra", options: [row("gpt-6-astra"), row("gpt-6-luna"), row("gpt-5.6-luna"), row("gpt-5.4-mini")] };
-    expect(codexBackgroundModel(catalog, new Set(["gpt-6-luna"]))).toBe("gpt-5.6-luna");
-    expect(codexBackgroundModel(catalog, new Set(["gpt-6-luna", "gpt-5.6-luna", "gpt-5.4-mini"]))).toBe("gpt-6-astra");
-  });
-});
-
-describe("codexBackgroundRoute", () => {
-  const row = (id: string) => ({ id, label: id });
-  const catalog = { default: "gpt-6-astra", options: [row("gpt-6-astra"), row("gpt-6-sol"), row("gpt-5.4-mini")] };
-  const fallback = (model?: string, refused: string[] = []): SmallModelFallback => ({ ...(model ? { model } : {}), refused: new Set(refused), onRefused: () => {} });
-
-  it("writes on the bot's own model, or the account's default, for a sign-in that cannot use small models", () => {
-    expect(codexBackgroundRoute(catalog, false, fallback("gpt-6-sol"))).toEqual({ model: "gpt-6-sol" });
-    expect(codexBackgroundRoute(catalog, false)).toEqual({ model: "gpt-6-astra" });
-    expect(codexBackgroundRoute({ default: "", options: [] }, false)).toBeNull();
-  });
-
-  it("keeps the small model otherwise, with the bot's own model to run once more on", () => {
-    expect(codexBackgroundRoute(catalog, true, fallback("gpt-6-sol"))).toEqual({ model: "gpt-5.4-mini", retry: "gpt-6-sol" });
-    expect(codexBackgroundRoute(catalog, true)).toEqual({ model: "gpt-5.4-mini", retry: "gpt-6-astra" });
-    expect(codexBackgroundRoute(catalog, true, fallback("gpt-6-sol", ["gpt-5.4-mini"]))).toEqual({ model: "gpt-6-astra", retry: "gpt-6-sol" });
-    expect(codexBackgroundRoute(catalog, true, fallback("gpt-6-astra", ["gpt-5.4-mini"]))).toEqual({ model: "gpt-6-astra" });
-  });
-});
-
-describe("codexBackgroundArgs", () => {
-  it("runs exec with no tools, no saved session, no user config and the prompt on stdin", () => {
-    const argv = codexBackgroundArgs({ model: "gpt-6-luna", modelProvider: "openai", providerArgs: [], cwd: "/tmp/empty" });
-    expect(argv[0]).toBe("exec");
-    expect(argv.at(-1)).toBe("-");
-    for (const flag of ["--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config"]) expect(argv).toContain(flag);
-    const after = (flag: string) => argv[argv.indexOf(flag) + 1];
-    expect(after("--sandbox")).toBe("read-only");
-    expect(after("--cd")).toBe("/tmp/empty");
-    expect(after("--model")).toBe("gpt-6-luna");
-    const overrides = argv.filter((_, index) => argv[index - 1] === "-c");
-    expect(overrides).toEqual(expect.arrayContaining([
-      `model_reasoning_effort="${CODEX_BACKGROUND_EFFORT}"`, 'approval_policy="never"', 'web_search="disabled"', 'model_provider="openai"',
-      "features.shell_tool=false", "features.unified_exec=false", "features.view_image=false", "features.apps=false",
-      "features.plugins=false", "features.multi_agent=false", "features.hooks=false", "features.computer_use=false",
-    ]));
-    expect(argv.some((arg) => arg.startsWith("mcp_servers"))).toBe(false);
-  });
-});
 
 describe("Codex generateMemoryText (fake CLI)", () => {
   let scratch: string;

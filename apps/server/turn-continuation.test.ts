@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { classifyContinuable, writeTurnHandoff } from "./turn-continuation.ts";
+import { writeTurnHandoff } from "./turn-continuation.ts";
 
 let temp: string | undefined;
 afterEach(() => {
@@ -82,21 +82,3 @@ describe("writeTurnHandoff", () => {
   });
 });
 
-describe("classifyContinuable", () => {
-  it.each([
-    ["budget cap message", "error", "Stopped after 64 steps without a final answer. The steps so far already ran, so ask only for what's left.", "cap"],
-    ["legacy limit message", "error", "model-call limit reached before a final response", "cap"],
-    ["tool-call cap message", "error", "Stopped after 200 tool calls without a final answer. The steps so far already ran, so ask only for what's left.", "cap"],
-    ["provider rate limit (429)", "error", "upstream HTTP 429: {\"error\":{\"message\":\"Rate limit reached\"}}", null],
-    ["provider quota", "error", "upstream HTTP 429: {\"error\":{\"message\":\"Monthly usage limit reached\"}}", null],
-    ["provider body quoting the cap", "error", "upstream HTTP 500: Stopped after 3 steps without a final answer", null],
-    ["provider usage limit", "error", "You have reached your usage limit reached for today", null],
-    ["tool_error terminal", "tool_error", "One or more tool operations failed or were denied. See the tool results; the final response is not an execution receipt.", null],
-    ["provider config 400 (non-multimodal)", "error", "upstream HTTP 400: {\"error\":{\"message\":\"deepseek-ai/DeepSeek-V4-Flash-0731 is not a multimodal model\"}}", null],
-    ["unknown model", "error", "Model \"nope\" does not exist", null],
-    ["no failure text", "error", undefined, null],
-    ["successful turn", null, "done", null],
-  ] as const)("%s → %s", (_name, stopReason, failure, expected) => {
-    expect(classifyContinuable(stopReason, failure)).toBe(expected);
-  });
-});

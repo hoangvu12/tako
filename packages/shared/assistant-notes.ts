@@ -18,8 +18,6 @@ export const NOTES_FILE_NAME = "tako-notes.md";
 const TEMPLATE_FROM = "<name of this app";
 const OLD_TEMPLATE_FROM = "your app's name";
 
-export { NOTES_END };
-
 export const NOTES_PROMPT = `I'm moving to a new assistant called Tako and want it to pick up where you and I are, so I don't start over. Please make me one complete export of everything you know about me and everything I've set up with you. Don't change or delete anything on your side.
 
 Go through all of it: your saved memories, my custom instructions and personalization, every custom GPT, Project, Gem, companion, agent or bot I made (its instructions, personality and attached files), my scheduled tasks, my connected apps, and what you've learned about me from our chats.

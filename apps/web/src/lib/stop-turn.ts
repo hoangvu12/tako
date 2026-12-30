@@ -45,15 +45,6 @@ export function liveTurnId(threadId: string | null | undefined): string | undefi
   return threadId ? liveTurns.get(threadId) : undefined;
 }
 
-export function forgetStops(): void {
-  forgetLiveTurns();
-  lastStops.clear();
-  stopsHere.clear();
-  pressed.clear();
-  lateRows.clear();
-  settledRows.clear();
-}
-
 export function forgetStopPress(threadId: string): void {
   if (pressed.delete(threadId)) notify();
 }

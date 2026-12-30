@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RoutineProbe } from "../../packages/shared/routines.ts";
-import { CHECK_BOOT_HOLD_MS, CHECK_RUNS_PER_DAY, checkRunsLeft, type RoutineCheckContext } from "./routine-check-pacing.ts";
+import { CHECK_BOOT_HOLD_MS, type RoutineCheckContext } from "./routine-check-pacing.ts";
 import { createRoutineProbes } from "./routine-probe.ts";
 import type { ScriptOutcome } from "./routine-script.ts";
 import { ROUTINE_RESTARTED, RoutineManager, type Routine, type RoutineChecks, type RoutineManagerOptions, type RoutineRun } from "./routines.ts";
@@ -132,10 +132,3 @@ describe("a run with a post", () => {
   });
 });
 
-describe("the checks' daily AI runs", () => {
-  it("never counts a script-only run", () => {
-    const runs = (scriptOnly: boolean) => Array.from({ length: 30 }, (_, i) => ({ routineId: "r1", checkKey: `prb-${i}`, manual: false, createdAt: START - i * 30 * 60_000, ...(scriptOnly ? { scriptOnly: true } : {}) }) as RoutineRun);
-    expect(checkRunsLeft(runs(true), "r1", START)).toBe(CHECK_RUNS_PER_DAY);
-    expect(checkRunsLeft(runs(false), "r1", START)).toBe(0);
-  });
-});

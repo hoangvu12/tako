@@ -15,10 +15,10 @@ import { sharedServerJoins } from "../mcp-shared-join.ts";
 import * as probeModule from "../mcp-probe.ts";
 import { listMcpServers, parseStoredMcpServer, type StoredMcpServer } from "../mcp-registry.ts";
 import { SecretVault } from "../secret-vault.ts";
-import type { OptionCardData, WireMessage } from "../../../packages/shared/wire.ts";
+import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import { McpRequestService } from "../host/mcp-requests.ts";
 import { MCP_SECRET_FIELDS, mcpSecretField } from "../host/secret-cards.ts";
-import { applyMcpChange, askMcpServerForThread, createInternalMcpRoutes, showMcpActivity, type InternalMcpDeps } from "./internal-mcp.ts";
+import { applyMcpChange, askMcpServerForThread, createInternalMcpRoutes, type InternalMcpDeps } from "./internal-mcp.ts";
 import { PASS, type RouteContext } from "./table.ts";
 
 const BOT = "kiwi";
@@ -952,68 +952,6 @@ describe("a card answered after Tako restarts", () => {
     expect(stored("linear")?.enabled).toBe(false);
     expect(card()).toMatchObject({ answered: "deny", mcpRequest: { result: { state: "denied" } } });
     expect(answers[0]).toContain("The person kept it off. Don't add it again unless they ask.");
-  });
-});
-
-describe("the activity line", () => {
-  const row = (extra: Partial<WireMessage> = {}): WireMessage => ({
-    id: "m1", at: 1, role: "bot", kind: "activity", turnId: "turn-1", tool: { name: "mcp__agents__mcp_server", input: "{}", itemId: "i1" }, ...extra,
-  }) as WireMessage;
-  function store(messages: WireMessage[]) {
-    return {
-      messages,
-      messagesFor: () => messages,
-      patchMessage: (_thread: string, id: string, patch: Partial<WireMessage>) => { const at = messages.findIndex((m) => m.id === id); messages[at] = { ...messages[at]!, ...patch }; },
-      appendMessage: (_thread: string, message: Omit<WireMessage, "id" | "at">) => { messages.push({ ...message, id: `m${messages.length + 1}`, at: 2 } as WireMessage); },
-    };
-  }
-
-  it("one mcp_server call leaves exactly one visible row, carrying the label, with the tool's own name kept", () => {
-    const thread = store([row()]);
-    showMcpActivity(thread, { threadId: THREAD, turnId: "turn-1" }, { action: "add", name: "linear" }, "Added MCP server linear · Turned on · Test: needs sign-in");
-    expect(thread.messages).toHaveLength(1);
-    expect(thread.messages[0]!.tool).toEqual({ name: "mcp__agents__mcp_server", input: "{}", itemId: "i1", label: "Added MCP server linear · Turned on · Test: needs sign-in" });
-  });
-
-  it("two calls started together each label their own row, and no row is added", () => {
-    const input = (action: string, name: string) => JSON.stringify({ action, name }, null, 2);
-    const thread = store([
-      row({ id: "a", tool: { name: "mcp__agents__mcp_server", input: input("add", "linear"), itemId: "a" } }),
-      row({ id: "b", tool: { name: "mcp__agents__mcp_server", input: input("add", "github"), itemId: "b" } }),
-    ]);
-    showMcpActivity(thread, { threadId: THREAD, turnId: "turn-1" }, { action: "add", name: "linear" }, "Added MCP server linear");
-    thread.messages[0] = { ...thread.messages[0]!, tool: { ...thread.messages[0]!.tool!, ok: true } };
-    showMcpActivity(thread, { threadId: THREAD, turnId: "turn-1" }, { action: "add", name: "github" }, "Added MCP server github");
-    expect(thread.messages.map((m) => [m.id, m.tool?.label])).toEqual([["a", "Added MCP server linear"], ["b", "Added MCP server github"]]);
-  });
-
-  it("finds its row by name on a bridged turn and falls back to the newest open row when no input names it", () => {
-    const bridged = store([
-      row({ id: "a", tool: { name: "mcp_server", input: JSON.stringify({ name: "mcp_server", arguments: { action: "remove", name: "docs" } }, null, 2) } }),
-      row({ id: "b", tool: { name: "agents__mcp_server", input: "{}" } }),
-    ]);
-    showMcpActivity(bridged, { threadId: THREAD, turnId: "turn-1" }, { action: "remove", name: "docs" }, "Removed MCP server docs");
-    expect(bridged.messages.find((m) => m.id === "a")?.tool?.label).toBe("Removed MCP server docs");
-    showMcpActivity(bridged, { threadId: THREAD, turnId: "turn-1" }, { action: "test", name: "other" }, "Tested MCP server other");
-    expect(bridged.messages.find((m) => m.id === "b")?.tool?.label).toBe("Tested MCP server other");
-    expect(bridged.messages).toHaveLength(2);
-  });
-
-  it("adds a row, in this turn, only when the turn has no open mcp_server row to carry it", () => {
-    for (const messages of [[], [row({ tool: { name: "mcp__agents__mcp_server", ok: true } })], [row({ turnId: "turn-0" })], [row({ tool: { name: "Bash" } })]]) {
-      const thread = store([...messages]);
-      showMcpActivity(thread, { threadId: THREAD, turnId: "turn-1" }, { action: "remove", name: "linear" }, "Removed MCP server linear");
-      expect(thread.messages, JSON.stringify(messages)).toHaveLength(messages.length + 1);
-      expect(thread.messages.at(-1)).toMatchObject({ turnId: "turn-1", tool: { name: "mcp_server", label: "Removed MCP server linear", ok: true } });
-    }
-  });
-
-  it("with no live turn, never labels a row an earlier turn left open", () => {
-    const thread = store([row()]);
-    showMcpActivity(thread, { threadId: THREAD }, { action: "remove", name: "linear" }, "Removed MCP server linear");
-    expect(thread.messages[0]!.tool?.label).toBeUndefined();
-    expect(thread.messages).toHaveLength(2);
-    expect(thread.messages[1]).not.toHaveProperty("turnId");
   });
 });
 

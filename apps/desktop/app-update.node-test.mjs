@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, newer, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
+import { createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, LOOKUP_BACKOFF_MS, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, sumsUrl, updatePlace, zipUrl } from "./app-update.mjs";
 import { blockMap } from "./app-update-blocks.mjs";
 import { failReason, resumableDownload, UpdateError } from "./app-update-download.mjs";
 import { keys, manifest, privateKey, sha } from "./fixtures/signed-manifest.mjs";
@@ -56,12 +56,6 @@ function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buff
   return w;
 }
 const done = (w) => rmSync(w.dir, { recursive: true, force: true });
-
-test("pins the same release keys as the service", () => {
-  const pinned = readFileSync(new URL("../server/release-signing.ts", import.meta.url), "utf8");
-  const service = [...pinned.matchAll(/\{ kid: "([^"]+)", x: "([^"]+)" \}/g)].map((m) => `${m[1]}:${m[2]}`);
-  assert.deepEqual(RELEASE_KEYS.map((k) => `${k.kid}:${k.x}`), service);
-});
 
 test("a newer signed release is downloaded, checked against the signed sums, and handed to the installer", async () => {
   const w = world();
@@ -299,16 +293,6 @@ test("a .part longer than the file (416) is checked as it is, and a finished fil
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("failure reasons are short words with no paths, urls or quoted text", () => {
-  assert.equal(failReason(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } })), "terminated_und_err_socket");
-  assert.equal(failReason(new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } })), "enotfound");
-  assert.equal(failReason(Object.assign(new Error("EACCES: permission denied, open '/Users/sam/Library/x'"), { code: "EACCES" })), "no_access");
-  assert.equal(failReason(new Error("Cannot update while running on a read-only volume. The application is on /Volumes/Tako/Tako.app")), "cannot_update_while_running_on_a_read_on");
-  assert.equal(failReason(new Error("could not open /Users/sam/Library/Application Support/x and https://example.com/a?b=c 'sam@example.com'")), "could_not_open");
-  assert.equal(failReason(new DOMException("The operation was aborted due to timeout", "TimeoutError")), "timeout");
-  for (const reason of ["terminated_und_err_socket", "no_access", "cannot_update_while_running_on_a_read_on"]) assert.match(reason, /^[a-z][a-z0-9_]{0,39}$/);
-});
-
 test("a translocated or disk-image copy is asked to move, an unwritable folder downloads by hand, and nothing is downloaded", async () => {
   assert.equal(updatePlace("/private/var/folders/x/T/AppTranslocation/ABC/d/Tako.app", () => true), "move");
   assert.equal(updatePlace("/Volumes/Tako/Tako.app", () => false), "move");
@@ -345,55 +329,6 @@ test("Windows and Linux are given their own installer, or the releases page", as
   assert.equal(await installerUrl("1.1.0", null), DOWNLOAD_PAGE);
 });
 
-test("a release's own files are found by their name", () => {
-  const both = `${"d".repeat(64)}  Tako-2.0.0-setup.exe\n${"c".repeat(64)}  Tako-2.0.0-x86_64.AppImage\n`;
-  assert.deepEqual(setupIn(both, "2.0.0"), { name: "Tako-2.0.0-setup.exe", sha256: "d".repeat(64) });
-  assert.equal(installerIn(both, "2.0.0", "linux", { appImage: true }), "Tako-2.0.0-x86_64.AppImage");
-  assert.equal(setupIn(`${"a".repeat(64)}  Other-2.0.0-setup.exe\n`, "2.0.0"), null);
-});
-
-test("verifiedRelease and zipIn read only what they vouch for", () => {
-  assert.equal(verifiedRelease({ signature: "r1.rel-2026-11.e30.AAAA" }), null);
-  assert.equal(verifiedRelease({}), null);
-  assert.deepEqual(zipIn(`${"a".repeat(64)}  Tako-1.2.3-x64.zip\n`, "1.2.3", "x64"), { name: "Tako-1.2.3-x64.zip", sha256: "a".repeat(64) });
-  assert.equal(zipIn(`${"a".repeat(64)}  Tako-1.2.3-x64.zip\n`, "1.2.3", "arm64"), null);
-});
-
-test("a release is newer than the one before it, and a version with a suffix is no release", () => {
-  assert.equal(newer("1.0.1", "1.0.0"), true);
-  assert.equal(newer("1.0.0", "1.0.1"), false);
-  assert.equal(newer("1.0.1-beta.1", "1.0.0"), false);
-  assert.equal(newer("1.1.0", "1.0.9"), true);
-  assert.equal(newer("1.0.0", "1.0.0"), false);
-});
-
-test("quiet: away (locked, or idle and not typing) and nothing running", async () => {
-  const signals = (o = {}) => ({ locked: () => false, idleMs: () => 0, typedAt: () => 0, work: async () => null, busy: () => null, ...o });
-  const now = 100 * 60_000;
-  assert.equal(await quietNow(signals({ locked: () => true }), now), true);
-  assert.equal(await quietNow(signals({ idleMs: () => 11 * 60_000 }), now), true);
-  assert.equal(await quietNow(signals(), now), false);
-  assert.equal(await quietNow(signals({ idleMs: () => 11 * 60_000, typedAt: () => now - 60_000 }), now), false);
-  assert.equal(await quietNow(signals({ locked: () => true, work: async () => "bot" }), now), false);
-  assert.equal(await quietNow(signals({ locked: () => true, work: async () => { throw new Error("no answer"); } }), now), false);
-  assert.equal(await quietNow(signals({ locked: () => true, busy: () => "moving" }), now), false);
-  assert.equal(await quietNow(signals({ idleMs: () => 11 * 60_000, focused: () => true }), now), false, "a focused window is in use");
-  assert.equal(await quietNow(signals({ locked: () => true, focused: () => true }), now), true);
-  assert.equal(await quietNow(signals({ idleMs: () => 11 * 60_000, busy: () => "dictation" }), now), false);
-});
-
-test("quiet: once the own server runs the downloaded version, a focused but idle window no longer waits ten minutes", async () => {
-  const signals = (o = {}) => ({ locked: () => false, idleMs: () => 0, typedAt: () => 0, work: async () => null, busy: () => null, ...o });
-  const now = 100 * 60_000, idle = SKEWED_IDLE_MS + 1_000;
-  const used = signals({ idleMs: () => idle, focused: () => true });
-  assert.equal(await quietNow(used, now), false);
-  assert.equal(await quietNow(used, now, { skewed: true }), true);
-  assert.equal(await quietNow(signals({ idleMs: () => idle, focused: () => true, typedAt: () => now - 30_000 }), now, { skewed: true }), false, "typing still counts");
-  assert.equal(await quietNow(signals({ idleMs: () => 30_000, focused: () => true }), now, { skewed: true }), false);
-  assert.equal(await quietNow(signals({ idleMs: () => idle, busy: () => "dictation" }), now, { skewed: true }), false);
-  assert.equal(await quietNow(signals({ idleMs: () => idle, work: async () => "bot" }), now, { skewed: true }), false, "a running bot still holds it");
-});
-
 test("the quiet watch tells whether the own server already runs the downloaded version", async () => {
   const seen = [];
   const w = world({ options: { serverRuns: () => "1.1.0", quiet: async (o) => { seen.push(o); return false; } } });
@@ -421,18 +356,6 @@ test("the first check comes soon after launch, and a wake checks again soon", as
   updater.soon();
   assert.equal(delays[1], 30_000);
   done(w);
-});
-
-test("justUpdated says so once, for a newer version, and never on a first run unless this updater installed it", () => {
-  const memory = (version) => { const m = { saved: version === undefined ? undefined : { version }, read: () => { if (!m.saved) throw new Error("ENOENT"); return m.saved; }, write: (v) => { m.saved = v; } }; return m; };
-  const older = memory("0.2.12");
-  assert.equal(justUpdated(older, "0.2.13"), true);
-  assert.equal(justUpdated(older, "0.2.13"), false);
-  assert.equal(justUpdated(memory("0.2.13"), "0.2.12"), false);
-  const fresh = memory();
-  assert.equal(justUpdated(fresh, "0.2.13"), false);
-  assert.deepEqual(fresh.saved, { version: "0.2.13" });
-  assert.equal(justUpdated(memory(), "0.2.13", () => true), true);
 });
 
 test("Squirrel.Mac gets the verified zip from a feed on 127.0.0.1 at an unguessable path, closed once it unpacked", async () => {

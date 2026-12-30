@@ -29,8 +29,3 @@ export function speechBridge(): SpeechBridge | VoiceBridge | Window["takoDesktop
 export function serverListeningReady(config: ConfigStatus | null | undefined): boolean {
   return savedState(keyEntry("fishAudio"), config).configured || config?.tts?.listen?.ready === true;
 }
-
-export function listensHere(capabilities: DesktopCapabilities, config: ConfigStatus | null | undefined): boolean {
-  if (phoneListener() || browserListener()) return true;
-  return capabilities.dictation.available && (capabilities.dictation.engine !== "fish-audio" || serverListeningReady(config));
-}

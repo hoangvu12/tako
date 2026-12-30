@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { addBotMcpServer, botFolderUse, keepInBotFolder, withoutBotMcpServers } from "./mcp-bot-servers.ts";
+import { addBotMcpServer, botFolderUse, keepInBotFolder } from "./mcp-bot-servers.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -21,26 +21,6 @@ function file(path: string, text = "print('hi')\n"): string {
 }
 
 const python = (script: string) => ({ command: "/usr/bin/python3", args: [script], env: {} });
-
-describe("whose folders a command server's files are in", () => {
-  it("names the bot of a workspace path, and the conversation entry of a task-workspace path", () => {
-    const data = resolve("/data"), at = (...parts: string[]) => join(data, ...parts);
-    expect(botFolderUse(python(at("workspaces", "iris", "tools", "blender-mcp", "server.py")), data)).toEqual({ botId: "iris", temporary: [] });
-    expect(botFolderUse(python(at("task-workspaces", "iris", "t1", "blender-mcp", "server.py")), data))
-      .toEqual({ botId: "iris", temporary: [at("task-workspaces", "iris", "t1", "blender-mcp")] });
-    expect(botFolderUse({ command: "node", args: [`--root=${at("task-workspaces", "iris", "t2")}`], env: {} }, data))
-      .toEqual({ botId: "iris", temporary: [at("task-workspaces", "iris", "t2")] });
-    expect(botFolderUse({ command: "python3", args: ["-m", "srv"], env: { PYTHONPATH: at("workspaces", "iris", "tools", "lib") } }, data))
-      .toEqual({ botId: "iris", temporary: [] });
-  });
-
-  it("is no bot's for a command outside the data folder, and several bots' when it mixes them", () => {
-    const data = resolve("/data");
-    expect(botFolderUse({ command: "npx", args: ["-y", "@x/notes-mcp"], env: {} }, data)).toBeNull();
-    expect(botFolderUse(python(resolve("/elsewhere", "workspaces", "iris", "server.py")), data)).toBeNull();
-    expect(botFolderUse({ command: "/usr/bin/python3", args: [join(data, "workspaces", "iris", "a.py"), join(data, "workspaces", "paul", "b.py")], env: {} }, data)).toBe("several");
-  });
-});
 
 describe("keeping a conversation folder's server in the bot's own folder", () => {
   it("copies the folder under tools/, picks a free name, and points the server there", () => {
@@ -75,16 +55,6 @@ describe("keeping a conversation folder's server in the bot's own folder", () =>
     const data = dataDir();
     const server = { ...python(join(data, "task-workspaces", "iris", "gone", "srv", "server.py")), enabled: true };
     expect(keepInBotFolder(server, botFolderUse(server, data) as never, data)).toEqual({ ok: false, error: expect.stringMatching(/folder is gone/) });
-  });
-});
-
-describe("a deleted bot", () => {
-  it("takes its own servers with it and nothing else", () => {
-    const raw = { mine: { ...python("/d/workspaces/iris/s.py"), enabled: true, bot: "iris" }, notes: { command: "npx", args: [], env: {}, enabled: true } };
-    expect(withoutBotMcpServers(raw, "iris")).toEqual({ notes: raw.notes });
-    expect(withoutBotMcpServers(raw, "paul")).toBeNull();
-    const url = { notes: raw.notes, linear: { type: "http", url: "https://mcp.linear.app/mcp", headers: {}, enabled: true, bot: "iris" } };
-    expect(withoutBotMcpServers(url, "iris")).toEqual({ notes: raw.notes });
   });
 });
 

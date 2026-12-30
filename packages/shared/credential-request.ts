@@ -149,14 +149,6 @@ export function desktopCredentialSlot(id: CredentialTargetId): DesktopCredential
   return isConfigCredentialTarget(id) && !isProviderCredentialTarget(id) ? id as DesktopCredentialSlot : null;
 }
 
-/** Where a card saves what the person typed: the 1Password token goes to Logins, which checks it reaches 1Password. */
-export function credentialSaveRequest(id: CredentialTargetId, value: string): { path: string; method: "PUT" | "POST"; body: object } {
-  if (!isCredentialTargetId(id)) throw new Error("This credential request is no longer supported.");
-  return isConfigCredentialTarget(id)
-    ? { path: "/api/config", method: "PUT", body: credentialConfigPatch(id, value) }
-    : { path: "/api/logins/1password", method: "POST", body: { token: value } };
-}
-
 export function credentialConfigPatch(id: ConfigCredentialTargetId, value: string): CredentialConfig {
   if (!isConfigCredentialTarget(id)) throw new Error("This credential request is no longer supported.");
   switch (id) {

@@ -53,8 +53,7 @@ registration; filesystem and MCP execution are covered below.
 Native menu items are selected programmatically; this is not a physical
 mouse/keyboard test of the operating system's popup.
 The existing production handler still performs native confirmation and opens
-the server's pairing page; its URL/state helpers are checked separately with
-`node --test apps/desktop/environments.node-test.mjs`. Do not report this offline
+the server's pairing page. Do not report this offline
 smoke as an authenticated connection to a customer's server.
 
 ## User flow

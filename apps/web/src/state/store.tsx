@@ -13,7 +13,7 @@ import { nudgeModelLists } from "@/lib/model-lists-fresh"; import { engineListPa
 import { QueuedBehindError, sendOutbox } from "./send-outbox"; import { inThreadOrder } from "./send-order";
 import { chatSnapshotPath, MESSAGE_PAGE_SIZE } from "./boot-reads";
 import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat, type SyncPart, type SyncState } from "./startup-reads";
-export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
+export { backgroundSyncing } from "./startup-reads";
 import { createContext, startTransition, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CardRuleField } from "../../../../packages/shared/permission-rules";
@@ -44,7 +44,7 @@ import { createTranscriptCache, foldSnapshotOntoStreamed, indexedDbShelf, reconc
 import { rowPreviewFor, savedSelection, showSaved, withSavedStart, type DataSource } from "./saved-chat-list";
 import { TranscriptShelfScope } from "./transcript-scope";
 export { shownTranscript, visibleMessages } from "./snapshot-navigation";
-export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
+export { botOpensTo, openBot, openBotThread, openThread, type ThreadTarget } from "./thread-navigation";
 import type { TurnDigest } from "../../../../packages/shared/digest";
 import type { ToolScope } from "../../../../packages/shared/tool-scope";
 import type { ModelVariantOption, RuntimeEvent } from "../../../../packages/shared/runtime-events";
@@ -1535,7 +1535,7 @@ export const initialState: AppState = {
   consumedQueueIds: {},
 };
 
-export { api, ApiError, liveCallFromFrame };
+export { api, ApiError };
 
 export { MESSAGE_PAGE_SIZE };
 

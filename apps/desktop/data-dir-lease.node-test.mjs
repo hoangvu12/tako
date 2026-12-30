@@ -59,10 +59,6 @@ async function exitedPid() {
   return pid;
 }
 
-test.afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
-
 test("an Electron parent delegates one child claim without releasing its own lease", async () => {
   const { dataDir } = temporaryDirectory();
   const parent = acquireDataDirLease(dataDir);

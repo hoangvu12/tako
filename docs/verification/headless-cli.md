@@ -13,7 +13,7 @@ stopped, teammate included, by `--on-timeout stop`.
 
 ```sh
 pnpm exec vp test run apps/server/headless-cli.e2e.test.ts
-pnpm exec vp test run apps/server/headless/ apps/server/job-view.test.ts apps/server/routes/jobs.test.ts apps/server/mcp-server.test.ts apps/server/control-tako.test.ts
+pnpm exec vp test run apps/server/headless/ apps/server/routes/jobs.test.ts apps/server/control-tako.test.ts
 pnpm typecheck
 pnpm lint
 ```

@@ -4,7 +4,7 @@ import { NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type LimitResetSchedul
 import { t } from "@/lib/i18n";
 import { shownShare, type UsageDisplay } from "@/lib/usage-display";
 
-export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
+export { type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
 
 const names = new Map<string, string>();
 

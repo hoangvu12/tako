@@ -57,11 +57,6 @@ function names(pair: Named, name: string): boolean {
   return wanted.length > 0 && wanted.every((word) => held.has(word));
 }
 
-/** The value written under a name that means `name` in one text, if any. */
-export function valueUnderName(text: string, name: string): string | null {
-  return namedValues(text).find((pair) => names(pair, name))?.value ?? null;
-}
-
 export function pastedSecret(path: readonly Message[], wanted: readonly string[]): string | null {
   const links = wanted.filter(namesLink);
   const written = writtenByPersonOf(path);

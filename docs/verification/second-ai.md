@@ -16,7 +16,7 @@ called.
 ## Tests
 
 ```sh
-pnpm exec vp test run apps/server/permissions apps/server/second-ai.e2e.test.ts apps/server/drivers/agents-step-check.test.ts apps/server/app-door/door.test.ts
+pnpm exec vp test run apps/server/permissions apps/server/second-ai.e2e.test.ts apps/server/app-door/door.test.ts
 ```
 
 ## Faking it

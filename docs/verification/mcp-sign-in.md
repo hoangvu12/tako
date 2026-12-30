@@ -3,7 +3,7 @@
 Run the focused unit tests and API tests:
 
 ```sh
-pnpm exec vp test run apps/server/mcp-oauth.test.ts apps/server/mcp-oauth-discovery.test.ts apps/server/mcp-oauth-store.test.ts apps/server/mcp-probe.test.ts apps/web/src/lib/mcp-sign-in.test.ts apps/web/src/components/organisms/connect-apps/McpServersPanel.test.ts
+pnpm exec vp test run apps/server/mcp-oauth.test.ts apps/server/mcp-oauth-store.test.ts apps/server/mcp-probe.test.ts
 pnpm exec vp test run apps/server/index-sign-in.test.ts -t 'MCP OAuth|OAuth URL MCP'
 ```
 

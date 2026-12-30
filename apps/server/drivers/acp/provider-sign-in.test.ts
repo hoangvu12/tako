@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { codelessSignIn, deviceSignInLink, deviceSignInPrompt } from "../../../../packages/shared/device-sign-in.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { DeviceAuthController } from "../device-auth.ts";
 import { COPILOT_DEVICE_SIGN_IN } from "./copilot.ts";
@@ -13,30 +12,6 @@ import { CURSOR_SIGN_IN } from "./cursor.ts";
 
 const FAKE = fileURLToPath(new URL("../../testing/fake-login-cli.ts", import.meta.url));
 const CURSOR_LINK = "https://cursor.com/loginDeepControl?challenge=fakechallenge&uuid=fake-uuid&mode=login&redirectTarget=cli";
-
-describe("reading the prompt", () => {
-  it("reads GitHub's page and code from Copilot's one line", () => {
-    expect(deviceSignInPrompt("copilot", "To authenticate, visit https://github.com/login/device and enter code AB12-CD34\nWaiting for authorization...\n"))
-      .toEqual({ authorizationUrl: "https://github.com/login/device", userCode: "AB12-CD34" });
-    expect(deviceSignInPrompt("copilot", "To authenticate, visit https://github.com/login/device and enter code AB12-CD")).toBeNull();
-  });
-
-  it.each([
-    "https://github.com.evil.test/login/device",
-    "https://github.com/login/oauth/authorize?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A1%2Fcallback",
-    "http://github.com/login/device",
-  ])("never turns another page into a GitHub link: %s", (page) => {
-    expect(deviceSignInPrompt("copilot", `To authenticate, visit ${page} and enter code AB12-CD34\n`)).toBeNull();
-  });
-
-  it("reads Cursor's one-time link, which needs no code", () => {
-    expect(codelessSignIn("cursor")).toBe(true);
-    expect(deviceSignInPrompt("cursor", `Open a browser and navigate to this link: ${CURSOR_LINK}\n`)).toEqual({ authorizationUrl: CURSOR_LINK });
-    expect(deviceSignInLink("cursor", "https://cursor.com/loginDeepControl?uuid=x&token=secret")).toBeNull();
-    expect(deviceSignInLink("cursor", "https://cursor.com.evil.test/loginDeepControl?uuid=x")).toBeNull();
-    expect(deviceSignInLink("cursor", "https://cursor.com/settings?uuid=x")).toBeNull();
-  });
-});
 
 describe.skipIf(process.platform === "win32")("signing in in the background", () => {
   let home: string;

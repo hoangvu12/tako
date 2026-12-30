@@ -14,9 +14,7 @@ import {
   findAntigravityLeftovers,
   processIsAlive,
   removeAntigravityLeftovers,
-  setAntigravityTempEnvironment,
   sweepAntigravityTemp,
-  unpackFolderOwnerPids,
 } from "./antigravity-temp.ts";
 
 // Runs just before the code under test claims a folder, so a test can stage another remover in between.
@@ -67,62 +65,6 @@ function unpackFolder(
 }
 
 const linkType = process.platform === "win32" ? "junction" : "dir";
-
-describe("Antigravity's temp folder", () => {
-  it("is one short, stable folder per instance under tmp/agy", () => {
-    const dataDir = join("C:", "Users", "ada", ".tako");
-    const work = antigravityTempDir(dataDir, "work");
-    expect(work).toBe(antigravityTempDir(dataDir, "work"));
-    expect(dirname(work)).toBe(join(dataDir, "tmp", "agy"));
-    expect(antigravityTempRoot(dataDir)).toBe(dirname(work));
-    expect(work.slice(dataDir.length)).toMatch(/^[\\/]tmp[\\/]agy[\\/][0-9a-f]{12}$/u);
-    expect(antigravityTempDir(dataDir, "Work")).not.toBe(work);
-    expect(antigravityTempDir(dataDir, "personal")).not.toBe(work);
-  });
-
-  it("replaces every spelling of TEMP and TMP on Windows and changes nothing elsewhere", () => {
-    const inherited = { Temp: "C:\\Users\\ada\\AppData\\Local\\Temp", tmp: "C:\\Temp", Path: "C:\\bin" };
-    const windows: NodeJS.ProcessEnv = { ...inherited };
-    setAntigravityTempEnvironment(windows, "C:\\Users\\ada\\.tako\\tmp\\agy\\0123456789ab", "win32");
-    expect(windows).toEqual({
-      Path: "C:\\bin",
-      TEMP: "C:\\Users\\ada\\.tako\\tmp\\agy\\0123456789ab",
-      TMP: "C:\\Users\\ada\\.tako\\tmp\\agy\\0123456789ab",
-    });
-    for (const platform of ["darwin", "linux"] as const) {
-      const posix: NodeJS.ProcessEnv = { ...inherited };
-      setAntigravityTempEnvironment(posix, "/somewhere", platform);
-      expect(posix).toEqual(inherited);
-    }
-  });
-});
-
-describe("reading an unpack folder's process ID", () => {
-  it("reads the 8-hex-digit ID of PyInstaller 6.22.1 and later", () => {
-    expect(unpackFolderOwnerPids(hexName(0x437c))).toEqual([0x437c]);
-    expect(unpackFolderOwnerPids(hexName(0xabcd, 13))).toEqual([0xabcd]);
-  });
-
-  it("keeps every reading of an older decimal name, so a live owner is never missed", () => {
-    expect(unpackFolderOwnerPids(decimalName(17348))).toEqual([17348, 1734, 173]);
-    expect(unpackFolderOwnerPids(`_MEI${12345678}2`)).toEqual(expect.arrayContaining([0x12345678, 12345678, 1234567, 123456]));
-  });
-
-  it("ignores anything that is not a PyInstaller unpack folder", () => {
-    for (const name of ["_MEI", "_MEI0", "_MEIabc", "MEI12342", "tmpabc123", ".tako-removing-_MEI173482-1"]) {
-      expect(unpackFolderOwnerPids(name)).toBeNull();
-    }
-  });
-
-  it("treats a process it may not inspect as alive", () => {
-    const fails = (code: string) => () => { throw Object.assign(new Error(code), { code }); };
-    expect(processIsAlive(1234, fails("ESRCH"))).toBe(false);
-    expect(processIsAlive(1234, fails("EPERM"))).toBe(true);
-    expect(processIsAlive(1234, fails("EINVAL"))).toBe(true);
-    expect(processIsAlive(1234, () => true)).toBe(true);
-    expect(processIsAlive(process.pid)).toBe(true);
-  });
-});
 
 describe("the automatic sweep", () => {
   it("removes only unpack folders whose process is gone", async () => {

@@ -65,8 +65,6 @@ export function handLoadingLook(now = performance.now(), ground?: string): Hande
   return { color: look.color, mood: look.mood, elapsed: Math.max(0, now - look.start), ink: MASCOT_INK[look.color], ...(ground ? { ground } : {}) };
 }
 
-export function resetLoadingLaunch() { launch = null; }
-
 const NAP_MS = 2600;
 const STRETCH_MS = 1700;
 const DOZE_AFTER_MS = 9000;

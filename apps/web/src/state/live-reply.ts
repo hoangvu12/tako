@@ -109,10 +109,6 @@ export function missedReply(messageId: string): boolean {
   return missed.has(messageId);
 }
 
-export function replacedLiveReply(messageId: string): boolean {
-  return streamed.has(messageId);
-}
-
 export function liveReply(threadId: string | null | undefined): LiveReply | null {
   return (threadId && replies.get(threadId)) || null;
 }

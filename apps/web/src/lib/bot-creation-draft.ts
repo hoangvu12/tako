@@ -5,8 +5,6 @@ import type { Routine, RoutineInput } from "./routines";
 import type { ChosenPreset } from "./bot-presets";
 import { randomUuid } from "./random-uuid";
 
-export const EMPTY_BOT_DEFAULTS: NewBotDefaults = { profile: {}, memory: {}, skills: [], routines: [] };
-
 const routineTemplate = (routine: Routine): BotRoutineTemplate => ({
   name: routine.name, prompt: routine.prompt, schedule: routine.schedule,
   enabled: routine.enabled, runOn: routine.runOn, durationMinutes: routine.durationMinutes,

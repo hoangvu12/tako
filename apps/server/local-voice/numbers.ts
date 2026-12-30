@@ -33,10 +33,6 @@ export function cardinal(n: number): string {
   return groups.join(" ");
 }
 
-export function ordinal(n: number): string {
-  return ordinalOf(cardinal(n));
-}
-
 function ordinalOf(words: string): string {
   const cut = Math.max(words.lastIndexOf(" "), words.lastIndexOf("-"));
   const head = words.slice(0, cut + 1);

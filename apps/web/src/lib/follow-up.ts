@@ -14,11 +14,6 @@ export function alternateSend(event: Pick<KeyboardEvent, "ctrlKey" | "metaKey" |
   return mode === "mod-enter" ? mod && event.shiftKey : mod;
 }
 
-export function alternateSendLabel(mode: SendKey, mac: boolean = isMacPlatform()): string {
-  const mod = mac ? "⌘" : "Ctrl";
-  return mode === "mod-enter" ? `${mod}+Shift+Enter` : `${mod}+Enter`;
-}
-
 export function followUpKeyGlyphs(mode: SendKey, mac: boolean = isMacPlatform()): { send: string; alternate: string } {
   const mod = mac ? "⌘" : "Ctrl ";
   const shift = mac ? "⇧" : "Shift ";

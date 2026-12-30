@@ -14,7 +14,6 @@ function store<T>(initial: T) {
 }
 
 const list = store<InboxView | null>(null);
-export const currentInbox = list.get;
 export const useInboxView = (): InboxView | null => useSyncExternalStore(list.subscribe, list.get, list.get);
 
 const failed = store(false);
@@ -23,7 +22,6 @@ export const useInboxReadFailed = (): boolean => useSyncExternalStore(failed.sub
 export type InboxSupport = "unknown" | "yes" | "no";
 const support = store<InboxSupport>("unknown");
 export const useInboxSupport = (): InboxSupport => useSyncExternalStore(support.subscribe, support.get, support.get);
-export const setInboxView = (view: InboxView | null): void => { list.set(view); support.set(view ? "yes" : "unknown"); failed.set(false); };
 
 let reading: Promise<void> | null = null;
 let readAgain = false;

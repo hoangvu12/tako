@@ -179,8 +179,7 @@ lifecycle tests retain the verification profile on the same failure.
 POSIX group escalation and the
 new server cases are skipped on Windows; its existing `taskkill /T /F` path
 remains covered by the cross-platform child-tree test when run on Windows.
-Windows event-order regressions also run on every host in
-`apps/server/kill-tree-windows.test.ts`: successful `taskkill` alone is not proof
+On Windows, successful `taskkill` alone is not proof
 that Node observed the child's exit. Both orders (exit before or after the
 command callback) must settle without waiting for inherited pipes to close;
 an unobserved exit still times out as uncertain. The native Antigravity

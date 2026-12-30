@@ -3,7 +3,7 @@ import { plainTimeZone } from "../../../../packages/shared/plain-time-zone";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { isRoutineProblemRun, type Routine, type RoutineRun, type RoutineSchedule } from "@/lib/routines";
-import type { WebhookAttempt, WebhookTrigger } from "@/lib/webhooks";
+import type { WebhookTrigger } from "@/lib/webhooks";
 import { limitResetWhen } from "@/lib/limit-resets";
 import { cadenceWhen, dailyWhen, isWorkWeek, shortDays, untilDate } from "@/lib/schedule-label";
 import { isLimitSkip, partlyDone } from "@/lib/routine-display";
@@ -291,37 +291,10 @@ export const STATUS_WORD: Record<AutomationStatus["state"], LocaleKey> = {
   working: "automations.status.working", paused: "automations.status.paused", "needs-you": "automations.status.needsYou", done: "automations.status.done",
 };
 
-const RANK = { "needs-you": 0, working: 1, paused: 2, done: 3 } as const;
-
-export function orderAutomations<T extends Automation>(automations: readonly T[]): T[] {
-  return automations
-    .map((automation) => ({ automation, rank: RANK[automationStatus(automation).state] }))
-    .sort((left, right) => left.rank - right.rank
-      || (left.automation.nextRunAt ?? Infinity) - (right.automation.nextRunAt ?? Infinity)
-      || left.automation.name.localeCompare(right.automation.name))
-    .map(({ automation }) => automation);
-}
-
 export function firstRunLine(automation: Automation, now = Date.now()): string | null {
   if (automation.nextRunAt == null || automation.checkedAt !== undefined) return null;
   if (automationStatus(automation, now).state !== "working" || automation.runs.some((run) => run.status !== "queued")) return null;
   return t("automations.firstRun", { when: nextWhen(automation.nextRunAt, now) });
-}
-
-export function statusLine(automation: Automation, now = Date.now()): string {
-  const first = firstRunLine(automation, now);
-  if (first) return automation.readsAndDrafts ? `${first} · ${t("automations.readsAndDrafts")}` : first;
-  const status = automationStatus(automation, now);
-  const latest = automation.runs.find((run) => run.status !== "queued");
-  const parts = [t(STATUS_WORD[status.state])];
-  if (latest?.status === "running") parts.push(t("automations.runningNow"));
-  else if (automation.checkedAt !== undefined && (!latest || automation.checkedAt >= (latest.finishedAt ?? runTime(latest)))) parts.push(t("automations.checkedNothingNew", { when: lastWhen(automation.checkedAt, now) }));
-  else if (latest) parts.push(`${t("automations.lastRan", { when: lastWhen(runTime(latest), now) })}${partlyDone(latest) ? " !" : isProblem(latest) ? " ✗" : ""}`);
-  else parts.push(t("automations.notRunYet"));
-  if (automation.nextRunAt != null) parts.push(t("automations.next", { when: nextWhen(automation.nextRunAt, now) }));
-  if (automation.readsAndDrafts) parts.push(t("automations.readsAndDrafts"));
-  else if (automation.enabled && automation.schedule?.type === "limit_reset") parts.push(t("automations.limit.timeUnknown"));
-  return parts.join(" · ");
 }
 
 const firstLine = (text: string | undefined) => (text ?? "").split("\n").map((line) => line.trim()).find(Boolean) ?? "";
@@ -393,33 +366,4 @@ export interface WebhookCall {
   ok: boolean;
   reason: string;
   preview: string;
-}
-
-function callReason(attempt: WebhookAttempt): { ok: boolean; reason: string } {
-  if (attempt.outcome === "accepted") return { ok: true, reason: t("automations.calls.received") };
-  if (attempt.outcome === "captured") return { ok: true, reason: t("automations.calls.test") };
-  if (attempt.outcome === "duplicate") return { ok: false, reason: t("automations.calls.duplicate") };
-  if (attempt.outcome === "ignored") return { ok: false, reason: attempt.eventName ? t("automations.calls.skipped", { kind: attempt.eventName }) : t("automations.calls.noKind") };
-  const repeats = Number(/\((\d+) requests\)/.exec(attempt.reason ?? "")?.[1] ?? 1);
-  if (attempt.statusCode === 401) return { ok: false, reason: repeats > 1 ? t("automations.calls.wrongSecretTimes", { count: repeats }) : t("automations.calls.wrongSecret") };
-  if (attempt.statusCode === 409) return { ok: false, reason: t("automations.calls.paused") };
-  if (attempt.statusCode === 410) return { ok: false, reason: t("automations.calls.botGone") };
-  if (attempt.statusCode === 429) return { ok: false, reason: /rate limit/i.test(attempt.reason ?? "") ? t("automations.calls.tooFast") : t("automations.calls.tooMany") };
-  if (attempt.statusCode === 413) return { ok: false, reason: t("automations.calls.tooLarge") };
-  if (attempt.statusCode === 400) return { ok: false, reason: t("automations.calls.unreadable") };
-  return { ok: false, reason: t("automations.calls.refused") };
-}
-
-export function webhookCalls(webhookId: string, attempts: readonly WebhookAttempt[]): WebhookCall[] {
-  return attempts.filter((attempt) => attempt.webhookId === webhookId)
-    .sort((left, right) => right.receivedAt - left.receivedAt)
-    .slice(0, CALLS_SHOWN)
-    .map((attempt) => ({ id: attempt.id, at: attempt.receivedAt, ...callReason(attempt), preview: (attempt.preview ?? "").slice(0, CALL_PREVIEW_CHARS) }));
-}
-
-export function lastReceived(webhook: Pick<WebhookTrigger, "id" | "verificationSample">, attempts: readonly WebhookAttempt[]): { at: number; preview: string } | null {
-  const latest = attempts.filter((attempt) => attempt.webhookId === webhook.id && attempt.outcome !== "rejected" && attempt.preview)
-    .reduce<WebhookAttempt | null>((newest, attempt) => (!newest || attempt.receivedAt > newest.receivedAt ? attempt : newest), null);
-  if (latest) return { at: latest.receivedAt, preview: latest.preview! };
-  return webhook.verificationSample?.preview ? { at: webhook.verificationSample.receivedAt, preview: webhook.verificationSample.preview } : null;
 }

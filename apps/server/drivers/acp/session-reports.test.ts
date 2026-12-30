@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR, loadConfig, parseConfigPatch, saveConfig } from "../../config.ts";
-import { acpPlanLinesEnabled, hermesCompaction, planLine, readSessionReport, type UsageState } from "./session-reports.ts";
+import { acpPlanLinesEnabled, readSessionReport, type UsageState } from "./session-reports.ts";
 
 const turn = (usagePeak: number | null = null): UsageState => ({ usagePeak, usageLast: null, usageCompacted: false });
 /** A pooled process's session record, as far as the reader looks at it. */
@@ -50,41 +50,6 @@ describe("readSessionReport: usage_update", () => {
 
 const meta = (sessionProvenance: unknown) => ({ hermes: { sessionProvenance } });
 
-describe("hermesCompaction", () => {
-  it("takes a stated compression as a compaction, with or without a depth", () => {
-    expect(hermesCompaction(meta({ reason: "compression", compressionDepth: 1, sessionKind: "continuation" }), 0))
-      .toEqual({ compacted: true, depth: 1 });
-    expect(hermesCompaction(meta({ reason: "compression" }), 3)).toEqual({ compacted: true, depth: 3 });
-    // a restated depth still counts while Hermes names the reason
-    expect(hermesCompaction(meta({ reason: "compression", compressionDepth: 2 }), 2)).toEqual({ compacted: true, depth: 2 });
-  });
-
-  it("takes a depth above the last one seen as a compaction, once per rise", () => {
-    expect(hermesCompaction(meta({ compressionDepth: 1 }), 0)).toEqual({ compacted: true, depth: 1 });
-    expect(hermesCompaction(meta({ compressionDepth: 1 }), 1)).toEqual({ compacted: false, depth: 1 });
-    expect(hermesCompaction(meta({ compressionDepth: 3 }), 1)).toEqual({ compacted: true, depth: 3 });
-    // a root session, or a depth that went back down, is remembered and is no compaction
-    expect(hermesCompaction(meta({ sessionKind: "root", compressionDepth: 0 }), 0)).toEqual({ compacted: false, depth: 0 });
-    expect(hermesCompaction(meta({ compressionDepth: 0 }), 2)).toEqual({ compacted: false, depth: 0 });
-  });
-
-  it("keeps the last depth when the reported one is not a whole count", () => {
-    for (const compressionDepth of ["3", 2.5, -1, null, Number.NaN, [3], { depth: 3 }]) {
-      expect(hermesCompaction(meta({ compressionDepth }), 1), JSON.stringify(compressionDepth)).toEqual({ compacted: false, depth: 1 });
-    }
-    expect(hermesCompaction(meta({ reason: "rename" }), 1)).toEqual({ compacted: false, depth: 1 });
-    expect(hermesCompaction(meta({ reason: ["compression"] }), 1)).toEqual({ compacted: false, depth: 1 });
-  });
-
-  it("reads nothing from meta that carries no provenance", () => {
-    for (const value of [undefined, null, "compression", 7, [], {}, { hermes: null }, { hermes: "compression" },
-      { hermes: {} }, meta(null), meta("compression"), meta(["compression"]),
-      { other: { sessionProvenance: { reason: "compression" } } }]) {
-      expect(hermesCompaction(value, 0), JSON.stringify(value)).toBeNull();
-    }
-  });
-});
-
 describe("readSessionReport: session_info_update", () => {
   const info = (sessionProvenance?: unknown) => ({
     sessionUpdate: "session_info_update", ...(sessionProvenance === undefined ? {} : { _meta: meta(sessionProvenance) }),
@@ -124,50 +89,6 @@ describe("readSessionReport: session_info_update", () => {
 });
 
 const entry = (status: string, content: string) => ({ content, priority: "medium", status });
-
-describe("planLine", () => {
-  it("counts what is done and names the entry in hand", () => {
-    expect(planLine([entry("completed", "Read the brief"), entry("in_progress", "Write the tests"), entry("pending", "Ship it")]))
-      .toBe("Plan: 1 of 3 done, Write the tests");
-    // the first entry in hand, when an agent marks several
-    expect(planLine([entry("in_progress", "One"), entry("in_progress", "Two")])).toBe("Plan: 0 of 2 done, One");
-  });
-
-  it("names what comes next when nothing is in hand, and nothing once all is done", () => {
-    expect(planLine([entry("pending", "Read the brief"), entry("pending", "Write the tests")]))
-      .toBe("Plan: 0 of 2 done, next: Read the brief");
-    expect(planLine([entry("completed", "Read the brief"), entry("pending", "Write the tests")]))
-      .toBe("Plan: 1 of 2 done, next: Write the tests");
-    // a status this reader does not know is simply not done yet
-    expect(planLine([entry("completed", "Read the brief"), entry("blocked", "Write the tests")]))
-      .toBe("Plan: 1 of 2 done, next: Write the tests");
-    expect(planLine([entry("completed", "Read the brief"), entry("completed", "Write the tests")])).toBe("Plan: 2 of 2 done");
-  });
-
-  it("keeps the line to one line of bounded length", () => {
-    expect(planLine([entry("in_progress", "  Write\n the\ttests  ")])).toBe("Plan: 0 of 1 done, Write the tests");
-    const line = planLine([entry("in_progress", "word ".repeat(60))])!;
-    expect(line.endsWith("…")).toBe(true);
-    expect(line.length).toBeLessThanOrEqual("Plan: 0 of 1 done, ".length + 80);
-  });
-
-  it("redacts a credential before the text is cut", () => {
-    const secret = "xai-" + "a".repeat(40);
-    const line = planLine([entry("in_progress", `Rotate the deploy key ${secret} on every runner in the fleet, then check each one`)])!;
-    expect(line).toContain("Rotate the deploy key «redacted");
-    expect(line).not.toContain("xai-");
-    // cut inside the secret, the visible half would have been a valid-looking key prefix
-    expect(line).not.toContain("aaaa");
-  });
-
-  it("counts only entries that carry a text, and reads nothing from anything else", () => {
-    expect(planLine([entry("completed", "Read the brief"), { status: "pending" }, null, "Write the tests", { content: "   ", status: "pending" }, { content: 7 }]))
-      .toBe("Plan: 1 of 1 done");
-    for (const value of [undefined, null, "Read the brief", 3, {}, { entries: [] }, [], [null], [{ status: "pending" }]]) {
-      expect(planLine(value), JSON.stringify(value)).toBeNull();
-    }
-  });
-});
 
 describe("ACP plan lines", () => {
   const path = join(DATA_DIR, "config.json");

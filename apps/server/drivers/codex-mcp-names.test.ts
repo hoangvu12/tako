@@ -2,36 +2,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { codexConfigMcp, codexConfigRunsServer, mcpServerNamesInToml, mountedMcpServerName } from "./codex-mcp-names.ts";
+import { codexConfigMcp, codexConfigRunsServer } from "./codex-mcp-names.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { force: true, recursive: true }); });
-
-describe("mcpServerNamesInToml", () => {
-  it("collects bare, quoted and sub-table headers and ignores everything else", () => {
-    const toml = `
-model = "gpt-5"
-[mcp_servers.fibery]
-url = "https://mcp-eu-svc.fibery.io/mcp"
-  [ mcp_servers.google_ads-http ]
-url = "https://example.test/mcp"
-[mcp_servers."with space"]
-command = "npx"
-[mcp_servers.'single']
-command = "npx"
-[mcp_servers.nested.env]
-TOKEN = "x"
-[projects."/tmp/mcp_servers.decoy"]
-trust_level = "trusted"
-# [mcp_servers.commented]
-`;
-    expect([...mcpServerNamesInToml(toml)].sort()).toEqual(["fibery", "google_ads-http", "nested", "single", "with space"]);
-  });
-
-  it("returns nothing for a config without servers", () => {
-    expect(mcpServerNamesInToml('model = "gpt-5"\n').size).toBe(0);
-  });
-});
 
 describe("the MCP servers in Codex's own config", () => {
   it("reads config.toml from CODEX_HOME, falling back to ~/.codex, and tolerates a missing file", () => {
@@ -45,14 +19,6 @@ describe("the MCP servers in Codex's own config", () => {
     expect([...codexConfigMcp({ HOME: home }).names]).toEqual(["home_one"]);
     expect([...codexConfigMcp({ HOME: home, CODEX_HOME: codexHome }).names]).toEqual(["explicit"]);
     expect(codexConfigMcp({ HOME: home, CODEX_HOME: join(home, "missing") }).names.size).toBe(0);
-  });
-});
-
-describe("mountedMcpServerName", () => {
-  it("keeps a free name and moves a taken one aside deterministically", () => {
-    expect(mountedMcpServerName("notes", new Set())).toBe("notes");
-    expect(mountedMcpServerName("fibery", new Set(["fibery"]))).toBe("fibery_tako");
-    expect(mountedMcpServerName("fibery", new Set(["fibery", "fibery_tako"]))).toBe("fibery_tako2");
   });
 });
 

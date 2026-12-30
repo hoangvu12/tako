@@ -5,8 +5,6 @@ import { createOutbox } from "@/state/outbox-queue";
 import { ActiveConnection, outboxKey } from "./connection/active";
 import { usePlatform, type MobilePlatform } from "./platform";
 
-export { createOutbox, OUTBOX_MAX_AGE_MS, OUTBOX_MAX_TRIES, replayAction } from "@/state/outbox-queue";
-
 export function useOutbox() {
   const platform = usePlatform();
   const connection = useContext(ActiveConnection);

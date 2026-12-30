@@ -344,16 +344,6 @@ export function parseMobilePairingLink(link: string): MobilePairingPayload | nul
   };
 }
 
-/** `tako://open?...`: a view or notification target on the phone. */
-export function mobileOpenLink(target: MobileOpenTarget): string {
-  const fields: Array<[string, string | undefined]> = [
-    ["env", target.environmentId], ["bot", target.botId],
-    ["thread", target.threadId], ["message", target.messageId], ["view", target.view],
-  ];
-  const query = fields.filter(([, value]) => value).map(([key, value]) => `${key}=${encodeURIComponent(value!)}`).join("&");
-  return `tako://open${query ? `?${query}` : ""}`;
-}
-
 /** The desktop's one QR: `tako://pair?m=...`. A camera opens whichever Tako app is installed with it, as no
  * https link can for an app the link's site does not vouch for. */
 export function pairingQrLink(deepLink: string): string {

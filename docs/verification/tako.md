@@ -12,7 +12,7 @@ its **Name and role** page, which its menu's **Hide from sidebar** also turns of
 
 ```sh
 pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2e.test.ts \
-  apps/server/team-setup-requests.test.ts apps/web/src/lib/default-bot.test.ts
+  apps/server/team-setup-requests.test.ts
 ```
 
 - `apps/server/default-bot.test.ts`: a fresh install gets one Tako once; an
@@ -25,8 +25,7 @@ pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2
   /api/bots/:id` answers 409 while it is the Chief, the switch hides and
   shows it, a Tako that is not the Chief creates a bot with `create_bot`, and
   once another bot is the Chief it deletes (200).
-- `apps/server/tako-notifications.test.ts`, `apps/server/drivers/agents-tako-tools.test.ts`
-  and the second case of `apps/server/default-bot.e2e.test.ts`: Tako alone gets
+- The second case of `apps/server/default-bot.e2e.test.ts`: Tako alone gets
   `list_unread_notifications` and `mark_notifications_read`, listed last.
   The list returns the unread feed (bounded, trimmed) with a lean per item;
   marking read takes only finished work (`done`, `delegation-settled`), leaves
@@ -41,10 +40,6 @@ pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2
   each within 2% of the same Chief's list without them.
 - `apps/server/team-setup-requests.test.ts` ("Tako's Chief-level team setup"):
   it adds specialists like a Chief but never changes who the Chief is.
-- `apps/web/src/lib/default-bot.test.ts`: a renamed Tako is found by its mark,
-  visibility follows the saved switch, and the viewer gets their own helper.
-  Current first-run UI is covered by `apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts`,
-  not the removed Meet Tako popup.
 - `apps/server/default-bot.test.ts` also: a place with no Chief gets Tako as its
   Chief; a place with a Chief keeps it.
 

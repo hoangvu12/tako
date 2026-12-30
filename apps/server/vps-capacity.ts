@@ -104,8 +104,6 @@ export function knownScreenCapacity(alias: string | null): number {
   return desktopCapacity(bytes ?? (isThisServerVps(alias) ? totalmem() : 8 * GIB));
 }
 
-export function resetVpsCapacityForTests(): void { memoryByHost.clear(); locks.clear(); host = null; }
-
 interface AwakeDesktop { name: string; ours: boolean }
 async function awakeDesktops(docker: VpsDocker, environmentId: string): Promise<AwakeDesktop[] | null> {
   try {

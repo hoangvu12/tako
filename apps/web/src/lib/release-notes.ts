@@ -32,8 +32,6 @@ export function updatedThisLaunch(surface: string, current: string): string | nu
   return launches.get(surface) ?? null;
 }
 
-export function resetLaunchesForTests() { launches.clear(); }
-
 export function notesForUpdate(releases: readonly Release[], areas: readonly ReleaseArea[], from: string | null, to: string): Release[] {
   const between = releasesBetween(releasesFor(releases, areas), from, to);
   return dedupeNotes(from ? between : between.filter((release) => release.version === to));

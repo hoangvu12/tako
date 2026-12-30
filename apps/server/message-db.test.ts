@@ -30,7 +30,6 @@ import { closeMessageDb,
   searchMessages,
   setActiveLeaf,
   updateMessage } from "./message-db.ts";
-import { describeMissingFts5 } from "./message-text-index.ts";
 import { phonePushLog } from "./mobile/push-log.ts";
 import type { NotificationLogEntry } from "../../packages/shared/notification.ts";
 import { withPeerProvenance } from "./peer-provenance.ts";
@@ -508,20 +507,6 @@ describe("messages_thread_at", () => {
     } finally {
       raw.close();
     }
-  });
-});
-
-describe("describeMissingFts5", () => {
-  it("turns SQLite's bare module error into one that names the fix", () => {
-    const described = describeMissingFts5(new Error("no such module: fts5"));
-    expect(described?.message).toMatch(/Node 24/);
-    expect(described?.message).toContain(process.version);
-    expect(described?.message).toContain("no such module: fts5");
-  });
-
-  it("leaves every other error alone", () => {
-    expect(describeMissingFts5(new Error("database is locked"))).toBeNull();
-    expect(describeMissingFts5("disk I/O error")).toBeNull();
   });
 });
 

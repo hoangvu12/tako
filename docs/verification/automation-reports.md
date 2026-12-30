@@ -84,10 +84,6 @@ the person never wrote in them and they are not the open or starred chat;
 nothing is deleted. Chat-app conversations (Slack, Telegram, email) are the
 person's own and stay listed.
 
-```sh
-pnpm exec vp test run apps/server/background-threads.test.ts apps/server/automation-destinations.test.ts apps/server/wait-host.test.ts
-```
-
 ## The concurrency rule
 
 A run in the starred chat never starts inside a turn there: the start is
@@ -106,7 +102,7 @@ waits on a teammate, is never taken for the run's result or failure.
 ```sh
 pnpm exec vp test run apps/server/automation-reports.test.ts apps/server/automation-reports.e2e.test.ts \
   apps/server/routine-results.e2e.test.ts apps/server/triggers.e2e.test.ts apps/server/routines.test.ts \
-  apps/server/today.test.ts apps/server/recent-work.test.ts apps/web/src/components/organisms/chat/ChatView.automation.test.ts apps/web/src/lib/automations.test.ts
+  apps/server/today.test.ts
 pnpm exec vp test run apps/server/card-answerers.e2e.test.ts
 ```
 

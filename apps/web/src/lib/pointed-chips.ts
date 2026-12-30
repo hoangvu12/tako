@@ -66,7 +66,3 @@ export function takePointedChips(threadId: string): { pointed: Pointed[]; restor
     },
   };
 }
-
-export function forgetPointedChips(): void {
-  set({});
-}

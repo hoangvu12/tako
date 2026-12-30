@@ -81,43 +81,10 @@ export interface VoiceTurnSummary extends VoiceGapSummary {
   blocksMeasured: number | null;
 }
 
-/** Summary for one scripted reply. A streaming turn emits several message
- * frames; the harness picks the frame carrying the full corpus reply as
- * `audioFrame`. t0 is the first delta across the whole turn; audio, the
- * message frame, and gaps come from `audioFrame`. First audio needs only a
- * playback start; gaps still require both bounds. */
-export function summarizeVoiceTurn(frames: readonly VoiceProbeSample[], audioFrame: VoiceProbeSample): VoiceTurnSummary {
-  const t0 = Math.min(...frames.map((frame) => finiteOrUndefined(frame.firstDeltaAt) ?? Number.POSITIVE_INFINITY));
-  const summary = summarizeVoiceReply(audioFrame);
-  const messageFrameAt = finiteOrUndefined(audioFrame.messageFrameAt);
-  const starts = audioFrame.blocks.map((block) => finiteOrUndefined(block.startAt)).filter((value): value is number => value !== undefined);
-  const firstAudio = starts.length ? Math.min(...starts) : undefined;
-  return {
-    t0ToFirstAudioMs: Number.isFinite(t0) && firstAudio !== undefined ? firstAudio - t0 : null,
-    t0ToMessageFrameMs: Number.isFinite(t0) && messageFrameAt !== undefined ? messageFrameAt - t0 : null,
-    messageFrameToFirstAudioMs: messageFrameAt !== undefined && firstAudio !== undefined ? firstAudio - messageFrameAt : null,
-    gapCount: summary.gapCount,
-    totalGapMs: summary.totalGapMs,
-    longestGapMs: summary.longestGapMs,
-    blocksMeasured: typeof audioFrame.blockCount === "number" ? audioFrame.blockCount : null,
-  };
-}
-
 export interface VoiceRunTotals {
   worstFirstAudioMs: number | null;
   totalGaps: number;
   totalGapMs: number;
   longestGapMs: number;
   measuredReplies: number;
-}
-
-export function summarizeVoiceRun(replies: readonly VoiceGapSummary[]): VoiceRunTotals {
-  const firstAudio = replies.map((reply) => reply.t0ToFirstAudioMs).filter((value): value is number => value !== null);
-  return {
-    worstFirstAudioMs: firstAudio.length ? Math.max(...firstAudio) : null,
-    totalGaps: replies.reduce((sum, reply) => sum + reply.gapCount, 0),
-    totalGapMs: replies.reduce((sum, reply) => sum + reply.totalGapMs, 0),
-    longestGapMs: replies.length ? Math.max(0, ...replies.map((reply) => reply.longestGapMs)) : 0,
-    measuredReplies: replies.length,
-  };
 }

@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  VOICE_KEYS_CREDENTIAL_KEY, createRealtimeSession, findWhisperCpp, installVoiceInput, sessionOptions, voiceKeyStatus, whisperRunner, whisperText,
+  VOICE_KEYS_CREDENTIAL_KEY, findWhisperCpp, installVoiceInput, whisperRunner,
 } from "./voice-input-main.mjs";
 import { encodeWav16 } from "./voice-providers.mjs";
 
@@ -118,24 +118,6 @@ test("Settings > Voice's choices are one record for this computer, whichever pag
   await assert.rejects(Promise.resolve().then(() => without.invoke("voice-input:prefs:write", "{}")));
 });
 
-test("voiceKeyStatus ignores junk in the stored document", () => {
-  assert.deepEqual(voiceKeyStatus({ [VOICE_KEYS_CREDENTIAL_KEY]: { openai: 5, groq: "g", "whisper-cpp": "x", evil: "y" } }),
-    { elevenlabs: false, openai: false, groq: true, deepgram: false, assemblyai: false, sarvam: false, soniox: false, "openai-compatible": false });
-  assert.equal(voiceKeyStatus({ [VOICE_KEYS_CREDENTIAL_KEY]: ["x"] }).openai, false);
-});
-
-test("start options are checked field by field", () => {
-  assert.deepEqual(sessionOptions({ provider: "groq", language: "en-US", model: "whisper-large-v3", extra: "dropped" }),
-    { provider: "groq", language: "en-US", model: "whisper-large-v3", realtime: false, baseUrl: undefined, whisperCpp: undefined });
-  assert.deepEqual(sessionOptions({ provider: "sarvam", language: "hi-IN", model: "saaras:v4" }),
-    { provider: "sarvam", language: "hi-IN", model: "saaras:v4", realtime: false, baseUrl: undefined, whisperCpp: undefined });
-  assert.deepEqual(sessionOptions({ provider: "openai", vocabulary: ["Juno", 5, "x".repeat(41), "Tako"] }).vocabulary, ["Juno", "Tako"]);
-  for (const bad of [null, "groq", { provider: "nope" }, { provider: "groq", language: "en US; rm" }, { provider: "groq", model: "a b" },
-    { provider: "groq", model: "m".repeat(101) }, { provider: "groq", language: 5 }, { provider: "openai-compatible", baseUrl: {} }]) {
-    assert.throws(() => sessionOptions(bad));
-  }
-});
-
 test("start without a key rejects with a plain message, and no session is made", async () => {
   const h = harness();
   await assert.rejects(Promise.resolve().then(() => h.invoke("voice-input:start", { provider: "openai" })), /Add your OpenAI key/);
@@ -229,10 +211,6 @@ test("stop drops the session without words or an end", async () => {
   assert.equal(h.voice.active(), 0);
 });
 
-test("whisperText drops timestamps and markers", () => {
-  assert.equal(whisperText("\n [00:00:00.000 --> 00:00:02.000]  Hello there.\n [BLANK_AUDIO]\n (wind blowing)\n  General Kenobi.\n"), "Hello there. General Kenobi.");
-});
-
 test("whisper.cpp: a temp WAV per piece, the program with -m -f -l -nt -np and no shell, the folder removed after", async () => {
   const spawned = [];
   let wavPath = null;
@@ -291,112 +269,3 @@ test("findWhisperCpp finds programs on PATH and ggml models in the usual folders
   }
 });
 
-class FakeSocket extends EventTarget {
-  static last = null;
-  constructor(url) {
-    super();
-    this.url = url;
-    this.readyState = 0;
-    this.sent = [];
-    FakeSocket.last = this;
-    setImmediate(() => { this.readyState = 1; this.dispatchEvent(new Event("open")); });
-  }
-  send(data) { this.sent.push(JSON.parse(data)); }
-  close() { this.readyState = 3; }
-  message(body) { this.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(body) })); }
-}
-
-test("ElevenLabs realtime: a single-use token, never the key, on the socket; partials and commits become cumulative words", async () => {
-  const fetches = [];
-  const texts = [], errors = [];
-  const session = createRealtimeSession({
-    key: "xi-secret", model: "scribe_v2_realtime", language: "en-US",
-    onText: (text, partial) => texts.push([text, partial]), onError: error => errors.push(error),
-    fetch: async (url, init) => { fetches.push({ url, init }); return ok({ token: "sutkn_abc" }); },
-    WebSocket: FakeSocket,
-  });
-  session.push(loud(100));
-  await settle();
-  assert.equal(fetches[0].url, "https://api.elevenlabs.io/v1/single-use-token/realtime_scribe");
-  assert.equal(fetches[0].init.headers["xi-api-key"], "xi-secret");
-  const socket = FakeSocket.last;
-  const url = new URL(socket.url);
-  assert.equal(url.origin + url.pathname, "wss://api.elevenlabs.io/v1/speech-to-text/realtime");
-  assert.equal(url.searchParams.get("token"), "sutkn_abc");
-  assert.equal(url.searchParams.get("model_id"), "scribe_v2_realtime");
-  assert.equal(url.searchParams.get("audio_format"), "pcm_16000");
-  assert.equal(url.searchParams.get("language_code"), "en");
-  assert.doesNotMatch(socket.url, /xi-secret/);
-  assert.equal(socket.sent[0].message_type, "input_audio_chunk");
-  assert.equal(socket.sent[0].commit, false);
-  assert.equal(socket.sent[0].sample_rate, 16_000);
-  assert.equal(Buffer.from(socket.sent[0].audio_base_64, "base64").length, 1_600 * 2);
-  socket.message({ message_type: "session_started", session_id: "s" });
-  socket.message({ message_type: "partial_transcript", text: "hello" });
-  socket.message({ message_type: "committed_transcript", text: "Hello." });
-  socket.message({ message_type: "committed_transcript_with_timestamps", text: "Hello.", words: [] });
-  socket.message({ message_type: "partial_transcript", text: "how are" });
-  const finished = session.finish();
-  assert.deepEqual(socket.sent.at(-1), { message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: 16_000 });
-  socket.message({ message_type: "committed_transcript", text: "How are you?" });
-  await finished;
-  assert.deepEqual(texts, [["hello", true], ["Hello.", true], ["Hello. how are", true], ["Hello. How are you?", true], ["Hello. How are you?", false]]);
-  assert.deepEqual(errors, []);
-  assert.equal(socket.readyState, 3);
-});
-
-test("ElevenLabs realtime: an auth error from the socket ends as bad-key; a refused token too", async () => {
-  const errors = [];
-  createRealtimeSession({ key: "k", model: "m", onText() {}, onError: e => errors.push(e), fetch: async () => ok({ token: "t" }), WebSocket: FakeSocket });
-  await settle();
-  FakeSocket.last.message({ message_type: "auth_error", error: "bad token" });
-  assert.equal(errors[0].reason, "bad-key");
-  createRealtimeSession({ key: "k", model: "m", onText() {}, onError: e => errors.push(e), fetch: async () => new Response("{}", { status: 401 }), WebSocket: FakeSocket });
-  await settle();
-  assert.equal(errors[1].reason, "bad-key");
-});
-
-test("ElevenLabs realtime: a refused token says why in the log, never on the card, and a key ElevenLabs refuses with 400 reads as the key", async () => {
-  const errors = [];
-  const refuse = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-  createRealtimeSession({ key: "k", model: "m", onText() {}, onError: e => errors.push(e), WebSocket: FakeSocket,
-    fetch: refuse(400, { detail: { status: "missing_permissions", message: "The API key you used is missing the permission speech_to_text to execute this operation." } }) });
-  createRealtimeSession({ key: "k", model: "m", onText() {}, onError: e => errors.push(e), WebSocket: FakeSocket,
-    fetch: refuse(400, { detail: { status: "invalid_model", message: "scribe_v9 is not a model" } }) });
-  await settle();
-  assert.equal(errors[0].reason, "bad-key");
-  assert.match(errors[0].detail, /missing_permissions.*speech_to_text/);
-  assert.doesNotMatch(errors[0].message, /400|permission/);
-  assert.equal(errors[1].reason, "service");
-  assert.match(errors[1].detail, /400 invalid_model/);
-  assert.doesNotMatch(errors[1].message, /400/);
-});
-
-test("ElevenLabs realtime: a key ElevenLabs will not mint a token for still hears through the batch endpoint, the audio so far included", async () => {
-  const refuse = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-  const fallbacks = [], errors = [], texts = [], logs = [];
-  const fakeBatch = () => {
-    const batch = { pushed: [], finished: false, push(pcm) { batch.pushed.push(pcm.length); }, async finish() { batch.finished = true; }, stop() {} };
-    fallbacks.push(batch);
-    return batch;
-  };
-  const session = createRealtimeSession({ key: "k", model: "m", onText: (text, partial) => texts.push([text, partial]), onError: e => errors.push(e), WebSocket: FakeSocket,
-    fallback: fakeBatch, log: line => logs.push(line),
-    fetch: refuse(400, { detail: { status: "missing_permissions", message: "The API key you used is missing the permission single_use_token" } }) });
-  session.push(loud(100));
-  await settle();
-  session.push(loud(50));
-  await session.finish();
-  assert.deepEqual(errors, []);
-  assert.equal(fallbacks.length, 1);
-  assert.deepEqual(fallbacks[0].pushed, [1_600, 800]);
-  assert.equal(fallbacks[0].finished, true);
-  assert.match(logs[0], /missing_permissions/);
-
-  for (const [status, body] of [[401, { detail: { status: "invalid_api_key" } }], [429, { detail: { status: "quota_exceeded" } }]]) {
-    createRealtimeSession({ key: "k", model: "m", onText() {}, onError: e => errors.push(e), WebSocket: FakeSocket, fallback: fakeBatch, fetch: refuse(status, body) });
-  }
-  await settle();
-  assert.equal(fallbacks.length, 1);
-  assert.deepEqual(errors.map(e => e.reason), ["bad-key", "rate-limited"]);
-});

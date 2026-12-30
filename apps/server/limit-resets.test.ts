@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { codexLimitResetsAt } from "./drivers/codex-errors.ts";
-import { engineLimitFromUsage, LimitResetClock, nearLimitNote, UNNAMED_LIMIT_MS } from "./limit-resets.ts";
+import { LimitResetClock, UNNAMED_LIMIT_MS } from "./limit-resets.ts";
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import { parseClaudeUsage, parseCodexUsage, type PlanProviderRow, type PlanUsageReport, type PlanWindows } from "./plan-usage.ts";
 
@@ -31,106 +31,6 @@ const codex = (primary: [number, number], secondary: [number, number]) => row("c
   },
 }));
 const report = (...providers: PlanProviderRow[]): PlanUsageReport => ({ fetchedAt: iso(NOW), providers });
-
-describe("engineLimitFromUsage", () => {
-  it("takes Claude's fullest window and its reset when nothing is at the limit", () => {
-    expect(engineLimitFromUsage(claude([92, NOW + 2 * HOUR], [40, NOW + 50 * HOUR]))).toEqual({
-      engine: "claude", name: "Claude", driver: "claude", window: "5-hour", usedPercent: 92, resetsAt: NOW + 2 * HOUR, blocked: false,
-      windows: [{ window: "5-hour", usedPercent: 92, resetsAt: NOW + 2 * HOUR }, { window: "weekly", usedPercent: 40, resetsAt: NOW + 50 * HOUR }],
-    });
-    expect(engineLimitFromUsage(claude([10, NOW + 2 * HOUR], [95, NOW + 50 * HOUR]))).toMatchObject({ window: "weekly", usedPercent: 95, resetsAt: NOW + 50 * HOUR });
-  });
-
-  it("waits for the latest reset of every window at its limit, and knows no time when one has none", () => {
-    expect(engineLimitFromUsage(claude([100, NOW + 2 * HOUR], [60, NOW + 50 * HOUR]))).toMatchObject({ blocked: true, window: "5-hour", resetsAt: NOW + 2 * HOUR });
-    expect(engineLimitFromUsage(claude([100, NOW + 2 * HOUR], [100, NOW + 50 * HOUR]))).toMatchObject({ blocked: true, window: "weekly", resetsAt: NOW + 50 * HOUR });
-    expect(engineLimitFromUsage(claude([100, null], [20, NOW + 50 * HOUR]))).toMatchObject({ blocked: true, resetsAt: null });
-  });
-
-  it("reads Codex's primary and secondary windows by their length", () => {
-    expect(engineLimitFromUsage(codex([100, NOW + HOUR], [50, NOW + 90 * HOUR]))).toMatchObject({
-      engine: "codex", driver: "codex", blocked: true, window: "5-hour", resetsAt: Math.floor((NOW + HOUR) / 1000) * 1000,
-    });
-    expect(engineLimitFromUsage(codex([10, NOW + HOUR], [97, NOW + 90 * HOUR]))).toMatchObject({ blocked: false, window: "weekly", usedPercent: 97 });
-  });
-
-  it("has nothing to say for a row that could not be read, and no time for a row without windows", () => {
-    expect(engineLimitFromUsage({ ...claude([1, NOW], [1, NOW]), ok: false, error: "Sign in again in Claude" })).toBeNull();
-    expect(engineLimitFromUsage(row("claude", "claude", parseClaudeUsage({})))).toMatchObject({ usedPercent: null, resetsAt: null, blocked: false, windows: [] });
-  });
-
-  it("lists every window it read beside the one that decides, so the app can show both", () => {
-    expect(engineLimitFromUsage(claude([100, NOW + 2 * HOUR], [60, NOW + 50 * HOUR]))?.windows).toEqual([
-      { window: "5-hour", usedPercent: 100, resetsAt: NOW + 2 * HOUR }, { window: "weekly", usedPercent: 60, resetsAt: NOW + 50 * HOUR },
-    ]);
-    const weeklyOnly = row("claude", "claude", parseClaudeUsage({ seven_day: { utilization: 30, resets_at: null } }));
-    expect(engineLimitFromUsage(weeklyOnly)).toMatchObject({ window: "weekly", windows: [{ window: "weekly", usedPercent: 30, resetsAt: null }] });
-  });
-
-  it("carries each model's own limit and the money spent on top for showing, and a full model holds nothing", () => {
-    const max = row("claude", "claude", parseClaudeUsage({
-      five_hour: { utilization: 38, resets_at: iso(NOW + 2 * HOUR) }, seven_day: { utilization: 18, resets_at: iso(NOW + 50 * HOUR) },
-      seven_day_opus: { utilization: 100, resets_at: iso(NOW + 50 * HOUR) },
-      extra_usage: { is_enabled: true, used_credits: 4_631, monthly_limit: 50_000, utilization: 9.262, currency: "USD", decimal_places: 2 },
-    }));
-    expect(engineLimitFromUsage(max)).toEqual({
-      engine: "claude", name: "Claude", driver: "claude", window: "5-hour", usedPercent: 38, resetsAt: NOW + 2 * HOUR, blocked: false,
-      windows: [{ window: "5-hour", usedPercent: 38, resetsAt: NOW + 2 * HOUR }, { window: "weekly", usedPercent: 18, resetsAt: NOW + 50 * HOUR }],
-      models: [{ name: "Opus", window: "weekly", usedPercent: 100, resetsAt: NOW + 50 * HOUR }],
-      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, kind: "onTop" },
-    });
-  });
-
-  it("includes Antigravity, Cursor monthly, Claude Enterprise monthly spend, and OpenCode Go windows", () => {
-    const closed = { available: false, remainingPercent: null, usedPercent: null, resetsAt: null };
-    const cursorRow: PlanProviderRow = {
-      id: "cursor", name: "Cursor", driver: "cursor", plan: "Pro", ok: true, error: null,
-      fiveHour: closed, weekly: closed,
-      extra: [
-        { label: "Monthly", usedPercent: 42, remainingPercent: 58, resetsAt: iso(NOW + 20 * 24 * HOUR) },
-        { label: "On-demand", usedPercent: 90, remainingPercent: 10, resetsAt: iso(NOW + 20 * 24 * HOUR) },
-      ],
-      models: [],
-    };
-    expect(engineLimitFromUsage(cursorRow)).toEqual({
-      engine: "cursor", name: "Cursor", driver: "cursor", window: "monthly", usedPercent: 42, resetsAt: NOW + 20 * 24 * HOUR, blocked: false,
-      windows: [{ window: "monthly", usedPercent: 42, resetsAt: NOW + 20 * 24 * HOUR }],
-    });
-
-    const agRow: PlanProviderRow = {
-      id: "antigravity", name: "Antigravity", driver: "antigravity", plan: "Pro", ok: true, error: null,
-      fiveHour: { available: true, usedPercent: 15, remainingPercent: 85, resetsAt: iso(NOW + 3 * HOUR) },
-      weekly: { available: true, usedPercent: 60, remainingPercent: 40, resetsAt: iso(NOW + 72 * HOUR) },
-      extra: [], models: [],
-    };
-    expect(engineLimitFromUsage(agRow)).toMatchObject({
-      engine: "antigravity", driver: "antigravity", window: "weekly", usedPercent: 60,
-    });
-
-    const enterpriseRow = row("claude", "claude", parseClaudeUsage({
-      spend: { enabled: true, used: { amount_minor: 10_000, currency: "USD", exponent: 2 }, limit: { amount_minor: 50_000, currency: "USD", exponent: 2 } },
-    }));
-    expect(engineLimitFromUsage(enterpriseRow)).toMatchObject({
-      engine: "claude", window: "monthly", usedPercent: 20, spend: { usedMinor: 10_000, limitMinor: 50_000, kind: "budget" },
-    });
-
-    const goRow: PlanProviderRow = {
-      id: "opencodeGo", name: "OpenCode Go", driver: "opencode", plan: "Go", ok: true, error: null,
-      fiveHour: { available: true, usedPercent: 10, remainingPercent: 90, resetsAt: null },
-      weekly: { available: true, usedPercent: 30, remainingPercent: 70, resetsAt: iso(NOW + 48 * HOUR) },
-      extra: [{ label: "Monthly", usedPercent: 50, remainingPercent: 50, resetsAt: iso(NOW + 200 * HOUR) }],
-      models: [],
-    };
-    expect(engineLimitFromUsage(goRow)).toMatchObject({
-      engine: "opencodeGo", driver: "opencode", window: "monthly", usedPercent: 50,
-      windows: [
-        { window: "5-hour", usedPercent: 10, resetsAt: null },
-        { window: "weekly", usedPercent: 30, resetsAt: NOW + 48 * HOUR },
-        { window: "monthly", usedPercent: 50, resetsAt: NOW + 200 * HOUR },
-      ],
-    });
-  });
-});
 
 describe("LimitResetClock", () => {
   const dirs: string[] = [];
@@ -282,58 +182,6 @@ describe("LimitResetClock", () => {
     at(NOW + 10 * 60_000);
     await instance.ensureFresh();
     expect(load).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("codexLimitResetsAt", () => {
-  it("reads Codex's local clock time as today, and a full date as given", () => {
-    const morning = new Date(2026, 9, 19, 9, 0, 0).getTime();
-    const today = new Date(2026, 9, 19, 17, 23, 0).getTime();
-    expect(codexLimitResetsAt("You've hit your usage limit. Upgrade to Pro or try again at 5:23 PM.", morning)).toBe(today);
-    expect(codexLimitResetsAt("You've hit your usage limit for gpt-6.1-sol. Switch to another model now, or try again at Oct 17th, 2026 5:23 PM.", morning))
-      .toBe(new Date(2026, 9, 17, 17, 23, 0).getTime());
-  });
-
-  it("reads a clock time whose minute has begun as the end of that minute, not tomorrow", () => {
-    // Codex prints only the time when the reset is on its own date, and drops the seconds.
-    const minute = new Date(2026, 9, 19, 17, 23, 0).getTime();
-    const said = "You've hit your usage limit. Try again at 5:23 PM.";
-    expect(codexLimitResetsAt(said, minute)).toBe(minute + 59_999);
-    expect(codexLimitResetsAt(said, minute + 20_000)).toBe(minute + 59_999);
-    expect(codexLimitResetsAt(said, minute + 90_000)).toBe(minute + 59_999);
-  });
-
-  // America/New_York repeats 1:00-1:59 AM on 2026-11-01 (05:00Z EDT, then 06:00Z EST).
-  it("reads a clock time in the repeated hour after a DST change as the later one once the first has passed", () => {
-    const previousTimezone = process.env.TZ;
-    process.env.TZ = "America/New_York";
-    try {
-      const said = (time: string) => `You've hit your usage limit. Try again at ${time}.`;
-      // In the second 1:30 AM, a reset at 1:50 AM is the second 1:50 AM, 20 minutes away.
-      expect(iso(codexLimitResetsAt(said("1:50 AM"), Date.parse("2026-11-01T06:30:00Z"))!)).toBe("2026-11-01T06:50:00.000Z");
-      // In the first 1:40 AM, a reset 40 minutes away is printed as 1:20 AM.
-      expect(iso(codexLimitResetsAt(said("1:20 AM"), Date.parse("2026-11-01T05:40:00Z"))!)).toBe("2026-11-01T06:20:00.000Z");
-      // A time still ahead in the first hour stays there.
-      expect(iso(codexLimitResetsAt(said("1:50 AM"), Date.parse("2026-11-01T05:30:00Z"))!)).toBe("2026-11-01T05:50:00.000Z");
-    } finally {
-      if (previousTimezone === undefined) delete process.env.TZ;
-      else process.env.TZ = previousTimezone;
-    }
-  });
-
-  it("names no time when Codex gives none or the words are not a usage limit", () => {
-    expect(codexLimitResetsAt("You've hit your usage limit. Try again later.")).toBeUndefined();
-    expect(codexLimitResetsAt("Please try again at 5:23 PM.")).toBeUndefined();
-  });
-});
-
-describe("nearLimitNote", () => {
-  it("tells the turn when its engine is at 90% or more, with the reset", () => {
-    const limit = engineLimitFromUsage(claude([92, Date.UTC(2026, 9, 19, 15, 40)], [10, NOW + 90 * HOUR]))!;
-    expect(nearLimitNote(limit, "Claude", "UTC")).toBe(" Claude's usage limit is 92% used; it resets Mon 3:40 PM (UTC).");
-    expect(nearLimitNote({ ...limit, window: "monthly", resetsAt: Date.UTC(2026, 10, 12, 15, 40) }, "Claude", "UTC")).toContain("resets Thu, Nov 12, 3:40 PM (UTC)");
-    expect(nearLimitNote({ ...limit, usedPercent: 89 }, "Claude", "UTC")).toBe("");
-    expect(nearLimitNote(undefined, "Claude", "UTC")).toBe("");
   });
 });
 

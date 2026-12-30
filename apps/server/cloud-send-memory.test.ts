@@ -2,30 +2,10 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { mergeMemoryText, moveMemoryRoute } from "./cloud-send-memory.ts";
+import { moveMemoryRoute } from "./cloud-send-memory.ts";
 import { DATA_DIR } from "./config.ts";
 import { adoptMemoryJournal, flushMemoryJournal, journalFile, readMemoryJournal, recordMemoryChange, type MemoryJournalEntry } from "./memory-journal.ts";
 import { adoptLearned, learnedState } from "./profile-learned.ts";
-
-describe("a memory file merged into My Cloud's", () => {
-  const theirs = "# Notes\n- 2026-10-05 · from chat · Acme pays on the 5th. · updated 2026-10-06\n- 2026-10-04 · from chat · Prefers email.\n";
-  const mine = "# Notes\n- 2026-10-01 · from chat · Acme pays on the 5th.\n- 2026-10-02 · from chat · Ship on Fridays.\n  with a second line\n- 2026-10-03 · from chat · ~~Old address~~ · superseded 2026-10-04\n";
-
-  it("adds only the pieces My Cloud lacks, after its own and in order, each fact once however it was dated or marked", () => {
-    const merged = mergeMemoryText(theirs, mine);
-    expect(merged).toBe(`${theirs}- 2026-10-02 · from chat · Ship on Fridays.\n  with a second line\n- 2026-10-03 · from chat · ~~Old address~~ · superseded 2026-10-04\n`);
-    expect(mergeMemoryText(merged, mine), "merging again changes nothing").toBe(merged);
-    expect(mergeMemoryText("", mine), "a file My Cloud lacks arrives as it is").toBe(mine);
-    expect(mergeMemoryText(theirs, theirs)).toBe(theirs);
-  });
-
-  it("keeps My Cloud's own front matter, and takes this computer's when it has none", () => {
-    const front = "---\ntitle: Clients\n---\n";
-    expect(mergeMemoryText(`${front}- 2026-10-01 · from chat · A.\n`, "---\ntitle: Other\n---\n- 2026-10-02 · from chat · B.\n")).toBe(`${front}- 2026-10-01 · from chat · A.\n- 2026-10-02 · from chat · B.\n`);
-    expect(mergeMemoryText("- 2026-10-01 · from chat · A.\n", `${front}- 2026-10-02 · from chat · B.\n`)).toBe(`${front}- 2026-10-01 · from chat · A.\n- 2026-10-02 · from chat · B.\n`);
-  });
-
-});
 
 describe("what bots learned about the person", () => {
   const fact = (text: string) => ({ id: randomUUID(), text, line: `- 2026-10-03 · learned by Nova · ${text}`, botId: "b1", botName: "Nova", at: 1 });

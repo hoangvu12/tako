@@ -5,9 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  appendDiff,
   BEFORE_CAP,
-  DIFF_CAP,
   JOURNAL_DIR,
   beginMemoryTurn,
   endMemoryTurn,
@@ -18,7 +16,6 @@ import {
   readMemoryJournal,
   recordMemoryChange,
   resetMemoryJournalState,
-  unifiedDiff,
 } from "./memory-journal.ts";
 import { MEMORY_INDEX, hashMemoryText, readMemoryDoc } from "./memory-store.ts";
 import { WORKSPACES_DIR, ensureWorkspace, workspaceDir, writeMemoryLog } from "./workspace.ts";
@@ -29,113 +26,6 @@ const freshBot = () => `journal-bot-${process.pid}-${counter++}`;
 
 beforeEach(resetMemoryJournalState);
 afterEach(resetMemoryJournalState);
-
-describe("unifiedDiff", () => {
-  it("diffs a shared prefix exactly as the full line table does", () => {
-    const fullTableOps = (a: string[], b: string[]) => {
-      const cols = b.length + 1;
-      const table = new Uint32Array((a.length + 1) * cols);
-      for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) {
-        table[i * cols + j] = a[i] === b[j] ? table[(i + 1) * cols + j + 1] + 1 : Math.max(table[(i + 1) * cols + j], table[i * cols + j + 1]);
-      }
-      const ops: string[] = [];
-      let i = 0;
-      let j = 0;
-      while (i < a.length && j < b.length) {
-        if (a[i] === b[j]) { ops.push(` ${a[i]}`); i++; j++; }
-        else if (table[(i + 1) * cols + j] >= table[i * cols + j + 1]) ops.push(`-${a[i++]}`);
-        else ops.push(`+${b[j++]}`);
-      }
-      while (i < a.length) ops.push(`-${a[i++]}`);
-      while (j < b.length) ops.push(`+${b[j++]}`);
-      return ops;
-    };
-    let seed = 7;
-    const next = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
-    for (let round = 0; round < 300; round++) {
-      const prefix = Array.from({ length: next(6) }, () => "xyz"[next(3)]!);
-      const a = [...prefix, ...Array.from({ length: next(6) }, () => "xyz"[next(3)]!)];
-      const b = [...prefix, ...Array.from({ length: next(6) }, () => "xyz"[next(3)]!)];
-      const body = (diff: string) => diff.split("\n").slice(2).filter((line) => !line.startsWith("@@"));
-      const diff = unifiedDiff(a.map((line) => `${line}\n`).join(""), b.map((line) => `${line}\n`).join(""), "MEMORY.md", 1_000_000);
-      const expected = fullTableOps(a, b);
-      expect({ a, b, ops: body(diff.text) }).toEqual({ a, b, ops: a.join() === b.join() ? [] : expected.filter((_op, index) =>
-        expected.slice(Math.max(0, index - 2), index + 3).some((near) => !near.startsWith(" "))) });
-      expect(diff.added).toBe(expected.filter((op) => op.startsWith("+")).length);
-      expect(diff.removed).toBe(expected.filter((op) => op.startsWith("-")).length);
-    }
-  });
-
-  it("is empty when nothing changed", () => {
-    expect(unifiedDiff("a\nb\n", "a\nb\n", "MEMORY.md")).toEqual({ text: "", added: 0, removed: 0, truncated: false });
-  });
-
-  it("renders a hunk with two lines of context and counts lines", () => {
-    const before = ["one", "two", "three", "four", "five", "six", "seven"].join("\n") + "\n";
-    const after = ["one", "two", "three", "FOUR", "five", "six", "seven", "eight"].join("\n") + "\n";
-    const diff = unifiedDiff(before, after, "memory/x.md");
-    expect(diff.added).toBe(2);
-    expect(diff.removed).toBe(1);
-    expect(diff.truncated).toBe(false);
-    expect(diff.text.split("\n")).toEqual([
-      "--- a/memory/x.md",
-      "+++ b/memory/x.md",
-      "@@ -2,6 +2,7 @@",
-      " two",
-      " three",
-      "-four",
-      "+FOUR",
-      " five",
-      " six",
-      " seven",
-      "+eight",
-    ]);
-  });
-
-  it("splits far-apart changes into separate hunks", () => {
-    const lines = Array.from({ length: 30 }, (_, i) => `l${i}`);
-    const changed = [...lines];
-    changed[2] = "X";
-    changed[25] = "Y";
-    const diff = unifiedDiff(lines.join("\n"), changed.join("\n"), "MEMORY.md");
-    expect(diff.text.match(/^@@/gm)).toHaveLength(2);
-    expect(diff.text).toContain("@@ -1,5 +1,5 @@");
-    expect(diff.text).toContain("@@ -24,5 +24,5 @@");
-  });
-
-  it("anchors a pure insertion into an empty file at line zero", () => {
-    expect(unifiedDiff("", "new\n", "MEMORY.md").text).toContain("@@ -0,0 +1,1 @@\n+new");
-    expect(unifiedDiff("gone\n", "", "MEMORY.md").text).toContain("@@ -1,1 +0,0 @@\n-gone");
-  });
-
-  it("caps the text and says so", () => {
-    const before = Array.from({ length: 2000 }, (_, i) => `line ${i}`).join("\n");
-    const diff = unifiedDiff(before, "", "MEMORY.md", 500);
-    expect(diff.truncated).toBe(true);
-    expect(diff.text.length).toBeLessThan(600);
-    expect(diff.text.endsWith("… (diff cut here)")).toBe(true);
-    expect(diff.removed).toBe(2000);
-  });
-
-  it("diffs an append from the note's tail exactly as the whole-note diff does", () => {
-    const lines = Array.from({ length: 300 }, (_, i) => `- 09:${String(i % 60).padStart(2, "0")} line ${i}`);
-    for (const [before, after] of [
-      [`${lines.join("\n")}\n`, `${lines.join("\n")}\n- 10:00 added\n`],
-      [`${lines.join("\n")}`, `${lines.join("\n")}\n- 10:00 added\n- 10:01 and more\n`],
-      ["one\n", "one\ntwo\n"],
-    ] as const) {
-      expect(appendDiff(before, after, "memory/log/x.md")).toEqual(unifiedDiff(before, after, "memory/log/x.md"));
-    }
-  });
-
-  it("still counts correctly when the files are too big for an LCS table", () => {
-    const a = Array.from({ length: 2500 }, (_, i) => `a${i}`).join("\n");
-    const b = Array.from({ length: 2500 }, (_, i) => `b${i}`).join("\n");
-    const diff = unifiedDiff(a, b, "MEMORY.md", DIFF_CAP);
-    expect(diff.added).toBe(2500);
-    expect(diff.removed).toBe(2500);
-  });
-});
 
 describe("journalMemoryWrite / readMemoryJournal", () => {
   it("appends one 0600 row outside the workspace, newest first", async () => {

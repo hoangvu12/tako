@@ -3,10 +3,8 @@
 import { z } from "zod";
 
 import {
-  DEFAULT_BOT_BODY, MASCOT_BODY_IDS, HALLOWEEN_BODY_IDS, LEGACY_BODY_IDS, mascotBodyOf, migrateBodyId, type MascotBodyId, type HalloweenBodyId, type LegacyBodyId,
+  DEFAULT_BOT_BODY, MASCOT_BODY_IDS, HALLOWEEN_BODY_IDS, LEGACY_BODY_IDS, migrateBodyId, type MascotBodyId, type HalloweenBodyId, type LegacyBodyId,
 } from "./body-migration.ts";
-
-export { DEFAULT_BOT_BODY };
 
 export type BotBodyId = MascotBodyId | HalloweenBodyId;
 
@@ -32,6 +30,3 @@ export const botBodySchema = z.enum([...BOT_BODY_IDS, ...LEGACY_BODY_IDS] as [st
 export function botBodyId(value: unknown): BotBodyId {
   return readBody(value) ?? DEFAULT_BOT_BODY;
 }
-
-/** The one of our bodies a stored id draws as; Halloween costumes are drawn on their own. */
-export const bodyShapeFor = mascotBodyOf;

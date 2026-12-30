@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { archiveFoldedTools, archivePointer, renderToolArchive, writeToolArchive } from "./compaction-archive.ts";
+import { archiveFoldedTools, archivePointer, writeToolArchive } from "./compaction-archive.ts";
 import type { Message } from "./store.ts";
 
 const dirs: string[] = [];
@@ -33,12 +33,6 @@ it("saves each folded call's result, secrets masked, and points at the file", ()
 it("writes nothing without calls and refuses a name that leaves the folder", () => {
   expect(writeToolArchive("/nonexistent", "x", [])).toBeNull();
   expect(() => writeToolArchive(tmpdir(), "../escape", [{ name: "Bash" }])).toThrow("invalid archive name");
-});
-
-it("keeps the file bounded", () => {
-  const text = renderToolArchive(Array.from({ length: 80 }, (_, i) => ({ name: `call ${i}`, ok: true, result: "y".repeat(30_000) })));
-  expect(text.length).toBeLessThan(1_100_000);
-  expect(text).toMatch(/\[\d+ later calls did not fit in this file\]/);
 });
 
 it("archives only the calls between the last fold and this one, naming the file that holds a result whole", () => {

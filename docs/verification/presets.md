@@ -29,7 +29,7 @@ The printed JSON line names the fixture's data directory and server log.
 ## Units
 
 ```sh
-pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts packages/shared/package-format.test.ts
+pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets.test.ts apps/server/package-import.test.ts
 ```
 
 - `apps/server/presets.test.ts` imports into a real store, skill store and memory
@@ -44,12 +44,10 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
 ## Renderer
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/team-import.test.ts apps/web/src/lib/create-configured-bot.test.ts
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/presets-ui.e2e.test.ts --silent=false
 ```
 
-The first command covers creation passing the preset and leaving its skills and
-notes to the server, and the preset file's import preview. The second owns a
+It owns a
 disposable `control-tako ui` app: **Templates → Import** of a preset file shows "Preset bots
 and skills · no section", and **Add presets** adds it. Screenshots go to
 `.tako-scratch/verify-evidence/presets-*.png`. CI runs it in the advisory
@@ -60,10 +58,10 @@ renderer smoke job next to the Share team recipe.
 On macOS (arm64) against disposable fixtures only: `pnpm typecheck`,
 `pnpm lint`, `pnpm i18n:check`, every command above (including the
 headless-renderer run with `TAKO_UI_E2E=1`),
-`apps/server/team-package-skills.e2e.test.ts`, `apps/server/bot-package.test.ts`,
+`apps/server/team-package-skills.e2e.test.ts`,
 `apps/server/index.test.ts`, `apps/server/request-auth.test.ts`,
-`apps/server/new-bot-defaults.test.ts`, `apps/server/new-bot-defaults.e2e.test.ts`,
-`apps/server/bot-setup.e2e.test.ts`, `apps/web/src/state/bot-creation.test.ts` and the
+`apps/server/new-bot-defaults.e2e.test.ts`,
+`apps/server/bot-setup.e2e.test.ts` and the
 Share team and New bot headless-renderer recipes passed; the presets
 headless recipe passed six runs in a row after its sidebar clicks learned to
 wait for a closing panel.

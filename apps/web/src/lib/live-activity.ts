@@ -35,10 +35,6 @@ function narration(value: string): string {
   return trimmed;
 }
 
-export function liveActivityLabel(message?: Message): string {
-  return liveActivityPhrases(message).phrases[0];
-}
-
 const ALTERNATES: Partial<Record<LocaleKey, LocaleKey[]>> = {
   "chat.activity.thinking": [
     "chat.activity.alt.mullingItOver",
@@ -88,10 +84,6 @@ export function liveActivityPhrases(message?: Message): LiveActivityPhrases {
     return phaseOf("chat.activity.thinking");
   }
   return toolActivityPhrases(message.tool);
-}
-
-export function activityStepLabel(tool: ActivityTool): string {
-  return toolActivityPhrases(tool).phrases[0];
 }
 
 const STEP_KEYS = { command: "chat.activity.runningNamed", web: "chat.activity.searchingWebFor", fetch: "chat.activity.readingSite" } as const;

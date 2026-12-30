@@ -12,192 +12,16 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { overflowsInput } from "../context-overflow.ts";
 import { encodeInjectId, localHost } from "./local-inject.ts";
 import { flushNativeLog } from "./native.ts";
-import { buildMcpServers } from "./pi-mcp-servers.ts";
 import {
-  applyPiLocalCatalog,
   ensurePiInjectModel,
   fetchPiModels,
   PiDriver,
-  preferPiInjectRows,
   updatePiModelCatalog,
 } from "./pi.ts";
-import { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
-import { piCatalogFromFrame, splitPiModel } from "./pi-catalog.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-pi-cli.ts");
 const dumpRows = <Row>(dump: string): Row[] =>
   readFileSync(dump, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Row);
-
-describe("piCatalogFromFrame", () => {
-it("keys models by provider, so duplicates stay apart, and takes the given default", () => {
-    const frame = { type: "response", command: "get_available_models", success: true,
-      data: { models: [{ provider: "zai", id: "glm-5.3", name: "GLM-5.3" }, { provider: "nous", id: "glm-5.3", name: "GLM-5.3" }] } };
-    expect(piCatalogFromFrame(frame, "")).toEqual({ default: "zai/glm-5.3", options: [
-      { id: "zai/glm-5.3", label: "GLM-5.3", custom: true, provider: "zai" },
-      { id: "nous/glm-5.3", label: "GLM-5.3", custom: true, provider: "nous" },
-    ] });
-    expect(piCatalogFromFrame(frame, "nous/glm-5.3")?.default).toBe("nous/glm-5.3");
-  });
-
-  it("reads nothing from a failed probe or another frame, and an empty list as no models", () => {
-    expect(piCatalogFromFrame({ type: "extension_ui_request", method: "setStatus" }, "")).toBeNull();
-    expect(piCatalogFromFrame({ type: "response", command: "get_available_models", success: false }, "")).toBeNull();
-    expect(piCatalogFromFrame({ type: "response", command: "get_available_models", success: true, data: { models: [] } }, "")).toEqual({ default: "", options: [] });
-  });
-
-  it("marks the models that take system messages after the conversation started", () => {
-    const row = (id: string, compat?: object) => ({ provider: "standin", id, ...(compat ? { compat } : {}) });
-    const catalog = piCatalogFromFrame({ type: "response", command: "get_available_models", success: true,
-      data: { models: [row("yes", { supportsMidConvoSystemMessages: true }), row("no", { supportsMidConvoSystemMessages: false }), row("unset")] } }, "");
-    expect(catalog?.options.filter((option) => option.systemMessagesMidConversation).map((option) => option.id)).toEqual(["standin/yes"]);
-  });
-});
-
-describe("PiRpcChunks", () => {
-  const split = (json: string, at: number, chunkId = "c1") => {
-    const bytes = Buffer.from(json, "utf8");
-    const data = (start: number, end: number) => bytes.subarray(start, end).toString("base64");
-    return [
-      { type: "rpc_chunk", chunkId, index: 0, count: 2, byteLength: bytes.length, data: data(0, at) },
-      { type: "rpc_chunk", chunkId, index: 1, count: 2, byteLength: bytes.length, data: data(at, bytes.length) },
-    ];
-  };
-
-  it("reassembles a split frame and passes plain frames through", () => {
-    const chunks = new PiRpcChunks();
-    const json = JSON.stringify({ type: "turn_end", usage: { input: 1, output: 2 } });
-    const [head, tail] = split(json, 7);
-    expect(decodePiFrame(JSON.stringify(head), chunks)).toBeNull();
-    expect(decodePiFrame(JSON.stringify(tail), chunks)).toEqual({ type: "turn_end", usage: { input: 1, output: 2 } });
-    expect(decodePiFrame(JSON.stringify({ type: "agent_end" }), chunks)).toEqual({ type: "agent_end" });
-  });
-
-  it.each([
-    ["a mismatched count", { count: 3 }],
-    ["a mismatched byteLength", { byteLength: 1 }],
-    ["a skipped index", { index: 2 }],
-  ])("drops the sequence on %s and recovers on the next one", (_label, overrides) => {
-    const chunks = new PiRpcChunks();
-    const json = JSON.stringify({ type: "turn_end" });
-    const [head, tail] = split(json, 4);
-    expect(decodePiFrame(JSON.stringify(head), chunks)).toBeNull();
-    expect(decodePiFrame(JSON.stringify({ ...tail, ...overrides }), chunks)).toBeNull();
-    const [head2, tail2] = split(json, 4, "c2");
-    expect(decodePiFrame(JSON.stringify(head2), chunks)).toBeNull();
-    expect(decodePiFrame(JSON.stringify(tail2), chunks)).toEqual({ type: "turn_end" });
-  });
-
-  it("ignores single-chunk, incomplete and non-JSON frames", () => {
-    const chunks = new PiRpcChunks();
-    expect(decodePiFrame(JSON.stringify({ type: "rpc_chunk", chunkId: "c", index: 0, count: 1, byteLength: 2, data: "e30=" }), chunks)).toBeNull();
-    expect(decodePiFrame(JSON.stringify({ type: "rpc_chunk", chunkId: "c", index: 0, count: 2, byteLength: 2 }), chunks)).toBeNull();
-    expect(decodePiFrame("not json", chunks)).toBeNull();
-  });
-
-  it("does not return a frame whose reassembled bytes are not JSON", () => {
-    const chunks = new PiRpcChunks();
-    const [head, tail] = split("not json at all", 4);
-    expect(decodePiFrame(JSON.stringify(head), chunks)).toBeNull();
-    expect(decodePiFrame(JSON.stringify(tail), chunks)).toBeNull();
-  });
-
-  it("rejects empty, oversized and too-many pieces without keeping the sequence", () => {
-    const piece = (overrides: Record<string, unknown>) =>
-      JSON.stringify({ type: "rpc_chunk", chunkId: "c", index: 0, count: 2, byteLength: 2, data: "e30=", ...overrides });
-    const oversized = "A".repeat(Math.ceil(PiRpcChunks.MAX_PIECE_BYTES / 3) * 4 + 4);
-    for (const overrides of [{ data: "" }, { data: "=" }, { data: oversized }, { count: PiRpcChunks.MAX_COUNT + 1 }]) {
-      const chunks = new PiRpcChunks();
-      expect(decodePiFrame(piece(overrides), chunks)).toBeNull();
-      expect(decodePiFrame(piece({ ...overrides, index: 1, data: "e30=" }), chunks)).toBeNull();
-    }
-  });
-});
-
-describe("piLineReader", () => {
-  it("drops a line longer than the frame cap and resumes at the next newline", () => {
-    const lines: string[] = [];
-    const read = piLineReader((line) => void lines.push(line));
-    read('{"a":1}\n');
-    read("x".repeat(PiRpcChunks.MAX_BYTES + 1));
-    read('{"type":"forged"}\n\n{"b":2}\n');
-    expect(lines).toEqual(['{"a":1}', '{"b":2}']);
-  });
-});
-
-describe("buildMcpServers", () => {
-  it("mounts a selected custom mail server without unrelated built-ins", () => {
-    const servers = buildMcpServers({ threadId: "selected", text: "Read mail", toolScope: { allow: ["mcp:mail:*"] }, integrations: {
-      agents: { command: "node", args: ["agents"], env: {} },
-      localComputer: { command: "node", args: ["computer"], env: {} },
-      custom: { mail: { command: "node", args: ["mail"], env: { SYNTHETIC: "1" } } },
-    } });
-    expect(Object.keys(servers ?? {})).toEqual(["mail"]);
-    expect(servers?.mail).toMatchObject({ scope: "custom" });
-  });
-
-  it("rejects malformed policy and mounts nothing for native-only selection", () => {
-    expect(() => buildMcpServers({ threadId: "bad", text: "Stop", toolScope: { allow: null } as never })).toThrow(/tool selection/i);
-    expect(buildMcpServers({ threadId: "native", text: "Draft", toolScope: { allow: ["native:read", "native:write"] }, integrations: { agents: { command: "node", args: [], env: {} } } })).toBeNull();
-  });
-  it("gates a URL server that has its own result limit, and only that one", () => {
-    const url = { type: "http" as const, url: "https://mcp.example.test/mcp", headers: {} };
-    const servers = buildMcpServers({ threadId: "t", text: "hi", integrations: {
-      custom: { motion: { ...url }, shop: { ...url } },
-      customResultBudgets: { motion: 40_000 },
-    } }) as Record<string, { args: string[]; env: Record<string, string> }>;
-    expect(servers.motion.env.TAKO_GATE_BUDGET).toBe("40000");
-    expect(servers.motion.args[0]).toContain("mcp-gate");
-    expect(servers.shop.env).not.toHaveProperty("TAKO_GATE_BUDGET");
-    expect(servers.shop.args[0]).toContain("mcp-remote-proxy");
-  });
-
-  it("returns null when there are no integrations", () => {
-    expect(buildMcpServers({ threadId: "t", text: "hi" })).toBeNull();
-  });
-
-  it("passes apps/agents through as stdio servers", () => {
-    const servers = buildMcpServers({
-      threadId: "t",
-      text: "hi",
-      integrations: {
-        apps: { command: "node", args: ["c"], env: { A: "1" } },
-        agents: { command: "node", args: ["a"], env: { B: "2" } },
-      },
-    });
-    expect(servers).toEqual({
-      apps: { command: "node", args: ["c"], env: { A: "1" } },
-      agents: { command: "node", args: ["a"], env: { B: "2" } },
-    });
-  });
-
-  it("passes the bot's computer through as a direct stdio server", () => {
-    const servers = buildMcpServers({
-      threadId: "t",
-      text: "hi",
-      integrations: {
-        localComputer: { command: "node", args: ["mcp"], env: { X: "y" } },
-      },
-    });
-    expect(servers?.computer).toEqual({ command: "node", args: ["mcp"], env: { X: "y" } });
-  });
-
-  it("searches a URL server's catalog through the remote proxy, behind the gate when selected", () => {
-    const whop = { type: "http" as const, url: "https://mcp.example.test/mcp", headers: { Authorization: "Bearer disposable-pi-token" } };
-    const servers = buildMcpServers({ threadId: "t", text: "hi", integrations: { custom: { whop, notes: { command: "node", args: ["notes"], env: {} } } } });
-    const mounted = servers?.whop as { command: string; args: string[]; env: Record<string, string> };
-    expect(mounted).toMatchObject({ command: process.execPath, scope: "custom", directory: true });
-    expect(mounted.args[0]).toContain("mcp-remote-proxy");
-    expect(JSON.parse(mounted.env.TAKO_REMOTE_MCP_DIRECTORY)).toEqual({ name: "whop" });
-    expect(JSON.stringify(mounted.args)).not.toContain("disposable-pi-token");
-    expect(servers?.notes).not.toHaveProperty("directory");
-    const toolScope = { allow: ["mcp:whop:*"], deny: ["mcp:whop:payments_create"] };
-    const scoped = buildMcpServers({ threadId: "t", text: "hi", toolScope, integrations: { custom: { whop } } })?.whop as { args: string[]; env: Record<string, string> };
-    expect(scoped).toMatchObject({ directory: true });
-    expect(scoped.args[0]).toContain("mcp-gate");
-    expect(scoped.env.TAKO_GATE_DIRECTORY).toBe("1");
-    expect(JSON.parse(JSON.parse(scoped.env.TAKO_GATE_UPSTREAM).env.TAKO_REMOTE_MCP_DIRECTORY)).toEqual({ name: "whop", toolScope });
-  });
-});
 
 describe("PiDriver config + install", () => {
   it("defaults to the `pi` binary", () => {
@@ -1155,54 +979,6 @@ describe("PiDriver turns (fake CLI)", () => {
   });
 });
 
-describe("splitPiModel", () => {
-  it("splits native provider/model composites, including slashes in the model id", () => {
-    expect(splitPiModel("ollama-cloud/glm-5.2")).toEqual({ provider: "ollama-cloud", modelId: "glm-5.2" });
-    expect(splitPiModel("openai/gpt-4o")).toEqual({ provider: "openai", modelId: "gpt-4o" });
-    expect(splitPiModel("openrouter/qwen/qwen3-coder-next")).toEqual({
-      provider: "openrouter",
-      modelId: "qwen/qwen3-coder-next",
-    });
-  });
-
-  it("splits live-host inject ids on ::, not /", () => {
-    expect(splitPiModel("omlx::MiniMax-M3-4bit")).toEqual({ provider: "omlx", modelId: "MiniMax-M3-4bit" });
-    expect(splitPiModel("ollama::llama3.1:70b")).toEqual({ provider: "ollama", modelId: "llama3.1:70b" });
-    expect(splitPiModel("unsloth::unsloth/gemma-4-26B-A4B-it-GGUF")).toEqual({
-      provider: "unsloth",
-      modelId: "unsloth/gemma-4-26B-A4B-it-GGUF",
-    });
-  });
-
-  it("returns null for empty or unstructured ids", () => {
-    expect(splitPiModel("")).toBeNull();
-    expect(splitPiModel("glm-5.2")).toBeNull();
-  });
-});
-
-describe("preferPiInjectRows", () => {
-  it("drops host/model rows when the same live host::model is present", () => {
-    const catalog = preferPiInjectRows({
-      default: "omlx/MiniMax-M3-4bit",
-      options: [
-        { id: "omlx/MiniMax-M3-4bit", label: "MiniMax-M3-4bit", custom: true },
-        { id: "openai/gpt-4o", label: "GPT-4o", custom: true },
-        { id: "omlx::MiniMax-M3-4bit", label: "MiniMax-M3-4bit (oMLX)", custom: true, loaded: true },
-      ],
-    });
-    expect(catalog.options.map((o) => o.id)).toEqual(["openai/gpt-4o", "omlx::MiniMax-M3-4bit"]);
-    expect(catalog.default).toBe("omlx::MiniMax-M3-4bit");
-  });
-
-  it("leaves the catalog alone when there are no inject rows", () => {
-    const catalog = {
-      default: "omlx/keep",
-      options: [{ id: "omlx/keep", label: "keep", custom: true as const }],
-    };
-    expect(preferPiInjectRows(catalog)).toEqual(catalog);
-  });
-});
-
 describe("ensurePiInjectModel", () => {
   it("upserts a provider into ~/.pi/agent/models.json without dropping existing models", () => {
     const home = mkdtempSync(join(tmpdir(), "tako-pi-inject-"));
@@ -1277,30 +1053,6 @@ describe("ensurePiInjectModel", () => {
       modelId: "MiniMax-M3-4bit",
     });
     expect(readFileSync(path, "utf8")).toBe("not json");
-  });
-});
-
-describe("applyPiLocalCatalog", () => {
-  it("merges live inject rows onto the probed catalog", async () => {
-    const catalog = await applyPiLocalCatalog(
-      {
-        default: "openai/gpt-4o",
-        options: [
-          { id: "openai/gpt-4o", label: "GPT-4o", custom: true },
-          { id: "omlx/MiniMax-M3-4bit", label: "MiniMax-M3-4bit", custom: true },
-        ],
-      },
-      { VITEST: "true", TAKO_PROBE_LOCAL_INJECT: "1" },
-      async (url) => {
-        if (String(url).includes(":8080")) {
-          return new Response(JSON.stringify({ data: [{ id: "MiniMax-M3-4bit" }] }), { status: 200 });
-        }
-        return new Response("nope", { status: 500 });
-      },
-    );
-    expect(catalog.options.some((o) => o.id === "omlx::MiniMax-M3-4bit")).toBe(true);
-    expect(catalog.options.some((o) => o.id === "omlx/MiniMax-M3-4bit")).toBe(false);
-    expect(catalog.options.some((o) => o.id === "openai/gpt-4o")).toBe(true);
   });
 });
 

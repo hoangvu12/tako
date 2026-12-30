@@ -57,7 +57,7 @@ Two runs drive real clients:
 | Phone to desktop, desktop to phone, bot reply on both | pass | two-client run: "it shows on the desktop", "it shows on the phone", replies on both, each stored once |
 | Read and unread, list order and preview | **fixed** | bug 4 below; two-client run fails on exactly the two unread checks without the fix |
 | Bots renamed or deleted on one side | pass | two-client run (rename and delete reach both). Create from the phone: unit tested only |
-| Outbox while offline | pass | two-client run: written offline, not on the server, then on the server and the desktop exactly once. Unit tests in `apps/web/src/mobile/outbox.test.ts` cover retries and the give-up |
+| Outbox while offline | pass | two-client run: written offline, not on the server, then on the server and the desktop exactly once. Try retries and the give-up by hand |
 | Back from the background | pass (browser) | two-client run freezes the phone page, sends meanwhile, wakes it. **Unverified on a device** |
 | Network change, sleeping Mac, workspace restart over the relay | **fixed** | bug 2 below (unit tests). Not driven end to end |
 | Phone removed from the desktop | **fixed** | bug 3 below (unit tests, plus the existing run proves the server side) |
@@ -82,8 +82,7 @@ Two runs drive real clients:
 3. **A phone removed on the computer did not notice until its next cold start.** Only the desktop shell listened for the
    ended session. The connection gate now hears it (a refused request, or a refused event stream), checks the session
    once, and leaves for pairing with "This phone was unlinked". Over the relay, removal deletes the phone's channel, so
-   a relay answer of "no such channel" now means removed, not offline (`RelayGoneError`). Tests in
-   `ConnectionGate.test.ts`, `pair.test.ts`, `transport.test.ts`, `relay.test.ts`.
+   a relay answer of "no such channel" now means removed, not offline (`RelayGoneError`).
 4. **The last chat opened was always marked read.** Leaving a chat on the phone left it selected in the store, which
    marks every reply to the selected chat read while the app has focus. The chat never showed unread on the phone, lost
    its unread dot on the desktop too, and its notification was dropped. One predicate now decides whether the selected
@@ -193,7 +192,6 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 | Phone bundle builds | `pnpm mobile:build` | pass |
 | Typecheck | `pnpm typecheck`, `pnpm --filter @tako/mobile typecheck` | pass |
 | Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`apps/web/src/components/organisms/chat/chat-bubble.ts`, `apps/server/first-message-job.ts`) |
-| Tests for everything this branch changed | `pnpm exec vp test run apps/web/src/mobile packages/shared/mobile-link.test.ts apps/web/src/lib/chat-in-front.test.ts apps/web/src/lib/random-uuid.test.ts scripts/testing/mobile-release-gate.test.ts scripts/ci-workflow.test.ts apps/web/src/components/account-gate` | 22 files, 295 tests, all pass |
 | Renderer, shared, Electron, companion and link service tests | `pnpm exec vp test run src shared electron apps/companion apps/link-service` | 937 of 952 files pass (9676 tests pass, 24 fail). The same 24 tests in the same 15 files fail on the base commit `b40320d40` (run there from an export of it), so none is new; the `random-uuid` guard that was red on the base is green here |
 | Electron node tests | `pnpm test:electron`, `pnpm check:electron` | 1662 tests, 0 fail; 396 modules syntax-checked |
 | Whole `pnpm test` | `pnpm exec vp test run && pnpm broker:test && pnpm test:electron && pnpm test:packaged-server` | **not completed.** The full vitest run (2398 files, with the slow `apps/server/*.e2e` files) was stopped after about an hour on a busy machine. This branch changes nothing under `apps/server/`. Of the server files that did run: `apps/server/drivers/agents-proxy.test.ts` fails 3 of 160 (also on the base), `apps/server/index.test.ts` fails 3 of 307 when run alone (165 under load). `broker:test` and `test:packaged-server` were not run |

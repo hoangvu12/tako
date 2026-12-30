@@ -22,5 +22,3 @@ export function importFirst({ completedAt, lastOpenAt, bots, now = Date.now() }:
   const cameBack = lastOpenAt !== null && now - lastOpenAt >= AWAY_FOR_MS;
   return isNew || cameBack;
 }
-
-export function resetPreviousOpenForTests() { previousOpen = undefined; }
