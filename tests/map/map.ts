@@ -85,6 +85,27 @@ export const MAP = {
       "H3.1": ["A mailbox is connected, and a bot reads a mail in it", "Its answer arrives in the conversation it answers"],
     },
   },
+  "T-G5": {
+    says: "A card is answered once, by the person, and never by itself",
+    code: [
+      "apps/server/permissions", "apps/server/auto-approve.ts", "apps/server/host/ask-cards.ts", "apps/server/host/run-approvals.ts", "apps/server/drivers/chat-tool-approval.ts", "apps/server/purchase", "apps/server/email/cards.ts",
+      "apps/server/routes/bot-messages.ts", "apps/server/script-", "apps/server/action-catalog", "apps/server/check-in/offers", "apps/server/routes/job-offers.ts", "packages/shared/declined-sends.ts", "packages/shared/typed-yes.ts", "packages/shared/live-approval.ts",
+    ],
+    cases: {
+      "G4.2": ["Allowed on two devices at the same moment, the step runs once", "Denied on one device and then allowed on the other, it does not run"],
+      "G4.3": [
+        "Nobody answers a card: the step does not run, not even with a yes that comes too late",
+        "The person stops the bot while a card is open: the step does not run",
+        "Tako is killed while a card is open: the step does not run",
+      ],
+      "G4.4": ["A typed yes allows the step on the card in front of it", "It allows no older card", "It allows no purchase", "It sends no draft"],
+      "F6.1": [
+        "Start pressed on two devices at the same moment, the offered job runs once",
+        "Pressed while the bot is at work, and killed before the job began: the card opens again, and Start runs it",
+      ],
+      "G4.6": ["After Deny the bot tries the same step again, also in a script: it is refused without a new card", "Once the person has written again, it may ask again"],
+    },
+  },
   "T-I1": {
     says: "A saved password or key does its work, and stands nowhere",
     code: [

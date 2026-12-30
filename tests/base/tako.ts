@@ -127,6 +127,10 @@ export class Tako {
     return [...Object.entries(said).filter(([, text]) => text.includes(words)).map(([place]) => place), ...filesWith(words, this.#folder)];
   }
 
+  async personOnAnotherDevice(): Promise<Person> {
+    return new Person(this.#url, this.#live, this.#ai, await this.#signsAPersonIn(), this.person.webAi);
+  }
+
   async connects(mailbox: PretendMailbox): Promise<void> {
     const { said } = await this.answersAProgram("POST", "/api/email/accounts", await mailbox.opens());
     if (!(said as { sending?: { ok: boolean } }).sending?.ok) throw new Error(`the mailbox was not connected: ${JSON.stringify(said)}`);

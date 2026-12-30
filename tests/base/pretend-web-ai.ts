@@ -32,17 +32,26 @@ class TurnOverTheWeb implements Turn {
   }
 
   says(text: string): void {
-    this.#calls("send_message", { text, end_turn: true });
+    if (this.#offered("send_message")) this.#calls("send_message", { text, end_turn: true });
+    else this.#streams({ content: text }, "stop");
+  }
+
+  #offered(tool: string): string | undefined {
+    return this.#tools.find((name) => name.endsWith(`_${tool}`));
   }
 
   #calls(tool: string, input: Record<string, unknown>): string {
     const id = `call-${++TurnOverTheWeb.#made}`;
-    const offered = this.#tools.find((name) => name.endsWith(`_${tool}`));
+    const offered = this.#offered(tool);
     const asked = offered ? { name: offered, arguments: JSON.stringify(input) } : { name: "agents_use_tool", arguments: JSON.stringify({ name: tool, arguments: input }) };
+    this.#streams({ tool_calls: [{ index: 0, id, type: "function", function: asked }] }, "tool_calls");
+    return id;
+  }
+
+  #streams(said: Record<string, unknown>, ending: "stop" | "tool_calls"): void {
     const frame = (delta: Record<string, unknown>, finish_reason: string | null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     this.#reply.writeHead(200, { "content-type": "text/event-stream" });
-    this.#reply.end(frame({ tool_calls: [{ index: 0, id, type: "function", function: asked }] }, null) + frame({}, "tool_calls") + "data: [DONE]\n\n");
-    return id;
+    this.#reply.end(frame(said, null) + frame({}, ending) + "data: [DONE]\n\n");
   }
 }
 

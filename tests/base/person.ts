@@ -11,6 +11,7 @@ const NEWEST_WELCOME = 1_000;
 export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string }
 interface Run { routineName: string; status: string }
+interface OfferedJob { messageId: string; offerId: string }
 interface Wait { id: string; label: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
 export interface SignIn { authorization: string }
@@ -20,19 +21,36 @@ export class Person {
   readonly #live: LiveConnection;
   readonly #ai: PretendAi;
   readonly #signIn: SignIn;
-  readonly #webAi: string;
+  readonly webAi: string;
 
   constructor(url: string, live: LiveConnection, ai: PretendAi, signIn: SignIn, webAi: string) {
     this.#url = url;
     this.#live = live;
     this.#ai = ai;
     this.#signIn = signIn;
-    this.#webAi = webAi;
+    this.webAi = webAi;
   }
 
   async makesBot(name: string, answers: Answers, ai: "web" | "program" = "web"): Promise<WireBot> {
-    const modelSelection = { instanceId: ai === "web" ? this.#webAi : "claude", model: this.#ai.learns(answers) };
+    const modelSelection = { instanceId: ai === "web" ? this.webAi : "claude", model: this.#ai.learns(answers) };
     return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection })).bot;
+  }
+
+  async turnsTheCheckInOn(answers: Answers): Promise<WireBot> {
+    const { bots } = await this.asks<{ bots: WireBot[] }>("GET", "/api/bots");
+    const mainBot = bots.find(({ defaultBot }) => defaultBot)!;
+    await this.asks("PATCH", `/api/bots/${mainBot.id}`, { modelSelection: { instanceId: this.webAi, model: this.#ai.learns(answers) } });
+    await this.asks("PATCH", "/api/check-in", { enabled: true, looksPerDay: 3 });
+    return mainBot;
+  }
+
+  async isOfferedAJob(bot: WireBot): Promise<OfferedJob> {
+    return await this.#live.until(`${bot.name} offers a job`, async () => (await this.chatWith(bot)).flatMap(({ id, card }) => (card?.jobOffer?.offers ?? [])
+      .filter(({ state }) => state === "open").map((offer) => ({ messageId: id, offerId: offer.id })))[0]);
+  }
+
+  async startsTheJob(bot: WireBot, { messageId, offerId }: OfferedJob): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/job-offers/${messageId}/${offerId}/start`);
   }
 
   async opensTheApp(): Promise<Page> {
@@ -85,6 +103,10 @@ export class Person {
     await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, revision, behavior: "allow" });
   }
 
+  async typesYes(bot: WireBot, { requestId }: OptionCardData): Promise<void> {
+    await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow", typedYes: "yes" });
+  }
+
   async saysNo(bot: WireBot, { requestId }: OptionCardData): Promise<void> {
     await this.asks("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "deny" });
   }
@@ -98,6 +120,10 @@ export class Person {
       const card = (await this.chatWith(bot)).find((message) => message.card?.requestId === requestId)?.card;
       return card && isShown(card) && card;
     });
+  }
+
+  async stops(bot: WireBot): Promise<void> {
+    await this.asks("POST", `/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId });
   }
 
   async choosesMode(mode: "auto" | "full" | "supervised"): Promise<void> {

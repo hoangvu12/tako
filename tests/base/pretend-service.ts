@@ -40,6 +40,7 @@ export class PretendService {
 
   holdsItsNextAnswer(): void {
     this.#mayAnswerNext = new Promise(() => {});
+    this.#gotOne = Promise.withResolvers();
   }
 
   async getsOne(): Promise<void> {

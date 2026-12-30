@@ -92,6 +92,12 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Choose what the AI that checks steps does.** It allows every step until `tako.checkingAi.fromNowOn("never answers")`.
   With `"goes by the rules and the person's words"` a rule covers a step that holds the words the rule has in quotes, and a
   mail may go when each of its words and addresses stands in what the person wrote last. All else it stops.
+- **Answer a card.** `person.saysYes(bot, card)`, `saysNo`, `typesYes` (the typed "yes"), and `person.stops(bot)` is Stop. For a
+  second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too.
+- **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it
+  hands in with `check_in_hand_in`) and one for `"a report from your check-in"` (it writes with `check_in_message`). It comes at
+  8:00, 13:00 and 17:00, so start the server just before and use `clock.goesOnTo`. The person must have written to some bot
+  first, else the check-in only asks what they do. `offered-jobs.integration.test.ts` shows it whole.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
 
 ## See it red once
