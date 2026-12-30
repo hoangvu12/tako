@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoice, type OwnVoiceCard, type OwnVoicesAndWorks, type OwnVoiceWork, type Part } from "../../../../packages/shared/own-voices.ts";
+import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoice, type OwnVoiceCard, type OwnVoiceMissing, type OwnVoicesAndWorks, type OwnVoiceWork, type Part } from "../../../../packages/shared/own-voices.ts";
 import type { VoiceListId, VoicesInUse } from "../../../../packages/shared/wire.ts";
 import { voicePrintsOf } from "../../local-voice/likeness.ts";
 import { NEUTTS_VOICE_MAKER, POKKA, POKKA_MINI, type LocalShelf } from "../../local-voice/shelf.ts";
@@ -14,7 +14,7 @@ import { createBestCopy } from "./best-copy.ts";
 import { dictationForCopying, type DictationDeps } from "./dictation.ts";
 import { voicesOfOtherComputers, type OtherComputersParts } from "./other-computers.ts";
 import { toReadIn } from "./sentences.ts";
-import { canCopy, createOwnVoiceFiles, type Copy, type OwnVoiceFilesParts, type SavedVoice } from "./voices.ts";
+import { canCopy, createOwnVoiceFiles, isOwnVoice, type Copy, type OwnVoiceFilesParts, type SavedVoice } from "./voices.ts";
 import { createOwnVoiceWorks, WorkRefused, type OwnVoiceWorks } from "./works.ts";
 import { writeDown } from "./write-down.ts";
 
@@ -170,9 +170,10 @@ export function createOwnVoices({ dir, shelf, dictation: dictationParts, onCompu
       },
     },
     saidIn: async (id: string): Promise<string | undefined> => (await elsewhere.find(id))?.saidIn(id),
-    async modelsFor(id: string): Promise<readonly CopyingModelId[] | undefined> {
+    async modelsFor(id: string): Promise<readonly CopyingModelId[] | OwnVoiceMissing | undefined> {
+      if (!isOwnVoice(id)) return undefined;
       const files = await elsewhere.find(id), voice = files?.get(id);
-      return voice && [voice.madeWith, ...files!.worksWith(voice)];
+      return voice ? [voice.madeWith, ...files!.worksWith(voice)] : elsewhere.whyMissing(id);
     },
     changedOn: elsewhere.changedOn,
     start(keysRead: Promise<void>): void {

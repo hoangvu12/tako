@@ -315,6 +315,10 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     const sample = Buffer.from(await (await ask("POST", `threads/${threadId}/voice-sample`, { voice: copies.get("pokka-mini") })).arrayBuffer());
     expect(await wordsIn(sample.subarray(WAV_HEADER))).toContain("how i sound");
     expect(await inUse()).toBeNull();
+    await ask("PUT", "voice/presets/in-use", { id: "pokka-mini" });
+    const unknown = await answerTo("POST", `threads/${threadId}/voice-sample`, { voice: "own-of-nobody" });
+    expect([unknown.status, await unknown.json()], "no other voice is played in its place").toMatchObject([409, { code: "own-voice-gone" }]);
+    await ask("PUT", "voice/presets/in-use", { id: null });
     const id = await bring(said, "pokka-mini", "first.wav");
     await once(id, "waiting-for-yes");
     await press(id, "pokka-mini");

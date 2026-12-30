@@ -33,6 +33,9 @@ export interface OwnVoice {
   usedBy: readonly { botId: string; name: string }[];
 }
 
+/** The `code` of a refused play button. "own-voice-away": a computer that may have the voice is off or gives no answer. "own-voice-gone": every computer answered that it has none. */
+export type OwnVoiceMissing = "own-voice-away" | "own-voice-gone";
+
 /** Seconds into the recording. */
 export interface Part { from: number; to: number }
 

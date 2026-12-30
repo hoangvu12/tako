@@ -13,17 +13,17 @@ const made = (madeAt: number): SavedVoice => ({ id: ID, name: "Ada", madeWith: "
 const newer = (madeAt: number) => ({ state: "newer", voice: made(madeAt), sound: "AAAA" });
 
 describe("a voice made on another of the person's computers", () => {
-  let dir: string, answers: Record<string, () => Promise<unknown>>;
+  let dir: string, answers: Record<string, () => Promise<unknown>>, off: Set<string>;
   const filesIn = (folder: string) => createOwnVoiceFiles({ dir: folder, neuttsVoiceMaker: () => "", writeDown: async () => "", log: () => {} });
   const start = () => {
     const link: ReturnType<OtherComputersParts["link"]> = {
-      devices: () => Object.keys(answers).map((id) => ({ id, name: id, alwaysOn: true, self: false, online: true })),
+      devices: () => Object.keys(answers).map((id) => ({ id, name: id, alwaysOn: true, self: false, online: !off.has(id) })),
       call: async (deviceId, { output }) => output.parse(await answers[deviceId]!()),
       handle: () => {},
     };
     return voicesOfOtherComputers({ dir: path.join(dir, "elsewhere"), link: () => link, here: filesIn(path.join(dir, "here")), filesIn });
   };
-  beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), "tako-elsewhere-")); });
+  beforeEach(() => { off = new Set(); dir = mkdtempSync(path.join(tmpdir(), "tako-elsewhere-")); });
   afterEach(() => removeTempDir(dir));
 
   it("is there as soon as one computer brings it, while another one never answers", async () => {
@@ -38,6 +38,16 @@ describe("a voice made on another of the person's computers", () => {
     for (let at = 0; at < 4; at += 1) expect(await elsewhere.find(ID)).toBeUndefined();
     expect(asked).toBe(2);
     expect(elsewhere.mayBeThere(ID)).toBe(false);
+    expect(elsewhere.whyMissing(ID)).toBe("own-voice-gone");
+  });
+
+  it("is away while its computer is off, also when all others have none, and is brought once that is back", async () => {
+    answers = { home: async () => newer(1), laptop: async () => NONE };
+    off.add("home");
+    const elsewhere = start();
+    for (let at = 0; at < 2; at += 1) expect([await elsewhere.find(ID), elsewhere.whyMissing(ID)]).toEqual([undefined, "own-voice-away"]);
+    off.delete("home");
+    expect((await elsewhere.find(ID))?.get(ID)?.name).toBe("Ada");
   });
 
   it("stays deleted when an older answer with the voice comes late", async () => {

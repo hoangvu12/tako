@@ -56,4 +56,11 @@ describe("a bot on another computer that is asked to copy a voice", { timeout: 9
     await expect.poll(card, POLL).toMatchObject({ ended: { as: "cancelled", name: "Ada" } });
     events.close();
   });
+
+  it("refuses to play a voice whose computer is off, and says so when it was deleted", async () => {
+    const { bot } = (await ask<{ bot: WireBot }>(there, "POST", "bots", { name: "Moss" })).body, play = (voice: string) => ask(there, "POST", `threads/${bot.threadId}/voice-sample`, { voice });
+    expect(await play("own-deleted")).toMatchObject({ status: 409, body: { code: "own-voice-gone" } });
+    await here.stop();
+    await expect.poll(async () => (await play("own-ada")).body, POLL).toMatchObject({ code: "own-voice-away" });
+  });
 });
