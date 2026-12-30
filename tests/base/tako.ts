@@ -29,6 +29,8 @@ export interface TakoSettings {
   offers?: PretendApp;
 }
 
+type SignedIn = "with a token" | "in the app's window" | "for chats only";
+
 const END_OF_LOG = 3_000;
 
 const LONGEST_FIRST_START_OF_CHROME_MS = 60_000;
@@ -82,11 +84,11 @@ export class Tako {
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
-    const signIn = await this.#signsAPersonIn();
-    const connection = await new Person(this.#url, this.#live, this.#ai, signIn, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
+    const signIn = await this.#signsAPersonIn("with a token");
+    const connection = await new Person(this.address, this.#live, this.#ai, signIn, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
       displayName: "Pretend AI", url: await this.#webAi.opens(), key: "pretend-key", models: this.#ai.models,
     });
-    this.person = new Person(this.#url, this.#live, this.#ai, signIn, connection.instanceId);
+    this.person = new Person(this.address, this.#live, this.#ai, signIn, connection.instanceId);
     if (this.#settings.botsHaveABrowser) await this.person.asks("PATCH", "/api/config", { browserEngine: { egress: { localNetwork: true } } });
   }
 
@@ -118,7 +120,7 @@ export class Tako {
   }
 
   async answersAProgram(method: string, address: string, body: unknown): Promise<{ status: number; said: unknown }> {
-    const response = await fetch(this.#url + address, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(this.address + address, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: response.status, said: await response.json() };
   }
 
@@ -132,8 +134,8 @@ export class Tako {
     return [...Object.entries(said).filter(([, text]) => text.includes(words)).map(([place]) => place), ...filesWith(words, this.#folder)];
   }
 
-  async personOnAnotherDevice(): Promise<Person> {
-    return new Person(this.#url, this.#live, this.#ai, await this.#signsAPersonIn(), this.person.webAi);
+  async personOnAnotherDevice(signedIn: SignedIn = "with a token"): Promise<Person> {
+    return new Person(this.address, this.#live, this.#ai, await this.#signsAPersonIn(signedIn), this.person.webAi);
   }
 
   async connects(mailbox: PretendMailbox): Promise<void> {
@@ -141,14 +143,15 @@ export class Tako {
     if (!(said as { sending?: { ok: boolean } }).sending?.ok) throw new Error(`the mailbox was not connected: ${JSON.stringify(said)}`);
   }
 
-  async #signsAPersonIn(): Promise<SignIn> {
-    const opened = await this.answersAProgram("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
+  async #signsAPersonIn(signedIn: SignedIn): Promise<SignIn> {
+    const opened = await this.answersAProgram("POST", "/api/auth/pairing", { scopes: signedIn === "for chats only" ? ["client"] : ["admin", "client"] });
     const { code } = opened.said as { code: string };
-    const paired = await this.answersAProgram("POST", "/api/auth/pair", { code, label: "The person" });
-    return { authorization: `Bearer ${(paired.said as { token: string }).token}` };
+    const paired = await fetch(`${this.address}/api/auth/pair`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, label: "The person", cookie: signedIn !== "with a token" }) });
+    const [cookie] = paired.headers.getSetCookie();
+    return cookie ? { cookie: cookie.split(";")[0]! } : { authorization: `Bearer ${(await paired.json() as { token: string }).token}` };
   }
 
-  get #url(): string {
+  get address(): string {
     return `http://127.0.0.1:${this.#ports[0]}`;
   }
 
@@ -172,8 +175,8 @@ export class Tako {
     this.#server = server;
     for (const output of [server.stdout, server.stderr]) output.setEncoding("utf8").on("data", (piece: string) => { this.#log += piece; });
     const died = once(server, "exit").then(([code, signal]) => { throw new Error(`the server ended before it was ready: ${signal ?? code}\n${this.#log.slice(-END_OF_LOG)}`); });
-    await withinTimeLeft("the server is ready", Promise.race([this.#ready(this.#url), died]));
-    await this.#live.open(this.#url);
+    await withinTimeLeft("the server is ready", Promise.race([this.#ready(this.address), died]));
+    await this.#live.open(this.address);
   }
 
   async #goesDown(signal: "SIGTERM" | "SIGKILL"): Promise<void> {

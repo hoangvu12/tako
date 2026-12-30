@@ -99,7 +99,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   "Ask first" rule when one covers the step, and leaves it to Tako to ask the person then. `person.addsRule("neverAsk", rule)`
   and `person.removesRule` change the two lists.
 - **Answer a card.** `person.saysYes(bot, card)`, `saysNo`, `typesYes` (the typed "yes"), and `person.stops(bot)` is Stop. For a
-  second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too.
+  second device: `const otherDevice = await tako.personOnAnotherDevice()`, a person who does all of this too. It signs in as
+  the phone app does; `"in the app's window"` signs in as the desktop's window does, `"for chats only"` as somebody who may
+  only chat. A second computer is a second `takoForThisFile` in the same file.
 - **See whether a step asks.** `person.isAskedUntil(bot, hasHappened)` gives the card that is open, or nothing once the step has
   happened without one. A bot that has two tools of one name gets Tako's own with `agents_` in front: `agents_run_command`.
 - **Let a check-in run.** `const mainBot = await person.turnsTheCheckInOn(answers)`, with one answer for `"the helper's part"` (it

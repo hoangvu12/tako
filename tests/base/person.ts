@@ -15,7 +15,7 @@ interface Run { routineName: string; status: string }
 interface OfferedJob { messageId: string; offerId: string }
 interface Wait { id: string; label: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
-export interface SignIn { authorization: string }
+export type SignIn = { authorization: string } | { cookie: string };
 
 export class Person {
   readonly #url: string;
@@ -163,6 +163,11 @@ export class Person {
   async savesLogin(host: string, username: string, password: string, bots: WireBot[]): Promise<void> {
     const sealed = await sealsValues(await this.#sealKey(), "login.create", [host, username], { password });
     await this.asks("POST", "/api/logins", { site: host, username, sealed, bots: bots.map(({ id }) => id) });
+  }
+
+  async savesKey(label: string, value: string, bots: WireBot[]): Promise<void> {
+    const sealed = await sealsValues(await this.#sealKey(), "vault.secret", [label.toLowerCase()], { value });
+    await this.asks("POST", "/api/saved-secrets", { label, sealed, bots: bots.map(({ id }) => id) });
   }
 
   async typesTheSecretOnTheCard(bot: WireBot, secret: string): Promise<void> {
