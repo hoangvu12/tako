@@ -242,6 +242,16 @@ export const MAP = {
       "I3.1": ["Of two people with one name the bot gets no address, only the question which one", "Told which one, it gets that address and not the other"],
     },
   },
+  "T-H1": {
+    says: "Connect an app from the card a bot shows",
+    code: [
+      "apps/server/app-accounts", "apps/server/app-actions", "apps/server/app-door", "apps/server/app-sign-ins.ts", "apps/server/connector-card-text.ts", "apps/server/host/resumable-cards.ts", "apps/server/routes/app-accounts.ts",
+      "packages/shared/connected-apps.ts", "packages/shared/connector-card.ts",
+    ],
+    cases: {
+      "H1.1": ["A bot that needs an app shows a card to connect it, and waits", "Once the person has signed in, the bot goes on by itself and uses the app once"],
+    },
+  },
   "T-H2": {
     says: "An app's sign-in runs out, is refused, or is the wrong one",
     code: ["apps/server/app-accounts", "apps/server/app-actions", "apps/server/app-door", "apps/server/app-sign-ins.ts", "apps/server/routes/app-accounts.ts", "packages/shared/connected-apps.ts"],
