@@ -32,6 +32,7 @@
     last green pass and no pass was started in the last 6 hours, whatever became of that one. The jobs then run five at a time. The half hour in which main's runs
     have nine test parts so begins with the run that starts the pass, not after it. When the start fails, the tests run all the same, the job shows a warning, and the next run or the clock asks again.
   - `browser-clock.yml` asks the same every hour, for a quiet `main`. It starts nothing while a run of `main.yml` is running or waiting, because a running one asked as it started and a waiting one will.
+    `GH_REPO=hoangvu12/tako node scripts/testing/browser-pass.mjs is-due` prints what it would decide now and why, and starts nothing. It fails when GitHub can't compare the commits, where the clock counts the app as changed.
   - By hand, all nine at once: `gh workflow run browser.yml --ref main -R hoangvu12/tako`. Nine beside main's ten leave one place for branches for about 18 minutes, and beside a run of 14 parts none; `-f at-once=5` leaves five beside main's ten. After a red pass and its repair, start one this way; none starts by itself for 6 hours.
 
   A red browser test is seen up to about seven and a half hours and some 40 merges later: 6 hours between passes, up to an hour until the clock asks on a quiet `main`,

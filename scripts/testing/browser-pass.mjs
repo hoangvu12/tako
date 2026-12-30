@@ -71,11 +71,15 @@ function appChangedSince(commit) {
 }
 
 const COMPARED = "{status, files: [.files[]? | [.filename, .previous_filename // empty]]}";
+const askGitHubToCompare = (older, newer) =>
+  JSON.parse(execFileSync("gh", ["api", `repos/{owner}/{repo}/compare/${older}...${newer}?per_page=1`, "--jq", COMPARED], { encoding: "utf8", stdio: "pipe" }));
 function compareOnGitHub(older, newer) {
-  const { status, stdout, stderr } = spawnSync("gh", ["api", `repos/{owner}/{repo}/compare/${older}...${newer}?per_page=1`, "--jq", COMPARED], { encoding: "utf8" });
-  if (status === 0) return JSON.parse(stdout);
-  console.error(`GitHub could not compare ${older} with ${newer}, so the app counts as changed: ${stderr}`);
-  return { status: "not compared", files: [] };
+  try {
+    return askGitHubToCompare(older, newer);
+  } catch ({ message }) {
+    console.error(`GitHub could not compare ${older} with ${newer}, so the app counts as changed: ${message}`);
+    return { status: "not compared", files: [] };
+  }
 }
 const appChangedOnMainSince = (commit) => whetherComparedAppChanged(compareOnGitHub(commit, "main"));
 
@@ -98,6 +102,11 @@ function sinceLastGreen(green, head) {
   }
   const base = green ? `${head}^1` : beforeMainWasChecked(head);
   return { base, appChanged: whetherComparedAppChanged(compareOnGitHub(base, head)) };
+}
+
+async function askAsTheClock(appChangedSince) {
+  const [mainRuns, passes] = await Promise.all([runsOf("main.yml"), runsOf("browser.yml")]);
+  return { passes, due: whetherClockStartsPass({ mainRuns, passes, appChangedSince, now: Date.now() }) };
 }
 
 async function startIf({ isDue, why }, passes) {
@@ -123,8 +132,12 @@ const COMMANDS = {
     console.log(outputs);
   },
   async "clock"() {
-    const [mainRuns, passes] = await Promise.all([runsOf("main.yml"), runsOf("browser.yml")]);
-    await startIf(whetherClockStartsPass({ mainRuns, passes, appChangedSince: appChangedOnMainSince, now: Date.now() }), passes);
+    const { passes, due } = await askAsTheClock(appChangedOnMainSince);
+    await startIf(due, passes);
+  },
+  async "is-due"() {
+    const { due } = await askAsTheClock((commit) => whetherComparedAppChanged(askGitHubToCompare(commit, "main")));
+    console.log(JSON.stringify(due));
   },
   async "may-release"() {
     const [mainRuns, passes] = await Promise.all([greenRunsOnMain("main.yml"), greenRunsOnMain("browser.yml")]);
@@ -139,7 +152,7 @@ const COMMANDS = {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const name = process.argv[2] ?? "";
   if (!Object.hasOwn(COMMANDS, name)) {
-    console.error("usage: browser-pass.mjs first-job | clock | may-release");
+    console.error("usage: browser-pass.mjs first-job | clock | is-due | may-release");
     process.exit(2);
   }
   await COMMANDS[name]();
