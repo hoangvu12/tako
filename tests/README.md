@@ -68,6 +68,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Update from the last released version.** `takoForThisFile({ permissionMode, startsAs: lastReleaseForThisFile() })` starts the
   newest version on GitHub, which is downloaded once a file, and `tako.isUpdated()` starts today's on the same data.
   Until then the test talks to the released version, so use only what that version already has.
+- **Give the person a finished voice.** `tako.getsAFinishedVoice({ name, recording, copy })` puts one in while Tako is off, with your
+  words as its sound. No test makes one: that needs the real voice models. In every test the voice services' addresses lead nowhere.
 - **Cut a page's connection.** `const page = await person.opensAPretendPage()` keeps the chats as the real page does, from
   the live connection alone. `page.isOffline()` cuts it, `await page.isOnline()` takes up what was missed and sends what was
   written meanwhile, `page.shows(bot)` is what the person would see. Two of them are two devices on one chat.

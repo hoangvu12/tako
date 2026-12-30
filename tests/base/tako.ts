@@ -23,6 +23,7 @@ import { PretendProgramAi } from "./pretend-program-ai.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { serverCommand } from "./server-command.ts";
 import { startTimeLeft, withinTimeLeft } from "./time-left.ts";
+import { NO_VOICE_SERVICE, savesAFinishedVoice, type FinishedVoice } from "./voices.ts";
 import { onRedTell } from "./witness.ts";
 
 export interface TakoSettings {
@@ -114,6 +115,10 @@ export class Tako {
     await this.isOffUntil(this.clock.now(), meanwhile);
   }
 
+  async getsAFinishedVoice(voice: FinishedVoice): Promise<void> {
+    await this.isSwitchedOffAndOn(() => savesAFinishedVoice(this.#dataDir, voice));
+  }
+
   async isUpdated(): Promise<void> {
     this.#isUpdated = true;
     await this.isSwitchedOffAndOn();
@@ -199,7 +204,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...this.#browser, ...this.#app,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...NO_VOICE_SERVICE, ...this.#browser, ...this.#app,
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
