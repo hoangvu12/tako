@@ -1,88 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { askForCall } from "@/lib/call";
-import { offerComposerFiles } from "@/lib/composer-offers";
-import { appendComposerDraft } from "@/lib/drafts";
-import { t } from "@/lib/i18n";
-import { systemDialogs } from "@/lib/system-dialog";
-import type { Action, AppState } from "@/state/store";
+import { useEffect, useRef } from "react";
+import type { AppState } from "@/state/store";
 import type { MobileConnectionRecord } from "../../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "./platform";
-import { savedInWindow } from "@/lib/saved";
 
 export interface ShortcutBot { id: string; name: string }
-
-/** `images` are JPEG, base64. */
-export type ShortcutAction =
-  | { kind: "send"; place: string; botId: string; text: string }
-  | { kind: "call" | "open"; place: string; botId: string }
-  | { kind: "share"; place?: string; botId?: string; text: string; images: string[] };
 
 export interface ShortcutsBridge {
   setBots(update: { place: string; placeName: string; bots: ShortcutBot[]; places: string[] }): void;
   forget(): void;
-  onAction(listener: (action: ShortcutAction) => void): () => void;
 }
 
-const ID = /^[\w:.-]{1,200}$/;
-const SHARE_IMAGES = 4;
-const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-const HELD_KEY = "tako.mobile.shortcut.held";
-
-function shareAction(raw: Record<string, unknown>): ShortcutAction | null {
-  const { place, botId, text, images } = raw;
-  const words = typeof text === "string" ? text.trim().slice(0, 8000) : "";
-  const pictures = Array.isArray(images) ? images.filter((one): one is string => typeof one === "string" && one.length > 0 && BASE64.test(one)).slice(0, SHARE_IMAGES) : [];
-  if (!words && !pictures.length) return null;
-  const at = typeof place === "string" && place && place.length <= 300 ? place : undefined;
-  const bot = typeof botId === "string" && ID.test(botId) ? botId : undefined;
-  if ((place !== undefined || botId !== undefined) && (!at || !bot)) return null;
-  return { kind: "share", ...(at && bot ? { place: at, botId: bot } : {}), text: words, images: pictures };
-}
-
-export function shortcutAction(raw: unknown): ShortcutAction | null {
-  if (!raw || typeof raw !== "object") return null;
-  if ((raw as Record<string, unknown>).kind === "share") return shareAction(raw as Record<string, unknown>);
-  const { kind, place, botId, text } = raw as Record<string, unknown>;
-  if (typeof place !== "string" || !place || place.length > 300 || typeof botId !== "string" || !ID.test(botId)) return null;
-  if (kind === "send") {
-    const message = typeof text === "string" ? text.trim().slice(0, 8000) : "";
-    return message ? { kind, place, botId, text: message } : null;
-  }
-  return kind === "call" || kind === "open" ? { kind, place, botId } : null;
-}
-
-export function shortcutBots(bots: AppState["bots"]): ShortcutBot[] {
+function shortcutBots(bots: AppState["bots"]): ShortcutBot[] {
   return bots.filter((bot) => bot.name.trim()).map((bot) => ({ id: bot.id, name: bot.name.trim() }));
 }
 
-export function shareBot(bots: AppState["bots"]): AppState["bots"][number] | undefined {
-  return bots.find((bot) => bot.defaultBot && !bot.hidden) ?? bots.find((bot) => !bot.hidden);
-}
-
-function sharedFile(data: string, index: number): File | null {
-  try {
-    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-    return new File([bytes], `shared-${index + 1}.jpg`, { type: "image/jpeg" });
-  } catch {
-    return null;
-  }
-}
-
-export function placeShare(bot: AppState["bots"][number], action: Extract<ShortcutAction, { kind: "share" }>): void {
-  const draftId = `bot:${bot.id}:${bot.threadId}`;
-  if (action.text) appendComposerDraft(draftId, action.text);
-  offerComposerFiles(draftId, action.images.map(sharedFile).filter((file): file is File => file !== null));
-}
-
-export function useShortcuts({ platform, state, dispatch, place, connections, loaded, switchTo, openChat }: {
+export function useShortcuts({ platform, state, place, connections, loaded }: {
   platform: MobilePlatform;
   state: AppState;
-  dispatch: (action: Action) => void;
   place: string | null;
   connections: readonly MobileConnectionRecord[];
   loaded: boolean;
-  switchTo: (id: string) => Promise<void>;
-  openChat: (id: string) => void;
 }) {
   const shortcuts = platform.shortcuts;
   const record = connections.find((one) => one.id === place);
@@ -101,78 +38,4 @@ export function useShortcuts({ platform, state, dispatch, place, connections, lo
     if (shown.current) shortcuts.setBots(shown.current);
     else shortcuts.forget();
   }, [shortcuts, key]);
-
-  const [held] = useState(readHeld);
-  const waiting = useRef<ShortcutAction[]>(held ? [held] : []);
-  const ready = state.hydrated && state.connected && loaded;
-  const latest = useRef({ state, environment, connections, ready });
-  latest.current = { state, environment, connections, ready };
-
-  const handingOver = useRef(false);
-  const run = useCallback((action: ShortcutAction) => {
-    const { state: now, environment: here, connections: linked } = latest.current;
-    if (action.kind === "share" && !action.place) {
-      const bot = shareBot(now.bots);
-      if (!bot) return;
-      openChat(bot.id);
-      placeShare(bot, action);
-      return;
-    }
-    if (action.place !== here) {
-      const elsewhere = action === held ? undefined : linked.find((one) => one.environmentId === action.place);
-      const handoffFailed = () => {
-        const message = t("mobile.shortcut.handoffFailed");
-        dispatch({ type: "error", message });
-        void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
-      };
-      if (elsewhere) {
-        if (handingOver.current || !hold(action)) { handoffFailed(); return; }
-        handingOver.current = true;
-        void switchTo(elsewhere.id).catch(() => { readHeld(); handoffFailed(); }).finally(() => { handingOver.current = false; });
-      }
-      return;
-    }
-    const bot = now.bots.find((one) => one.id === action.botId);
-    if (!bot) {
-      if (action.kind === "share") {
-        const message = t("mobile.share.botUnavailable");
-        dispatch({ type: "error", message });
-        void systemDialogs()?.alert({ title: message, confirmLabel: t("common.ok"), singleAction: true, tone: "neutral" });
-      }
-      return;
-    }
-    openChat(bot.id);
-    if (action.kind === "share") placeShare(bot, action);
-    else if (action.kind === "send") dispatch({ type: "send", botId: bot.id, text: action.text, threadId: bot.threadId });
-    else if (action.kind === "call") askForCall(bot.id);
-  }, [dispatch, openChat, switchTo, held]);
-
-  useEffect(() => shortcuts?.onAction((action) => {
-    if (latest.current.ready) run(action);
-    else waiting.current.push(action);
-  }), [shortcuts, run]);
-
-  useEffect(() => {
-    if (!ready) return;
-    for (const action of waiting.current.splice(0)) run(action);
-  }, [ready, run]);
-}
-
-function hold(action: ShortcutAction): boolean {
-  try {
-    savedInWindow().setItem(HELD_KEY, JSON.stringify(action));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function readHeld(): ShortcutAction | null {
-  try {
-    const raw = savedInWindow().getItem(HELD_KEY);
-    savedInWindow().removeItem(HELD_KEY);
-    return raw ? shortcutAction(JSON.parse(raw)) : null;
-  } catch {
-    return null;
-  }
 }

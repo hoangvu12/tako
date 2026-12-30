@@ -1,7 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { TranscriptStaging } from "@/components/organisms/chat/transcript-staging";
-import { wakeSystemControls } from "@/lib/system-control";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
 import { playLayers, type SlideRun } from "./layer-slide";
 import { replyRowAt } from "./swipe-reply";
@@ -132,8 +131,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   const go = useCallback((target: number, velocity: number | null, done?: () => void) => {
     const carried = run.current?.stop() ?? 0;
     setMoving(true);
-    wakeSystemControls();
-    const finish = () => { setMoving(false); wakeSystemControls(); done?.(); };
+    const finish = () => { setMoving(false); done?.(); };
     if (prefersReducedMotion()) {
       x.set(0);
       const fade = settleTo(pageOpacity, target === 0 ? 1 : 0, 0, () => { x.set(target); finish(); });
@@ -255,7 +253,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     lockSafeTop();
     sliding.current = true;
     setMoving(true);
-    wakeSystemControls();
     leaving.current?.();
     const active = document.activeElement;
     if (active instanceof HTMLElement && pageRef.current?.contains(active)) active.blur();
@@ -299,7 +296,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     onStart: takeHold,
     onMove: (s) => {
       x.set(Math.max(0, s.dx));
-      wakeSystemControls();
     },
     onEnd: (s) => {
       if (finishesBack(x.get(), s.vx, width)) {

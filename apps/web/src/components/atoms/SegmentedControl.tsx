@@ -1,7 +1,6 @@
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { SegmentedControl as SegmentedControlPart, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { cn } from "@/lib/cn";
-import { useSystemSegments } from "@/lib/system-segments";
 import { FRONT_EDGE_LEADS, slidingFill } from "./sliding-fill";
 
 export interface Segment<V extends string> {
@@ -20,24 +19,13 @@ export function SegmentedControl<V extends string>({ value, onValueChange, optio
   disabled?: boolean;
   className?: string;
 }) {
-  const room = useRef<HTMLDivElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
-  const phoneCanDraw = options.every((option) => typeof option.label === "string" && !option.disabled);
-  const drawnByPhone = useSystemSegments(room, { options, value, plain: phoneCanDraw, selected: chosen, label, disabled }, onValueChange);
   const place = width === "equal" ? "grid auto-cols-fr grid-flow-col" : "inline-flex";
 
   const hasManyInOneRow = width === "equal" && options.length > 4;
 
-  if (drawnByPhone) {
-    return (
-      <div ref={room} aria-hidden="true" data-segmented-room="" className={cn(place, "invisible h-9 shrink-0 items-center", className)}>
-        {options.map((option) => <span key={option.value} className="whitespace-nowrap px-3.5 text-center text-lead font-medium">{option.label}</span>)}
-      </div>
-    );
-  }
   return (
     <SegmentedControlPart
-      ref={room}
       aria-label={label}
       value={value}
       onValueChange={(next) => next !== null && onValueChange(next as V)}

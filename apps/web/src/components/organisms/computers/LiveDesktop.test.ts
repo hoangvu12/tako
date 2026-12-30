@@ -272,7 +272,10 @@ describe("the live desktop", () => {
     const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     const desktop = () => fixture.attempts.at(-1)!.events;
     const copies = (text: string, on = desktop()) => act(async () => on.clipboard!(text));
-    const pressCopy = () => act(async () => { document.querySelector<HTMLElement>("[data-takeover-glass='clipboard']")!.click(); });
+    const pressCopy = async () => {
+      await act(async () => { document.querySelector<HTMLElement>("[data-takeover-glass='clipboard']")!.click(); });
+      await act(async () => { document.querySelector<HTMLElement>("[role=menuitem][data-menu-key=copy]")!.click(); });
+    };
     const seen = () => [document.querySelector("[data-takeover-toast]")?.textContent, onPhone];
     beforeEach(async () => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -282,7 +285,7 @@ describe("the live desktop", () => {
       const platform = {
         kind: "android", native: true, appVersion: "test", deviceName: () => "Phone", haptic: () => {}, openExternal: async () => {},
         prefs: { get: async () => null, set: async () => {}, remove: async () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
-        setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} }, showMenu: async () => "copy",
+        setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} },
         writeClipboard: async (text: string) => { if (!isRefused) onPhone = text; return !isRefused; },
       } as unknown as MobilePlatform;
       draw = async (target) => {

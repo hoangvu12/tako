@@ -330,7 +330,6 @@
   "apps/web/src/lib/send-key.test.ts": {"fake": 1},
   "apps/web/src/lib/setup-import.test.ts": {"fake": 1},
   "apps/web/src/lib/social-posts-template.test.ts": {"markup": 2},
-  "apps/web/src/lib/system-control.dom.test.ts": {"markup": 1},
   "apps/web/src/lib/usage-display.test.ts": {"fake": 1},
   "apps/web/src/lib/usage-trace.test.ts": {"fake": 1},
   "apps/web/src/lib/user-bubble-preference.test.ts": {"fake": 1},

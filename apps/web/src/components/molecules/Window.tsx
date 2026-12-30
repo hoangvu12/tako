@@ -3,7 +3,6 @@ import { AnimatePresence, usePresence } from "motion/react";
 import { Dialog as WindowRoot, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
-import { flushSystemControls, wakeSystemControls } from "@/lib/system-control";
 import { haptic } from "@/mobile/haptics";
 import { usePageStepsBack } from "@/mobile/page-behind";
 import { hidePageFromReaders } from "./page-for-readers";
@@ -47,17 +46,6 @@ export interface WindowProps extends Pick<ComponentProps<typeof DialogContent>, 
   [hook: `data-${string}`]: string | number | boolean | undefined;
 }
 
-function usePhoneControlsUnder(phone: boolean, isPresent: boolean) {
-  useEffect(() => {
-    if (!phone) return;
-    wakeSystemControls();
-    return () => { void flushSystemControls(); };
-  }, [phone]);
-  useEffect(() => {
-    if (phone && !isPresent) wakeSystemControls();
-  }, [phone, isPresent]);
-}
-
 function useKeepsFocusFromPage(sheet: RefObject<HTMLDivElement | null>, isPresent: boolean) {
   useLayoutEffect(() => {
     if (!isPresent) return;
@@ -93,11 +81,9 @@ export function Window({ size, ref, role = "dialog", dismissible = true, closeOn
   const [opener] = useState(() => outOfItsMenu(document.activeElement));
   const ownRef = useRef<HTMLDivElement>(null);
   const sheet = ref ?? ownRef;
-  const phone = phoneApp();
   const [isDrawer] = useState(() => size !== "screen" && opensAsDrawer());
   const isUp = useRisesOnceDrawn(isDrawer && entrance);
   useClosesOnBack(isPresent, () => { if (dismissible) onClose(); });
-  usePhoneControlsUnder(phone, isPresent);
   useKeepsFocusFromPage(sheet, isPresent);
   useEffect(() => (isUp && isPresent ? hidePageFromReaders() : undefined), [isUp, isPresent]);
   useDrawerTap(isDrawer, isPresent);
@@ -134,7 +120,6 @@ export function Window({ size, ref, role = "dialog", dismissible = true, closeOn
         ref={sheet}
         render={<div role={role} />}
         aria-modal="true"
-        data-phone-modal-layer={phone ? "" : undefined}
         data-leaving={isPresent ? undefined : ""}
         initialFocus={startsAt}
         finalFocus={opener}

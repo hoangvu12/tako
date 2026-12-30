@@ -26,7 +26,6 @@ import { anotherVoiceSpeaks, BotSpeed, BotVoicePicker, languageOptions, ReadVoic
 import { useVoiceSample } from "../voice/choose/voice-sample";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../../../../packages/shared/messengers";
 import { openBotSettings } from "@/lib/open-settings";
-import { wakeSystemControls } from "@/lib/system-control";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
@@ -124,7 +123,6 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
   const [onPhone, setOnPhone] = useState<{ app: MessengerPlatform; open: boolean } | null>(null);
   const open = (app: MessengerPlatform) => {
     if (!phoneApp()) return dispatch(openBotSettings({ id: bot.id, row: "chatApps", chatApp: app }));
-    wakeSystemControls();
     setOnPhone({ app, open: true });
   };
   const closeOnPhone = () => setOnPhone((shown) => shown && { ...shown, open: false });

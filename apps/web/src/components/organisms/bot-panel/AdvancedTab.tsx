@@ -4,7 +4,6 @@ import type { JobRef } from "@/state/server-data/known-jobs";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { openBotSettings } from "@/lib/open-settings";
-import { wakeSystemControls } from "@/lib/system-control";
 import { VoiceChatCard } from "./DetailsTab";
 import { takePanelModalRequest, usePanelModalRequest, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
 import { PanelSections } from "@/components/molecules/RowGroup";
@@ -28,7 +27,6 @@ export function AdvancedTab({ bot, derived }: {
   if (phonePage) lastPhonePage.current = phonePage;
   const [phoneJob, setPhoneJob] = useState<JobRef>();
   const openOnPhone = (page: SheetPage, job?: JobRef) => {
-    wakeSystemControls();
     setPhoneJob(job);
     setPhonePage(page);
   };

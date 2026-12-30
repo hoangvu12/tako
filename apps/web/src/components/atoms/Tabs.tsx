@@ -1,7 +1,6 @@
-import { createContext, use, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { createContext, use, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Tabs as TabsPart, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { cn } from "@/lib/cn";
-import { useSystemSegments } from "@/lib/system-segments";
 import { FRONT_EDGE_LEADS, slidingFill } from "./sliding-fill";
 
 interface Chosen {
@@ -33,19 +32,11 @@ export function TabList({ tabs, label, className }: {
   label: string;
   className?: string;
 }) {
-  const room = useRef<HTMLDivElement>(null);
   const chosen = use(ChosenTab);
   if (!chosen) throw new Error("TabList belongs inside Tabs");
   const at = Math.max(0, tabs.findIndex((tab) => tab.value === chosen.value));
-  const phoneCanDraw = tabs.every((tab) => typeof tab.label === "string" && tab.count === undefined && !tab.disabled);
-  const drawnByPhone = useSystemSegments(room, { options: tabs, value: chosen.value, plain: phoneCanDraw, selected: at, label }, chosen.choose);
-
-  if (drawnByPhone) {
-    return <div ref={room} aria-hidden="true" data-segmented-room="" className={cn("h-9 max-w-full", className)} style={{ width: tabs.length * 120 }} />;
-  }
   return (
     <TabsList
-      ref={room}
       aria-label={label}
       data-segmented=""
       style={{ "--seg-count": tabs.length, "--seg-index": at } as CSSProperties}

@@ -5,8 +5,6 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { FIELD_IN_A_DRAWER, fieldSize } from "@/components/atoms/field-look";
 import { useOpenWhileOn } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
-import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
-import { systemMenu } from "@/lib/system-menu";
 import { keepEscapeInside, POPUP_EDGE, useClosesOnBack, usePopupHome } from "./popup";
 import { LIST, popupRow } from "./popup-look";
 
@@ -39,7 +37,6 @@ const FILLED = "relative bg-fill hover:bg-fill-hover aria-expanded:bg-fill-hover
 
 const TYPED_WHILE_CLOSED = "list-navigation";
 
-const canPhoneDrawIt = (options: readonly DropdownOption[]) => options.every((option) => typeof option.label === "string" && !option.preview && !option.note && !option.hint && !option.startsGroup);
 const wordsOf = (option: DropdownOption) => (typeof option.label === "string" ? option.label : option.value);
 
 function OptionFace({ option, chosen }: { option: DropdownOption; chosen: boolean }) {
@@ -103,7 +100,6 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
   const hasPicked = useRef(false);
   const chosen = options.find((option) => option.value === value);
   const isHeading = look === "heading", isBare = isHeading || look === "bare";
-  const plain = !opensAt && canPhoneDrawIt(options);
 
   const pick = (next: unknown) => {
     const option = options.find((one) => one.value === next);
@@ -111,22 +107,9 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
     hasPicked.current = true;
     onValueChange(option.value);
   };
-  const phoneOptions = options.map((option) => ({ key: option.value, label: wordsOf(option), disabled: option.disabled }));
-  const drawnByPhone = useSystemControl(trigger, plain && look !== "card" ? { kind: "popup", title: String(chosen?.label ?? placeholder ?? value), value, options: phoneOptions, disabled, label } : null, pick);
-
-  const show = () => {
-    const phoneMenu = plain ? systemMenu() : null;
-    if (phoneMenu && trigger.current) {
-      void phoneMenu(trigger.current.getBoundingClientRect(), phoneOptions.map((option) => ({ ...option, checked: option.key === value }))).then(pick);
-      return;
-    }
-    hasPicked.current = false;
-    setOpen(true);
-  };
   const change = (next: boolean) => {
-    if (!next) setOpen(false);
-    else if (drawnByPhone) void triggerSystemControl(trigger.current).then((shown) => { if (!shown) show(); });
-    else show();
+    if (next) hasPicked.current = false;
+    setOpen(next);
   };
 
   const rowToOpenAt = () => {
@@ -149,21 +132,18 @@ export function Dropdown<V extends string>({ label, value, options, onValueChang
       {...rest}
       ref={trigger}
       aria-label={label}
-      aria-hidden={drawnByPhone || undefined}
-      tabIndex={drawnByPhone ? -1 : undefined}
       data-dropdown=""
       title={title}
       className={cn(
         "group inline-flex min-w-0 cursor-pointer items-center gap-1.5 text-label text-ink transition-colors duration-100 disabled:cursor-default",
-        !isBare && FILLED, LOOKS[look], look === "pill" && chosen?.preview && "pl-2", !drawnByPhone && TOUCH_LOOKS[look], className,
-        drawnByPhone && "h-auto min-h-6 max-w-[200px] rounded-none bg-transparent p-0 text-title opacity-0",
+        !isBare && FILLED, LOOKS[look], look === "pill" && chosen?.preview && "pl-2", TOUCH_LOOKS[look], className,
       )}
     >
       {start && <span className="flex shrink-0 text-ink-secondary">{start}</span>}
       {chosen?.preview && <span data-select-preview="" className={cn("flex shrink-0 items-center", look === "pill" && "size-4 justify-center")}>{chosen.preview}</span>}
       <span className={cn("min-w-0 flex-1 truncate text-start", !chosen && placeholder && (look === "card" ? "text-ink-tertiary" : "text-ink-secondary"))}>{chosen?.label ?? placeholder ?? value}</span>
       {onClear && <span aria-hidden="true" className="w-7 shrink-0" />}
-      <Icon name="chevron-down" size={drawnByPhone ? 16 : 10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />
+      <Icon name="chevron-down" size={10} className="shrink-0 text-ink-secondary transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />
     </SelectTrigger>
   );
 

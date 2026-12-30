@@ -24,7 +24,6 @@ describe("choices the page saves", () => {
 const PHONE = {
   "apps/mobile/src/native-platform.ts": 'import { setPicker } from "@/lib/picker";\nimport { t } from "@/lib/i18n";',
   "apps/web/src/lib/picker.ts": "export interface Picker { pick(): Promise<File[]> }\nexport function setPicker(next: Picker | null): void {}",
-  "apps/web/src/mobile/shortcuts.ts": 'export type ShortcutAction = { kind: "call" | "open" } | { kind: "share" };',
 };
 const platform = (members: string, more = "") => ({ ...PHONE, "apps/web/src/mobile/platform.ts": `export interface MobilePlatform { ${members} }\n${more}` });
 
@@ -33,14 +32,13 @@ describe("functions the phone app gives its page", () => {
     expect(rollCall("phone", phoneWays(), PHONE_ANSWERS), HOW_TO_ANSWER).toEqual(NOTHING_WRONG);
   });
 
-  it("counts nested functions, what a call returns, what is handed over beside the platform, and each kind asked from outside", () => {
+  it("counts nested functions, what a call returns, and what is handed over beside the platform", () => {
     expect(phoneFunctions(platform(
       "native: boolean; share?(text: string): Promise<void>; prefs: { get: (key: string) => Promise<string | null> }; camera?: Camera; onBack(listener: () => void): () => void;",
       "interface Camera { start(): Promise<Session | null> }\ninterface Session { torch?: { set(on: boolean): void } }",
     ))).toEqual([
       "MobilePlatform.share", "MobilePlatform.prefs.get", "MobilePlatform.camera.start", "MobilePlatform.camera.start().torch.set", "MobilePlatform.onBack",
       "Picker.pick",
-      "ShortcutAction call", "ShortcutAction open", "ShortcutAction share",
     ]);
   });
 

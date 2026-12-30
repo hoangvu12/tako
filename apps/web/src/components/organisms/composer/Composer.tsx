@@ -16,7 +16,6 @@ import { cn } from "@/lib/cn";
 import { pasteAttachment } from "@/lib/composer-attachments";
 import { goalTextFromComposer } from "@/lib/composer-commands";
 import { useComposerFieldHeight } from "@/lib/composer-dock";
-import { useOfferedComposerFiles } from "@/lib/composer-offers";
 import { withoutKey } from "@/lib/composer-secret";
 import { useDictationKeys } from "@/lib/dictation/use-dictation-keys";
 import { forgetFailedComposerSend, markDraftEdited, onDraftText, useComposerChannelMode, useDraftAttachmentPending, useDraftAttachments, useDraftPart, useFailedComposerSends } from "@/lib/drafts";
@@ -84,7 +83,6 @@ export const Composer = memo(function Composer({ bot: profile, onEditLast, reply
   const takesImages = Boolean(bot && state.instances.find((one) => one.instanceId === bot.modelSelection.instanceId)?.capabilities?.images);
   const files = useComposerFiles({ field, threadId: bot?.threadId, botId: bot?.id, setAttachments, takesImages });
   const pickers = useComposerFilePickers((picked) => void files.pick(picked));
-  useOfferedComposerFiles(draftId, (offered) => void files.pick(offered));
   const paste = useComposerPaste({ field, files, threadId, botId: bot?.id, takesImages });
   const isAttaching = useDraftAttachmentPending(draftId);
   const waitsForUpload = isAttaching || attachments.some((one) => one.kind !== "paste" && one.uploading);

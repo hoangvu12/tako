@@ -13,7 +13,7 @@ import { haptic } from "../haptics";
 import type { MobilePlatform } from "../platform";
 import { closesOnBack } from "../back-layers";
 import { QuestionGlyph, IosActivitySpinner } from "./glyphs";
-import type { TakeoverMenuItem } from "./takeover-menu";
+import type { MenuRow } from "@/components/molecules/Menu";
 import { ROUND_GLASS, TakeoverMenuButton } from "./TakeoverMenuButton";
 import { TakeoverControlButton } from "./TakeoverControlButton";
 import { useViewerKeyboardHeight } from "./use-viewer-keyboard-height";
@@ -73,7 +73,7 @@ export function PhoneTakeoverShell({
   onRecenterPointer?: () => void;
   onPasteFromPhone?: (text?: string) => void;
   onCopyToPhone?: () => void;
-  extraMenuItems?: readonly TakeoverMenuItem[];
+  extraMenuItems?: readonly MenuRow[];
   aspect?: number;
   edgeToEdge?: boolean;
 }) {
@@ -113,11 +113,10 @@ export function PhoneTakeoverShell({
     };
   }, [platform]);
 
-  const moreItems: TakeoverMenuItem[] = [
+  const moreItems: MenuRow[] = [
     ...(onToggleTrackpad ? [{
       key: "trackpad",
       label: t("desktopViewer.trackpadMode"),
-      symbol: "cursorarrow",
       checked: trackpadMode,
       toggles: true,
       icon: <MousePointer2 size={16} />,
@@ -126,7 +125,6 @@ export function PhoneTakeoverShell({
     ...(onRecenterPointer ? [{
       key: "recenter",
       label: t("desktopViewer.recenterPointer"),
-      symbol: "scope",
       disabled: !trackpadMode,
       icon: <Crosshair size={16} />,
       onSelect: onRecenterPointer,
@@ -134,18 +132,16 @@ export function PhoneTakeoverShell({
     ...(extraMenuItems ?? []),
   ];
 
-  const clipboardItems: TakeoverMenuItem[] = [
+  const clipboardItems: MenuRow[] = [
     ...(onPasteFromPhone ? [{
       key: "paste",
       label: t("desktopViewer.pasteFromPhone"),
-      symbol: "doc.on.clipboard",
       icon: <ClipboardList size={16} />,
       onSelect: onPasteFromPhone,
     }] : []),
     ...(onCopyToPhone ? [{
       key: "copy",
       label: t("desktopViewer.copyToPhone"),
-      symbol: "doc.on.doc",
       icon: <Copy size={16} />,
       onSelect: onCopyToPhone,
     }] : []),
@@ -170,12 +166,12 @@ export function PhoneTakeoverShell({
     </Pressable>
   );
   const moreButton = moreItems.length > 0 && (
-    <TakeoverMenuButton id="more" label={moreLabel} items={moreItems} platform={platform} align="end">
+    <TakeoverMenuButton id="more" label={moreLabel} items={moreItems} align="end">
       <MoreHorizontal size={20} />
     </TakeoverMenuButton>
   );
   const clipboardButton = clipboardItems.length > 0 && (
-    <TakeoverMenuButton id="clipboard" label={clipboardLabel} items={clipboardItems} platform={platform} side={landscape ? "bottom" : "top"} align={landscape ? "end" : "start"}>
+    <TakeoverMenuButton id="clipboard" label={clipboardLabel} items={clipboardItems} side={landscape ? "bottom" : "top"} align={landscape ? "end" : "start"}>
       <ClipboardList size={19} />
     </TakeoverMenuButton>
   );

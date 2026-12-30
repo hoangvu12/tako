@@ -39,7 +39,6 @@ import { uncoverChat } from "./back-layers";
 import { Sheet } from "./Sheet";
 import { t } from "@/lib/i18n";
 import { whenMayLeave } from "@/lib/leave-guard";
-import { systemDialogs } from "@/lib/system-dialog";
 import { dismissKeyboard, useKeyboardDismiss, useKeyboardSync } from "./keyboard";
 import { haptic } from "./haptics";
 import { useChatHaptics } from "./use-chat-haptics";
@@ -169,19 +168,7 @@ function Shell() {
     dispatch({ type: "toggleAppSettings", open: false });
     const section = state.appSettingsSection;
     if (section === "voice" || section === "permissions") openSheet({ kind: "settings", page: section });
-    else {
-      const dialogs = systemDialogs();
-      if (dialogs) {
-        void dialogs.alert({
-          title: t("mobile.desktopOnly.title"),
-          message: t("mobile.desktopOnly.body"),
-          confirmLabel: t("mobile.desktopOnly.done"),
-          singleAction: true,
-        });
-      } else {
-        setDesktopOnly(true);
-      }
-    }
+    else setDesktopOnly(true);
   }, [state.appSettingsOpen, state.appSettingsSection, dispatch, openSheet]);
 
   useEffect(() => {
@@ -232,7 +219,7 @@ function Shell() {
     else rememberOpenChat(shownChat.current, place);
   }, [state.hydrated, state.source, state.bots, dispatch, place, platform, tapWaiting]);
 
-  useShortcuts({ platform, state, dispatch, place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo, openChat });
+  useShortcuts({ platform, state, place, connections: places.connections, loaded: places.loaded });
 
   const dmOpen = state.dm !== null;
   usePhoneBack({ platform, chatId, dmOpen, dispatch, onLeaveChat: closeChat });

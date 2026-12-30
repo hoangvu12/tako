@@ -15,10 +15,6 @@ import "@/styles/overlays.css";
 import "@/styles/motion.css";
 import "./mobile.css";
 import { installHaptics } from "./haptics";
-import { installSystemMenu } from "@/lib/system-menu";
-import { installSystemControls } from "@/lib/system-control";
-import { installSystemDialogs } from "@/lib/system-dialog";
-import { phoneControlCover } from "./control-cover";
 import { followSystemTextSize } from "./text-scale";
 import { PlatformContext, type MobilePlatform } from "./platform";
 import { ConnectionGate } from "./connection/ConnectionGate";
@@ -50,10 +46,6 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   if (!platform.native) { watchStaleChunks(); startBootReads(); }
   else installNativeAbort();
   followSystemTextSize(platform);
-  installSystemControls(platform.controls ?? null, phoneControlCover);
-  installSystemDialogs(platform.dialogs ?? null);
-  const showMenu = platform.showMenu;
-  if (showMenu) installSystemMenu((anchor, items) => showMenu({ x: anchor.left, y: anchor.top, width: anchor.width, height: anchor.height }, items));
   document.documentElement.dataset.mobileApp = platform.kind;
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   applySkinChoice(phoneSkin(params));

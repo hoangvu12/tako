@@ -1,14 +1,10 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
-import { afterEach, expect, it, vi } from "vite-plus/test";
-import { installSystemControls, type ControlCover, type SystemControl } from "@/lib/system-control";
+import { expect, it, vi } from "vite-plus/test";
 import { mounted } from "@/testing/mounted";
 import { Switch } from "./Switch";
 
-const ALWAYS_IN_VIEW: ControlCover = { coveringLeft: () => null, ownHit: () => true, areaUncovered: () => true, sliding: () => false };
 const isOn = (button: HTMLElement) => button.getAttribute("aria-checked") === "true";
-
-afterEach(() => installSystemControls(null, ALWAYS_IN_VIEW));
 
 it("shows the new state at once, takes no other press while it saves, and goes back when the save failed", async () => {
   const save = Promise.withResolvers<void>();
@@ -71,21 +67,4 @@ it("turns with Enter, and sends no form around it", async () => {
   await page.type(page.find("button"), "Enter");
   expect(change).toHaveBeenCalledWith(true);
   expect(submit).not.toHaveBeenCalled();
-});
-
-it("leaves the drawing to the phone's own switch and hears its changes", async () => {
-  const placed: SystemControl[] = [];
-  const listeners = new Map<string, (value: boolean) => void>();
-  installSystemControls({
-    place: async (id, control) => { placed.push(control); listeners.set(id, (value) => tell(id, value)); return true; },
-    remove: () => undefined,
-    onChange: (listener) => { tell = listener; return () => undefined; },
-  }, ALWAYS_IN_VIEW);
-  let tell: (id: string, value: boolean) => void = () => undefined;
-  const change = vi.fn();
-  const page = await mounted(createElement(Switch, { checked: false, onCheckedChange: change, "aria-label": "Notifications" }));
-  expect(placed.at(-1)).toMatchObject({ kind: "switch", on: false, label: "Notifications" });
-  expect(page.find("button").style.visibility).toBe("hidden");
-  await act(async () => { for (const flip of listeners.values()) flip(true); });
-  expect(change.mock.calls).toEqual([[true]]);
 });

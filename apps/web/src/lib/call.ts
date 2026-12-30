@@ -40,23 +40,3 @@ function watch(fn: () => void) {
 export function useOnCall(): string | null {
   return useSyncExternalStore(watch, () => current, () => current);
 }
-
-let asked: string | null = null;
-let askedAt = 0;
-const ASK_LASTS_MS = 15_000;
-
-export function askForCall(targetId: string, now = Date.now()): void {
-  asked = targetId;
-  askedAt = now;
-  notify();
-}
-
-export function takeCallAsk(targetId: string, now = Date.now()): boolean {
-  if (asked !== targetId) return false;
-  asked = null;
-  return now - askedAt < ASK_LASTS_MS;
-}
-
-export function useCallAsk(): string | null {
-  return useSyncExternalStore(watch, () => asked, () => asked);
-}

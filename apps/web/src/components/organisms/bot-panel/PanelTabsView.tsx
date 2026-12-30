@@ -8,7 +8,6 @@ import { OfflineLine, OffWhen, OffWhileOffline } from "@/components/organisms/ap
 import { t } from "@/lib/i18n";
 import { SWAP } from "@/lib/motion-presets";
 import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
-import { wakeSystemControls } from "@/lib/system-control";
 import { phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import type { Bot } from "@/state/store";
 import { AvatarPopover } from "./AvatarPopover";
@@ -29,11 +28,9 @@ function Hero({ bot, derived, visit }: Pick<TabsViewProps, "bot" | "derived"> & 
   const isEditorOpen = editorOpenIn === visit;
   const avatar = useRef<HTMLButtonElement>(null);
   const toggle = () => {
-    wakeSystemControls();
     setEditorOpenIn(isEditorOpen ? null : visit);
   };
   const close = (refocus: boolean) => {
-    wakeSystemControls();
     setEditorOpenIn(null);
     if (refocus) avatar.current?.focus();
   };

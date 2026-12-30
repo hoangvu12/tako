@@ -6,7 +6,6 @@ import { Button } from "@/components/atoms/Button";
 import { useOff } from "@/components/atoms/off";
 import { useOffReason } from "./StaysOff";
 import { t } from "@/lib/i18n";
-import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
 import { Window, WindowPresence } from "./Window";
 import { DRAWER_ACTIONS } from "./drawer-look";
 import { cn } from "@/lib/cn";
@@ -35,57 +34,9 @@ function useOffFor(of: ConfirmDialogProps["offWithDeviceOf"]): { off: boolean; r
   return of?.deviceOffline ? { off: true, reason: t("otherDevice.offline.row", { device: of.device?.name ?? "" }) } : { off: around, reason };
 }
 
-export const ConfirmDialog = memo(function ConfirmDialog(props: ConfirmDialogProps) {
-  const nativeBody = systemDialogs() ? plainDialogText(props.body) : null;
-  if (nativeBody !== null) {
-    return <NativeConfirmDialog {...props} message={nativeBody} />;
-  }
-  return <WebConfirmDialog {...props} />;
-}, (prev, next) => !prev.open && !next.open);
-
-function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
-  const { open } = props;
-  const latest = useRef(props);
-  latest.current = props;
-  const presented = useRef(false);
-  const off = useRef(false);
-  off.current = useOffFor(props.offWithDeviceOf).off;
-
-  useEffect(() => {
-    if (!open) {
-      presented.current = false;
-      return;
-    }
-    if (presented.current) return;
-    const dialogs = systemDialogs();
-    if (!dialogs) return;
-    presented.current = true;
-    let alive = true;
-    const { title, message, confirmLabel, cancelLabel, tone = "danger", alternative } = latest.current;
-    void dialogs.alert({
-      title,
-      message: message.trim() || undefined,
-      confirmLabel,
-      cancelLabel: cancelLabel ?? t("common.cancel"),
-      alternativeLabel: alternative?.label,
-      tone,
-    }).then((outcome) => {
-      if (!alive) return;
-      if (off.current) latest.current.onCancel();
-      else if (outcome === "confirm") latest.current.onConfirm();
-      else if (outcome === "alternative") latest.current.alternative?.onClick();
-      else latest.current.onCancel();
-      latest.current.onClosed?.();
-    });
-    return () => { alive = false; };
-  }, [open]);
-
-  return null;
-}
-
-function WebConfirmDialog({ open, onClosed, ...question }: ConfirmDialogProps) {
+export const ConfirmDialog = memo(function ConfirmDialog({ open, onClosed, ...question }: ConfirmDialogProps) {
   return <WindowPresence onExitComplete={onClosed}>{open && <Question key="question" {...question} />}</WindowPresence>;
-}
+}, (prev, next) => !prev.open && !next.open);
 
 function Question({ title, body, confirmLabel, cancelLabel = t("common.cancel"), tone = "danger", onCancel, onConfirm, alternative, pending = false, art, offWithDeviceOf }: Omit<ConfirmDialogProps, "open" | "onClosed">) {
   const { off, reason } = useOffFor(offWithDeviceOf);
@@ -114,19 +65,6 @@ function Question({ title, body, confirmLabel, cancelLabel = t("common.cancel"),
 export type ConfirmRequest = Pick<ConfirmDialogProps, "title" | "body" | "confirmLabel" | "cancelLabel" | "tone" | "art">;
 
 export function askConfirm(request: ConfirmRequest): Promise<boolean> {
-  const dialogs = systemDialogs();
-  if (dialogs) {
-    const message = plainDialogText(request.body);
-    if (message !== null) {
-      return dialogs.alert({
-        title: request.title,
-        message: message.trim() || undefined,
-        confirmLabel: request.confirmLabel,
-        cancelLabel: request.cancelLabel ?? t("common.cancel"),
-        tone: request.tone ?? "danger",
-      }).then((outcome) => outcome === "confirm");
-    }
-  }
   return new Promise((resolve) => {
     const host = document.createElement("div");
     document.body.append(host);

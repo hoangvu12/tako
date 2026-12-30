@@ -92,7 +92,6 @@ export const SAVED_NAMES = {
   "tako-pending-workspace-restore": { own: "a backup restore under way" },
   "tako.staleChunkReloadAt": { own: "when the app last reloaded itself, against a loop" },
   "tako.session-ended": { own: "the session ended before a reload" },
-  "tako.mobile.shortcut.held": { own: "a Siri or share request held over a reload" },
   "tako.mobile.phoneAction.held": { own: "a notification's tap held over a reload" },
 
   "tako.seal.identity": { own: "the identity of the server this page is signed in to" },

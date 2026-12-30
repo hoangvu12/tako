@@ -5,9 +5,6 @@ import type { NativeAction } from "./notification-taps";
 import { copyText } from "@/lib/copy-text";
 import { savedHereIfAllowed } from "@/lib/saved";
 import type { SavedName } from "@/lib/saved-names";
-import type { MenuBridge } from "./native-menu";
-import type { SystemControls } from "@/lib/system-control";
-import type { SystemDialogs } from "@/lib/system-dialog";
 
 export type HapticKind = "light" | "soft" | "medium" | "selection" | "error" | "success";
 
@@ -59,9 +56,6 @@ export interface CameraScanner {
   }): Promise<CameraSession>;
 }
 
-/** `symbol` is an SF Symbol. */
-export interface SystemMenuAction { key: string; label: string; detail?: string; symbol?: string; danger?: boolean; disabled?: boolean; checked?: boolean; separated?: boolean }
-
 export interface OrientationBridge {
   allowLandscape(on: boolean): void;
   rotate(to: "portrait" | "landscape"): void;
@@ -112,11 +106,6 @@ export interface MobilePlatform {
     set: (key: SavedName, value: string) => Promise<void>;
     remove: (key: SavedName) => Promise<void>;
   };
-  /** iOS. `anchor` is a frame in css px; null when closed without a pick. */
-  showMenu?(anchor: { x: number; y: number; width: number; height: number }, items: SystemMenuAction[]): Promise<string | null>;
-  /** iOS 26 and later. */
-  controls?: SystemControls;
-  dialogs?: SystemDialogs;
   camera?: CameraScanner;
   readClipboard?(): Promise<string | null>;
   writeClipboard?(text: string): Promise<boolean>;
@@ -141,7 +130,6 @@ export interface MobilePlatform {
   cacheNotificationAvatars?(avatars: readonly NotificationAvatar[]): Promise<void>;
   onPhoneAction?(listener: (action: NativeAction) => void): () => void;
   launchOpens?(): boolean;
-  menu?: MenuBridge;
   orientation?: OrientationBridge;
   shortcuts?: ShortcutsBridge;
   deviceName(): string;

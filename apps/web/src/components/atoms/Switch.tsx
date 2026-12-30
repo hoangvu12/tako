@@ -1,7 +1,6 @@
-import { useRef, type ComponentProps, type CSSProperties } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { Switch as SwitchPart, SwitchThumb } from "@ui-sdk/react/switch";
 import { cn } from "@/lib/cn";
-import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 import { useOptimisticSwitch } from "./optimistic-switch";
 import { NOT_INTO_A_NEIGHBOUR } from "./touch-area";
 
@@ -16,15 +15,10 @@ export interface SwitchProps extends Omit<ComponentProps<"button">, "children" |
 export function Switch({ checked: saved, onCheckedChange, busy = false, tint, disabled: isOff = false, onKeyDown, className, ...button }: SwitchProps) {
   const { checked, isSaving, change } = useOptimisticSwitch(saved, busy, onCheckedChange);
   const disabled = isOff && !isSaving;
-  const room = useRef<HTMLButtonElement>(null);
-  const drawnByPhone = useSystemControl(room, { kind: "switch", on: checked, tint: tint?.on ?? "var(--color-accent-border)", disabled, label: button["aria-label"] }, (on) => {
-    if (on !== checked) room.current?.click();
-  });
 
   return (
     <SwitchPart
       {...button}
-      ref={room}
       checked={checked}
       disabled={disabled}
       aria-busy={isSaving || undefined}
@@ -36,7 +30,7 @@ export function Switch({ checked: saved, onCheckedChange, busy = false, tint, di
         event.preventDefault();
         if (!event.repeat) event.currentTarget.click();
       }}
-      style={{ ...(tint ? { "--switch-on": tint.on, "--switch-on-hover": tint.hover } : {}), ...(drawnByPhone ? SYSTEM_SWITCH_ROOM : {}) } as CSSProperties}
+      style={tint && ({ "--switch-on": tint.on, "--switch-on-hover": tint.hover } as CSSProperties)}
       className={cn(
         "group/switch relative inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-transparent not-forced-colors:outline-none transition-[background-color] duration-base ease-[ease]",
         "touch:before:absolute touch:before:-inset-x-1.5 touch:before:-inset-y-[13px] touch:before:content-[''] off:opacity-50", NOT_INTO_A_NEIGHBOUR,

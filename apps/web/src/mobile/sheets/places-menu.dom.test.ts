@@ -3,8 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
-import { installSystemDialogs } from "@/lib/system-dialog";
-import { installSystemMenu } from "@/lib/system-menu";
 import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,15 +80,11 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  installSystemMenu(null);
-  installSystemDialogs(null);
   fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
 });
 
 afterEach(() => {
   fetchSpy.mockRestore();
-  installSystemMenu(null);
-  installSystemDialogs(null);
   act(() => root.unmount());
   host.remove();
 });
@@ -164,11 +158,6 @@ describe("Settings Computers row 3-dots menu", () => {
 
   it("offers no menu while a computer is being removed, and the next one can be removed after it", async () => {
     makePlatform([record("mac", "Studio Mac"), record("old", "Old Linux Box"), record("attic", "Attic PC")], "mac");
-    const asked: string[] = [];
-    installSystemDialogs({
-      alert: async ({ title }) => { asked.push(title); return "confirm"; },
-      form: async () => ({ saved: false }),
-    });
     let firstIsRemoved = () => {};
     const firstAnswer = new Promise<Response>((answer) => { firstIsRemoved = () => answer(new Response("{}")); });
     fetchSpy.mockImplementation((url: RequestInfo | URL) => String(url).includes("dev-old") ? firstAnswer : Promise.resolve(new Response("{}")));
@@ -181,6 +170,10 @@ describe("Settings Computers row 3-dots menu", () => {
       await openMenuOf(name);
       await act(async () => { menuRow("remove").click(); });
       await settle();
+      const question = document.querySelector<HTMLElement>("[role=alertdialog]")!;
+      expect(question.textContent).toContain(`Remove ${name} from this phone?`);
+      await act(async () => { [...question.querySelectorAll("button")].find((button) => button.textContent === "Remove")!.click(); });
+      await settle();
     };
     await mountSettings();
 
@@ -191,7 +184,6 @@ describe("Settings Computers row 3-dots menu", () => {
     firstIsRemoved();
     await settle();
     await remove("Attic PC");
-    expect(asked).toEqual(["Remove Old Linux Box from this phone?", "Remove Attic PC from this phone?"]);
     const saved = JSON.parse(prefs.get("tako.mobile.connections.v1")!) as MobileConnectionRecord[];
     expect(saved.map((one) => one.id)).toEqual(["mac"]);
   });

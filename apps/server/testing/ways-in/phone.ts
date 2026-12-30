@@ -9,7 +9,6 @@ const each = (at: string, answer: Answer, ...names: string[]): Record<string, An
 const LINKING: Answer = { person: { place: "workspaces" }, why: "points the phone's camera at the code that links it" };
 const TALKING: Answer = { person: { spot: "message-to-the-bot" }, why: "the person's own voice" };
 const PICKING: Answer = { person: { spot: "message-to-the-bot" }, why: "the person picks what of their own to send" };
-const PERSONS_MESSAGE: Answer = { person: { spot: "message-to-the-bot" }, why: "the person's own words to a bot" };
 const SHARING: Answer = { person: { spot: "phone-share" }, why: "the person picks the app on their phone that gets it" };
 const CLIPBOARD: Answer = { person: { spot: "phone-bot-desktop" }, why: "the phone's own clipboard, between the person and a screen they control" };
 const NOTIFICATIONS: Answer = { person: { place: "notifications" }, why: "the phone asks the person itself before an app may notify" };
@@ -19,15 +18,11 @@ const DRAWING: Answer = { notAPersons: "draws the page in the phone's own style;
 const PHONE_TELLS: Answer = { notAPersons: "the phone tells the page something happened" };
 
 export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
-  ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "setAppearance", "backAtRoot", "backGesture", "showMenu",
+  ...each("MobilePlatform", DRAWING, "haptic", "hideKeyboard", "keyboardMode", "setStatusBar", "setAppearance", "backAtRoot", "backGesture",
     "orientation.allowLandscape", "orientation.rotate"),
-  ...each("MobilePlatform.controls", DRAWING, "place", "trigger", "remove", "onChange"),
-  ...each("MobilePlatform.dialogs", DRAWING, "alert", "form", "dismissForm"),
-  ...each("MobilePlatform.menu", DRAWING, "arm", "disarm", "resolve", "onEvent"),
 
   ...each("MobilePlatform", PHONE_TELLS, "onKeyboard", "onBack", "onBackGesture", "onAppUrl", "onResume", "onPause", "onNetworkChange", "onNotificationOpen",
     "onPushReceived"),
-  ...each("MobilePlatform", { notAPersons: "brings what Siri asked; each kind has its own line" }, "shortcuts.onAction"),
   ...each("MobilePlatform", { notAPersons: "the page asks the phone something and changes nothing" }, "deviceName", "launchOpens", "camera.permission",
     "pushPermission", "pushPreviewKey", "deliveredNotifications"),
 
@@ -36,7 +31,7 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
 
   ...each("MobilePlatform", { notAPersons: "the page keeps notifications in step with what was read" }, "setViewingThread", "removeDeliveredNotifications", "setBadge"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the bots' pictures for notifications in step" }, "cacheNotificationAvatars"),
-  ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps Siri's list of bots in step" }, "setBots", "forget"),
+  ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps the launcher's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
   ...each("MobilePlatform", { notAPersons: "the page keeps the phone's screen on while a call is live" }, "keepScreenOn"),
   ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),
@@ -53,8 +48,4 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
 
 
   "MobilePlatform.onPhoneAction": { action: "thread.open" },
-  "ShortcutAction send": PERSONS_MESSAGE,
-  "ShortcutAction share": PICKING,
-  "ShortcutAction call": TALKING,
-  "ShortcutAction open": { action: "thread.open" },
 };

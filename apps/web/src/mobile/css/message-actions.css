@@ -24,16 +24,6 @@
   .tako-mobile [data-mobile-chat] [data-testid="message-actions"] { scale: 1; }
 }
 
-html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-testid="message-actions"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  opacity: 0;
-  pointer-events: none;
-}
-
 .tako-mobile [data-mobile-chat] [data-message-row] :has(> [data-testid="message-actions"]) { position: relative; }
 .tako-mobile [data-mobile-chat] [data-message-row] [data-testid="message-actions"] {
   position: absolute;

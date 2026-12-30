@@ -22,13 +22,9 @@ const SECRET_PREFIX = "tako.";
 /** the prefix every Keychain/Keystore item had under the app's first name */
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
-import { friendlyError } from "@/lib/plain-error";
-import { handleBack, pageCamera, type BackGestureEvent, type CameraPermission, type CameraScanner, type DeliveredNotification, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction } from "@/mobile/platform";
-import type { ControlPlace, SystemControl } from "@/lib/system-control";
-import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
-import { shortcutAction, type ShortcutBot, type ShortcutsBridge } from "@/mobile/shortcuts";
+import { handleBack, pageCamera, type BackGestureEvent, type CameraPermission, type CameraScanner, type DeliveredNotification, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay } from "@/mobile/platform";
+import type { ShortcutBot, ShortcutsBridge } from "@/mobile/shortcuts";
 import { createNotificationTaps, pushedChat, type NativeAction } from "@/mobile/notification-taps";
-import type { MenuBridge, NativeMenuArm, NativeMenuContent, NativeMenuEvent } from "@/mobile/native-menu";
 import { createVoiceEvents, type VoiceBridge, type VoiceEnd } from "@/lib/voice-input/bridge";
 import type { DeviceSpeaker } from "@/lib/device-voice";
 import { registerPhoneVoice } from "@/lib/voice-input/device";
@@ -75,76 +71,7 @@ async function shareFileNatively(file: File): Promise<void> {
   }
 }
 
-/** The app's own pull-down menu (ios/App/App/PulldownMenuPlugin.swift): a UIMenu opened over a control in the page. */
-const TakoPulldown = registerPlugin<{ show(options: { x: number; y: number; width: number; height: number; items: SystemMenuAction[]; cancel: string }): Promise<{ key?: string } | undefined> }>("TakoPulldown");
-/** The app's own controls (ios/App/App/ControlsPlugin.swift): UISegmentedControl, UISwitch and UIButton pop-ups over the page. */
-const TakoControls = registerPlugin<{
-  place(options: { id: string } & SystemControl & ControlPlace): Promise<{ tracked?: boolean }>;
-  trigger(options: { id: string }): Promise<{ triggered?: boolean }>;
-  remove(options: { id: string }): Promise<void>;
-  reset(): Promise<void>;
-  addListener(event: "change", listener: (event: { id?: string; selected?: number; on?: boolean; value?: string }) => void): Promise<PluginListenerHandle>;
-}>("TakoControls");
-
-/** Native UIKit alerts and SwiftUI modal forms (ios/App/App/NativeDialogPlugin.swift). */
-interface DialogPlugin {
-  alert(options: SystemAlertOptions): Promise<{ outcome?: SystemAlertOutcome }>;
-  form(options: Omit<SystemFormOptions, "onSubmit"> & { id: string; asyncSubmit: boolean }): Promise<{ saved?: boolean; values?: Record<string, string> }>;
-  finishForm(options: { id: string; ok: boolean; error?: string }): Promise<void>;
-  dismissForm(): Promise<void>;
-  addListener(event: "formSubmit", listener: (event: { id?: string; values?: Record<string, string> }) => void): Promise<PluginListenerHandle>;
-}
 const TakoBrowser = registerPlugin<{ open(options: { url: string }): Promise<void>; close(): Promise<void> }>("TakoBrowser");
-const TakoDialog = registerPlugin<DialogPlugin>("TakoDialog");
-
-let nextNativeFormId = 0;
-
-function nativeDialogs(plugin: DialogPlugin): SystemDialogs {
-  return {
-    async alert(options) {
-      try {
-        const result = await plugin.alert({
-          ...options,
-          cancelLabel: options.cancelLabel ?? t("common.cancel"),
-        });
-        return result.outcome === "confirm" || result.outcome === "alternative" ? result.outcome : "cancel";
-      } catch {
-        return "cancel";
-      }
-    },
-    async form(options): Promise<SystemFormResult> {
-      const id = `form-${++nextNativeFormId}`;
-      const { onSubmit, ...rest } = options;
-      const stop = onSubmit
-        ? unsubscribe([plugin.addListener("formSubmit", (event) => {
-          if (event.id !== id) return;
-          void Promise.resolve().then(() => onSubmit(event.values ?? {})).then(
-            (error) => plugin.finishForm({ id, ok: !error, ...(error ? { error } : {}) }),
-            (cause) => plugin.finishForm({ id, ok: false, error: friendlyError(cause) }),
-          ).catch(() => {});
-        })])
-        : null;
-      try {
-        const result = await plugin.form({
-          ...rest,
-          id,
-          asyncSubmit: Boolean(onSubmit),
-          saveLabel: options.saveLabel ?? t("common.save"),
-          cancelLabel: options.cancelLabel ?? t("common.cancel"),
-        });
-        return result.saved === true ? { saved: true, values: result.values ?? {} } : { saved: false };
-      } catch {
-        return { saved: false };
-      } finally {
-        stop?.();
-      }
-    },
-    dismissForm() {
-      void plugin.dismissForm().catch(() => {});
-    },
-  };
-}
-
 /** The app's own look on the system's surfaces (ios/App/App/AppearancePlugin.swift). */
 const TakoAppearance = registerPlugin<{ set(options: { scheme: "system" | "light" | "dark" }): Promise<void> }>("TakoAppearance");
 const TakoScreen = registerPlugin<{ keepOn(options: { on: boolean }): Promise<void> }>("TakoScreen");
@@ -273,26 +200,6 @@ export async function nativeFiles(list: readonly NativeFile[], read: typeof fetc
   return files.filter((file): file is File => file !== null);
 }
 
-/** The app's own context menu over page items (ios/App/App/NativeMenuPlugin.swift), iOS 26 and later. */
-interface MenuPlugin {
-  supported(): Promise<{ supported: boolean }>;
-  arm(options: NativeMenuArm): Promise<void>;
-  disarm(options: { id?: string }): Promise<void>;
-  resolve(options: { id: string; content: NativeMenuContent }): Promise<void>;
-  addListener(event: "menu", listener: (event: NativeMenuEvent) => void): Promise<PluginListenerHandle>;
-}
-const TakoMenu = registerPlugin<MenuPlugin>("TakoMenu");
-
-export function menuBridge(plugin: MenuPlugin): MenuBridge {
-  const quiet = (work: Promise<unknown>) => { void work.catch(() => {}); };
-  return {
-    arm: (options) => quiet(plugin.arm(options)),
-    disarm: (id) => quiet(plugin.disarm({ id })),
-    resolve: (id, content) => quiet(plugin.resolve({ id, content })),
-    onEvent: (listener) => unsubscribe([plugin.addListener("menu", listener)]),
-  };
-}
-
 /** Which way the app may turn (ios/App/App/AppViewController.swift). */
 interface OrientationPlugin {
   allowLandscape(options: { on: boolean }): Promise<void>;
@@ -320,24 +227,13 @@ const TakoHaptics = registerPlugin<{ play(options: { kind: string }): Promise<vo
 interface ShortcutsPlugin {
   setBots(options: { place: string; placeName: string; bots: ShortcutBot[]; places: string[] }): Promise<void>;
   forget(): Promise<void>;
-  take(): Promise<{ actions: unknown[] }>;
-  addListener(event: "arrived", listener: () => void): Promise<PluginListenerHandle>;
 }
 const TakoShortcuts = registerPlugin<ShortcutsPlugin>("TakoShortcuts");
 
-/** Each run the native inbox holds goes to `listener` once; a run made before the page loaded is waiting there. */
 function shortcutsBridge(): ShortcutsBridge {
   return {
     setBots: (update) => { void TakoShortcuts.setBots(update).catch(() => {}); },
     forget: () => { void TakoShortcuts.forget().catch(() => {}); },
-    onAction(listener) {
-      const take = () => void TakoShortcuts.take().then(({ actions }) => {
-        for (const raw of actions) { const action = shortcutAction(raw); if (action) listener(action); }
-      }).catch(() => {});
-      const stop = unsubscribe([TakoShortcuts.addListener("arrived", take)]);
-      take();
-      return stop;
-    },
   };
 }
 /** android only (android/.../InsetsPlugin.java): the window's insets edge to edge, and the keyboard's for the page */
@@ -841,15 +737,13 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     const timer = setTimeout(() => { console.warn(`startup: ${label} did not answer`); resolve(undefined); }, 2000);
     work.then(resolve, () => resolve(undefined)).finally(() => clearTimeout(timer));
   });
-  // only what the first render reads waits (the app's version, the status bar, the system menu,
+  // only what the first render reads waits (the app's version, the status bar,
   // push); the launch link and a scan left running by a reloaded page finish behind it
   const launchRead = bounded(App.getLaunchUrl(), "launch url");
   if (kind === "ios" && Capacitor.isPluginAvailable("QrScanner")) void bounded(QrScanner.stopScan(), "scanner");
-  const [info, , , menu, pushSetup] = await Promise.all([
+  const [info, , pushSetup] = await Promise.all([
     bounded(App.getInfo(), "app info"),
-    bounded(kind === "ios" && Capacitor.isPluginAvailable("TakoControls") ? TakoControls.reset() : Promise.resolve(), "controls"),
     bounded(overlayReady ?? Promise.resolve(), "status bar"),
-    kind === "ios" && Capacitor.isPluginAvailable("TakoMenu") ? bounded(TakoMenu.supported(), "menu") : undefined,
     kind === "android" && Capacitor.isPluginAvailable("TakoPushSetup") ? bounded(TakoPushSetup.configured(), "push setup") : undefined,
   ]);
   const pushOn = kind === "ios" || Boolean(pushSetup?.configured);
@@ -929,7 +823,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     native: true,
     appVersion: info?.version || __APP_VERSION__,
     deviceName: () => kind === "ios" ? "iPhone" : "Android phone",
-    menu: menu?.supported ? menuBridge(TakoMenu) : undefined,
     orientation: Capacitor.isPluginAvailable("TakoOrientation") ? orientationBridge(TakoOrientation) : undefined,
     haptic(type) {
       if (Capacitor.isPluginAvailable("TakoHaptics")) { void TakoHaptics.play({ kind: type }).catch(() => {}); return; }
@@ -1026,19 +919,6 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     },
     prefs,
     secrets,
-    controls: kind === "ios" && Capacitor.isPluginAvailable("TakoControls") ? {
-      place: async (id, control, place) => { try { return (await TakoControls.place({ id, ...control, ...place })).tracked === true; } catch { return false; } },
-      trigger: async (id) => { try { return (await TakoControls.trigger({ id })).triggered === true; } catch { return false; } },
-      remove: (id) => { void TakoControls.remove({ id }).catch(() => {}); },
-      onChange: (listener) => unsubscribe([TakoControls.addListener("change", ({ id, selected, on, value }) => {
-        const next = typeof selected === "number" ? selected : typeof on === "boolean" ? on : value;
-        if (typeof id === "string" && next !== undefined) listener(id, next);
-      })]),
-    } : undefined,
-    dialogs: kind === "ios" && Capacitor.isPluginAvailable("TakoDialog") ? nativeDialogs(TakoDialog) : undefined,
-    showMenu: kind === "ios" && Capacitor.isPluginAvailable("TakoPulldown") ? async (anchor, items) => {
-      try { return (await TakoPulldown.show({ ...anchor, items, cancel: t("mobile.settings.cancel") }))?.key ?? null; } catch { return null; }
-    } : undefined,
     camera: kind === "ios" ? (Capacitor.isPluginAvailable("QrScanner") ? scannerCamera(iosScanner) : undefined) : androidCamera(pageCamera()!),
     async readClipboard() {
       if (kind === "ios" && Capacitor.isPluginAvailable("TakoClipboard")) {

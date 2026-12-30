@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { panelTabs, phoneApp } from "@/lib/store-app";
-import { wakeSystemControls } from "@/lib/system-control";
 import type { Bot, BotSettingsSection } from "@/state/store";
 import { openSheetOf, type PanelPage, type PanelTab, type PanelTarget } from "./page-registry";
 import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
@@ -41,12 +40,10 @@ export function usePanelPlace({ bot, linkedSection, computerRequest }: {
     arrive();
   };
   const openTab = (next: PanelTab) => {
-    wakeSystemControls();
     go({ tab: next });
     setTabPicked(true);
   };
   const back = useCallback(() => {
-    wakeSystemControls();
     setTabPicked(false);
     setPage(null);
     if (!phoneApp()) body.current?.scrollTo({ top: 0 });

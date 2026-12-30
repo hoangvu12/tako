@@ -9,7 +9,6 @@ import { blankPage } from "@/lib/local-browser";
 import { friendlyError } from "@/lib/plain-error";
 import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
-import { systemDialogs } from "@/lib/system-dialog";
 import { hasOwnComputer } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
@@ -229,34 +228,15 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
 
   const { paste, remoteCopied, copy } = usePhoneClipboard({ platform, send, showToast });
 
-  const openUrlDialog = useCallback(async () => {
-    const dialogs = systemDialogs();
-    let raw: string | null = null;
-    if (dialogs) {
-      const result = await dialogs.form({
-        title: t("desktopViewer.browser.openUrl"),
-        requireChange: false,
-        fields: [{
-          id: "url",
-          label: t("browser.panel.address"),
-          placeholder: t("desktopViewer.browser.urlPlaceholder"),
-          value: nav.url,
-          kind: "url",
-          autoFocus: true,
-        }],
-        saveLabel: t("computer.open"),
-      });
-      if (result.saved) raw = result.values.url ?? null;
-    } else if (typeof window.prompt === "function") {
-      raw = window.prompt(t("desktopViewer.browser.openUrl"), nav.url);
-    }
+  const openUrlDialog = useCallback(() => {
+    const raw = window.prompt(t("desktopViewer.browser.openUrl"), nav.url);
     if (!raw?.trim()) return;
     const resolved = resolveAddressBarInput(raw);
     if (resolved) send({ type: "navigate", url: resolved });
     else setError(t("browser.panel.enterAddress"));
   }, [nav.url, send]);
 
-  const extraMenuItems = useMemo(() => browserMenuItems({ nav, tabs, send, onOpenUrl: () => void openUrlDialog() }), [nav, tabs, send, openUrlDialog]);
+  const extraMenuItems = useMemo(() => browserMenuItems({ nav, tabs, send, onOpenUrl: openUrlDialog }), [nav, tabs, send, openUrlDialog]);
 
   const frame = (
     <div className="relative size-full overflow-hidden bg-black">

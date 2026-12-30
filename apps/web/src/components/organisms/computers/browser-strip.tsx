@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { blankPage, pageTitle, siteOf, tabLetter } from "@/lib/local-browser";
 import { siteIconUrl } from "@/lib/site-icon";
-import { systemDialogs } from "@/lib/system-dialog";
 import type { Bot } from "@/state/store";
 import { BareField } from "@/components/atoms/BareField";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -206,22 +205,9 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
     setAsking(false);
     if (refocus) trigger.current?.focus();
   };
-  const askClose = () => {
-    const dialogs = systemDialogs();
-    if (dialogs) {
-      void dialogs.alert({
-        title: t("localBrowser.closeAsk"),
-        message: t("localBrowser.closeBody", { name: bot.name }),
-        confirmLabel: t("localBrowser.closeConfirm"),
-        cancelLabel: t("localBrowser.cancel"),
-      }).then((outcome) => { if (outcome === "confirm") onClose(); });
-      return;
-    }
-    setAsking((on) => !on);
-  };
   return (
     <>
-      <IconButton ref={trigger} data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} label={t("localBrowser.close")} busy={closing} onClick={askClose}><X size={16} /></IconButton>
+      <IconButton ref={trigger} data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} label={t("localBrowser.close")} busy={closing} onClick={() => setAsking((on) => !on)}><X size={16} /></IconButton>
       <Popover open={asking} onClose={close} anchor={trigger} label={t("localBrowser.closeAsk")} initialFocus="[data-local-browser-action=close-cancel]" data-local-browser-confirm="" className="w-[248px] p-3">
         <p className="m-0 text-label">
           <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}

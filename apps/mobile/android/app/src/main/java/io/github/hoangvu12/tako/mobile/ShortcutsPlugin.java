@@ -58,9 +58,4 @@ public class ShortcutsPlugin extends Plugin {
         }
         call.resolve();
     }
-
-    @PluginMethod
-    public void take(PluginCall call) {
-        call.resolve(new com.getcapacitor.JSObject().put("actions", new JSArray()));
-    }
 }

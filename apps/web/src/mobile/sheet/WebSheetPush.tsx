@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useRef, useCallback, useLayoutEffect, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMotionValue, useReducedMotion, motion } from "motion/react";
-import { wakeSystemControls } from "@/lib/system-control";
 import { useDrag, ownsDrag, canScroll } from "../gesture";
 import { sheetNav, springPath, prefersReducedMotion, settleTo, dur, ease, projectRelease } from "../motion";
 import { closesOnBack } from "../back-layers";
@@ -96,10 +95,8 @@ export function WebSheetPush({
     const width = Math.max(1, window.innerWidth || widthRef.current);
     widthRef.current = width;
     setMoving(true);
-    wakeSystemControls();
     const finish = () => {
       setMoving(false);
-      wakeSystemControls();
       onDone?.();
     };
     const page = pageRef.current;
@@ -165,13 +162,12 @@ export function WebSheetPush({
           if (el && typeof el.animate === "function") {
             const anim = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur.fast * 1000, easing: `cubic-bezier(${ease.out.join(",")})`, fill: "forwards" });
             if (dimRef.current) dimRef.current.style.opacity = "1";
-            anim.onfinish = () => { pageOpacity.set(1); anim.cancel(); setMoving(false); setSettled(true); wakeSystemControls(); };
+            anim.onfinish = () => { pageOpacity.set(1); anim.cancel(); setMoving(false); setSettled(true); };
             runRef.current = { stop: () => { anim.cancel(); return 0; } };
           } else {
             pageOpacity.set(1);
             setMoving(false);
             setSettled(true);
-            wakeSystemControls();
           }
           return;
         }
@@ -187,7 +183,7 @@ export function WebSheetPush({
     if (reduced) {
       clearBase();
       const el = pageRef.current;
-      const done = () => { poppingRef.current = false; setLeaving(false); setMounted(false); wakeSystemControls(); };
+      const done = () => { poppingRef.current = false; setLeaving(false); setMounted(false); };
       if (el && typeof el.animate === "function") {
         const anim = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur.fast * 1000, easing: `cubic-bezier(${ease.out.join(",")})`, fill: "forwards" });
         anim.onfinish = () => { anim.cancel(); done(); };
@@ -202,14 +198,12 @@ export function WebSheetPush({
       clearBase();
       setLeaving(false);
       setMounted(false);
-      wakeSystemControls();
     });
   }, [open, mounted, go, x, pageOpacity, clearBase, isReduced]);
 
   useEffect(() => () => {
     runRef.current?.stop();
     clearBase();
-    wakeSystemControls();
   }, [clearBase]);
 
   useEffect(() => {
@@ -228,7 +222,6 @@ export function WebSheetPush({
       if (!baseRef.current) baseRef.current = underlyingSheet(pageRef.current);
       if (baseRef.current) baseRef.current.style.willChange = "transform";
       setMoving(true);
-      wakeSystemControls();
       const active = document.activeElement;
       if (active instanceof HTMLElement && pageRef.current?.contains(active)) active.blur();
     },
@@ -236,7 +229,6 @@ export function WebSheetPush({
       const pos = Math.max(0, s.dx);
       x.set(pos);
       syncBaseFor(pos);
-      wakeSystemControls();
     },
     onEnd: (s) => {
       const width = Math.max(1, window.innerWidth || widthRef.current);
@@ -251,7 +243,6 @@ export function WebSheetPush({
           setLeaving(false);
           setMounted(false);
           closeRef.current();
-          wakeSystemControls();
         });
       } else {
         go(0, s.vx);

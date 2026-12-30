@@ -3,28 +3,26 @@ import { START_PAGE } from "@/components/organisms/computers/LocalBrowserLive";
 import { tabName, type BrowserNav, type StripTab } from "@/components/organisms/computers/browser-strip";
 import type { PreviewStreamInput } from "@/lib/browser-stream-client";
 import { t } from "@/lib/i18n";
-import type { TakeoverMenuItem } from "./takeover-menu";
+import type { MenuRow } from "@/components/molecules/Menu";
 
 export function browserMenuItems({ nav, tabs, send, onOpenUrl }: {
   nav: BrowserNav;
   tabs: readonly StripTab[];
   send: (input: PreviewStreamInput) => boolean;
   onOpenUrl: () => void;
-}): TakeoverMenuItem[] {
+}): MenuRow[] {
   const activeTab = tabs.find((tab) => tab.active) ?? tabs[0] ?? null;
-  const items: TakeoverMenuItem[] = [
+  const items: MenuRow[] = [
     {
       key: "browser:reload",
       label: t("desktopViewer.browser.reload"),
-      symbol: "arrow.clockwise",
-      separated: true,
+      startsGroup: true,
       icon: <RotateCw size={16} />,
       onSelect: () => send({ type: "reload" }),
     },
     {
       key: "browser:back",
       label: t("desktopViewer.browser.back"),
-      symbol: "chevron.backward",
       disabled: !nav.canGoBack,
       icon: <ArrowLeft size={16} />,
       onSelect: () => send({ type: "history", delta: -1 }),
@@ -32,7 +30,6 @@ export function browserMenuItems({ nav, tabs, send, onOpenUrl }: {
     {
       key: "browser:forward",
       label: t("desktopViewer.browser.forward"),
-      symbol: "chevron.forward",
       disabled: !nav.canGoForward,
       icon: <ArrowRight size={16} />,
       onSelect: () => send({ type: "history", delta: 1 }),
@@ -40,14 +37,12 @@ export function browserMenuItems({ nav, tabs, send, onOpenUrl }: {
     {
       key: "browser:url",
       label: t("desktopViewer.browser.openUrl"),
-      symbol: "globe",
       icon: <Globe size={16} />,
       onSelect: onOpenUrl,
     },
     {
       key: "browser:newTab",
       label: t("desktopViewer.browser.newTab"),
-      symbol: "plus",
       icon: <Plus size={16} />,
       onSelect: () => send({ type: "tabNew", url: START_PAGE }),
     },
@@ -58,7 +53,7 @@ export function browserMenuItems({ nav, tabs, send, onOpenUrl }: {
         key: `tab:${tab.tabId}`,
         label: tabName(tab),
         checked: tab.tabId === activeTab?.tabId,
-        separated: index === 0,
+        startsGroup: index === 0,
         onSelect: () => send({ type: "tabSelect", tabId: tab.tabId }),
       });
     });

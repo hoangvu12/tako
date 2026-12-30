@@ -62,8 +62,6 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
       if (action) haptic(action);
     };
     const shown = new MutationObserver((records) => {
-      // iOS plays its own haptic for its context menu.
-      if (document.documentElement.dataset.nativeMenu !== undefined) return;
       if (records.some((record) => record.target instanceof HTMLElement && record.target.dataset.shown === "true" && lastTouch.current > performance.now() - 900)) haptic("hold");
     });
     const onTouch = () => { lastTouch.current = performance.now(); };

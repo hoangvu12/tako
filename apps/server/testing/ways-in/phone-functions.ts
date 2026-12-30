@@ -5,7 +5,6 @@ import type { Sources } from "./page-sources.ts";
 const PHONE_FILE = "apps/mobile/src/native-platform.ts";
 const PLATFORM = "MobilePlatform";
 const HANDS_OVER = /^(set|register|install)[A-Z]/;
-const ASKED_FROM_OUTSIDE = ["ShortcutAction"];
 
 type Members = ts.NodeArray<ts.TypeElement>;
 
@@ -62,21 +61,10 @@ function typesHandedOver(sources: Sources): ts.TypeNode[] {
   return names.filter((name) => HANDS_OVER.test(name)).map((name) => bare(declared(sources, name, ts.isFunctionDeclaration)!.parameters[0]!.type!));
 }
 
-function kindsOf(sources: Sources, name: string): string[] {
-  const type = declared(sources, name, ts.isTypeAliasDeclaration)?.type;
-  if (!type || !ts.isUnionTypeNode(type)) throw new Error(`${name} is no list of kinds any more, so what Siri asks can't be read`);
-  return type.types.flatMap((one) => {
-    const kind = (one as ts.TypeLiteralNode).members.find((member) => member.name?.getText() === "kind") as ts.PropertySignature;
-    const kinds = ts.isUnionTypeNode(kind.type!) ? kind.type.types : [kind.type!];
-    return kinds.map((each) => `${name} ${((each as ts.LiteralTypeNode).literal as ts.StringLiteral).text}`);
-  });
-}
-
 export function phoneFunctions(sources: Sources): string[] {
   const platform = declared(sources, PLATFORM, ts.isInterfaceDeclaration)!;
   return [
     ...functionsOf(sources, platform.members, PLATFORM),
     ...typesHandedOver(sources).flatMap((type) => functionsOf(sources, membersOf(sources, type)!, type.getText())),
-    ...ASKED_FROM_OUTSIDE.flatMap((name) => kindsOf(sources, name)),
   ];
 }
