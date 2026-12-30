@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -13,8 +13,13 @@ import { launchRestartableServer } from "./testing/restartable-server.ts";
 const engine = (driver: string, cli: string, environment: Record<string, string>) =>
   ({ driver, config: { cli: join(import.meta.dirname, "testing", cli), fullAuto: true }, environment });
 
+const REMINDER = "your last reply was written outside send_message";
+const lastWords = (provider: FakeOpenAIProvider) => provider.requests.map(({ body }) => JSON.stringify(body.messages.findLast((message: { role: string }) => message.role === "user")));
+const timesGiven = (prompts: string[], text: string) => prompts.join("\n").split(text).length - 1;
+
 describe.skipIf(process.platform === "win32")("a message that reaches a reply just as it is over", () => {
   const waits = (instanceId: string) => instanceId === "onApi" ? provider.requests.some(({ body }) => JSON.stringify(body.messages).includes("FIRST")) : existsSync(join(scratch, `${instanceId}.waits`));
+  const prompts = (instanceId: string) => instanceId === "onApi" ? lastWords(provider) : readFileSync(join(scratch, `${instanceId}.log`), "utf8").split("\n").filter((line) => line.includes('"turn/start"') || line.startsWith('{"prompt"'));
   let scratch: string, server: VerificationServer, provider: FakeOpenAIProvider;
 
   const api = async (method: string, path: string, body?: unknown): Promise<any> => {
@@ -36,8 +41,8 @@ describe.skipIf(process.platform === "win32")("a message that reaches a reply ju
     const engines = (suffix: string) => ({
       [`onClaude${suffix}`]: engine("claudeAgent", "fake-claude-cli.ts", { FAKE_CLAUDE_FAILS_ON_STEER: failed(`onClaude${suffix}`), FAKE_CLAUDE_VERSION: "2.1.296" }),
       [`onCodex${suffix}`]: engine("codex", "fake-codex-app-server.ts", { FAKE_CODEX_FAILS_ON_STEER: failed(`onCodex${suffix}`) }),
-      [`onPi${suffix}`]: engine("piAgent", "fake-pi-cli.ts", { FAKE_PI_FAILS_ON_STEER: failed(`onPi${suffix}`) }),
-      [`onMuse${suffix}`]: engine("museCode", "fake-muse-serve.mjs", { META_API_KEY: "synthetic-fixture-key", FAKE_MUSE_LOG: join(scratch, "muse.jsonl"), FAKE_MUSE_FAILS_ON_STEER: failed(`onMuse${suffix}`), FAKE_MUSE_SAVED_NAMES: "[]" }),
+      [`onPi${suffix}`]: engine("piAgent", "fake-pi-cli.ts", { FAKE_PI_FAILS_ON_STEER: failed(`onPi${suffix}`), FAKE_PI_DUMP: failed(`onPi${suffix}.log`) }),
+      [`onMuse${suffix}`]: engine("museCode", "fake-muse-serve.mjs", { META_API_KEY: "synthetic-fixture-key", FAKE_MUSE_LOG: failed(`onMuse${suffix}.log`), FAKE_MUSE_FAILS_ON_STEER: failed(`onMuse${suffix}`), FAKE_MUSE_SAVED_NAMES: "[]" }),
     });
     server = await launchVerificationServer({ ...process.env, TAKO_TEST_INSTANCES: JSON.stringify({
       ...engines(""), ...engines("Ends"),
@@ -64,19 +69,23 @@ describe.skipIf(process.platform === "win32")("a message that reaches a reply ju
   }
 
   it.concurrent.each([
-    ["Claude Code", "onClaude", "claude-fake"],
-    ["Codex", "onCodex", "gpt-fake-default"],
-    ["Pi", "onPi", "ollama-cloud/glm-5.2"],
-    ["Muse Code", "onMuse", "muse-fake-1.0"],
-    ["an API", "onApi", "fixture-model"],
-  ])("is answered after the error on %s", async (name, instanceId, model) => {
+    ["Claude Code", "onClaude", "claude-fake", undefined],
+    ["Codex", "onCodex", "gpt-fake-default", undefined],
+    ["Pi", "onPi", "ollama-cloud/glm-5.2", 1],
+    ["Muse Code", "onMuse", "muse-fake-1.0", 1],
+    ["an API", "onApi", "fixture-model", 2],
+  ])("is answered once after the error on %s", async (name, instanceId, model, givenWithoutSending) => {
     const botId = await secondArrives(name, instanceId, model, "fails");
     await vi.waitFor(async () => {
       const { busy, messages } = await chat(botId), second = messages.find((row) => row.text === "SECOND")!;
       expect(busy).toBe(false);
       expect(messages.filter((row) => row.text === "SECOND")).toHaveLength(1);
       expect(messages.some((row) => row.tool?.name.startsWith("error:") && row.requestMessageId !== second.id)).toBe(true);
-      expect(messages.filter((row) => row.kind === "digest" && row.turnSucceeded && (row.requestMessageId ?? second.id) === second.id), JSON.stringify(messages.slice(2))).toHaveLength(1);
+      expect(messages.filter((row) => row.kind === "digest" && row.turnSucceeded && (row.requestMessageId ?? second.id) === second.id), JSON.stringify(messages.slice(2))).toHaveLength(givenWithoutSending ? 2 : 1);
+      if (givenWithoutSending) {
+        expect(timesGiven(prompts(instanceId), REMINDER)).toBe(1);
+        expect(timesGiven(prompts(instanceId), "SECOND")).toBe(givenWithoutSending);
+      }
     }, { timeout: 15_000, interval: 200 });
   }, hostTimeout(45_000));
 
@@ -125,7 +134,9 @@ it.skipIf(process.platform === "win32")("answers such a message once when the se
       const { busy, messages } = (await api("GET", "/api/bots")).bots.find((one: WireBot) => one.id === bot.id) as WireBot & { messages: WireMessage[] };
       expect(busy).toBe(false);
       expect(messages.filter((row) => row.text === "SECOND")).toHaveLength(1);
-      expect(messages.filter((row) => row.kind === "digest" && row.turnSucceeded), JSON.stringify(messages.slice(2))).toHaveLength(1);
+      expect(messages.filter((row) => row.kind === "digest" && row.turnSucceeded), JSON.stringify(messages.slice(2))).toHaveLength(2);
+      expect(timesGiven(lastWords(provider), REMINDER)).toBe(1);
+      expect(timesGiven(lastWords(provider), "SECOND")).toBe(3);
     }, { timeout: 20_000, interval: 200 });
   } finally {
     await server.close();
