@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll } from "vite-plus/test";
 
 import type { LinkedServer } from "./linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./scripted-bots.ts";
@@ -33,6 +33,8 @@ export function botsOnTwoDevices(): void {
     bots = await launchScriptedBots(["desktop-d", "server-a"], { wires: true });
     [here, there] = bots.servers as [LinkedServer, LinkedServer];
   }, 120_000);
+
+  afterEach(() => { for (const wire of bots.wires) wire.letEverythingThrough(); });
 
   afterAll(async () => { await bots?.close(); }, 60_000);
 }

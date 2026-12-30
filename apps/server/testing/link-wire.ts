@@ -18,6 +18,7 @@ export interface LinkWire {
   answerInstead(matches: Matches, answer: Answer): () => void;
   replaceAnswer(matches: Matches, answer: Answer): () => void;
   replaceInput(matches: Matches, rewrites: Rewrites): () => void;
+  letEverythingThrough(): void;
 }
 
 export const appTraffic: Matches = ({ route }) => route.startsWith("app-");
@@ -29,7 +30,7 @@ function sentBy(req: IncomingMessage, body: Buffer): LinkRequest {
 }
 
 export async function startLinkWire(options: { listenOn: string; server: string; port: number }): Promise<LinkWire & { close(): Promise<void> }> {
-  const rules = new Set<Rule>();
+  const rules = new Map<Rule, () => void>();
   const passed: LinkRequest[] = [];
   let open = 0;
   let server = options.server;
@@ -37,8 +38,9 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   const add = (matches: Matches, apply: Rule["apply"]) => {
     let release = () => {};
     const rule: Rule = { matches, apply, released: new Promise<void>((resolve) => { release = resolve; }) };
-    rules.add(rule);
-    return () => { rules.delete(rule); release(); };
+    const letThrough = () => { rules.delete(rule); release(); };
+    rules.set(rule, letThrough);
+    return letThrough;
   };
   const reply = (res: ServerResponse, { route }: LinkRequest, { status, error }: Answer) => {
     const body = JSON.stringify({ error });
@@ -53,7 +55,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     passed.push(sent);
     open++;
     res.once("close", () => { open--; sent.ended = true; });
-    const rule = [...rules].find((one) => one.matches(sent));
+    const rule = [...rules.keys()].find((one) => one.matches(sent));
     if (rule?.apply === "hold") await rule.released;
     const slow = rule && typeof rule.apply === "object" && "slowMs" in rule.apply ? rule.apply.slowMs : 0;
     if (slow) await new Promise((resolve) => setTimeout(resolve, slow));
@@ -88,6 +90,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     answerInstead: (matches, answer) => add(matches, { answerInstead: answer }),
     replaceAnswer: (matches, answer) => add(matches, { answerAfterwards: answer }),
     replaceInput: (matches, rewrites) => add(matches, { sendInstead: rewrites }),
+    letEverythingThrough: () => { for (const letThrough of rules.values()) letThrough(); },
     close: async () => {
       proxy.closeAllConnections();
       await new Promise<void>((resolve) => proxy.close(() => resolve()));

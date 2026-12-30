@@ -14,6 +14,7 @@ it("stops a stopped job's subagent on another device once that device can be tol
   await bots.say(desk, "OWED-GO");
   await bots.reached("tail-runs");
   const sewing = async () => (await bots.tasks({ ...press, server: there })).some((task) => task.busy);
+  await soon(sewing).toEqual(true);
   const tell = bots.wires[1]!.answerInstead((one) => one.route === "worker-thread", { status: 504, error: "Too slow." });
   expect((await bots.api(here, "POST", `bots/${desk.id}/bot-jobs/${await jobId(desk, "Kite")}/stop`)).body).toEqual({ stopped: true });
   await soon(() => bots.wires[1]!.passed.some((one) => one.route === "worker-thread")).toEqual(true);
@@ -182,7 +183,9 @@ it("wakes a bot's thread there with its subagent's result once the bot's own dev
     { key: "late-read", match: ["There are forty."], reply: "Noted." }, { key: "late-results", match: [" finished"], repeat: true, reply: "Noted." });
   await bots.say(desk, "LATE-GO");
   await bots.reached("late-runs");
-  const survey = (await bots.tasks({ ...desk, server: there })).find((task) => task.title === "Survey")!.threadId;
+  const surveyThere = async () => (await bots.tasks({ ...desk, server: there })).find((task) => task.title === "Survey")?.threadId;
+  await soon(surveyThere).toEqual(expect.any(String));
+  const survey = (await surveyThere())!;
   const queuedThere = async () => (await bots.api(there, "GET", "bots?messages=0")).body.botQueuedMessages[survey]?.length;
   const reachable = bots.wires[0]!.answerInstead(() => true, { status: 503, error: "Out of reach." });
   await soon(async () => (await bots.api(there, "GET", "devices")).body.devices.find((device: { id: string }) => device.id === here.id).online).toEqual(false);
