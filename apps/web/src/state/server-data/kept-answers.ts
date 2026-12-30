@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { notifyManager, QueryCache, QueryClient, type Query } from "@tanstack/react-query";
 
-import { listenLiveFrames, type PageFrame } from "@/lib/live-events";
+import { listenLiveFrames, onLiveEventsOpen, type PageFrame } from "@/lib/live-events";
 import { onSessionEnded } from "@/lib/session-ended";
 import { onAnotherServer } from "@/lib/signed-in-server";
 import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
@@ -130,11 +130,13 @@ function takesIn(answers: QueryClient, query: Query, { follows }: Read<unknown>,
 
 export const takeFrame = (answers: QueryClient, frame: PageFrame) =>
   makeDue(answers, (read, query) => isDueOn(read, frame.kind) && !takesIn(answers, query, read, frame), { letsSlowDevicesAnswer: true });
+const askAgainWhatFailed = () => makeDue(ofThisServer, (_read, query) => query.state.status === "error");
 const makeEverythingDue = () => makeDue(ofThisServer, () => true);
 
 listenLiveFrames({
   onFrame: (frame) => void (frame.kind === "lists.stale" ? makeEverythingDue() : frame.kind === LIST_CHANGED_FRAME ? makeDueOn(ofThisServer, frame.list) : takeFrame(ofThisServer, frame)),
   onMissedFrames: () => void makeEverythingDue(),
 });
+onLiveEventsOpen(() => void askAgainWhatFailed());
 onSessionEnded(forgetAnswers);
 onAnotherServer(forgetAnswers);

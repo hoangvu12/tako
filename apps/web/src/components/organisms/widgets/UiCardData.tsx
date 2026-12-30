@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Result } from "vega-embed";
-import { useColorScheme } from "@/lib/color-scheme";
+import { useAppFont, useColorScheme } from "@/lib/color-scheme";
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import type { JsonValue } from "../../../../../../packages/shared/json";
@@ -102,7 +102,7 @@ function pieSpec(rows: Row[], xField: string, series: Field): Record<string, unk
 }
 
 function PieChart({ rows, xField, series }: { rows: Row[]; xField: string; series: Field }) {
-  const theme = useColorScheme();
+  const theme = useColorScheme(), font = useAppFont();
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const specText = useMemo(() => JSON.stringify(pieSpec(rows, xField, series)), [rows, xField, series]);
@@ -128,7 +128,7 @@ function PieChart({ rows, xField, series }: { rows: Row[]; xField: string; serie
       drawn?.finalize();
       element.replaceChildren();
     };
-  }, [specText, theme]);
+  }, [specText, theme, font]);
 
   return (
     <div className="min-w-0">

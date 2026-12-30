@@ -7,14 +7,20 @@ export function readColorScheme(element: Element | null = typeof document === "u
   return window.getComputedStyle(element).getPropertyValue("--code-color-scheme").trim() === "light" ? "light" : "dark";
 }
 
-export function useColorScheme(): ColorScheme {
-  const [scheme, setScheme] = useState<ColorScheme>(() => readColorScheme());
+const readAppFont = () => (typeof document === "undefined" ? "" : window.getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim());
+
+function useLook<Part>(read: () => Part): Part {
+  const [part, setPart] = useState(read);
   useEffect(() => {
-    const update = () => setScheme(readColorScheme());
+    const update = () => setPart(read());
     update();
     const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin", "data-font"] });
     return () => observer.disconnect();
-  }, []);
-  return scheme;
+  }, [read]);
+  return part;
 }
+
+const readAppScheme = () => readColorScheme();
+export const useColorScheme = (): ColorScheme => useLook(readAppScheme);
+export const useAppFont = (): string => useLook(readAppFont);

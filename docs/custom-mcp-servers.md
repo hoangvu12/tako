@@ -1,6 +1,6 @@
 # Bring your own MCP servers
 
-Open **Apps → MCP servers → Add server** to give your bots tools from an
+Open **Connect apps → Your own MCP servers → Add server** to give your bots tools from an
 MCP server you trust. Paste what you were given into the one box: the
 server's link, a `claude mcp add …` or `claude mcp add-json …` command, an
 `npx`, `uvx` or `docker run` line, or an `mcpServers` JSON block. Tako
@@ -298,7 +298,7 @@ engine allows (the connector adds no deadline of its own, except for the
 tool search used by bots that cannot search tools themselves, two minutes).
 An HTTP 401 tells the bot to send the message again (a sign-in is refreshed
 when a message starts) and, if that fails, to sign in again or check the
-server's header values in Apps → MCP servers.
+server's header values in Connect apps → Your own MCP servers.
 
 ## The MCP servers of your own AI apps
 

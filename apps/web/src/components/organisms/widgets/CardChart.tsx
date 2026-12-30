@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Result } from "vega-embed";
-import { useColorScheme } from "@/lib/color-scheme";
+import { useAppFont, useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";
 import { vegaConfig } from "../../../../../../packages/shared/vega-config";
 import { CARD_CHART_WIDTH, cardChartHeight, cardChartSpec, type CardChart as Chart } from "../../../../../../packages/shared/card-chart";
@@ -13,7 +13,7 @@ export function ChartFailed({ reason }: { reason: string }) {
 }
 
 export function CardChart({ chart }: { chart: Chart }) {
-  const theme = useColorScheme();
+  const theme = useColorScheme(), font = useAppFont();
   const host = useRef<HTMLDivElement>(null);
   const drawn = useRef<Result | null>(null);
   const [width, setWidth] = useState(CARD_CHART_WIDTH);
@@ -56,7 +56,7 @@ export function CardChart({ chart }: { chart: Chart }) {
       drawn.current = null;
       element.replaceChildren();
     };
-  }, [specText, theme]);
+  }, [specText, theme, font]);
 
   useEffect(() => {
     void drawn.current?.view.width(width).height(height).resize().runAsync().catch(() => undefined);

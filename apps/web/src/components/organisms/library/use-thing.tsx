@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import type { MenuRow } from "@/components/molecules/Menu";
 import { TableDialog } from "@/components/molecules/RichTable";
+import { MessageFolderFiles } from "@/components/organisms/attachments/FolderFiles";
 import { useFilePreview } from "@/components/organisms/attachments/HtmlFilePreview";
 import { savePicture } from "@/components/organisms/attachments/message-file";
 import { saveFailureText, useLocalFileSave } from "@/components/organisms/attachments/use-file-save";
@@ -108,6 +109,6 @@ export function useThing(thing: SentThing, { bot, hasBotToForwardTo, pin, showPi
     open,
     menu: menu.filter((row) => row !== false && row !== undefined),
     problem: problem || (save.state === "failed" ? saveFailureText(save) : pinProblem),
-    window: <>{preview.dialog}{isWatching && thing.kind === "video" && <Film thing={thing} onClose={() => setWatching(false)} />}</>,
+    window: <>{save.folder && place && <div className="pb-1.5 ps-[58px] pe-2"><MessageFolderFiles folderPath={filePath} listing={save.folder} message={place} /></div>}{preview.dialog}{isWatching && thing.kind === "video" && <Film thing={thing} onClose={() => setWatching(false)} />}</>,
   };
 }

@@ -15,7 +15,7 @@ vi.mock("@/state/store", () => ({
 }));
 import { ConnectorCard } from "./ConnectorCard";
 
-const SENTENCE = "Finish this sign-in in apps → MCP servers.";
+const SENTENCE = "Finish this sign-in in connect apps → your own MCP servers.";
 const AUTH_URL = "https://mcp.linear.app/authorize?client_id=milo&state=s3cr3t";
 
 let host: HTMLDivElement;
