@@ -103,7 +103,10 @@ export function startSidebarOnHome(deps: {
     if (sending || !pending.size || ownedHere()) return;
     sending = true;
     try {
-      took(await onHome.sectionsAdd([...pending]));
+      for (let sent: string[] = []; [...pending].some((one) => !sent.includes(one));) {
+        sent = [...pending];
+        took(await onHome.sectionsAdd(sent));
+      }
     } catch {
       setTimeout(() => void sendPending(), RETRY_MS).unref();
     } finally {

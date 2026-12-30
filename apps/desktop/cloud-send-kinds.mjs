@@ -74,7 +74,7 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, refusal
     const names = parts.flatMap((part) => MOVE_BOT_PARTS[part]);
     const held = await localJson(`/api/cloud-send/kind?key=${encodeURIComponent(`bot:${botId}`)}`);
     const fields = Object.fromEntries(names.map((name) => [name, record(held?.record) && held.record[name] !== undefined ? held.record[name] : null]));
-    await ctx.session.call("PUT", "/api/cloud-send/kind", { v: 1, key: `bot:${botId}`, dataDir: held?.dataDir ?? "-", record: fields });
+    return ctx.session.call("PUT", "/api/cloud-send/kind", { v: 1, key: `bot:${botId}`, dataDir: held?.dataDir ?? "-", record: fields });
   }
 
   async function moveMemory(ctx, bots) {

@@ -1,6 +1,7 @@
 import { RUN_COMMAND_MAX_SECONDS } from "./drivers/agents-device-tools.ts";
 
 const APP_CALL = "const app = (app, action, input) => tako(\"run_app_action\", { app, action, input });";
+const CALLS_APP = /(?<![\w.$])app\s*\(/, NAMES_APP = /\b(?:const|let|var|function)\s+app\b/;
 const inShell = (command: string) => process.platform === "win32"
   ? `& cmd.exe /d /s /c '"${command.replaceAll("'", "''")}"'`
   : `/bin/sh -c '${command.replaceAll("'", `'\\''`)}'`;
@@ -17,6 +18,6 @@ export function probeWithTheOneKindOfScript(probe: unknown): unknown {
   if (!probe || typeof probe !== "object") return probe;
   const { kind, command, code, access: _access, ...rest } = probe as { kind?: unknown; command?: unknown; code?: unknown; access?: unknown; post?: unknown };
   if (kind === "script" && typeof command === "string") return { ...rest, kind, code: commandScript(command, { posts: rest.post === true, savesFile: "saveTo" in rest }) };
-  if (typeof code === "string" && (kind === "apps" || (kind === "event" && !code.includes("tako(")))) return { ...rest, kind: kind === "apps" ? "script" : kind, code: `${APP_CALL}\n${code}` };
+  if (typeof code === "string" && (kind === "apps" || (kind === "event" && CALLS_APP.test(code) && !NAMES_APP.test(code) && !code.includes("tako(")))) return { ...rest, kind: kind === "apps" ? "script" : kind, code: `${APP_CALL}\n${code}` };
   return probe;
 }

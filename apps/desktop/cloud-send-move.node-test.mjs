@@ -239,3 +239,19 @@ for (const { name, missingRow, missingAttachment, ok } of [
   s.deps.local = async (route, init) => (unscoped(route) === "/api/cloud-send/manifest" ? json(manifest("here")) : local(route, init));
   assert.deepEqual(await createCloudSend(s.deps).check(), { ok });
 });
+
+test("a part of a bot the other computer refuses is named and goes with the next move, but a model it lacks holds nothing up", async () => {
+  let full = true;
+  const move = sides({ here: [bot("ember", { soul: "h:mine", model: "m" })], bots: { ember: { soul: "mine", modelSelection: { instanceId: "claude", model: "m" } } },
+    onCall: (method, route, body) => {
+      if (method === "PATCH" && (body.modelSelection || (full && body.soul))) return reply(400, { error: "It is too long." });
+      if (method === "PUT" && full && body.record.fallback !== undefined) return reply(503, {});
+    } });
+  move.deps.store = stored();
+  const send = createCloudSend(move.deps);
+  assert.deepEqual((await send.send()).result.failed, [{ key: "bot:ember", kind: "bot", label: "ember",
+    error: "The other computer did not take the bot's instructions, backup AIs. The other computer said: It is too long." }]);
+  full = false;
+  assert.deepEqual((await send.send()).result.failed, []);
+  assert.equal(move.cloud.get(itemKey.bot("ember")).parts.soul, "h:mine");
+});

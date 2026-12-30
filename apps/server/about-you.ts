@@ -4,7 +4,7 @@ export type AboutYouFacts = {
   name: string;
   /** "mac", "windows" and "computer" are a desktop app's own machine; "server" is one the person runs themselves. */
   home: "mac" | "windows" | "computer" | "server";
-  memory: { enabled: boolean; file?: string; topicDir?: string; managedWrites: boolean };
+  memory: { enabled: boolean; managedWrites: boolean };
   computer: ComputerPromptKind | null;
   browser: boolean;
   routines: boolean;
@@ -31,9 +31,8 @@ export function aboutYouPrompt(facts: AboutYouFacts): string {
   const memory = facts.memory;
   if (!memory.enabled) lines.push("Your own memory is turned off for you right now, so you do not carry notes between conversations.");
   else {
-    const where = memory.file && !memory.managedWrites ? `, kept in ${JSON.stringify(memory.file)}${memory.topicDir ? ` with topic notes in ${JSON.stringify(memory.topicDir)}` : ""}` : "";
-    const how = memory.managedWrites ? "read it where it is shown to you in these instructions and change it with memory_update" : "it is shown to you at the start of each conversation and you edit it with your file tools";
-    lines.push(`You have your own persistent memory, separate from any engine memory feature${where}: ${how}.`);
+    const how = memory.managedWrites ? "read it where it is shown to you in these instructions and change it with memory_update" : "it is shown to you in these instructions, but you can't change it in this conversation, so when the person asks you to remember something, tell them that you can't save it here";
+    lines.push(`You have your own persistent memory, separate from any engine memory feature: ${how}.`);
   }
   if (facts.computer) lines.push(`Computer: ${COMPUTER[facts.computer]}.`);
   if (facts.browser) lines.push("You have your own built-in browser.");

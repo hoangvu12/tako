@@ -31,3 +31,17 @@ it("hands a device's saved sections to the Home it joins, and keeps a file it ca
   await vi.waitFor(() => expect(existsSync(SECTION_CONTEXTS_FILE)).toBe(false));
   expect(readable.sent).toEqual([["Work"]]);
 });
+
+it("passes on a section made while the one before it is still on its way", async () => {
+  const sent: string[][] = [], answers: Array<() => void> = [];
+  let sections!: { addedNew(added: string[]): boolean };
+  startSidebarOnHome({
+    link: { handle() {}, devices: () => [] },
+    home: { runOnHome: () => ({ sectionsAdd: (added: string[]) => new Promise<string[]>((resolve) => { sent.push(added); answers.push(() => resolve(added)); }) }) },
+    state: () => ({ home: "home-device", isHome: false }), store: { keepSectionsIn(kept: typeof sections) { sections = kept; } }, settings: { touch() {} }, indexedSections: () => null,
+  } as unknown as Parameters<typeof startSidebarOnHome>[0]);
+  sections.addedNew(["Work"]);
+  sections.addedNew(["Home"]);
+  answers[0]!();
+  await vi.waitFor(() => expect(sent).toEqual([["Work"], ["Home"]]));
+});

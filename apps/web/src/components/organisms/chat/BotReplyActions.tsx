@@ -1,5 +1,6 @@
 import { memo, use } from "react";
 import { useOtherDevice } from "@/lib/other-device";
+import { friendlyError } from "@/lib/plain-error";
 import { api, type Message } from "@/state/store";
 import { useChatRows } from "./chat-rows-context";
 import { copyItem, forwardItem, useAskedTruncate, useBotMessageMenu, useForwarding, usePin } from "./message-menu";
@@ -22,7 +23,7 @@ export const BotReplyActions = memo(function BotReplyActions({ message, text, is
     onRegenerate: !busy && !offline ? onRegenerate : undefined,
     onTruncate: truncate,
     pin: usePin(message.id, pinned),
-    onStopSending: message.automation && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
+    onStopSending: message.automation && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error), threadId })) : undefined,
   });
   return (
     <MessageActions side="bot" at={message.at} forceOpen={isSpeaking} menu={[...copyItem(text), ...(isPeer ? [] : forwardItem(onForward)), ...menu]}>

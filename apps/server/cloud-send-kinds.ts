@@ -136,7 +136,7 @@ const botFieldsSchema = z.object({
 function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   if (!deps.store.bot(id)) refuse(409, "This bot is not on the other computer yet.");
   const parsed = botFieldsSchema.safeParse(raw);
-  if (!parsed.success) refuse(400, "send the bot's fields as this computer holds them");
+  if (!parsed.success) refuse(400, "this version of Tako does not know these fields. Update Tako on both computers, then try again.");
   const fields = parsed.data!;
   const patch: Partial<BotRecord> = {};
   const set = <K extends keyof BotRecord>(key: K, value: BotRecord[K] | undefined) => { if (Object.hasOwn(fields, key)) patch[key] = value as BotRecord[K]; };

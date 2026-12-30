@@ -31,6 +31,15 @@ function writers() {
 const texts = (botId: string, name = "file-expense") => { const text = ownSkillText(botId, name)!; return [{ path: "SKILL.md", content: text.skillMd }, ...text.files.map(({ path, content }) => ({ path, content }))]; };
 
 describe("a skill a bot writes", () => {
+  it("is saved after an earlier save of it that the app never finished", () => {
+    const { newBot, staged, write, uses } = writers(), nova = newBot();
+    staged(nova.id, "create", [md()]);
+    write(nova.id, "create", [md("Files each expense.")]);
+    expect(uses(nova.id)).toEqual(["file-expense"]);
+    expect(texts(nova.id)).toEqual([md("Files each expense.")]);
+    expect(listStagedSkillWrites(nova.id)).toEqual([]);
+  });
+
   it("is on for that bot only, with its references, once it is saved", () => {
     const { newBot, staged, apply, uses } = writers(), nova = newBot(), quill = newBot();
     const one = staged(nova.id, "create", [md(), reference("edge-cases")]);

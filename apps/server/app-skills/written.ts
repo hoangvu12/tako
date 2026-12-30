@@ -128,9 +128,8 @@ export function stageSkillWrite(botId: string, input: {
   const digest = skillReferencesSha256(files);
   if (current && current[0]!.content === skillMd && skillReferencesSha256(current) === digest) return { error: `skill "${target}" already matches the proposed SKILL.md` };
 
-  const writes = Object.fromEntries(Object.entries(readStaged(botId)).filter(([id]) => !appliedBy(botId, id)));
+  const writes = Object.fromEntries(Object.entries(readStaged(botId)).filter(([id, { name }]) => name !== parsed.name && !appliedBy(botId, id)));
   if (Object.keys(writes).length >= MAX_STAGED_SKILLS) return { error: `confirm or reject an existing staged skill first (max ${MAX_STAGED_SKILLS})` };
-  if (Object.values(writes).some((one) => one.name === parsed.name)) return { error: `a learned skill named "${parsed.name}" is already waiting for confirmation` };
   const line = redactSecretsInText(input.gist ?? "").replace(/\s+/g, " ").trim().slice(0, STAGED_GIST_MAX);
   const staged: StagedSkillWrite = {
     id: randomUUID(),

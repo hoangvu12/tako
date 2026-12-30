@@ -13,6 +13,13 @@ function refusal(answer, fallback) {
   return sentence(answer.body?.error) ? `The other computer said: ${sentence(answer.body.error)}` : fallback;
 }
 
+const PART_WORDS = { name: "name", soul: "instructions", tools: "tool servers", archived: "place in the archive", fallback: "backup AIs", picture: "picture" };
+function refusedParts(refused) {
+  const missing = refused.filter(({ part }) => PART_WORDS[part]);
+  if (!missing.length) return;
+  throw new Error(`The other computer did not take the bot's ${missing.map(({ part }) => PART_WORDS[part]).join(", ")}. ${refusal(missing[0].answer, "")}`.trim());
+}
+
 const pick = (source, names) => Object.fromEntries(names.filter((name) => source[name] !== undefined && source[name] !== null).map((name) => [name, source[name]]));
 
 export function botPatch(bot, parts, cloudBots) {
@@ -280,20 +287,35 @@ export function createCloudSend({ local, cloud, store, bot }) {
 
   async function patchBot(ctx, bot, parts) {
     const patch = (body) => ctx.session.call("PATCH", `/api/bots/${bot.id}`, body);
-    if ((await patch(botPatch(bot, parts, ctx.cloudBots))).ok) return;
+    if ((await patch(botPatch(bot, parts, ctx.cloudBots))).ok) return [];
+    const refused = [];
     for (const part of parts) {
       const body = botPatch(bot, [part], ctx.cloudBots);
-      if (Object.keys(body).length) await patch(body);
+      if (!Object.keys(body).length) continue;
+      const answer = await patch(body);
+      if (!answer.ok) refused.push({ part, answer });
     }
+    return refused;
+  }
+
+  async function sendMoveParts(ctx, bot, parts) {
+    if ((await kinds.sendBotFields(ctx, bot.id, parts)).ok) return [];
+    const refused = [];
+    for (const part of parts) {
+      const answer = await kinds.sendBotFields(ctx, bot.id, [part]);
+      if (!answer.ok) refused.push({ part, answer });
+    }
+    return refused;
   }
 
   async function sendPicture(ctx, bot) {
     const name = typeof bot.avatarUrl === "string" ? /^\/api\/attachments\/([A-Za-z0-9-]{1,80}\.(png|jpg|gif|webp))$/u.exec(bot.avatarUrl) : null;
     const bytes = name && await localBytes(`/api/attachments/${name[1]}`);
-    if (!bytes) return;
+    if (!bytes) return [];
     const uploaded = await ctx.session.upload("/api/attachments", bytes, PICTURE_TYPES[name[2]]);
     const stored = typeof uploaded.body?.path === "string" ? uploaded.body.path.replaceAll("\\", "/").split("/").pop() : null;
-    if (uploaded.ok && stored) await ctx.session.call("PATCH", `/api/bots/${bot.id}`, { avatarUrl: `/api/attachments/${stored}` });
+    const answer = uploaded.ok && stored ? await ctx.session.call("PATCH", `/api/bots/${bot.id}`, { avatarUrl: `/api/attachments/${stored}` }) : uploaded;
+    return answer.ok ? [] : [{ part: PICTURE_PART, answer }];
   }
 
   async function addBot(ctx, row) {
@@ -313,9 +335,7 @@ export function createCloudSend({ local, cloud, store, bot }) {
     ctx.cloudBots.add(bot.id);
     markCreated(ctx, row.key);
     const parts = Object.keys(BOT_PARTS).filter((part) => part !== "name" && (part !== "model" || modelKept));
-    await patchBot(ctx, bot, parts);
-    await kinds.sendBotFields(ctx, bot.id, Object.keys(MOVE_BOT_PARTS));
-    await sendPicture(ctx, bot);
+    refusedParts([...await patchBot(ctx, bot, parts), ...await sendMoveParts(ctx, bot, Object.keys(MOVE_BOT_PARTS)), ...await sendPicture(ctx, bot)]);
     done(ctx, row.key);
   }
 
@@ -324,10 +344,11 @@ export function createCloudSend({ local, cloud, store, bot }) {
     if (!bot) throw new Error("This bot is no longer on this computer.");
     const parts = row.parts ?? [];
     const fields = parts.filter((part) => part !== PICTURE_PART && !MOVE_BOT_PARTS[part]);
-    if (fields.length) await patchBot(ctx, bot, fields);
+    const refused = fields.length ? await patchBot(ctx, bot, fields) : [];
     const moveParts = parts.filter((part) => MOVE_BOT_PARTS[part]);
-    if (moveParts.length) await kinds.sendBotFields(ctx, bot.id, moveParts);
-    if (parts.includes(PICTURE_PART)) await sendPicture(ctx, bot);
+    if (moveParts.length) refused.push(...await sendMoveParts(ctx, bot, moveParts));
+    if (parts.includes(PICTURE_PART)) refused.push(...await sendPicture(ctx, bot));
+    refusedParts(refused);
     done(ctx, row.key, parts);
   }
 

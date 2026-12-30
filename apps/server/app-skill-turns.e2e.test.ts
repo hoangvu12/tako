@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
@@ -57,6 +57,26 @@ it("keeps a skill a bot writes for that bot, and one a turn was told about reada
     const next = await start(author);
     expect(readFileSync(linkedPath(next.dump)!, "utf8")).toContain("Version two.");
     await stop(author);
+  } finally {
+    await fixture.close();
+  }
+}, 60_000);
+
+it.skipIf(process.platform === "win32")("saves a skill again after a save that broke off", async () => {
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
+  try {
+    const api = async (method: string, path: string, body?: unknown) => (await fetch(fixture.info.url + path, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) })).json() as any;
+    const { bot } = await api("POST", "/api/bots", { name: "Skill author" });
+    await api("POST", `/api/bots/${bot.id}/messages`, { text: "Save how as a skill." });
+    await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
+    const context = toolCallContextFromEnv(agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents));
+    const save = () => callTool("skill_manage", { action: "create", source: "conversation", skill_md: "---\nname: invoice-review\ndescription: Reviews invoices before payment.\n---\n\nRead every line.\n" }, context);
+    const files = join(fixture.info.dataDir, "app-skills", "files");
+    mkdirSync(files, { recursive: true });
+    chmodSync(files, 0o500);
+    await expect(save()).rejects.toThrow();
+    chmodSync(files, 0o700);
+    expect((await save()).text).toContain("invoice-review");
   } finally {
     await fixture.close();
   }

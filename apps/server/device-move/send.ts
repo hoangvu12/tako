@@ -298,9 +298,9 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
         const { result } = await engine.send();
         const gone = link.lost();
         if (gone) throw gone;
-        const noFiles = result.failed.find((failure) => failure.key === "files");
-        if (!noFiles) return;
-        if (pass === CHECK_PASSES) throw new Error(noFiles.error);
+        const left = result.failed.find((failure) => failure.key === "files" || failure.kind === "bot");
+        if (!left) return;
+        if (pass === CHECK_PASSES) throw new Error(left.error);
       }
     };
     await sendAll();
