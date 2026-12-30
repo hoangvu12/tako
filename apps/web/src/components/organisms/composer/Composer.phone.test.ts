@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 describe("the phone composer", () => {
-  it("while the bot works there is no Stop: the mic keeps its place and every control has its native glass twin", () => {
+  it("while the bot works there is no Stop: the mic keeps its place", () => {
     render({ bot: { ...bot, busy: true } });
     expect(container.querySelector("[data-composer-stop]")).toBeNull();
     expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
@@ -111,7 +111,8 @@ describe("the phone composer", () => {
       expect(send.getAttribute("aria-label")).toBeTruthy();
       expect(container.querySelector("[data-composer-follow-up]")).toBeNull();
       expect(container.querySelector("[data-composer-stop]")).toBeNull();
-      expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
+      const buttons = [...container.querySelectorAll<HTMLButtonElement>("[data-composer-actions] button")];
+      expect(buttons.map((button) => button.dataset.voiceMic ?? (button === send ? "send" : "another button"))).toEqual(["start", "send"]);
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }
