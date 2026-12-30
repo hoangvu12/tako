@@ -9,13 +9,13 @@ const asked = z.strictObject({ voice: z.string().min(1).max(200) });
 
 const IN_A_CHAT = /^\/api\/threads\/([\w-]+)\/voice-sample$/;
 
-export function createVoiceSampleRoute({ dir, says, saysHere, hasThread }: {
-  dir: string;
+export function createVoiceSampleRoute({ keptIn, says, saysHere, hasThread }: {
+  keptIn(voice: string): string;
   says(): SaysSamples | undefined;
   saysHere(): SaysSamples | undefined;
   hasThread(threadId: string): boolean;
 }): RouteHandler {
-  const sampleOf = createVoiceSamples(dir);
+  const sampleOf = createVoiceSamples(keptIn);
   return async ({ req, res, path, method, json, readBody }) => {
     const threadId = IN_A_CHAT.exec(path)?.[1];
     if (method !== "POST" || (!threadId && path !== "/api/voice/samples")) return PASS;

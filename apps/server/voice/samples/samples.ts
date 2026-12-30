@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { readFileIfPresent, writeFileAtomic } from "../../atomic.ts";
 import { encodeWav } from "../../local-voice/wav.ts";
@@ -23,8 +23,7 @@ function wavOf(pieces: readonly Uint8Array[]): Uint8Array {
 }
 
 async function say({ part, key }: SaysSamples, model: string, voice: string, stop: AbortSignal): Promise<Uint8Array> {
-  const voices = part.fixedVoices ?? (part.id === "local" ? await part.voices(key, stop, model) : []);
-  const { language, text } = sentenceIn(voices.find(({ id }) => id === voice)?.languages?.[0] ?? "en");
+  const { language, text } = sentenceIn(await part.languageOf?.(model, voice) ?? part.fixedVoices?.find(({ id }) => id === voice)?.languages?.[0] ?? "en");
   const pieces: Uint8Array[] = [];
   for await (const piece of part.speak({ key, model, voice, speed: 1, language, text, before: "" }, stop)) pieces.push(piece);
   stop.throwIfAborted();
@@ -32,12 +31,12 @@ async function say({ part, key }: SaysSamples, model: string, voice: string, sto
   return wavOf(pieces);
 }
 
-export function createVoiceSamples(dir: string) {
+export function createVoiceSamples(keptIn: (voice: string) => string) {
   const beingSaid = new Map<string, BeingSaid>();
 
   function keep(file: string, sound: Uint8Array): void {
     try {
-      mkdirSync(dir, { recursive: true });
+      mkdirSync(dirname(file), { recursive: true });
       writeFileAtomic(file, sound, { durable: false });
     } catch (error) {
       console.error(`voice: a sample could not be kept: ${error instanceof Error ? error.message : String(error)}`);
@@ -57,7 +56,7 @@ export function createVoiceSamples(dir: string) {
 
   return async function sampleOf(says: SaysSamples, voice: string, left: AbortSignal): Promise<Uint8Array> {
     const model = modelToUse(says.part.models, says.model, says.key).id;
-    const file = join(dir, `${createHash("sha256").update(JSON.stringify([says.part.id, model, voice])).digest("hex").slice(0, 32)}.wav`);
+    const file = join(keptIn(voice), `${createHash("sha256").update(JSON.stringify([says.part.id, model, voice])).digest("hex").slice(0, 32)}.wav`);
     const kept = readFileIfPresent(file);
     if (kept) return kept;
     const one = beingSaid.get(file) ?? start(file, says, model, voice);

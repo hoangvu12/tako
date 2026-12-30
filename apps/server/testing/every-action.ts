@@ -216,6 +216,7 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
 export const NOT_CALLED: Readonly<Record<string, string>> = {
   "engine.install": "downloads an engine from the internet",
   "custom-domain.set": "looks the domain up on the internet",
+  ...Object.fromEntries(ACTION_CATALOG.filter(({ id }) => id.startsWith("voice.own-")).map(({ id }) => [id, "is there only while TAKO_FOUR_VOICES is on"])),
 };
 
 async function putEngineBack(): Promise<void> {

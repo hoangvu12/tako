@@ -399,6 +399,23 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "the voices a person made are on the server they made them on",
+    routes: [
+      "GET /api/voice/own", "POST /api/voice/own/works",
+      String.raw`GET /api/voice/own/works/([\w-]{1,80})`,
+      String.raw`DELETE /api/voice/own/works/([\w-]{1,80})`,
+      String.raw`PUT /api/voice/own/works/([\w-]{1,80})/recording`,
+      String.raw`GET /api/voice/own/works/([\w-]{1,80})/sound`,
+      String.raw`POST /api/voice/own/works/([\w-]{1,80})/make`,
+      String.raw`POST /api/voice/own/works/([\w-]{1,80})/dictation`,
+      String.raw`POST /api/voice/own/works/([\w-]{1,80})/words`,
+      String.raw`POST /api/voice/own/works/([\w-]{1,80})/again`,
+      String.raw`PATCH /api/voice/own/([\w-]{1,80})`,
+      String.raw`DELETE /api/voice/own/([\w-]{1,80})`,
+      String.raw`POST /api/voice/own/([\w-]{1,80})/again`,
+    ],
+  },
+  {
     because: "this device's microphone and speaker",
     routes: [
       "POST /api/voice/clean", "GET /api/voice/local", "DELETE /api/voice/local", "POST /api/voice/local/cancel", "POST /api/voice/local/(?:prepare|speak|transcribe)",

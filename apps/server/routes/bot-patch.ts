@@ -2,6 +2,7 @@
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { isVoiceSpeed, VOICE_SPEED_RULE } from "../../../packages/shared/voice-speeds.ts";
 import { callVoicesSchema } from "../voice/config.ts";
+import { voicesAfter } from "../voice/own/own-voices.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
@@ -217,7 +218,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.voices !== undefined) {
         const voices = callVoicesSchema.safeParse(body.voices);
         if (!voices.success) return json(res, 400, { error: "voices must name a voice for each service" });
-        patch.voices = { ...existingBot?.voices, ...voices.data };
+        patch.voices = voicesAfter(existingBot?.voices, voices.data);
       }
       if (body.voiceNotes !== undefined) {
         if (typeof body.voiceNotes !== "boolean") return json(res, 400, { error: "voiceNotes must be true or false" });

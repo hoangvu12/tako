@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
+import { once as onceEvent } from "node:events";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,12 +7,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { COPYING_MODEL_IDS, type CopyingModelId } from "../../../../packages/shared/own-voices.ts";
+import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoicesAndWorks, type OwnVoiceWork, type WorkState } from "../../../../packages/shared/own-voices.ts";
 import type { VoiceParts } from "../../../../packages/shared/voice-presets.ts";
+import type { LocalModelState } from "../../../../packages/shared/voice-services.ts";
 import { NEUTTS_PROGRAM } from "../../local-voice/neutts-files.ts";
 import { POKKA_PROGRAM } from "../../local-voice/pokka-files.ts";
 import { LLAMA_SERVER } from "../../local-voice/reverb-files.ts";
 import { LocalShelf } from "../../local-voice/shelf.ts";
+import { encodeWav } from "../../local-voice/wav.ts";
 import { removeTempDir, waitForExit } from "../../testing/cleanup.ts";
 import { freePortBlock } from "../../testing/ports.ts";
 import type { DictationEvent } from "../dictation/contract.ts";
@@ -27,8 +29,10 @@ const WRITES_DOWN = "tinyasr-en-es-it-pt", HEARD_RATE = 16_000, WAV_HEADER = 44;
 const ANSWER = "You have two meetings tomorrow, and the first one starts at ten.";
 const PROGRAMS: Readonly<Record<CopyingModelId, string>> = { neutts: NEUTTS_PROGRAM, "pokka-mini": POKKA_PROGRAM, pokka: POKKA_PROGRAM, reverb: LLAMA_SERVER };
 const FAKE_CLAUDE = fileURLToPath(new URL("../../testing/fake-claude-cli.ts", import.meta.url)), SERVER = fileURLToPath(new URL("../../index.ts", import.meta.url));
-const FRAME_MS = 20, TALKS_FOR_MS = 600;
+const FRAME_MS = 20, TALKS_FOR_MS = 600, DOWNLOADED_WITHIN_MS = 8 * 60_000;
 const LOUD = Buffer.from(Int16Array.from({ length: FRAME_MS * 16 }, (_, at) => Math.sin(at / 8) * 9_000).buffer), QUIET = Buffer.alloc(FRAME_MS * 32);
+
+const floats = (pcm: Buffer): Float32Array => Float32Array.from({ length: Math.floor(pcm.length / 2) }, (_, at) => pcm.readInt16LE(at * 2) / 32_768);
 
 function asHeard(spoken: Buffer): Buffer {
   const step = SPOKEN_RATE / HEARD_RATE;
@@ -36,7 +40,7 @@ function asHeard(spoken: Buffer): Buffer {
 }
 
 describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako, downloaded from their public addresses", { timeout: 300_000 }, () => {
-  let home = "", models = "", base = "", output = "", heard: DictationStandIn, tako: ChildProcess, toldWithoutTheSwitch = "", runsOnWithoutTheSwitch = 0;
+  let said: Uint8Array, home = "", models = "", base = "", output = "", heard: DictationStandIn, tako: ChildProcess, toldWithoutTheSwitch = "", runsOnWithoutTheSwitch = 0;
   const functions = () => path.join(home, "functions.json");
 
   async function start(switches: NodeJS.ProcessEnv): Promise<void> {
@@ -76,7 +80,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     return (events.at(-1) as Extract<DictationEvent, { type: "done" }>).text.toLowerCase();
   }
 
-  async function answerOnACall(model: CopyingModelId): Promise<{ sound: Buffer; firstMs: number }> {
+  async function answerOnACall(model: CopyingModelId, onceItRuns = async () => {}): Promise<{ sound: Buffer; firstMs: number }> {
     writeFileSync(functions(), JSON.stringify([{ server: "tako_voice_call", tool: "keep_quiet", arguments: {} }]));
     await ask("PUT", "voice/presets/in-use", { id: model });
     const bot = await starterBot();
@@ -89,6 +93,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
       firstMs ||= performance.now() - begun - TALKS_FOR_MS;
       pieces.push(data as Buffer);
     });
+    await onceItRuns();
     heard.script.push("What is on tomorrow?");
     const microphone = setInterval(() => {
       for (; frames * FRAME_MS <= performance.now() - begun; frames += 1) page.socket.send(frames * FRAME_MS < TALKS_FOR_MS ? LOUD : QUIET);
@@ -119,8 +124,15 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     runsOnWithoutTheSwitch = (await answerTo("PUT", "voice/local/runs-on", { model: "pokka", on: "cpu" })).status;
     await waitForExit(tako, { signal: "SIGTERM" });
     await start({ TAKO_FOUR_VOICES: "1" });
-    await Promise.all([WRITES_DOWN, ...COPYING_MODEL_IDS].map((model) => ask("POST", "voice/local/prepare", { model, wait: true })));
-  }, 400_000);
+    const begun = performance.now(), wanted: readonly string[] = [WRITES_DOWN, ...COPYING_MODEL_IDS];
+    await Promise.all(wanted.map((model) => ask("POST", "voice/local/prepare", { model })));
+    const notReady = async () => (await read<{ models: { id: string; bytes: number; state: LocalModelState }[] }>("GET", "voice/local")).models.filter(({ id, state }) => wanted.includes(id) && state.phase !== "ready");
+    for (let left = await notReady(); left.length; left = await notReady()) {
+      if (performance.now() - begun > DOWNLOADED_WITHIN_MS) throw new Error(`not ready: ${left.map(({ id, bytes, state }) => `${id} of ${bytes} ${JSON.stringify(state)}`).join(", ")}\n${output.slice(-2_000)}`);
+      await sleep(1_000);
+    }
+    console.info(`everything ready after ${Math.round((performance.now() - begun) / 1000)} s`);
+  }, DOWNLOADED_WITHIN_MS + 60_000);
 
   afterAll(async () => {
     if (tako) await waitForExit(tako, { signal: "SIGTERM" });
@@ -154,7 +166,119 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
     expect(spanish).toMatch(/as[ií] sue/);
   });
 
+  const NEVER_LONGER = 180_000, PRESSED = { "content-type": "application/json", "sec-fetch-site": "same-origin" };
+  const ownVoices = async () => await read<OwnVoicesAndWorks>("GET", "voice/own");
+  const work = async (id: string) => await read<OwnVoiceWork>("GET", `voice/own/works/${id}`);
+  const bring = async (sound: Uint8Array, model: CopyingModelId, name: string) => {
+    const answer = await fetch(`${base}/api/voice/own/works?${new URLSearchParams({ name, model })}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: Buffer.from(sound) });
+    expect(answer.status).toBe(201);
+    return (await answer.json() as OwnVoiceWork).id;
+  };
+  async function once<Phase extends WorkState["phase"]>(id: string, ...phases: Phase[]): Promise<Extract<WorkState, { phase: Phase }>> {
+    for (const begun = performance.now(); performance.now() - begun < NEVER_LONGER; await sleep(100)) {
+      const { state } = await work(id);
+      if (phases.some((phase) => phase === state.phase)) return state as Extract<WorkState, { phase: Phase }>;
+      if (state.phase === "failed" || state.phase === "refused") throw new Error(`${JSON.stringify(state)}\n${output.slice(-2_000)}`);
+    }
+    throw new Error(`still ${JSON.stringify((await work(id)).state)}\n${output.slice(-2_000)}`);
+  }
+  const press = (id: string, model: CopyingModelId, more: object = {}) =>
+    fetch(`${base}/api/voice/own/works/${id}/make`, { method: "POST", headers: { ...PRESSED, origin: base }, body: JSON.stringify({ name: `Copy by ${model}`, model, speakerAgreed: true, keepRecording: true, dictation: { from: "local" }, ...more }) });
+  const speakWith = async (own: string) => await ask("PATCH", `bots/${(await starterBot()).id}`, { voices: { own } });
+  const copies = new Map<CopyingModelId, string>();
+
+  it("opens a recording once somebody copies a voice, and says why it can't use one", async () => {
+    const { sound } = await answerOnACall("pokka-mini");
+    said = encodeWav(floats(Buffer.concat([sound, Buffer.alloc(SPOKEN_RATE), sound])), SPOKEN_RATE);
+    const id = await bring(said, "pokka-mini", "two meetings.wav");
+    await once(id, "waiting-for-yes");
+    const { recording, models, name } = await work(id);
+    console.log(JSON.stringify({ name, recording: { ...recording, bars: recording!.bars.length }, models }));
+    expect([name, recording!.bars.length]).toEqual(["two meetings", 120]);
+    expect(models.map(({ id: model, dictation }) => [model, dictation.state])).toEqual([["neutts", "online"], ["pokka-mini", "not-needed"], ["pokka", "not-needed"], ["reverb", "online"]]);
+    await ask("DELETE", `voice/own/works/${id}`);
+    const short = await bring(said.subarray(0, 44 + 3 * 2 * SPOKEN_RATE), "pokka-mini", "short.wav"), words = await bring(Buffer.from("not a sound at all"), "pokka-mini", "notes.txt");
+    await expect.poll(async () => (await work(short)).state, { timeout: 30_000 }).toMatchObject({ phase: "refused", why: "too-little-speech", needs: 5 });
+    await expect.poll(async () => (await work(words)).state, { timeout: 30_000 }).toEqual({ phase: "refused", why: "cannot-open" });
+    for (const one of [short, words]) await ask("DELETE", `voice/own/works/${one}`);
+    expect(readdirSync(path.join(home, ".tako", "own-voices", "works"))).toEqual([]);
+  });
+
+  it.each(COPYING_MODEL_IDS)("%s copies a voice and answers with it on a call", async (model) => {
+    const id = await bring(said, model, "two meetings.wav");
+    await once(id, "waiting-for-yes");
+    expect((await answerTo("POST", `voice/own/works/${id}/make`, { name: "By a bot", model, speakerAgreed: true, keepRecording: true })).status).toBe(403);
+    const begun = performance.now();
+    expect((await press(id, model)).status).toBe(200);
+    const { voice, words, part } = await once(id, "ready"), madeMs = Math.round(performance.now() - begun);
+    copies.set(model, voice.id);
+    await speakWith(voice.id);
+    const { sound, firstMs } = await answerOnACall(model), heardIn = await wordsIn(sound);
+    if (process.env.TAKO_KEEP_SOUNDS) writeFileSync(path.join(process.env.TAKO_KEEP_SOUNDS, `copy-${model}.wav`), encodeWav(floats(sound), SPOKEN_RATE));
+    console.log(`${model}: made in ${madeMs} ms from ${JSON.stringify(part)}, words ${JSON.stringify(words)}; the first sound after ${Math.round(firstMs)} ms; heard "${heardIn}"`);
+    expect(voice).toMatchObject({ name: `Copy by ${model}`, madeWith: model, worksWith: COPYING_MODEL_IDS });
+    if (model.startsWith("pokka")) expect(words).toBeNull();
+    else expect(words!.toLowerCase()).toContain("two meetings tomorrow");
+    expect(heardIn).toMatch(/meetings tomorrow.*first one starts at (ten|10)/);
+    expect(output).not.toMatch(/could not be made/);
+  });
+
+  it("speaks with a voice that another model made, and with a part and words the person chose", async () => {
+    const id = copies.get("pokka-mini")!, madeFor = () => readdirSync(path.join(home, ".tako", "own-voices", "voices", id)).filter((file) => file.endsWith(".voice")).map((file) => file.split(/-\d/)[0]);
+    await speakWith("");
+    await ask("PATCH", "voice/settings", { dictationHears: { from: "local" } });
+    expect(madeFor()).toEqual(["pokka-mini"]);
+    const { sound: afterThePick } = await answerOnACall("neutts", async () => { await speakWith(id); });
+    expect(await wordsIn(afterThePick)).toContain("meetings tomorrow");
+    expect(madeFor().toSorted(), "picked during the call and heard in it").toEqual(["neutts", "pokka-mini"]);
+    const { id: again } = await read<OwnVoiceWork>("POST", `voice/own/${copies.get("reverb")!}/again`, { part: { from: 0, to: 3.5 }, words: "You have two meetings tomorrow." });
+    expect(await once(again, "ready")).toMatchObject({ part: { from: 0, to: 3.5 }, words: "You have two meetings tomorrow." });
+    expect((await ownVoices()).voices).toHaveLength(4);
+  });
+
+  it("makes a voice from one recording at a time", async () => {
+    const id = copies.get("neutts")!, { id: first } = (await ownVoices()).works.find(({ state }) => state.phase === "ready" && state.voice.id === id)!;
+    const recorded = await fetch(`${base}/api/voice/own/works/${first}/recording?name=newer.wav`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: Buffer.from(said) });
+    expect(recorded.status).toBe(200);
+    await once(first, "waiting-for-yes");
+    const { id: older } = await read<OwnVoiceWork>("POST", `voice/own/${id}/again`, {});
+    expect((await press(first, "neutts")).status).toBe(409);
+    await once(older, "ready");
+    expect((await press(first, "neutts")).status).toBe(200);
+    await once(first, "ready");
+    expect((await ownVoices()).voices.find((voice) => voice.id === id)!.recording!.name).toBe("newer.wav");
+  });
+
+  it("goes on after Tako was killed in the middle, and stops for good when it is cancelled", async () => {
+    const id = await bring(said, "neutts", "again.wav");
+    await once(id, "waiting-for-yes");
+    await press(id, "neutts", { keepRecording: false });
+    tako.kill("SIGKILL");
+    await onceEvent(tako, "close");
+    await start({ TAKO_FOUR_VOICES: "1" });
+    const { voice } = await once(id, "ready");
+    expect(voice).toMatchObject({ recording: null, worksWith: ["neutts"] });
+    const cancelled = await bring(said, "neutts", "never.wav");
+    await once(cancelled, "waiting-for-yes");
+    await press(cancelled, "neutts");
+    await ask("DELETE", `voice/own/works/${cancelled}`);
+    await sleep(2_000);
+    expect((await ownVoices()).voices).toHaveLength(5);
+  });
+
+  it("leaves nothing of the voices a person deletes", async () => {
+    await ask("PUT", "voice/presets/in-use", { id: "pokka-mini" });
+    const spoken = copies.get("pokka-mini")!;
+    await speakWith(spoken);
+    const { nowSpeakWith } = await read<{ nowSpeakWith: { voice: string }[] }>("DELETE", `voice/own/${spoken}`);
+    expect(nowSpeakWith).toEqual([{ botId: (await starterBot()).id, name: expect.any(String), voice: expect.stringMatching(/./) }]);
+    for (const { id } of (await ownVoices()).voices) await ask("DELETE", `voice/own/${id}`);
+    expect(await ownVoices()).toEqual({ voices: [], works: [] });
+    for (const folder of ["voices", "works"]) expect(readdirSync(path.join(home, ".tako", "own-voices", folder))).toEqual([]);
+  });
+
   it("keeps what a voice was told to run on over a restart", async () => {
+    await answerOnACall("pokka-mini");
     const pokka = async () => (await offered()).find(({ id }) => id === "pokka-mini")!.onComputer!.runsOn;
     expect((await offered()).find(({ id }) => id === "neutts")!.onComputer!.runsOn).toEqual({ choice: "none", why: "model-has-no-gpu-version" });
     if ((await pokka())?.choice !== "open") return expect((await answerTo("PUT", "voice/local/runs-on", { model: "pokka-mini", on: "cpu" })).status).toBe(409);
@@ -167,13 +291,13 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("the four voices in a running Tako,
   it("ends every program when Tako is killed, and leaves nothing of a voice that is removed", async () => {
     for (const model of COPYING_MODEL_IDS) await answerOnACall(model);
     expect(alive()).toBeGreaterThan(3);
-    const ended = once(tako, "close");
+    const ended = onceEvent(tako, "close");
     tako.kill("SIGKILL");
     await ended;
     await expect.poll(alive, { timeout: 15_000 }).toBe(0);
     await start({ TAKO_FOUR_VOICES: "1" });
-    for (const model of COPYING_MODEL_IDS) await ask("DELETE", `voice/local?model=${model}`);
+    for (const model of [...COPYING_MODEL_IDS, "voice-copying", "neutts-voice-maker"]) await ask("DELETE", `voice/local?model=${model}`);
     const left = readdirSync(models, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map(({ parentPath, name }) => path.relative(models, path.join(parentPath, name)));
-    expect(left.filter((file) => /neutts|pokka|reverb|llama/i.test(file) && !file.startsWith("runs-on"))).toEqual([]);
+    expect(left.filter((file) => /neutts|pokka|reverb|llama|copying/i.test(file) && !file.startsWith("runs-on"))).toEqual([]);
   });
 });

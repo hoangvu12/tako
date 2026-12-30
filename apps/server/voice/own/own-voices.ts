@@ -1,0 +1,131 @@
+import path from "node:path";
+
+import { COPYING_MODEL_IDS, type CopyingModelId, type OwnVoice, type OwnVoicesAndWorks, type Part } from "../../../../packages/shared/own-voices.ts";
+import type { VoiceListId, VoicesInUse } from "../../../../packages/shared/wire.ts";
+import { NEUTTS_VOICE_MAKER, type LocalShelf } from "../../local-voice/shelf.ts";
+import { CallRefused } from "../contract.ts";
+import type { VoicePresetsHere } from "../presets/presets.ts";
+import type { PipedVoice } from "../speaking/piped-voice.ts";
+import { dictationForCopying, type DictationDeps } from "./dictation.ts";
+import { createOwnVoiceFiles, type SavedVoice } from "./voices.ts";
+import { createOwnVoiceWorks, WorkRefused, type OwnVoiceWorks } from "./works.ts";
+import { writeDown } from "./write-down.ts";
+
+type BotVoices = Partial<Record<VoiceListId, string>>;
+interface BotThatSpeaks { id: string; name: string; voices?: BotVoices }
+
+export interface OwnVoicesDeps {
+  dir: string;
+  shelf: Pick<LocalShelf, "file" | "bytesLeft" | "download" | "cancel" | "list" | "runsHere" | "isReady">;
+  dictation: Omit<DictationDeps, "shelf">;
+  onComputer(): readonly PipedVoice[];
+  presets(): Pick<VoicePresetsHere, "speaksWith" | "speakOnThisComputerWith" | "voicesInUse">;
+  bots(): readonly BotThatSpeaks[];
+  saveVoices(botId: string, voices: BotVoices): void;
+  changed(): void;
+  log(line: string): void;
+}
+
+export interface NowSpeaksWith { botId: string; name: string; voice: string }
+
+const copies = (list: VoiceListId): list is CopyingModelId => COPYING_MODEL_IDS.some((id) => id === list);
+
+export function voicesAfter(before: BotVoices | undefined, picked: BotVoices): BotVoices {
+  const { own, ...rest } = { ...before, ...picked };
+  return own && (picked.own || !COPYING_MODEL_IDS.some((id) => picked[id])) ? { ...rest, own } : rest;
+}
+
+export function createOwnVoices({ dir, shelf, dictation: dictationParts, onComputer, presets, bots, saveVoices, changed, log }: OwnVoicesDeps) {
+  const dictation = dictationForCopying({ ...dictationParts, shelf });
+
+  const toDownload = (model: string, whatFor: string) =>
+    new CallRefused("service", whatFor, { need: { kind: "download", model, bytes: shelf.bytesLeft([model]), downloads: [model] } });
+
+  function heardForAnotherModel(language: string) {
+    const isHere = (id: string | undefined) => !id || shelf.bytesLeft([id]) === 0, inUse = dictation.inUse();
+    if (inUse && dictation.knows(inUse, language) && isHere(dictation.download(inUse, language))) return inUse;
+    const here = dictation.offers(language).filter(({ from }) => from === "local"), ready = here.find(({ bytesLeft }) => bytesLeft === 0) ?? here[0];
+    if (!ready) throw new CallRefused("service", "no dictation on this computer knows the language of the recording");
+    const file = dictation.download(ready, language)!;
+    if (!isHere(file)) throw toDownload(file, "the words of the recording are not written down yet");
+    return ready;
+  }
+
+  const voices = createOwnVoiceFiles({
+    dir: path.join(dir, "voices"), log,
+    neuttsVoiceMaker() {
+      if (shelf.bytesLeft([NEUTTS_VOICE_MAKER.id])) throw toDownload(NEUTTS_VOICE_MAKER.id, "the part of NeuTTS that copies a voice is not here");
+      return shelf.file(NEUTTS_VOICE_MAKER.files[0]!.path);
+    },
+    writeDown: async (samples, language, signal) => writeDown(samples, dictation.writesDown(heardForAnotherModel(language), language), signal),
+  });
+
+  const usedBy = (id: string) => bots().filter((bot) => bot.voices?.own === id);
+  const onTheWire = (voice: SavedVoice): OwnVoice => ({
+    id: voice.id, name: voice.name, madeWith: voice.madeWith, worksWith: voices.worksWith(voice), usedBy: usedBy(voice.id).map(({ id: botId, name }) => ({ botId, name })),
+    recording: voice.recording && { name: voice.recording.name, seconds: voice.recording.seconds },
+  });
+
+  const works: OwnVoiceWorks = createOwnVoiceWorks({
+    dir: path.join(dir, "works"), voices, shelf, dictation, onTheWire, changed, log,
+    copy: (model, fields, signal) => onComputer().find((one) => one.model.id === model)!.copy(fields, signal),
+    calls: {
+      speakWithInstead() {
+        const speaks = presets().speaksWith();
+        return speaks && !copies(speaks.list) ? speaks.name : undefined;
+      },
+      canSpeakWith(voice) {
+        const speaks = presets().speaksWith();
+        return !speaks || voices.worksWith(voice).some((model) => model === speaks.list);
+      },
+      speakWith: (model) => presets().speakOnThisComputerWith(model),
+    },
+  });
+
+  const list = (): OwnVoice[] => voices.list().map(onTheWire);
+  const found = (id: string): SavedVoice => {
+    const voice = voices.get(id);
+    if (!voice) throw new WorkRefused(404, "There is no such voice.");
+    return voice;
+  };
+
+  return {
+    works,
+    files: voices,
+    start(keysRead: Promise<void>): void {
+      voices.afterARestart();
+      works.start(keysRead);
+    },
+    all: (): OwnVoicesAndWorks => ({ voices: list(), works: works.list() }),
+    offeredFor: (speaks: VoiceListId): VoicesInUse["own"] => copies(speaks) ? { voices: list().filter(({ worksWith }) => worksWith.includes(speaks)), canSpeak: true } : { voices: list(), canSpeak: false },
+    spokenWith(picked: BotVoices | undefined, speaks: VoiceListId): string {
+      const own = copies(speaks) && picked?.own ? voices.get(picked.own) : undefined;
+      return own && copies(speaks) && voices.worksWith(own).includes(speaks) ? own.id : picked?.[speaks] ?? "";
+    },
+    rename(id: string, name: string): OwnVoice {
+      found(id);
+      const renamed = onTheWire(voices.rename(id, name)!);
+      changed();
+      return renamed;
+    },
+    again(id: string, change: { part?: Part; words?: string }) {
+      const voice = found(id);
+      if (!voice.recording) throw new WorkRefused(409, "The recording of this voice wasn't kept.");
+      return works.again(works.ofVoice(id).find(({ isAgreed }) => isAgreed)?.id ?? works.fromVoice(voice), change);
+    },
+    async remove(id: string): Promise<NowSpeaksWith[]> {
+      found(id);
+      const spoken = usedBy(id);
+      for (const work of works.ofVoice(id)) await works.remove(work.id);
+      voices.remove(id);
+      for (const bot of spoken) saveVoices(bot.id, voicesAfter(bot.voices, { own: "" }));
+      changed();
+      const inUse = spoken.length ? await presets().voicesInUse() : null;
+      if (!inUse) return [];
+      const { list: speaks, voices: readyMade, usual } = inUse, nameOf = (voice: string | null | undefined) => readyMade.find((one) => one.id === voice)?.name;
+      return spoken.map(({ id: botId, name, voices: picked }) => ({ botId, name, voice: nameOf(picked?.[speaks]) ?? nameOf(usual) ?? "" }));
+    },
+  };
+}
+
+export type OwnVoices = ReturnType<typeof createOwnVoices>;

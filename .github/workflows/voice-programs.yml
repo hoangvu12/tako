@@ -215,6 +215,14 @@ jobs:
       - name: build sound
         if: steps.sound.outputs.cache-hit != 'true'
         run: node native/sound/build.mjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: speech
+        with:
+          path: src/dist-native/speech
+          key: speech-${{ matrix.system }}-${{ hashFiles('src/native/speech/**', 'src/native/licences.mjs', 'src/native/rust-program.mjs') }}
+      - name: build speech
+        if: steps.speech.outputs.cache-hit != 'true'
+        run: node native/speech/build.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: four-voices-programs-${{ matrix.system }}
@@ -222,6 +230,7 @@ jobs:
             src/dist-native/pokka/
             src/dist-native/neutts/
             src/dist-native/sound/
+            src/dist-native/speech/
           if-no-files-found: error
       - name: the programs built here, started by Tako
         env:
@@ -249,7 +258,7 @@ jobs:
         with:
           path: src
       - uses: ./src/.github/actions/install
-      - name: everything downloaded as a person's Tako does it, then calls
+      - name: everything downloaded as a person's Tako does it, then calls and copied voices
         env:
           TAKO_REAL_CALL: "1"
           TAKO_VITEST_E2E: all

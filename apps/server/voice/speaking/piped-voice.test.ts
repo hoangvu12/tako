@@ -34,7 +34,7 @@ function voiceWith(card: Card, picked?: RunsOnPick, shelf = { bytesLeft: () => 0
   const known = () => createRunsOn({ saved: { read: () => onDisk.now, write: (next) => { onDisk.now = next; } }, changed: () => {}, pickedGpuFailed: (how) => messages.push(how) });
   const runsOn = known();
   const voice = createPipedVoice({
-    model: KOKORO, voiceList: "kokoro", voices: async () => [], runsOn, shelf, log: () => {},
+    model: KOKORO, voiceList: "kokoro", voices: async () => [], own: { language: () => undefined, find: async () => undefined }, runsOn, shelf, log: () => {},
     start: (on) => startPiped([process.execPath, PROGRAM, tells, card, on], { name: "Made-up", log: () => {} }),
     toSay: async (part, { language }) => [language, part],
   });

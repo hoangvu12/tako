@@ -1,9 +1,10 @@
 import { z } from "zod";
 
-import { RUNS_ON_PICKS } from "../../../packages/shared/own-voices.ts";
+import { COPYING_MODEL_IDS, RUNS_ON_PICKS } from "../../../packages/shared/own-voices.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
 import { hearsSchema, modelPickChangesSchema, pauseSchema, presetNameSchema, partsChangeSchema, presetPartsSchema, wordsSchema } from "../voice/config.ts";
+import { partSchema } from "../voice/own/part.ts";
 import { action, type Action } from "./action.ts";
 export const PEOPLE: readonly Action[] = [
   action("notification.list", "GET /api/notifications", "See notifications", {}, { kind: "look" }),
@@ -32,6 +33,13 @@ export const PEOPLE: readonly Action[] = [
   action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", { model: z.string().optional() }, { kind: "small-change" }),
   action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", { model: z.string().optional() }, { kind: "app-upkeep", query: ["model"] }),
   action("voice.runs-on", "PUT /api/voice/local/runs-on", "Choose whether a voice model on this computer runs on the graphics card or the processor", { model: z.string(), on: z.enum(RUNS_ON_PICKS) }, { kind: "small-change" }),
+  action("voice.own-list", "GET /api/voice/own", "See the voices the person made from recordings, which bots speak with them, and the recordings that are becoming one", {}, { kind: "look" }),
+  action("voice.own-cancel", "DELETE /api/voice/own/works/:work", "Stop making a voice from a recording; a voice that is made stays", {}, { kind: "small-change" }),
+  action("voice.own-again", "POST /api/voice/own/:id/again", "Make a voice again from its kept recording: from another part of it in seconds, with corrected words, or from the next best part when neither is given", { part: partSchema.optional(), words: z.string().optional() }, { kind: "small-change" }),
+  action("voice.own-rename", "PATCH /api/voice/own/:id", "Rename a voice the person made", { name: z.string() }, { kind: "small-change" }),
+  action("voice.own-delete", "DELETE /api/voice/own/:id", "Delete a voice the person made, with its recording", {}, { kind: "delete-data", cannotUndo: "Deleted a voice the person made" }),
+  action("voice.own-dictation", "POST /api/voice/own/works/:work/dictation", "Choose which dictation writes down the words of a recording that waits for one", { dictation: hearsSchema }, { kind: "access-setting", asksOnlyWhen: ({ dictation }) => hearsSchema.safeParse(dictation).data?.from !== "local" }),
+  action("voice.own-make", "POST /api/voice/own/works/:work/make", "Say that a recording is your voice, or that the speaker agreed, and make the voice", { name: z.string(), model: z.enum(COPYING_MODEL_IDS), speakerAgreed: z.literal(true), keepRecording: z.boolean(), dictation: hearsSchema.optional() }, { kind: "permission-choice", personOnly: { spot: "bot-voice" } }),
   action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { kind: "call" }),
   action("live.call", "GET /api/voice/call", "See the live call", {}, { kind: "look" }),
   action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, its models, the language spoken, the names and words to hear right, and how calls behave", {

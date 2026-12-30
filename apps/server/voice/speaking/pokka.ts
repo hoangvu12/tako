@@ -7,7 +7,7 @@ import { POKKA_PROGRAM } from "../../local-voice/pokka-files.ts";
 import { POKKA, POKKA_MINI, type LocalShelf } from "../../local-voice/shelf.ts";
 import { baseLanguage } from "../languages.ts";
 import { startPiped } from "./piped-program.ts";
-import { createPipedVoice, type PipedVoice } from "./piped-voice.ts";
+import { createPipedVoice, type OwnVoicesFor, type PipedVoice } from "./piped-voice.ts";
 import type { RunsOnChoice } from "./runs-on.ts";
 
 interface Catalog {
@@ -22,14 +22,16 @@ async function catalogIn(folder: string): Promise<{ usual: Catalog["default_by_l
   return { usual, voices: listed.filter(({ preset_file }) => existsSync(path.join(voices, preset_file))).map(({ id, name, lang }) => ({ id, name: withoutItsSource(name), languages: [lang] })) };
 }
 
-function pokka(model: typeof POKKA, folder: string, { shelf, runsOn, log }: { shelf: Pick<LocalShelf, "file" | "bytesLeft">; runsOn: RunsOnChoice; log(line: string): void }): PipedVoice {
+function pokka(model: typeof POKKA, folder: string, { shelf, own, runsOn, log }: { shelf: Pick<LocalShelf, "file" | "bytesLeft">; own: OwnVoicesFor; runsOn: RunsOnChoice; log(line: string): void }): PipedVoice {
   const files = shelf.file(folder), catalog = () => catalogIn(files);
   return createPipedVoice({
-    model, voiceList: model.id as "pokka" | "pokka-mini", runsOn, shelf, log,
+    model, voiceList: model.id as "pokka" | "pokka-mini", runsOn, shelf, own, log,
     voices: () => catalog().then(({ voices }) => voices, () => []),
     start: (on) => startPiped([shelf.file(POKKA_PROGRAM), files, on === "gpu" ? "auto" : "cpu"], { name: model.name, log }),
-    async toSay(part, { voice, language }) {
-      const { usual, voices } = await catalog(), spoken = baseLanguage(language);
+    async toSay(part, { voice, language }, mine) {
+      const spoken = baseLanguage(language);
+      if (mine) return [spoken, mine.file, part];
+      const { usual, voices } = await catalog();
       return [spoken, voices.some(({ id }) => id === voice) ? voice : usual[spoken]!, part];
     },
   });

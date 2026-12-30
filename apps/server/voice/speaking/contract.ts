@@ -32,6 +32,7 @@ export interface SpeakingService {
   /** What speaks for "", where that is not the first of its voices. */
   readonly usualVoice?: string;
   voices(key: string, signal: AbortSignal, model: string | undefined): Promise<readonly Voice[]>;
+  languageOf?(model: string | undefined, voice: string): Promise<string | undefined>;
   checkKey(key: string, signal: AbortSignal): Promise<KeyVerdict>;
   warm?(model: string | undefined): void;
   /** One sentence as 16-bit mono sound at SPOKEN_RATE, handed over as it is made. Aborting ends the request. */

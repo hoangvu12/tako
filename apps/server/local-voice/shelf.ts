@@ -3,7 +3,8 @@ import type { ModelLine } from "../../../packages/shared/voice-presets.ts";
 import type { LocalModelState } from "../../../packages/shared/voice-services.ts";
 import { HEARING_FILES, ModelStore, RUNTIME_FILES, SPEAKING_FILES, type ModelFile, type ModelGroup } from "./models.ts";
 import { fourVoices } from "../voice/four-voices.ts";
-import { NEUTTS_FILES, NEUTTS_PROGRAM_FILES } from "./neutts-files.ts";
+import { COPYING_PROGRAM_FILES } from "./copying-files.ts";
+import { NEUTTS_FILES, NEUTTS_PROGRAM_FILES, NEUTTS_VOICE_MAKER_FILES } from "./neutts-files.ts";
 import { PEEL_FILES, PEEL_PROGRAM_FILES } from "./peel-files.ts";
 import { PHONON_FILES, SPEAKING_PROGRAM_FILES } from "./phonon-files.ts";
 import { POKKA_FILES, POKKA_MINI_FILES, POKKA_PROGRAM_FILES } from "./pokka-files.ts";
@@ -16,7 +17,7 @@ export interface LocalModel {
   id: string;
   pickedAs: string;
   name: string;
-  part: ModelGroup;
+  part: ModelGroup | "copy";
   languages: readonly string[];
   line?: ModelLine;
   copiesVoices?: true;
@@ -41,7 +42,10 @@ export const NEUTTS: LocalModel = { id: "neutts", pickedAs: "neutts", name: "Neu
 export const POKKA_MINI: LocalModel = { id: "pokka-mini", pickedAs: "pokka-mini", name: "Pokka Mini", part: "speak", languages: POKKA_MINI_LANGUAGES, copiesVoices: true, files: POKKA_MINI_FILES, needs: [POKKA_PROGRAM_FILES] };
 export const POKKA: LocalModel = { id: "pokka", pickedAs: "pokka", name: "Pokka", part: "speak", languages: [...POKKA_MINI_LANGUAGES, "bn", "id", "nl", "pl", "sv", "th", "tr", "ur", "vi", "yue"], copiesVoices: true, files: POKKA_FILES, needs: [POKKA_PROGRAM_FILES] };
 export const REVERB: LocalModel = { id: "reverb", pickedAs: "reverb", name: "Reverb-TTS", part: "speak", languages: ["en", "de", "es", "fr", "it", "pl", "pt"], copiesVoices: true, notForCommercialUse: true, files: REVERB_FILES, needs: [LLAMA_SERVER_FILES] };
-const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB];
+const copying = (id: string, name: string, files: Files, needs: readonly Files[]): LocalModel => ({ id, pickedAs: id, name, part: "copy", languages: [], files, needs });
+export const VOICE_COPYING = copying("voice-copying", "Voice copying", COPYING_PROGRAM_FILES, [SPEECH_DETECTOR, LANGUAGE_DETECTOR]);
+export const NEUTTS_VOICE_MAKER = copying("neutts-voice-maker", "NeuTTS voice maker", NEUTTS_VOICE_MAKER_FILES, []);
+const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB, VOICE_COPYING, NEUTTS_VOICE_MAKER];
 
 export const TINYASR_ID = "tinyasr";
 export const TINYASR: readonly LocalModel[] = LANGUAGE_FILES.map(({ languages, file }) => ({
@@ -52,7 +56,7 @@ export const TINYASR: readonly LocalModel[] = LANGUAGE_FILES.map(({ languages, f
 export const LOCAL_MODELS: readonly LocalModel[] = [MOONSHINE, ...TINYASR, PEEL, KOKORO, PHONON, ...(fourVoices() ? FOUR_VOICES : [])];
 
 const hasBuildForThisComputer = (files: Files) => files.length > 0;
-const canRunHere = ({ needs }: LocalModel) => needs.every(hasBuildForThisComputer);
+const canRunHere = ({ files, needs }: LocalModel) => [files, ...needs].every(hasBuildForThisComputer);
 const allFilesOf = ({ files, needs }: LocalModel) => [...files, ...needs.flat()];
 
 export interface StartedOnce {

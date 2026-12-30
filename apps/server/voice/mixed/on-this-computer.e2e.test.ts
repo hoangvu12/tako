@@ -90,7 +90,7 @@ describe.skipIf(!process.env.TAKO_REAL_CALL)("a call on the preset of this compu
 
       const says = saysSamplesHere({ mix, speaking, here: bundle() })!, never = new AbortController().signal;
       const [voice] = await says.part.voices("", never, says.model);
-      const sample = await createVoiceSamples(path.join(dir, "samples"))(says, voice!.id, never);
+      const sample = await createVoiceSamples(() => path.join(dir, "samples"))(says, voice!.id, never);
       expect((await wordsIn(asHeard(Buffer.from(sample).subarray(WAV_HEADER)))).toLowerCase()).toContain("how i sound");
     } finally {
       await controller.shutdown();

@@ -1,3 +1,5 @@
+import type { DictationServiceId } from "./voice-services.ts";
+
 export const COPYING_MODEL_IDS = ["neutts", "pokka-mini", "pokka", "reverb"] as const;
 export type CopyingModelId = (typeof COPYING_MODEL_IDS)[number];
 
@@ -17,3 +19,79 @@ export interface VoiceGpuFailed {
   name: string;
   how: GpuFailure;
 }
+
+export interface OwnVoice {
+  id: string;
+  name: string;
+  madeWith: CopyingModelId;
+  /** Only `madeWith` where the recording was not kept. */
+  worksWith: readonly CopyingModelId[];
+  recording: { name: string; seconds: number } | null;
+  usedBy: readonly { botId: string; name: string }[];
+}
+
+/** Seconds into the recording. */
+export interface Part { from: number; to: number }
+
+export interface Recording {
+  name: string;
+  seconds: number;
+  /** How loud it is from start to end, each from 0 to 1. */
+  bars: readonly number[];
+  /** The person read a sentence Tako showed. */
+  read: boolean;
+  noisy: boolean;
+}
+
+export type DictationForWork =
+  | { state: "not-needed" }
+  | { state: "none-picked" }
+  | { state: "online"; from: DictationServiceId; name: string }
+  | { state: "here"; name: string; bytesLeft: number };
+
+export type WorkStep = "finding-the-best-part" | "writing-down" | "making" | "comparing";
+
+export interface Missing {
+  bytes: number;
+  parts: readonly { what: "model" | "voice-maker" | "voice-copying" | "best-copy-finder" | "dictation"; name: string; bytes: number }[];
+}
+
+export interface ModelForWork {
+  id: CopyingModelId;
+  name: string;
+  dictation: DictationForWork;
+  missing: Missing;
+  /** The model calls speak with today, when it can't copy voices. */
+  insteadOf?: string;
+  /** The recording's language, where this model can't copy a voice in it. */
+  cannotCopyTheLanguage?: string;
+}
+
+export interface DictationThatKnowsIt { from: DictationServiceId; model?: string; name: string; bytesLeft: number }
+
+export type WorkState =
+  | { phase: "waiting-for-recording"; sentence: string; language: string }
+  | { phase: "opening" }
+  | { phase: "refused"; why: "cannot-open" | "no-sound" | "too-long" }
+  | { phase: "refused"; why: "too-little-speech"; seconds: number; needs: number }
+  | { phase: "waiting-for-yes" }
+  | { phase: "downloading"; received: number; bytes: number }
+  | { phase: "working"; step: WorkStep; done: number }
+  | { phase: "asks-dictation"; language: string; now: string; offers: readonly DictationThatKnowsIt[] }
+  | { phase: "ready"; voice: OwnVoice; part: Part; words: string | null; otherParts: readonly Part[] }
+  | { phase: "failed"; why: "dictation"; offers: readonly DictationThatKnowsIt[] }
+  | { phase: "failed"; why: "model" | "offline" | "no-space" | "recording-gone" };
+
+/** One recording on its way to a voice. */
+export interface OwnVoiceWork {
+  id: string;
+  recording: Recording | null;
+  name: string;
+  model: CopyingModelId;
+  models: readonly ModelForWork[];
+  askedBy: { botId: string; threadId: string } | null;
+  forBot: { botId: string; name: string } | null;
+  state: WorkState;
+}
+
+export interface OwnVoicesAndWorks { voices: readonly OwnVoice[]; works: readonly OwnVoiceWork[] }

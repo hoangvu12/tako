@@ -148,7 +148,7 @@ describe("Phonon", { timeout: 30_000 }, () => {
     const speaking = [onComputer()], mix: Mix = { hears: { from: "local" }, thinks: { by: "tako" }, speaks: { from: "local" } };
     const withPhonon = (state: LocalModelState) => saysSamplesHere({ mix, speaking, here: voiceHereStandIn({ speaks: ["phonon", "kokoro"], states: { phonon: state } }) });
     expect(withPhonon({ phase: "missing" })).toBeUndefined();
-    const sample = await createVoiceSamples(path.join(dir, "samples"))(withPhonon({ phase: "ready" })!, "zoey", new AbortController().signal);
+    const sample = await createVoiceSamples(() => path.join(dir, "samples"))(withPhonon({ phase: "ready" })!, "zoey", new AbortController().signal);
     expect(toldOf("asked")).toMatchObject([{ voice: "zoey", text: "Hi, this is how I sound on a call." }]);
     expect(sample.byteLength - WAV_HEADER).toBe(Buffer.concat(piecesFor("Hi, this is how I sound on a call.")).byteLength);
   });

@@ -26,7 +26,7 @@ describe.skipIf(process.platform === "win32")("Reverb's program on a computer wh
     writeFileSync(program, LISTS_NO_CARDS, { mode: 0o755 });
     let saved: SavedRunsOn = {};
     const runsOn = createRunsOn({ saved: { read: () => saved, write: (next) => { saved = next; } }, changed: () => {}, pickedGpuFailed: () => {} });
-    const voice = createPipedVoice({ model: KOKORO, voiceList: "kokoro", voices: async () => [], runsOn, shelf: { bytesLeft: () => 0 }, log: () => {}, start: (on) => startLlama({ program, model: "", sound: "", on, log: () => {} }), toSay: async (part) => [part] });
+    const voice = createPipedVoice({ model: KOKORO, voiceList: "kokoro", voices: async () => [], own: { language: () => undefined, find: async () => undefined }, runsOn, shelf: { bytesLeft: () => 0 }, log: () => {}, start: (on) => startLlama({ program, model: "", sound: "", on, log: () => {} }), toSay: async (part) => [part] });
     try {
       const pieces: Uint8Array[] = [];
       for await (const piece of voice.speak({ key: "", voice: "", speed: 1, language: "en", text: "Hello.", before: "" }, AbortSignal.timeout(20_000))) pieces.push(piece);

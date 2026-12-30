@@ -12,9 +12,8 @@ import { ACTION_CATALOG } from "./index.ts";
 import { ACTION_LABELS, type ActionLabel, type ActionLabels, type Control, type Label } from "./labels.ts";
 
 const MAX_FOUND = 15;
-const FOUR_VOICES_ACTIONS: readonly string[] = ["voice.runs-on"];
 
-const findable = () => (fourVoices() ? ACTION_CATALOG : ACTION_CATALOG.filter(({ id }) => !FOUR_VOICES_ACTIONS.includes(id)));
+const findable = () => (fourVoices() ? ACTION_CATALOG : ACTION_CATALOG.filter(({ id }) => id !== "voice.runs-on" && !id.startsWith("voice.own-")));
 
 interface Found { action: Action; choices: readonly string[] }
 interface Score { hits: number; close: number }

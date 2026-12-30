@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
-import { BUILT_IN_PRESET_IDS, type BuiltInPresetId, type ChangedPreset, type Hears, type KeyedService, type NoThinking, type OwnPreset, type PartsChange, type PresetNeed, type PresetParts, type Thinks, type ThinksOffer, type ThinksPick, type VoiceParts, type VoicePresets, type WirePreset } from "../../../../packages/shared/voice-presets.ts";
-import type { Voice, VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
-import type { VoicesInUse } from "../../../../packages/shared/wire.ts";
+import { BUILT_IN_PRESET_IDS, type BuiltInPresetId, type ChangedPreset, type Hears, type KeyedService, type NoThinking, type OwnPreset, type PartsChange, type PresetNeed, type PresetParts, type Speaks, type Thinks, type ThinksOffer, type ThinksPick, type VoiceParts, type VoicePresets, type WirePreset } from "../../../../packages/shared/voice-presets.ts";
+import { VOICE_COMPANIES, type Voice, type VoiceServiceId } from "../../../../packages/shared/voice-services.ts";
+import type { VoiceListId, VoicesInUse } from "../../../../packages/shared/wire.ts";
 import type { AppConfig } from "../../config.ts";
 import type { ModelGroup } from "../../local-voice/models.ts";
 import type { SelectableInstance } from "../../default-model-selection.ts";
@@ -11,7 +11,7 @@ import { engineFailureKind } from "../../drivers/engine-errors.ts";
 import { LONGEST_PRESET_NAME, NO_PRESET, type VoiceConfig } from "../config.ts";
 import type { KeyedCallService, ModelShelf } from "../contract.ts";
 import { troubleIn, type Shelves } from "../models.ts";
-import { callPresetOf, callsHear, dictationHearsOf, isSetUp, lacksAgent, ownAgent, serviceKey, speaksOnCalls } from "../settings.ts";
+import { callMixOf, callPresetOf, callsHear, dictationHearsOf, isSetUp, lacksAgent, ownAgent, serviceKey, speaksOnCalls } from "../settings.ts";
 import { canSaySample } from "../samples/samples.ts";
 import type { SpeakingService } from "../speaking/contract.ts";
 import { SPEAKING } from "../speaking/registry.ts";
@@ -53,6 +53,7 @@ export interface VoicePresetDeps extends Shelves {
   config(): AppConfig;
   save(patch: VoiceConfig): Promise<unknown>;
   bundle(): VoiceHere;
+  ownVoices(speaks: VoiceListId): VoicesInUse["own"];
   engines(): Promise<readonly SelectableInstance[]>;
   modelWithoutPick(engines: readonly SelectableInstance[]): Promise<{ instanceId: string; model: string }>;
   thinkers: Pick<Thinkers, "passedOn" | "usedNoFunctions" | "tryOut">;
@@ -120,9 +121,12 @@ export function createVoicePresets(deps: VoicePresetDeps) {
     return {
       hears: hearingName(hears),
       thinks: thinkingInTako(thinks.pick, tako),
-      speaks: speaks.from === "local" ? nameOnComputer("speak", speaks.model) : named(SPEAKING.find(({ id }) => id === speaks.from)?.models, speaks.model, speaks.from),
+      speaks: speakingName(speaks),
     };
   }
+
+  const speakingName = ({ from, model }: Speaks): string | undefined =>
+    from === "local" ? nameOnComputer("speak", model) : named(SPEAKING.find(({ id }) => id === from)?.models, model, from);
 
   const here = { isSetUp: (id: KeyedService) => isSetUp(deps.config(), id), bundle: () => deps.bundle() };
 
@@ -194,9 +198,9 @@ export function createVoicePresets(deps: VoicePresetDeps) {
   async function voicesInUse(): Promise<VoicesInUse | null> {
     const speaks = speaksOnCalls(deps.config(), deps);
     if (!speaks) return null;
-    const { list, speeds, usualVoice, hasKey, saysSamples } = speaks, read = await voicesRead(hasKey, speaks.voices);
+    const { list, speeds, usualVoice, hasKey, saysSamples } = speaks, read = await voicesRead(hasKey, speaks.voices), own = deps.ownVoices(list);
     const voices = read.voices.map((voice): Voice => !voice.sampleUrl && saysSamples && canSaySample(saysSamples.part, voice.id) ? { ...voice, canSaySample: true } : voice);
-    return { list, speeds, usual: usualVoice === undefined ? voices[0]?.id ?? null : usualVoice, ...read, voices };
+    return { list, speeds, usual: usualVoice === undefined ? voices[0]?.id ?? null : usualVoice, ...read, voices, ...(own ? { own } : {}) };
   }
 
   function refuseWhatCannotWork(parts: PresetParts): void {
@@ -251,6 +255,12 @@ export function createVoicePresets(deps: VoicePresetDeps) {
   return {
     list,
     voicesInUse,
+    speaksWith(): { list: VoiceListId; name: string } | null {
+      const speaks = speaksOnCalls(deps.config(), deps), mix = callMixOf(deps.config());
+      if (!speaks) return null;
+      const service = deps.services.find(({ id }) => id === speaks.list)?.id;
+      return { list: speaks.list, name: (mix && speakingName(mix.speaks)) ?? (service ? VOICE_COMPANIES[service].name : speaks.list) };
+    },
     async parts(): Promise<VoiceParts> {
       const engines = await deps.engines();
       const thinks = engines.map((engine): ThinksOffer => {
@@ -280,6 +290,15 @@ export function createVoicePresets(deps: VoicePresetDeps) {
       return { ...await wired(id), thinksWas: { service, ...(model ? { model } : {}), ...(was ? { name: was } : {}) } };
     },
 
+    async speakOnThisComputerWith(model: string): Promise<void> {
+      const id = inUse(), mine = own().find((one) => one.id === id), speaks = { from: "local", model } as const;
+      if (mine && !("live" in mine.parts)) return void await this.change(mine.id, { parts: { speaks } });
+      const before = id && isBuiltIn(id) ? BUILT_IN_PARTS[id] : mine?.parts, heard = dictationHearsOf(deps.config(), deps.services.map((service) => service.id));
+      const hears = before && !("live" in before) ? before.hears : heard ?? { from: "local" as const };
+      const { id: added } = await this.add({ name: nameOnComputer("speak", model)!, parts: { hears, thinks: { by: "tako" }, speaks } });
+      await this.use(added);
+    },
+
     async remove(id: string): Promise<VoicePresets> {
       const gone = ownNamed(id);
       await deps.save({ presets: own().filter((one) => one !== gone), ...(inUse() === id ? { callPreset: NO_PRESET } : {}) });
@@ -298,3 +317,5 @@ export function createVoicePresets(deps: VoicePresetDeps) {
     },
   };
 }
+
+export type VoicePresetsHere = ReturnType<typeof createVoicePresets>;

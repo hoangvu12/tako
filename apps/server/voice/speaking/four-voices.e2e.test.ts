@@ -51,7 +51,7 @@ describe.skipIf(!builds)("the four voices' real programs, downloaded by Tako int
     shelf = new LocalShelf({ dir, models: VOICES.map(([model]) => fromHere(model)) });
     await Promise.all(VOICES.map(([{ id }]) => shelf.download(id)));
     process.env.TAKO_FOUR_VOICES = "1";
-    voices = fourVoicesOn({ shelf, log: (line) => console.log(line), changed: () => {}, tell: () => {} });
+    voices = fourVoicesOn({ shelf, log: (line) => console.log(line), changed: () => {}, own: { get: () => undefined, forModel: async () => undefined }, tell: () => {} });
   }, 600_000);
 
   afterAll(async () => {

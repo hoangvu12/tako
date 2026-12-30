@@ -2,7 +2,7 @@
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { SkillSwitches } from "./app-skills.ts";
-import { COPYING_MODEL_IDS, type VoiceGpuFailed } from "./own-voices.ts";
+import { COPYING_MODEL_IDS, type OwnVoice, type VoiceGpuFailed } from "./own-voices.ts";
 import type { BotApprovals } from "./permissions.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CardRuleField } from "./permission-rules.ts";
@@ -44,7 +44,7 @@ import type { BotWaitView } from "./waits.ts";
 export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason } from "./live-call-wire.ts";
 
 /** The lists a bot's voice is picked from: a service's own, OpenAI's shorter one for speaking a preset's words, and one for each model on the computer. */
-export const VOICE_LIST_IDS = [...VOICE_SERVICE_IDS, "openai-speaking", "kokoro", "phonon", ...COPYING_MODEL_IDS] as const;
+export const VOICE_LIST_IDS = [...VOICE_SERVICE_IDS, "openai-speaking", "kokoro", "phonon", ...COPYING_MODEL_IDS, "own"] as const;
 export type VoiceListId = (typeof VOICE_LIST_IDS)[number];
 
 /** What a bot can pick for calls through the preset in use. */
@@ -58,6 +58,8 @@ export interface VoicesInUse {
   usual: string | null;
   /** Why the voices could not be read. */
   trouble?: "key" | "network" | "service";
+  /** The voices the person made. A bot's pick of one is saved in its `voices` under "own". `canSpeak`: the model calls speak with can use them. */
+  own?: { voices: readonly OwnVoice[]; canSpeak: boolean };
 }
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;
@@ -915,6 +917,7 @@ export type ServerFrame =
   /** An MCP server was added, changed or removed: a list of them is stale. */
   | { kind: "mcp.changed" }
   | VoiceGpuFailed
+  | { kind: "own-voices" }
   /** `surface` names what the frame shows: the bot's desktop (`computer`) or its built-in browser. */
   | { kind: "screen"; botId: string; threadId: string; png: string; mime?: string; surface?: "browser" | "computer" }
   | { kind: "computer-use"; botId: string; threadId: string; using: ComputerInUse | null }

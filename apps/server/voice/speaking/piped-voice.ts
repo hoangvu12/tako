@@ -2,6 +2,7 @@ import type { VoiceListId } from "../../../../packages/shared/wire.ts";
 import type { Voice } from "../../../../packages/shared/voice-services.ts";
 import type { LocalModel, LocalShelf } from "../../local-voice/shelf.ts";
 import { CallRefused } from "../contract.ts";
+import type { Copy, VoiceForModel } from "../own/voices.ts";
 import { baseLanguage } from "../languages.ts";
 import type { Spoken } from "./contract.ts";
 import { keepProgram, type KeptProgram, type StartedProgram } from "./kept-program.ts";
@@ -20,7 +21,8 @@ export interface PipedVoiceParts {
   voiceList: VoiceListId;
   voices(): Promise<readonly Voice[]>;
   start(on: "gpu" | "cpu"): StartedProgram<Piped>;
-  toSay(part: string, sentence: Spoken): Promise<readonly string[]>;
+  toSay(part: string, sentence: Spoken, own: VoiceForModel | undefined): Promise<readonly string[]>;
+  own: OwnVoicesFor;
   runsOn: RunsOnChoice;
   shelf: Pick<LocalShelf, "bytesLeft">;
   soundWithinMs?: number;
@@ -28,7 +30,12 @@ export interface PipedVoiceParts {
   log(line: string): void;
 }
 
-export type PipedVoice = VoiceOnComputer & Pick<KeptProgram<unknown>, "stop"> & Pick<PipedVoiceParts, "runsOn">;
+export interface OwnVoicesFor {
+  language(voice: string): string | undefined;
+  find(voice: string, copy: Copy, signal: AbortSignal): Promise<VoiceForModel | undefined>;
+}
+
+export type PipedVoice = VoiceOnComputer & Pick<KeptProgram<unknown>, "stop"> & Pick<PipedVoiceParts, "runsOn"> & { copy(fields: readonly string[], signal: AbortSignal): Promise<void> };
 
 async function* without(bytes: number, sound: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
   let left = bytes;
@@ -38,7 +45,12 @@ async function* without(bytes: number, sound: AsyncIterable<Uint8Array>): AsyncG
   }
 }
 
-export function createPipedVoice({ model, voiceList, voices, start, toSay, runsOn, shelf, soundWithinMs, idleMs, log }: PipedVoiceParts): PipedVoice {
+async function ended(answer: AsyncIterable<unknown>): Promise<void> {
+  const answers = answer[Symbol.asyncIterator]();
+  while (!(await answers.next()).done);
+}
+
+export function createPipedVoice({ model, voiceList, voices, start, toSay, own, runsOn, shelf, soundWithinMs, idleMs, log }: PipedVoiceParts): PipedVoice {
   const wanted = () => runsOn.wantsGpu() ? "gpu" : "cpu";
   let startedOn: "gpu" | "cpu" = "cpu";
   const program = keepProgram<Piped>({
@@ -59,6 +71,8 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, runsO
     runsOn.gpuFailed("did-not-start");
   };
 
+  const languageOf = async (voice: string) => own.language(voice) ?? (await voices()).find(({ id }) => id === voice)?.languages?.[0];
+
   const refuseWithoutFiles = () => { if (shelf.bytesLeft([model.id])) throw new CallRefused("service", "its files are not all here"); };
 
   const ready = async (use: ReturnType<typeof program.use>, signal: AbortSignal): Promise<Piped> => {
@@ -75,7 +89,7 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, runsO
   };
 
   async function* sayPart(use: ReturnType<typeof program.use>, part: string, sentence: Spoken, signal: AbortSignal): AsyncGenerator<Uint8Array> {
-    const piped = await ready(use, signal), given = await toSay(part, sentence);
+    const piped = await ready(use, signal), mine = await own.find(sentence.voice, (fields) => ended(piped.ask("copy", fields, signal)), signal), given = await toSay(part, sentence, mine);
     let said = 0;
     try {
       for await (const piece of piped.ask("speak", given, signal)) {
@@ -108,11 +122,30 @@ export function createPipedVoice({ model, voiceList, voices, start, toSay, runsO
         leave();
       }
     },
+    async copy(fields, signal) {
+      const leave = await program.waitForPlace(signal), use = program.use();
+      try {
+        refuseWithoutFiles();
+        for (;;) {
+          const piped = await ready(use, signal);
+          try {
+            return await ended(piped.ask("copy", fields, signal));
+          } catch (error) {
+            if (signal.aborted || !(error instanceof ProgramEnded) || !runsOn.wantsGpu()) throw error;
+            runsOn.gpuFailed("stopped-while-speaking");
+          }
+        }
+      } finally {
+        use.done();
+        leave();
+      }
+    },
+    languageOf,
     async *speak(asked, signal) {
       const use = program.use();
       try {
         refuseWithoutFiles();
-        const language = languageToSpeak(asked, model.languages, (await voices()).find(({ id }) => id === asked.voice)?.languages?.[0]), sentence = { ...asked, language };
+        const language = languageToSpeak(asked, model.languages, await languageOf(asked.voice)), sentence = { ...asked, language };
         for (const part of partsOf(sentence.text, WRITTEN_IN_SYLLABLES.includes(baseLanguage(language)) ? MOST_SYLLABLE_SIGNS : MOST_CHARACTERS)) yield* sayPart(use, part, sentence, signal);
       } finally {
         use.done();

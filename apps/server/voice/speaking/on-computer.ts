@@ -10,6 +10,7 @@ export interface VoiceOnComputer {
   readonly model: Pick<LocalModel, "id" | "name" | "languages"> & { speeds?: SpeedChoice };
   readonly voiceList: VoiceListId;
   voices(): Promise<readonly Voice[]>;
+  languageOf?(voice: string): Promise<string | undefined>;
   soundWithinMs?: number;
   warm(): Promise<void>;
   waitForPlace?(stop: AbortSignal): Promise<() => void>;
@@ -25,6 +26,7 @@ export function createOnComputerSpeaking({ shelf, usedWithoutPick }: HeldOnCompu
     models: datedShelf(recommended.model, ...others.map(({ model }) => model)),
     languages: (picked) => chosenFrom(picked).model.languages,
     voiceList: (picked) => chosenFrom(picked).voiceList,
+    languageOf: async (picked, voice) => chosenFrom(picked).languageOf?.(voice),
     voices: (_key, _signal, picked) => chosenFrom(picked).voices(),
     checkKey: async () => ({ ok: true }),
     warm: (model) => { chosenFrom(model).warm().catch(() => {}); },
@@ -38,7 +40,7 @@ export function createOnComputerSpeaking({ shelf, usedWithoutPick }: HeldOnCompu
         if (signal.aborted) return;
         const { id: model, name } = chosen.model, bytes = shelf.bytesLeft([model]);
         if (bytes) throw new CallRefused("service", `${name}: its files are not all here`, { need: { kind: "download", model, bytes, downloads: [model] } });
-        throw error instanceof CallRefused ? new CallRefused("service", `${name}: ${error.message}`) : error;
+        throw error instanceof CallRefused ? new CallRefused("service", `${name}: ${error.message}`, error.because) : error;
       } finally {
         void source?.return(undefined);
         leave?.();
