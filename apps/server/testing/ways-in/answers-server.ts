@@ -79,7 +79,6 @@ export const API_ANSWERS = answers(
     DELETE /api/voice/elevenlabs/tako-agent`)],
   [person({ spot: "call-button" }, "what was said on a call is for people only, never for a bot"), [String.raw`GET /api/voice/call/([\w-]{1,120})/words`]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(String.raw`
-    GET /api/desktop-viewer/vps/[\w-]+/websockify
     GET /api/desktop-viewer/(vps/[\w-]+)(/websockify|/direct)?
     GET /api/desktop-viewer/transport
     POST /api/desktop-viewer/(vps/[\w-]+)(/websockify|/direct)?

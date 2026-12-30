@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { hasTokenPrefix } from "../../desktop/app-names.mjs";
+import { isScreenSocket } from "../../../packages/shared/desktop-viewer.ts";
 import { isVoiceSocket } from "../../../packages/shared/voice-socket.ts";
 import { requestTarget } from "./viewer-relay.ts";
 
@@ -46,11 +47,11 @@ export function admitPhoneAppRequest(req: IncomingMessage, res: ServerResponse, 
   return true;
 }
 
-/** Security invariant: of all sockets a page may open here only the voice sockets, only from the phone app's own origin and
+/** Security invariant: of all sockets a page may open here only the voice sockets and a bot's live screen, only from the phone app's own origin and
  * with its session, which a page can only put in the address. It is taken out of the address before anything is forwarded. */
-export function takeVoiceSocketToken(req: IncomingMessage): string | null {
+export function takePageSocketToken(req: IncomingMessage): string | null {
   const target = requestTarget(req.url);
-  if (!isPhoneAppOrigin(req.headers.origin) || !target || !isVoiceSocket(target.pathname)) return null;
+  if (!isPhoneAppOrigin(req.headers.origin) || !target || !(isVoiceSocket(target.pathname) || isScreenSocket(target.pathname))) return null;
   const token = target.searchParams.get("access_token") ?? undefined;
   target.searchParams.delete("access_token");
   req.url = `${target.pathname}${target.search}`;

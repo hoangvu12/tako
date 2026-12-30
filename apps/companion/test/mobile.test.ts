@@ -432,7 +432,7 @@ describe("mobile WebSocket forwarding", () => {
     socket.destroy();
   });
 
-  it.each(["https://localhost", "capacitor://localhost"])("lets a page of the app at %s open the voice sockets, its session moved out of the address", async (origin) => {
+  it.each(["https://localhost", "capacitor://localhost"])("lets a page of the app at %s open the voice sockets and the live screen, its session moved out of the address", async (origin) => {
     const app = await fixture((_req, res) => res.end());
     app.mobile.remember(TOKEN, "phone");
     const seen: IncomingMessage[] = [];
@@ -448,11 +448,17 @@ describe("mobile WebSocket forwarding", () => {
     const session = `access_token=${TOKEN}`;
     expect(await opens(`/api/voice/call/call-1/sound?${session}`)).toBe(true);
     expect(await opens(`/api/voice/dictation?${session}&language=vi`)).toBe(true);
-    expect(seen).toMatchObject([{ url: "/api/voice/call/call-1/sound", headers: auth }, { url: "/api/voice/dictation?language=vi", headers: auth }]);
+    expect(await opens(`/api/desktop-viewer/vps/scout/websockify?threadId=t1&rfb=server&${session}`)).toBe(true);
+    expect(seen).toMatchObject([
+      { url: "/api/voice/call/call-1/sound", headers: auth },
+      { url: "/api/voice/dictation?language=vi", headers: auth },
+      { url: "/api/desktop-viewer/vps/scout/websockify?threadId=t1&rfb=server", headers: auth },
+    ]);
     expect(await opens("/api/voice/call/call-1/sound")).toBe(false);
     expect(await opens("/api/voice/dictation")).toBe(false);
+    expect(await opens("/api/desktop-viewer/vps/scout/websockify")).toBe(false);
     expect(await opens(`/api/full-harness/socket?${session}`)).toBe(false);
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(3);
   });
 
   it("relays a non-upgraded 401 body and forgets the mobile session", async () => {
