@@ -30,7 +30,7 @@ export function transcriptOwners(state: Pick<AppState, "bots" | "sideThread">): 
 
 const LIVE_FRAMES: ReadonlySet<Action["type"]> = new Set(["messageAdded", "messagePatched", "threadActive", "optimisticMessageRemoved"]);
 const TRANSCRIPT_ACTIONS: ReadonlySet<Action["type"]> = new Set([
-  "transcriptSnapshot", "olderMessages", "send", "editMessage", "switchBranch", "truncateFrom", "answerCard", "answerCardFailed", "dismissCard",
+  "transcriptSnapshot", "olderMessages", "send", "editMessage", "answerCard", "answerCardFailed", "dismissCard",
 ]);
 
 export type OpenChatsAction = Exclude<Action, { type: "openSideThread" | "closeSideThread" | "readThread" }>;

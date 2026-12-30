@@ -37,7 +37,6 @@ import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived
 import { dropSentTurn, followSendReceipt, noteSentTurn } from "./sent-turn";
 import { applySendReceipt } from "./send-receipt";
 import { savedStateAction, type SavedSnapshot } from "./saved-state";
-import { reduceSwitchBranch, reduceTruncateFrom } from "./branch-actions";
 import { noteMissedReplies } from "./missed-replies";
 import { firstLivePage, heldTranscript, keepBotNavigation, navigatedSince, openElsewhere, pendingSendFollows, visibleMessages } from "./snapshot-navigation";
 import { createTranscriptCache, foldSnapshotOntoStreamed, indexedDbShelf, reconcileTranscript, takeSavedStart, type CachedTranscript, type SavedStart } from "./transcript-cache";
@@ -357,6 +356,7 @@ function openedUnreadDivider(state: AppState, threadId: string, unread: boolean,
 
 import type { BrowserEngineSummary, BrowserProfile, ConfigStatus } from "./config-status";
 import { friendlyError } from "@/lib/plain-error"; import { greetingExpected } from "@/lib/greeting-pending";
+import { upperFirst } from "@/lib/lower-first";
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 
 const RECONCILE_RETRY_MS = 5_000;
@@ -538,8 +538,7 @@ export type Action =
   | { type: "cancelQueued"; botId: string; queueId: string; threadId?: string; onCancelled?: () => void }
   | { type: "steerQueued"; botId: string; queueId: string; threadId?: string; onError?: () => void; onSettled?: () => void }
   | { type: "editMessage"; botId: string; messageId: string; text: string; threadId?: string; sendId?: string }
-  | { type: "switchBranch"; botId: string; messageId: string; threadId?: string }
-  | { type: "truncateFrom"; botId: string; messageId: string; threadId?: string }
+  | { type: "truncateFrom"; botId: string; messageId: string; threadId: string }
   | { type: "threadActive"; threadId: string; activeLeafId: string }
   | { type: "loadOlderMessages"; threadId: string }
   | { type: "olderMessages"; threadId: string; generation: number; messages: Message[]; hasMore: boolean }
@@ -625,7 +624,7 @@ function reconcileModelVariantSessions(state: AppState): AppState {
 
 export function pinBotThreadAction(action: Action, bots: Bot[]): Action {
   if (!("botId" in action) || ("threadId" in action && action.threadId) ||
-      !["send", "interrupt", "editMessage", "switchBranch", "truncateFrom", "answerCard", "dismissCard", "cancelQueued", "steerQueued"].includes(action.type)) return action;
+      !["send", "interrupt", "editMessage", "truncateFrom", "answerCard", "dismissCard", "cancelQueued", "steerQueued"].includes(action.type)) return action;
   const botId = action.botId;
   const threadId = bots.find((bot) => bot.id === botId)?.threadId;
   return { ...action, threadId } as Action;
@@ -1311,10 +1310,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         activeLeafId: action.activeLeafId,
       }));
     }
-    case "switchBranch":
-      return reduceSwitchBranch(state, action, bumpTranscriptGeneration);
-    case "truncateFrom":
-      return reduceTruncateFrom(state, action, bumpTranscriptGeneration);
     case "pendingQueued": {
       if (state.consumedQueueIds[action.queueId]) {
         const consumedQueueIds = { ...state.consumedQueueIds };
@@ -1834,6 +1829,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         .some((owner) => owner.threadId === action.threadId && owner.transcriptLoaded === false)) return;
       if (
         action.type !== "cancelQueued" &&
+        action.type !== "truncateFrom" &&
         action.type !== "deleteBot"
       ) rawDispatch(action);
       trailAction(action);
@@ -1989,12 +1985,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           break;
         }
-        case "switchBranch":
-          api(`/api/bots/${action.botId}/active-branch`, { method: "POST", body: JSON.stringify({ messageId: action.messageId, threadId: action.threadId }) }).catch(showError);
+        case "truncateFrom": {
+          const { threadId } = action;
+          const generation = stateRef.current.transcriptGeneration[threadId];
+          api<{ activeLeafId: string }>(`/api/bots/${action.botId}/messages/${action.messageId}/truncate`, { method: "POST", body: JSON.stringify({ threadId }), timeoutMs: 15_000 })
+            .then(({ activeLeafId }) => {
+              if (stateRef.current.transcriptGeneration[threadId] === generation) rawDispatch({ type: "threadActive", threadId, activeLeafId });
+            })
+            .catch((error) => showError(new Error(`${t("server.scriptList.none.delete")} ${upperFirst(friendlyError(error))}`)));
           break;
-        case "truncateFrom":
-          api(`/api/bots/${action.botId}/messages/${action.messageId}/truncate`, { method: "POST", body: JSON.stringify({ threadId: action.threadId }) }).catch(showError);
-          break;
+        }
         case "decideRequest": {
           const settles = action.behavior !== "answer";
           if (settles && beingAnswered.has(action.requestId)) break;
