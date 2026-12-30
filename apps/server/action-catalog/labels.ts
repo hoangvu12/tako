@@ -378,6 +378,7 @@ export const ACTION_LABELS = {
   "voice.local-prepare": [["voice.local.name", "voice.local.download"]],
   "voice.local-cancel": [["voice.local.name", "voice.key.cancel"]],
   "voice.local-remove": [["voice.local.name", "voice.local.remove"]],
+  "voice.runs-on": { noControl: "no screen shows it yet" },
   "live.end": ["call.live.hangUp"],
   "live.preset-save": { noControl: "no screen lists call presets yet" },
   "live.preset-change": { noControl: "no screen lists call presets yet" },

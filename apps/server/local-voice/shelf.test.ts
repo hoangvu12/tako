@@ -429,4 +429,27 @@ describe("LocalShelf beside the voice that downloads as one", () => {
     expect(stateOf(shelf, "speaking")).toEqual({ phase: "ready" });
     expect(filesIn(dir)).toEqual(["runtime/library.bin", "speaking/model.bin"]);
   });
+
+  it("calls a model ready only once its program has started, and stops that start when the person cancels", async () => {
+    const { file } = await fileServer();
+    let started = () => {}, stops = 0;
+    const program = {
+      warm: () => new Promise<void>((resolve, reject) => { started = () => stops ? reject(new Error("stopped")) : resolve(); }),
+      stop: async (whileStopped: () => Promise<void>) => { stops += 1; started(); await whileStopped(); },
+    };
+    const shelf = new LocalShelf({ dir: scratch(), models: [{ ...LOCAL_MODELS[0]!, id: "speaking", files: [file("voice")], needs: [] }], startedOnce: () => program });
+    const phase = () => shelf.list()[0]!.state;
+    const first = shelf.download("speaking");
+    await expect.poll(phase).toEqual({ phase: "downloading", received: SIZE });
+    started();
+    await first;
+    expect(phase()).toEqual({ phase: "ready" });
+
+    await shelf.remove("speaking");
+    const cancelled = expect(shelf.download("speaking")).rejects.toThrow("stopped");
+    await expect.poll(phase).toEqual({ phase: "downloading", received: SIZE });
+    await shelf.cancel("speaking");
+    await cancelled;
+    expect(phase()).toEqual({ phase: "missing" });
+  });
 });

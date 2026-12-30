@@ -6,7 +6,7 @@ export const OLD_NAME = /dusk|maus|(?<!\p{L})omb(?!\p{L})/iu;
 
 export const ALLOWED = [
   { file: /^scripts\/old-names\.mjs$/, why: "this list" },
-  { file: /^(third_party\/|LICENSE$|docs\/LICENSING\.md$|\.github\/release\/README\.md$)/, why: "licence texts and the notices they ask for" },
+  { file: /^(third_party\/|LICENSE$|docs\/LICENSING\.md$|\.github\/release\/README\.md$|native\/reverb\/LICENSES\.txt$)/, why: "licence texts and the notices they ask for" },
   { file: /^README\.md$/, text: /\[dusk bot\]\([^)]*\)|the dusk bot team|\[OpenMausBot\]\([^)]*\)|^> Required Notice: .*$/gm, why: "the credit and the licence notice" },
   { file: /^\.github\/workflows\/release\.yml$/, text: /Forked from \[dusk bot\]\([^)]*\)/g, why: "the credit" },
   { file: /^\.github\/workflows\/release\.yml$/, text: /secrets\.DUSK_RELEASE_SIGNING_KEY/g, why: "a GitHub secret keeps the name it was stored under" },

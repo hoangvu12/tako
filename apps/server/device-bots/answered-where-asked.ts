@@ -402,7 +402,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "this device's microphone and speaker",
     routes: [
       "POST /api/voice/clean", "GET /api/voice/local", "DELETE /api/voice/local", "POST /api/voice/local/cancel", "POST /api/voice/local/(?:prepare|speak|transcribe)",
-      "POST /api/voice/local/prepare", "POST /api/voice/local/speak",
+      "POST /api/voice/local/prepare", "POST /api/voice/local/speak", "PUT /api/voice/local/runs-on",
       "POST /api/voice/local/transcribe",
     ],
   },

@@ -37,7 +37,11 @@ const COMMON_WORDS: Readonly<Record<string, string>> = {
 const LANGUAGES_OF = new Map<string, string[]>();
 for (const [language, words] of Object.entries(COMMON_WORDS)) for (const word of words.split(" ")) LANGUAGES_OF.set(word, [...LANGUAGES_OF.get(word) ?? [], language]);
 
-function languageOf(text: string): { language: string; words: number } | undefined {
+const TOLD_APART: ReadonlySet<string> = new Set([...Object.keys(COMMON_WORDS), ...WRITTEN_IN.map(([language]) => language), "ja", "zh"]);
+
+export const isToldApart = (language: string): boolean => TOLD_APART.has(baseLanguage(language));
+
+export function languageWritten(text: string): { language: string; words: number } | undefined {
   const counts = new Map<string, number>(), han = KANA.test(text) ? "ja" : "zh-CN";
   for (const word of wordsIn(text.normalize("NFC").toLowerCase())) {
     const languages = new Set([...LANGUAGES_OF.get(word) ?? [], ...WRITTEN_IN.flatMap(([language, letters]) => letters.test(word) ? [language] : []), ...(KANA.test(word) || HAN.test(word) ? [han] : [])]);
@@ -55,7 +59,7 @@ function writtenLanguages(messages: readonly ChatMessage[]): string[] {
   const typed = messages.filter(typedByThePerson).slice(-MESSAGES);
   const found = new Map<string, { messages: number; words: number }>();
   for (const { text } of typed) {
-    const written = languageOf(text ?? "");
+    const written = languageWritten(text ?? "");
     if (!written) continue;
     const { messages: before, words } = found.get(written.language) ?? { messages: 0, words: 0 };
     found.set(written.language, { messages: before + 1, words: words + written.words });

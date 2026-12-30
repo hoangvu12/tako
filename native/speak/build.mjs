@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { crateLicences, partsOf } from "../licences.mjs";
 
 const SOURCE = "https://github.com/gradium-ai/xn-ptts";
 const COMMIT = "9f321ec5cd13610376f8ec760cdaffc1010b13e4";
@@ -38,28 +39,11 @@ run("git", "apply", path.join(import.meta.dirname, "ends-with-stdin.patch"));
 run("rustup", "toolchain", "install", RUST, "--profile", "minimal", "--target", target);
 run("cargo", `+${RUST}`, "build", "--release", "--locked", "-p", "ptts-ws-server", "--target", target);
 
-function licences() {
-  const { packages } = JSON.parse(answerOf("cargo", `+${RUST}`, "metadata", "--format-version", "1", "--locked", "--filter-platform", target));
-  const inside = new Set(answerOf("cargo", `+${RUST}`, "tree", "--locked", "-p", "ptts-ws-server", "--target", target, "-e", "normal", "--prefix", "none", "--format", "{p}")
-    .split("\n").map((line) => line.split(" ").slice(0, 2).join(" ")));
-  const used = packages.filter(({ name, version }) => inside.has(`${name} v${version}`)).toSorted((a, b) => a.id < b.id ? -1 : 1);
-  const usedBy = new Map();
-  for (const { name, version, manifest_path: manifest } of used) {
-    const folder = path.dirname(manifest);
-    for (const file of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-      if (!file.isFile() || !/^(licen[cs]e|copying|notice|unlicense)/i.test(file.name)) continue;
-      const text = readFileSync(path.join(file.parentPath, file.name), "utf8").replaceAll("\r\n", "\n").trim();
-      usedBy.set(text, (usedBy.get(text) ?? new Set()).add(`${name} ${version}`));
-    }
-  }
-  const phonon = ["LICENSE-MIT", "LICENSE-APACHE"].map((name) => readFileSync(path.join(source, name), "utf8").trim());
-  return [
-    `Phonon's streaming server, built from ${SOURCE} at ${COMMIT} with one change: --ends-with-stdin.`,
-    ...phonon,
-    `It contains the libraries below. The source of each, by name and version, is at https://crates.io/crates/<name>/<version>:\n${used.map(({ name, version, license }) => `${name} ${version}: ${license ?? "see below"}`).join("\n")}`,
-    ...[...usedBy].map(([text, names]) => `${[...names].join(", ")}\n\n${text}`),
-  ].join(`\n\n${"-".repeat(80)}\n\n`);
-}
+const licences = () => partsOf([
+  `Phonon's streaming server, built from ${SOURCE} at ${COMMIT} with one change: --ends-with-stdin.`,
+  ...["LICENSE-MIT", "LICENSE-APACHE"].map((name) => readFileSync(path.join(source, name), "utf8").trim()),
+  ...crateLicences({ cargo: (...given) => answerOf("cargo", `+${RUST}`, ...given), crate: "ptts-ws-server", target }),
+]);
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const program = readFileSync(path.join(source, "target", target, "release", `ptts-ws-server${suffix}`));

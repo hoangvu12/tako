@@ -5,7 +5,7 @@ import type { SelectableInstance } from "../../default-model-selection.ts";
 import type { ChosenService } from "../call-deps.ts";
 import { CallRefused, type CallService } from "../contract.ts";
 import type { DictationService } from "../dictation/contract.ts";
-import { heardOnThisComputer } from "../languages.ts";
+import { baseLanguage, heardOnThisComputer } from "../languages.ts";
 import { modelUsedHere, type VoiceHere } from "../presets/models-here.ts";
 import { needsToHearAndSpeak, type PartsHere } from "../presets/needs.ts";
 import { traceSince } from "../service-socket.ts";
@@ -69,8 +69,9 @@ export function createMixedCalls(deps: MixDeps): (botId: string, mix: Mix) => Ch
 
   return (botId, saved) => {
     const here = deps.bundle(botId), mix = withModelsHere(saved, here), { hears, speaks } = mix, language = deps.language(botId);
-    const knowsEnglishOnly = speaks.from === "local" || (hears.from === "local" && (hears.model === MOONSHINE.id || hears.model === PEEL.id));
-    if (knowsEnglishOnly && !heardOnThisComputer(language)) return { trouble: "service", language };
+    const hearsEnglishOnly = hears.from === "local" && (hears.model === MOONSHINE.id || hears.model === PEEL.id);
+    const speaksIt = speaks.from !== "local" || language === "auto" || modelUsedHere("speak", speaks.model, here)?.languages.includes(baseLanguage(language));
+    if (!speaksIt || (hearsEnglishOnly && !heardOnThisComputer(language))) return { trouble: "service", language };
     const [need] = needsToHearAndSpeak(mix, { isSetUp: deps.isSetUp, bundle: () => here });
     if (need) return { trouble: need.kind === "key" && deps.keyIsAway(need.service) ? "key-away" : "nothing-set-up", need, ...(need.kind === "key" ? {} : { device: deps.computer() }) };
     const from = deps.dictation.find(({ id }) => id === hears.from), hearing = from?.withModel?.(hears.model) ?? from, speaking = deps.speaking.find(({ id }) => id === speaks.from);

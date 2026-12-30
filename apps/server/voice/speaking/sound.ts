@@ -17,23 +17,23 @@ export function rateWithin({ min, max }: { min: number; max: number }, speed: Sp
   return Math.round(rate * 20) / 20;
 }
 
-async function inTime<T>(work: Promise<T>): Promise<T> {
+async function inTime<T>(work: Promise<T>, withinMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new CallRefused("network", "no sound in time")), OPEN_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new CallRefused("network", "no sound in time")), withinMs);
   });
   try { return await Promise.race([work, late]); }
   finally { clearTimeout(timer); }
 }
 
-export async function* spokenSound(start: (stop: AbortSignal) => AsyncIterable<Uint8Array>, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+export async function* spokenSound(start: (stop: AbortSignal) => AsyncIterable<Uint8Array>, signal: AbortSignal, withinMs = OPEN_TIMEOUT_MS): AsyncGenerator<Uint8Array> {
   if (signal.aborted) return;
   const through = new AbortController();
   const pieces = start(AbortSignal.any([signal, through.signal]))[Symbol.asyncIterator]();
   let half: Uint8Array = new Uint8Array();
   try {
     for (;;) {
-      const { done, value } = await inTime(pieces.next());
+      const { done, value } = await inTime(pieces.next(), withinMs);
       if (done || signal.aborted) return;
       const sound = Buffer.concat([half, value]), whole = sound.length - sound.length % 2;
       half = sound.subarray(whole);

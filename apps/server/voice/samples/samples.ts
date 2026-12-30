@@ -23,7 +23,8 @@ function wavOf(pieces: readonly Uint8Array[]): Uint8Array {
 }
 
 async function say({ part, key }: SaysSamples, model: string, voice: string, stop: AbortSignal): Promise<Uint8Array> {
-  const { language, text } = sentenceIn(part.fixedVoices?.find(({ id }) => id === voice)?.languages?.[0] ?? "en");
+  const voices = part.fixedVoices ?? (part.id === "local" ? await part.voices(key, stop, model) : []);
+  const { language, text } = sentenceIn(voices.find(({ id }) => id === voice)?.languages?.[0] ?? "en");
   const pieces: Uint8Array[] = [];
   for await (const piece of part.speak({ key, model, voice, speed: 1, language, text, before: "" }, stop)) pieces.push(piece);
   stop.throwIfAborted();

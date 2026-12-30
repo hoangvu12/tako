@@ -11,6 +11,7 @@ export interface Spoken {
   voice: string;
   speed: Speed;
   language: string;
+  likely?: readonly string[];
   text: string;
   /** What was said just before, so the voice carries on in the same tone. */
   before: string;

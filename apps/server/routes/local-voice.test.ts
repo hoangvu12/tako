@@ -30,6 +30,7 @@ async function fixture(over: Partial<LocalVoiceDeps> = {}) {
     models: () => [],
     programBytesHere: () => 0,
     downloadModel: async () => {},
+    runsOnOf: () => undefined,
     cancelModel: async () => {},
     removeModel: async () => {},
     speak: async (text, voice, speed) => {

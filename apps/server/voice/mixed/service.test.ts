@@ -61,7 +61,7 @@ const running = () => launchDumps(home).map(({ pid }) => pid).filter(isAlive);
 const NOTHING_HERE = voiceHereStandIn(), SPEAKING_MODEL_HERE = voiceHereStandIn({ states: { kokoro: { phase: "ready" } } });
 const speakingModel = (state: LocalModelState, programBytesLeft = BYTES_OF.program) => voiceHereStandIn({ states: { kokoro: state }, programBytesLeft });
 
-async function through(parts: PresetParts, { replies = [] as string[], keys = { tts: { key: STAND_IN_KEYS.good as string, deepgramKey: STAND_IN_KEYS.good as string } } as Partial<AppConfig>, authenticated = true, here = NOTHING_HERE, names = [] as string[], words = [] as string[], alsoHere = [] as SelectableInstance[] } = {}) {
+async function through(parts: PresetParts, { replies = [] as string[], keys = { tts: { key: STAND_IN_KEYS.good as string, deepgramKey: STAND_IN_KEYS.good as string } } as Partial<AppConfig>, authenticated = true, here = NOTHING_HERE, names = [] as string[], language = "auto", words = [] as string[], alsoHere = [] as SelectableInstance[] } = {}) {
   const onThisComputer = voiceOnThisComputerStandIn();
   const cfg: AppConfig = {
     ...keys, voice: { words, ownServerUrl: `${hearing.url}/own`, ownServerKey: STAND_IN_KEYS.good, callPreset: "mine", presets: [{ id: "mine", name: "Mine", parts }] },
@@ -74,7 +74,7 @@ async function through(parts: PresetParts, { replies = [] as string[], keys = { 
   const mixed = createMixedCalls({
     dictation: createDictationServices({ ownServer: () => ({ url: cfg.voice!.ownServerUrl!, model: "", key: serviceKey(cfg, "own-server") }), env: { TAKO_DICTATION_API: hearing.url }, hearing: { engine: { transcribe: async () => "" }, peel: { transcribe: async () => "" } } }),
     speaking: createSpeakingServices(speaking.env, { kokoro: onThisComputer.engine, shelf: onThisComputer.shelf, usedWithoutPick: () => "kokoro" }),
-    key: (id) => serviceKey(cfg, id), keyIsAway: () => false, isSetUp: (id) => isSetUp(cfg, id), language: () => "auto", computer: () => "Workshop PC",
+    key: (id) => serviceKey(cfg, id), keyIsAway: () => false, isSetUp: (id) => isSetUp(cfg, id), language: () => language, computer: () => "Workshop PC",
     bundle: () => here,
     engines: async () => engines, modelWithoutPick: async () => ({ instanceId: "claude", model: "claude-haiku-5-5" }),
     thinkers: createThinkers({ instance: () => null, configs: () => cfg.instances!, drivers: [ClaudeDriver], file: join(home, "call-models.json") }), usageOf: () => () => () => {},
@@ -188,6 +188,13 @@ describe.skipIf(process.platform === "win32")("a call through a preset of the pe
     await t.sees(() => t.onThisComputer.said).toEqual(["Very well."]);
     expect(speaking.asked).toEqual([]);
   }, 60_000);
+
+  it("takes a call in a language the voice on this computer knows, and refuses one it does not", async () => {
+    const [kokoro] = SPEAKING_MODEL_HERE.speak, here = { ...SPEAKING_MODEL_HERE, speak: [{ ...kokoro!, languages: ["en", "es"] }] };
+    const parts: PresetParts = { ...MINE, speaks: { from: "local" } };
+    expect((await through(parts, { here, language: "es-MX" })).service("b1")).toHaveProperty("service");
+    expect((await through(parts, { here, language: "vi" })).service("b1")).toEqual({ trouble: "service", language: "vi" });
+  });
 
   it.each<[string, VoiceHere, object]>([
     ["not downloaded", NOTHING_HERE, { kind: "download", model: "kokoro" }],

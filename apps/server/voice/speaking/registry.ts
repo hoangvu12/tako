@@ -10,9 +10,9 @@ import { createOpenAiSpeaking } from "./openai.ts";
 import type { Phonon } from "./phonon.ts";
 import { createXaiSpeaking } from "./xai.ts";
 
-interface OnComputer extends HeldOnComputer { kokoro: Pick<VoiceProcess, "speak" | "warm">; phonon?: Phonon }
+interface OnComputer extends HeldOnComputer { kokoro: Pick<VoiceProcess, "speak" | "warm">; phonon?: Phonon; others?: readonly VoiceOnComputer[] }
 
-const withPhononFirst = ({ kokoro, phonon }: OnComputer): readonly [VoiceOnComputer, ...VoiceOnComputer[]] => phonon ? [phonon, createKokoro(kokoro)] : [createKokoro(kokoro)];
+const withPhononFirst = ({ kokoro, phonon, others = [] }: OnComputer): readonly [VoiceOnComputer, ...VoiceOnComputer[]] => phonon ? [phonon, createKokoro(kokoro), ...others] : [createKokoro(kokoro), ...others];
 
 export function createSpeakingServices(env: NodeJS.ProcessEnv = process.env, onComputer?: OnComputer): readonly SpeakingService[] {
   const standIn = onThisComputer(env.TAKO_SPEAKING_API, "http");

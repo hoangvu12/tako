@@ -3,6 +3,8 @@ import type { IncomingMessage } from "node:http";
 import { BUILT_IN_SPEEDS, BUILT_IN_VOICES, DEFAULT_VOICE, isBuiltInVoice, KOKORO_RATE, MOONSHINE_RATE } from "../local-voice/engine.ts";
 import type { DownloadState } from "../local-voice/models.ts";
 import type { ShelvedModel } from "../local-voice/shelf.ts";
+import { RUNS_ON_PICKS } from "../../../packages/shared/own-voices.ts";
+import type { RunsOnChoice } from "../voice/speaking/runs-on.ts";
 import { decodeWav, encodeWav } from "../local-voice/wav.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -26,6 +28,7 @@ export interface LocalVoiceDeps {
   models(): ModelHere[];
   programBytesHere(): number;
   downloadModel(id: string): Promise<void>;
+  runsOnOf(id: string): RunsOnChoice | undefined;
   cancelModel(id: string): Promise<void>;
   removeModel(id: string): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
@@ -87,6 +90,15 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
         }
       }
       return json(res, 202, { model: deps.status(), models: deps.models() });
+    }
+    if (method === "PUT" && path === "/api/voice/local/runs-on") {
+      const { model, on } = await readBody(req);
+      const picked = RUNS_ON_PICKS.find((one) => one === on), choice = modelCalled(model) ? deps.runsOnOf(String(model)) : undefined;
+      if (!choice) return json(res, 404, { error: NO_SUCH_MODEL });
+      if (!picked) return json(res, 400, { error: `"on" is one of ${RUNS_ON_PICKS.join(", ")}.` });
+      if (choice.state()?.choice === "none") return json(res, 409, { error: "There is no graphics card this model can use on this computer." });
+      choice.pick(picked);
+      return json(res, 200, { runsOn: choice.state() });
     }
     if (method === "POST" && path === "/api/voice/local/cancel") {
       const { model: named } = await readBody(req);

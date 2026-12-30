@@ -2,8 +2,12 @@ import { statSync } from "node:fs";
 import type { ModelLine } from "../../../packages/shared/voice-presets.ts";
 import type { LocalModelState } from "../../../packages/shared/voice-services.ts";
 import { HEARING_FILES, ModelStore, RUNTIME_FILES, SPEAKING_FILES, type ModelFile, type ModelGroup } from "./models.ts";
+import { fourVoices } from "../voice/four-voices.ts";
+import { NEUTTS_FILES, NEUTTS_PROGRAM_FILES } from "./neutts-files.ts";
 import { PEEL_FILES, PEEL_PROGRAM_FILES } from "./peel-files.ts";
 import { PHONON_FILES, SPEAKING_PROGRAM_FILES } from "./phonon-files.ts";
+import { POKKA_FILES, POKKA_MINI_FILES, POKKA_PROGRAM_FILES } from "./pokka-files.ts";
+import { LLAMA_SERVER_FILES, REVERB_FILES } from "./reverb-files.ts";
 import { HEARING_PROGRAM_FILES, LANGUAGE_DETECTOR, LANGUAGE_FILES, SPEECH_DETECTOR } from "./tinyasr-files.ts";
 
 type Files = readonly ModelFile[];
@@ -30,6 +34,12 @@ export const MOONSHINE: LocalModel = { id: "moonshine", pickedAs: "moonshine", n
 export const PEEL: LocalModel = { id: "peel", pickedAs: "peel", name: "Peel", part: "hear", languages: ["en"], line: "englishOnly", files: PEEL_FILES, needs: [PEEL_PROGRAM_FILES] };
 export const KOKORO: LocalModel = { id: "kokoro", pickedAs: "kokoro", name: "Kokoro", part: "speak", languages: ["en"], line: "englishOnly", files: SPEAKING_FILES, needs: [RUNTIME_FILES] };
 export const PHONON: LocalModel = { id: "phonon", pickedAs: "phonon", name: "Phonon", part: "speak", languages: ["en"], line: "quickEnglishOnly", files: PHONON_FILES, needs: [SPEAKING_PROGRAM_FILES] };
+const POKKA_MINI_LANGUAGES = ["en", "ar", "cs", "de", "es", "fa", "fr", "hi", "it", "ko", "pt", "ru", "uk", "zh"];
+export const NEUTTS: LocalModel = { id: "neutts", pickedAs: "neutts", name: "NeuTTS Mini 1", part: "speak", languages: ["en", "de", "es", "fr", "it", "ko", "pt", "zh"], line: "smallManyLanguages", files: NEUTTS_FILES, needs: [NEUTTS_PROGRAM_FILES] };
+export const POKKA_MINI: LocalModel = { id: "pokka-mini", pickedAs: "pokka-mini", name: "Pokka Mini", part: "speak", languages: POKKA_MINI_LANGUAGES, line: "smallManyLanguages", files: POKKA_MINI_FILES, needs: [POKKA_PROGRAM_FILES] };
+export const POKKA: LocalModel = { id: "pokka", pickedAs: "pokka", name: "Pokka", part: "speak", languages: [...POKKA_MINI_LANGUAGES, "bn", "id", "nl", "pl", "sv", "th", "tr", "ur", "vi", "yue"], line: "smallManyLanguages", files: POKKA_FILES, needs: [POKKA_PROGRAM_FILES] };
+export const REVERB: LocalModel = { id: "reverb", pickedAs: "reverb", name: "Reverb-TTS", part: "speak", languages: ["en", "de", "es", "fr", "it", "pl", "pt"], line: "smallManyLanguages", files: REVERB_FILES, needs: [LLAMA_SERVER_FILES] };
+const FOUR_VOICES: readonly LocalModel[] = [NEUTTS, POKKA_MINI, POKKA, REVERB];
 
 export const TINYASR_ID = "tinyasr";
 export const TINYASR: readonly LocalModel[] = LANGUAGE_FILES.map(({ languages, file }) => ({
@@ -37,11 +47,16 @@ export const TINYASR: readonly LocalModel[] = LANGUAGE_FILES.map(({ languages, f
   files: [file], needs: [HEARING_PROGRAM_FILES, SPEECH_DETECTOR, LANGUAGE_DETECTOR],
 }));
 
-export const LOCAL_MODELS: readonly LocalModel[] = [MOONSHINE, ...TINYASR, PEEL, KOKORO, PHONON];
+export const LOCAL_MODELS: readonly LocalModel[] = [MOONSHINE, ...TINYASR, PEEL, KOKORO, PHONON, ...(fourVoices() ? FOUR_VOICES : [])];
 
 const hasBuildForThisComputer = (files: Files) => files.length > 0;
 const canRunHere = ({ needs }: LocalModel) => needs.every(hasBuildForThisComputer);
 const allFilesOf = ({ files, needs }: LocalModel) => [...files, ...needs.flat()];
+
+export interface StartedOnce {
+  warm(): Promise<void>;
+  stop(whileStopped: () => Promise<void>): Promise<void>;
+}
 
 interface Row {
   model: LocalModel;
@@ -51,10 +66,13 @@ interface Row {
 export class LocalShelf {
   private readonly rows: readonly Row[];
   private readonly changed: () => void;
+  private readonly startedOnce: (id: string) => StartedOnce | undefined;
+  private readonly starting = new Map<string, Promise<void>>();
   private clearing: Promise<void> = Promise.resolve();
 
-  constructor({ dir, models = LOCAL_MODELS, changed = () => {} }: { dir?: string; models?: readonly LocalModel[]; changed?: () => void } = {}) {
+  constructor({ dir, models = LOCAL_MODELS, changed = () => {}, startedOnce = () => undefined }: { dir?: string; models?: readonly LocalModel[]; changed?: () => void; startedOnce?(id: string): StartedOnce | undefined } = {}) {
     this.changed = changed;
+    this.startedOnce = startedOnce;
     this.rows = models.map((model) => ({ model, store: new ModelStore({ dir, files: model.files, shared: model.needs.flat(), ownsWholeFolders: false }) }));
   }
 
@@ -95,6 +113,7 @@ export class LocalShelf {
   async download(id: string): Promise<void> {
     const row = this.row(id);
     if (!canRunHere(row.model)) throw new Error(`${row.model.name} can't run on this computer`);
+    const wasReady = this.isReady(id);
     try {
       await row.store.ensure(this.clearing);
     } catch (error) {
@@ -102,19 +121,29 @@ export class LocalShelf {
       throw error;
     }
     row.store.keepFromTheWholeVoice(id);
+    if (!wasReady) await this.startOnce(id);
     this.changed();
   }
 
   async cancel(id: string): Promise<void> {
     const row = this.row(id);
     if (this.stateOf(row).phase === "ready") return;
-    await this.clear(row);
+    if (this.starting.has(id)) await this.startedOnce(id)!.stop(() => this.clear(row));
+    else await this.clear(row);
   }
 
   async remove(id: string): Promise<void> {
     const row = this.row(id);
     if (row.store.isDownloading() || row.store.isWantedByOtherDownloads()) throw new Error(`${row.model.name} is still downloading`);
     await this.clear(row);
+  }
+
+  private startOnce(id: string): Promise<void> {
+    const before = this.starting.get(id), program = this.startedOnce(id);
+    if (before || !program) return before ?? Promise.resolve();
+    const started = program.warm().finally(() => this.starting.delete(id));
+    this.starting.set(id, started);
+    return started;
   }
 
   private row(id: string): Row {
@@ -125,6 +154,7 @@ export class LocalShelf {
 
   private stateOf({ model, store }: Row): LocalModelState {
     const status = store.status();
+    if (this.starting.has(model.id)) return { phase: "downloading", received: store.received() };
     if (status.phase === "ready") return canRunHere(model) ? { phase: "ready" } : { phase: "unfinished", received: store.received() };
     if (status.phase === "missing") return { phase: "missing" };
     if (status.phase === "failed") return { phase: "failed", received: status.received, offline: status.offline };

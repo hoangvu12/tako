@@ -12,6 +12,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
   el: "Γεια, έτσι ακούγομαι σε μια κλήση.",
   es: "Hola, así sueno en una llamada.",
   et: "Tere, nii ma kõnes kõlan.",
+  fa: "سلام، صدای من در تماس این‌طور است.",
   fi: "Hei, tältä kuulostan puhelussa.",
   fr: "Bonjour, voici ma voix pendant un appel.",
   gu: "નમસ્તે, કૉલ પર મારો અવાજ આવો સંભળાય છે.",
@@ -38,11 +39,13 @@ const SENTENCES: Readonly<Record<string, string>> = {
   sv: "Hej, så här låter jag i ett samtal.",
   ta: "வணக்கம், அழைப்பில் என் குரல் இப்படித்தான் இருக்கும்.",
   te: "నమస్తే, కాల్‌లో నా గొంతు ఇలా ఉంటుంది.",
+  th: "สวัสดี เสียงของฉันในสายเป็นแบบนี้",
   tl: "Kumusta, ganito ang boses ko sa tawag.",
   tr: "Merhaba, aramada sesim böyle.",
   uk: "Привіт, ось так я звучу під час дзвінка.",
   ur: "السلام علیکم، کال پر میری آواز ایسی ہے۔",
   vi: "Xin chào, đây là giọng của tôi khi gọi.",
+  yue: "你好，我喺電話入面嘅聲係咁樣㗎。",
   zh: "你好，这就是我通话时的声音。",
 };
 

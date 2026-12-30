@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { RUNS_ON_PICKS } from "../../../packages/shared/own-voices.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
 import { hearsSchema, modelPickChangesSchema, pauseSchema, presetNameSchema, partsChangeSchema, presetPartsSchema, wordsSchema } from "../voice/config.ts";
@@ -30,6 +31,7 @@ export const PEOPLE: readonly Action[] = [
   action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", { model: z.string().optional() }, { kind: "app-upkeep" }),
   action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", { model: z.string().optional() }, { kind: "small-change" }),
   action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", { model: z.string().optional() }, { kind: "app-upkeep", query: ["model"] }),
+  action("voice.runs-on", "PUT /api/voice/local/runs-on", "Choose whether a voice model on this computer runs on the graphics card or the processor", { model: z.string(), on: z.enum(RUNS_ON_PICKS) }, { kind: "small-change" }),
   action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { kind: "call" }),
   action("live.call", "GET /api/voice/call", "See the live call", {}, { kind: "look" }),
   action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, its models, the language spoken, the names and words to hear right, and how calls behave", {

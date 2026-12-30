@@ -5,7 +5,7 @@ on:
   push:
     branches: ["box/voice-parts-n1"]
     paths:
-      - native/speak/**
+      - native/**
       - apps/server/local-voice/**
       - apps/server/voice/speaking/**
       - apps/server/voice/dictation/**
@@ -170,3 +170,87 @@ jobs:
           name: lists-${{ matrix.system }}
           path: src/dist-native/lists/
           if-no-files-found: ignore
+
+  four-voices:
+    name: four voices, ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: win32-x64, os: windows-2025}
+          - {system: darwin-arm64, os: macos-15}
+          - {system: linux-x64, os: ubuntu-24.04}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pokka
+        with:
+          path: src/dist-native/pokka
+          key: pokka-${{ matrix.system }}-${{ hashFiles('src/native/pokka/**', 'src/native/licences.mjs', 'src/native/rust-program.mjs') }}
+      - name: build pokka
+        if: steps.pokka.outputs.cache-hit != 'true'
+        run: node native/pokka/build.mjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: neutts
+        with:
+          path: src/dist-native/neutts
+          key: neutts-${{ matrix.system }}-${{ hashFiles('src/native/neutts/**', 'src/native/licences.mjs') }}
+      - name: build neutts
+        if: steps.neutts.outputs.cache-hit != 'true'
+        run: node native/neutts/build.mjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: sound
+        with:
+          path: src/dist-native/sound
+          key: sound-${{ matrix.system }}-${{ hashFiles('src/native/sound/**', 'src/native/licences.mjs', 'src/native/rust-program.mjs') }}
+      - name: build sound
+        if: steps.sound.outputs.cache-hit != 'true'
+        run: node native/sound/build.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: four-voices-programs-${{ matrix.system }}
+          path: |
+            src/dist-native/pokka/
+            src/dist-native/neutts/
+            src/dist-native/sound/
+          if-no-files-found: error
+      - name: the programs built here, started by Tako
+        env:
+          TAKO_VOICE_BUILDS: ${{ github.workspace }}/src/dist-native
+          TAKO_VITEST_E2E: all
+        run: vp test run apps/server/voice/speaking/four-voices.e2e.test.ts
+
+  four-voices-in-tako:
+    name: four voices in a running Tako, ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: win32-x64, os: windows-2025}
+          - {system: darwin-arm64, os: macos-15}
+          - {system: linux-x64, os: ubuntu-24.04}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - name: everything downloaded as a person's Tako does it, then calls
+        env:
+          TAKO_REAL_CALL: "1"
+          TAKO_VITEST_E2E: all
+        run: vp test run apps/server/voice/speaking/four-voices-server.e2e.test.ts

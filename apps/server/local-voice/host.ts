@@ -1,12 +1,15 @@
 import { createLocalVoiceRoutes, type ModelHere } from "../routes/local-voice.ts";
+import type { RunsOn } from "../../../packages/shared/own-voices.ts";
 import type { RouteHandler } from "../routes/table.ts";
 import { isBuiltInVoice, DEFAULT_VOICE } from "./engine.ts";
 import { ModelStore, RUNTIME_FILES, type DownloadState, type ModelFile } from "./models.ts";
-import { KOKORO, LOCAL_MODELS, LocalShelf, MOONSHINE, PEEL, PHONON, type LocalModel } from "./shelf.ts";
+import { KOKORO, LOCAL_MODELS, LocalShelf, MOONSHINE, PEEL, type LocalModel } from "./shelf.ts";
 import type { SpokenLanguages } from "./tinyasr-languages.ts";
 import { createVoiceProcess, type VoiceProcess } from "./voice-process.ts";
 import { modelsToPick, modelUsedHere, type ModelToPick, type VoiceHere } from "../voice/presets/models-here.ts";
-import type { Phonon } from "../voice/speaking/phonon.ts";
+import type { KeptProgram } from "../voice/speaking/kept-program.ts";
+import type { VoiceOnComputer } from "../voice/speaking/on-computer.ts";
+import type { PipedVoice } from "../voice/speaking/piped-voice.ts";
 
 const sizeOf = (files: readonly ModelFile[]) => files.reduce((sum, { bytes }) => sum + bytes, 0);
 const eachOnce = (files: readonly ModelFile[]) => [...new Map(files.map((file) => [file.path, file])).values()];
@@ -41,11 +44,11 @@ function voiceFilesHere(models: ModelStore, shelf: LocalShelf, shelved: readonly
   return { modelsHere, stateOfAll, programBytesLeft, programBytesHere: () => arrivedOf(everyProgram) };
 }
 
-export function voiceHere({ models, shelf, shelved = LOCAL_MODELS, spoken, runtimeWorks, peelWorks = true }: { models: ModelStore; shelf: LocalShelf; shelved?: readonly LocalModel[]; spoken: SpokenLanguages; runtimeWorks: boolean; peelWorks?: boolean }): VoiceHere {
+export function voiceHere({ models, shelf, shelved = LOCAL_MODELS, spoken, runtimeWorks, peelWorks = true, runsOnOf }: { models: ModelStore; shelf: LocalShelf; shelved?: readonly LocalModel[]; spoken: SpokenLanguages; runtimeWorks: boolean; peelWorks?: boolean; runsOnOf?(id: string): RunsOn | undefined }): VoiceHere {
   const { modelsHere, programBytesLeft } = voiceFilesHere(models, shelf, shelved);
   const runsOnTheRuntime = new Set(shelved.filter(({ needs }) => needs.includes(RUNTIME_FILES)).map(({ id }) => id));
   const working = modelsHere().filter(({ id }) => (runtimeWorks || !runsOnTheRuntime.has(id)) && (peelWorks || id !== PEEL.id));
-  return { hear: modelsToPick("hear", working, spoken), speak: modelsToPick("speak", working, spoken), programBytesLeft };
+  return { hear: modelsToPick("hear", working, spoken), speak: modelsToPick("speak", working, spoken, runsOnOf), programBytesLeft };
 }
 
 const usedOfEach = (here: VoiceHere): ModelToPick[] => (["hear", "speak"] as const).flatMap((part) => modelUsedHere(part, undefined, here) ?? []);
@@ -55,12 +58,12 @@ export const bytesToDownloadFor = (here: VoiceHere): number => {
   return both.reduce((sum, { bytesLeft }) => sum + bytesLeft, programBytesLeft(both.map(({ downloadedAs }) => downloadedAs)));
 };
 
-export function localVoiceRoutes({ models = new ModelStore(), shelved = LOCAL_MODELS, shelf = new LocalShelf({ dir: models.dir, models: shelved }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), phonon, toPick, stopUsing }: {
+export function localVoiceRoutes({ models = new ModelStore(), shelved = LOCAL_MODELS, shelf = new LocalShelf({ dir: models.dir, models: shelved }), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), programs = [], toPick, stopUsing }: {
   models?: ModelStore;
   shelved?: readonly LocalModel[];
   shelf?: LocalShelf;
   engine?: VoiceProcess;
-  phonon?: Pick<Phonon, "stop">;
+  programs?: ReadonlyArray<Pick<VoiceOnComputer, "model"> & Pick<KeptProgram<unknown>, "stop"> & Partial<Pick<PipedVoice, "runsOn">>>;
   toPick(): VoiceHere;
   stopUsing(): Promise<void>;
 }): RouteHandler {
@@ -69,7 +72,8 @@ export function localVoiceRoutes({ models = new ModelStore(), shelved = LOCAL_MO
   const wholeVoice = () => stateOfAll(theWholeVoice());
   const removeStopped = async (id: string) => {
     const remove = () => shelf.remove(id);
-    await (phonon && id === PHONON.id ? phonon.stop(remove) : remove());
+    const program = programs.find(({ model }) => model.id === id);
+    await (program ? program.stop(remove) : remove());
   };
   return createLocalVoiceRoutes({
     available: async () => { const { hear, speak } = toPick(); return hear.length > 0 && speak.length > 0; },
@@ -93,6 +97,7 @@ export function localVoiceRoutes({ models = new ModelStore(), shelved = LOCAL_MO
     models: modelsHere,
     programBytesHere,
     downloadModel: (id) => shelf.download(id),
+    runsOnOf: (id) => programs.find(({ model }) => model.id === id)?.runsOn,
     cancelModel: (id) => shelf.cancel(id),
     removeModel: async (id) => {
       await engine.stop();

@@ -6,11 +6,15 @@ import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { RouteCall } from "../answer-as.ts";
 import { doneInWords, type PlaceReader } from "../app-places.ts";
 import { serverLine } from "../server-lines.ts";
+import { fourVoices } from "../voice/four-voices.ts";
 import type { Action } from "./action.ts";
 import { ACTION_CATALOG } from "./index.ts";
 import { ACTION_LABELS, type ActionLabel, type ActionLabels, type Control, type Label } from "./labels.ts";
 
 const MAX_FOUND = 15;
+const FOUR_VOICES_ACTIONS: readonly string[] = ["voice.runs-on"];
+
+const findable = () => (fourVoices() ? ACTION_CATALOG : ACTION_CATALOG.filter(({ id }) => !FOUR_VOICES_ACTIONS.includes(id)));
 
 interface Found { action: Action; choices: readonly string[] }
 interface Score { hits: number; close: number }
@@ -32,11 +36,12 @@ function scoreOf(wanted: readonly string[], texts: readonly string[]): Score {
 const byScore = (a: Score, b: Score) => b.hits - a.hits || b.close - a.close;
 
 export function searchActions(words: string, language?: string, labels: ActionLabels<ActionLabel> = ACTION_LABELS): Found[] {
-  const exact = ACTION_CATALOG.find((action) => action.id === words.trim());
+  const actions = findable();
+  const exact = actions.find((action) => action.id === words.trim());
   if (exact) return [{ action: exact, choices: [] }];
   const wanted = wordsOf(words);
   const shown = (control: Control<ActionLabel>) => ("noControl" in control ? [] : control.flatMap((label) => [labelText(label), labelText(label, language)]));
-  const found = ACTION_CATALOG.map((action) => {
+  const found = actions.map((action) => {
     const own = `${action.id} ${action.title}`;
     const entry = labels[action.id] ?? [];
     if (!("choices" in entry)) return { action, choices: [], ...scoreOf(wanted, [own, ...shown(entry)]) };

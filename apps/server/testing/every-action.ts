@@ -209,6 +209,7 @@ const REFUSED_HERE: ReadonlyArray<{ because: string; says: RegExp; actions: read
   { because: "saves a rule only on the person's yes on its card, or at Full access", says: /Only the person adds a rule/, actions: ["permissions.propose-rule"] },
   { because: "moves only a thread that works in a project, and to a second device", says: /main chat doesn't move/, actions: ["thread.move-to-device"] },
   { because: "needs git, which isn't among this server's programs", says: /git was not found/, actions: ["thread.move-to-worktree"] },
+  { because: "needs one of the four voices that are behind a switch", says: /No model on this computer/, actions: ["voice.runs-on"] },
   { because: "takes a choice this server doesn't have", says: /Only your helper|backup model|link|turned off/, actions: "bot.set-sidebar-hidden config.set-automatic-recovery team-library.grok".split(" ") },
 ];
 

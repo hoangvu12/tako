@@ -336,7 +336,7 @@ class MixedLine extends SpokenLine {
 
   private sentence(text: string, before: string) {
     const { key, model } = this.parts.speaks;
-    return { key, voice: this.voice, speed: this.speed, language: this.call.language, text: withoutCues(text), before: withoutCues(before), ...(model ? { model } : {}) };
+    return { key, voice: this.voice, speed: this.speed, language: this.call.language, likely: this.call.likely, text: withoutCues(text), before: withoutCues(before), ...(model ? { model } : {}) };
   }
 
   private thought(reply: Reply, event: ThinkerEvent): void {

@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, type WriteStream } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, type WriteStream } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -14,6 +14,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { createGunzip } from "node:zlib";
 
+import { writeFileAtomic } from "../atomic.ts";
+
 const run = promisify(execFile);
 
 export interface ModelFile {
@@ -21,7 +23,7 @@ export interface ModelFile {
   url: string;
   bytes: number;
   sha256: string;
-  keepFromArchive?: readonly { from: string; path: string; bytes: number }[];
+  keepFromArchive?: readonly { from: string; path: string; bytes: number; isProgram?: true }[];
   unzipsTo?: { path: string; bytes: number; isProgram?: true };
 }
 
@@ -29,9 +31,15 @@ const RUNTIME = "https://github.com/microsoft/onnxruntime/releases/download/v1.3
 const ADDON = "https://unpkg.com/onnxruntime-node@1.31.1/bin/napi-v6";
 export const RUNTIME_ADDON = "runtime/onnxruntime_binding.node";
 
-/** Microsoft's C++ runtime, which onnxruntime.dll needs and Windows does not come with. Beside the addon it is found first. */
+/** Microsoft's C++ runtime, which onnxruntime.dll and llama-server.exe need and Windows does not come with. Beside what needs it, it is found first. */
 const CPP_RUNTIME = "https://download.visualstudio.microsoft.com/download/pr/45d3b8dd-bced-4b37-9974-142f748d710c/4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5/Microsoft.VC.14.44.17.14.CRT.Redist.X64.base.vsix";
-const cppLibrary = (name: string, bytes: number) => ({ from: `Contents/VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT/${name}`, path: `runtime/${name}`, bytes });
+export const cppRuntimeIn = (folder: string): ModelFile => {
+  const library = (name: string, bytes: number) => ({ from: `Contents/VC/Redist/MSVC/14.44.35112/x64/Microsoft.VC143.CRT/${name}`, path: `${folder}/${name}`, bytes });
+  return {
+    path: `${folder}/cpp-runtime.vsix`, url: CPP_RUNTIME, bytes: 3224191, sha256: "4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5",
+    keepFromArchive: [library("msvcp140.dll", 557728), library("msvcp140_1.dll", 35952), library("msvcp140_atomic_wait.dll", 50304), library("vcruntime140.dll", 124544), library("vcruntime140_1.dll", 49792)],
+  };
+};
 
 const RUNTIMES: Readonly<Record<string, readonly ModelFile[]>> = {
   "linux-x64": [
@@ -47,10 +55,7 @@ const RUNTIMES: Readonly<Record<string, readonly ModelFile[]>> = {
     { path: RUNTIME_ADDON, url: `${ADDON}/darwin/arm64/onnxruntime_binding.node`, bytes: 323512, sha256: "95ab5698fbcb34d035ea98266156ad5a06b76d0ee739ea42d660df6901df390a" },
   ],
   "win32-x64": [
-    {
-      path: "runtime/cpp-runtime.vsix", url: CPP_RUNTIME, bytes: 3224191, sha256: "4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5",
-      keepFromArchive: [cppLibrary("msvcp140.dll", 557728), cppLibrary("msvcp140_1.dll", 35952), cppLibrary("msvcp140_atomic_wait.dll", 50304), cppLibrary("vcruntime140.dll", 124544), cppLibrary("vcruntime140_1.dll", 49792)],
-    },
+    cppRuntimeIn("runtime"),
     { path: "runtime/onnxruntime.dll", url: `${ADDON}/win32/x64/onnxruntime.dll`, bytes: 31736672, sha256: "beb6e1edba0e74c132453fe4df113da2ea2b99ef8ea7dfc25696a872efd11c45" },
     { path: RUNTIME_ADDON, url: `${ADDON}/win32/x64/onnxruntime_binding.node`, bytes: 358200, sha256: "8d9f996ff7dcc60c4899aa87aa7abe07d806f9c314882f44a001d0fd8a23d16f" },
   ],
@@ -355,10 +360,10 @@ export class ModelStore {
       return rmSync(part, { force: true });
     }
     if (!file.keepFromArchive) return renameSync(part, target);
-    for (const { from, path: kept, bytes } of file.keepFromArchive) {
+    for (const { from, path: kept, bytes, isProgram } of file.keepFromArchive) {
       const { stdout } = await run(TAR, ["-xOf", path.basename(part), from], { cwd: path.dirname(part), encoding: "buffer", maxBuffer: bytes + 1 });
       const unpacked = `${this.file(kept)}.unpacked`;
-      await writeFile(unpacked, stdout);
+      await writeFile(unpacked, stdout, { mode: isProgram ? 0o755 : 0o644 });
       renameSync(unpacked, this.file(kept));
     }
     rmSync(part, { force: true });
@@ -406,7 +411,7 @@ export class ModelStore {
 
   write(relative: string, text: string): void {
     this.prepareToWrite([relative]);
-    writeFileSync(this.file(relative), text);
+    writeFileAtomic(this.file(relative), text);
   }
 
   private keptFiles(): Set<string> {

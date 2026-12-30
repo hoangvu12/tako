@@ -1,3 +1,4 @@
+import type { RunsOn } from "./own-voices.ts";
 import type { DictationServiceId, ElevenLabsAgent, LocalModelState, VoiceServiceId } from "./voice-services.ts";
 import type { EffortLevel } from "./wire.ts";
 
@@ -100,8 +101,8 @@ export interface OfferedModel {
   languages?: readonly string[];
   /** Only a model that runs on the computer. */
   line?: ModelLine;
-  /** Only a model that runs on the computer. `downloadedAs`: the file it needs, by its name at /api/voice/local. */
-  onComputer?: { downloadedAs: string; bytes: number; state: LocalModelState };
+  /** Only a model that runs on the computer. `downloadedAs`: the file it needs, by its name at /api/voice/local. `slowWithoutGpu`: it wants a GPU and doesn't run on one now. */
+  onComputer?: { downloadedAs: string; bytes: number; state: LocalModelState; runsOn?: RunsOn; slowWithoutGpu?: true };
 }
 
 export interface PartOffer<Id extends string> {

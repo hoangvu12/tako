@@ -17,7 +17,7 @@ export const mixedCallsThrough = (hears: "deepgram" | "groq") => describe(`a cal
     expect(talk()).toEqual(["person: how are you", `voice: ${THREE.join(" ")}`]);
     expect(events.map(({ type }) => type).filter((type, nth, all) => type !== all[nth - 1] && !type.endsWith("-words"))).toEqual(["open", "person-started", "person-stopped", ...Array(3).fill("sound"), "voice-stopped"]);
     expect(heardSound()).toEqual(Buffer.concat(THREE.map((text, nth) => soundOf(nth + 1, msOf(text)))));
-    expect(speaker.asked).toEqual(THREE.map((text, nth) => ({ key: "speaking-key", model: "stand-in-voice", voice: "ada", speed: 1, language: "en", text, before: THREE.slice(0, nth).join(" ") })));
+    expect(speaker.asked).toEqual(THREE.map((text, nth) => ({ key: "speaking-key", model: "stand-in-voice", voice: "ada", speed: 1, language: "en", likely: [], text, before: THREE.slice(0, nth).join(" ") })));
     let playsUntil = 0, longestGap = 0;
     for (const { at, pcm } of of("sound")) {
       if (playsUntil) longestGap = Math.max(longestGap, at - playsUntil);

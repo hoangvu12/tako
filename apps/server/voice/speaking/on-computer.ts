@@ -10,6 +10,7 @@ export interface VoiceOnComputer {
   readonly model: Pick<LocalModel, "id" | "name" | "languages"> & { speeds?: SpeedChoice };
   readonly voiceList: VoiceListId;
   voices(): Promise<readonly Voice[]>;
+  soundWithinMs?: number;
   warm(): Promise<void>;
   waitForPlace?(stop: AbortSignal): Promise<() => void>;
   speak(sentence: Spoken, stop: AbortSignal): AsyncGenerator<Uint8Array>;
@@ -32,7 +33,7 @@ export function createOnComputerSpeaking({ shelf, usedWithoutPick }: HeldOnCompu
       let source: AsyncGenerator<Uint8Array> | undefined, leave: (() => void) | undefined;
       try {
         leave = await chosen.waitForPlace?.(signal);
-        yield* spokenSound((stop) => source = chosen.speak(sentence, stop), signal);
+        yield* spokenSound((stop) => source = chosen.speak(sentence, stop), signal, chosen.soundWithinMs);
       } catch (error) {
         if (signal.aborted) return;
         const { id: model, name } = chosen.model, bytes = shelf.bytesLeft([model]);

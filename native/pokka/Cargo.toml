@@ -1,0 +1,17 @@
+[package]
+name = "tako-pokka"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+pokka-core = { git = "https://github.com/bgub/pokka", rev = "2a3e42b859165804536a8299b20c634f89fbf79a", features = ["wgpu-gpu"] }
+pollster = "0.4"
+wgpu = "24"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
