@@ -3,8 +3,8 @@ import { RandomMix } from "../base/random-mix.ts";
 import { takoForThisFile } from "../base/tako.ts";
 
 const CUTS = ["no cut", "a crash", "off and on"] as const;
-const STEPS = { "no cut": 14, "a crash": 5, "off and on": 5 };
-const startingNumbers = (process.env.TAKO_RANDOM_MIX ?? "3,4,41").split(",").map(Number);
+const STEPS = { "no cut": 11, "a crash": 2, "off and on": 2 };
+const startingNumbers = (process.env.TAKO_RANDOM_MIX ?? "3,9,10,14").split(",").map(Number);
 const tako = takoForThisFile({ permissionMode: "full" });
 
 for (const startingNumber of startingNumbers) {

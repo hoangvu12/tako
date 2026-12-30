@@ -127,11 +127,9 @@ export class RandomMix {
   async comesToRest(): Promise<void> {
     this.#letsTheBotsGoOn();
     for (const window of this.#windows) await this.#isOnline(window);
-    for (const bot of this.#bots) {
-      await this.#isFree(bot);
-      await this.#says(undefined, bot);
-      await this.#isFree(bot);
-    }
+    for (const bot of this.#bots) await this.#isFree(bot);
+    for (const bot of this.#bots) await this.#says(undefined, bot);
+    for (const bot of this.#bots) await this.#isFree(bot);
   }
 
   async eachStandsOnce(): Promise<void> {
