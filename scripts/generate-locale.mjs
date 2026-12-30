@@ -232,14 +232,37 @@ export function checkCatalogs(directory = LOCALES_DIR, since = undefined) {
 
 const HISTORY_DEPTH = 50;
 
-function git(directory, args) {
+function git(directory, args, input = "") {
   return execFileSync("git", args, {
     cwd: directory,
     encoding: "utf8",
+    input,
     maxBuffer: 256 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "ignore"],
+    stdio: ["pipe", "pipe", "ignore"],
     timeout: 60_000,
   });
+}
+
+const CATALOG_FOLDERS = [".", ":(top)src/locales"];
+
+function missingCatalogVersions(directory) {
+  try {
+    return git(directory, ["rev-list", "--objects", "--full-history", "--missing=print", "HEAD", "--", ...CATALOG_FOLDERS])
+      .split("\n")
+      .filter((line) => line.startsWith("?"))
+      .map((line) => line.slice(1));
+  } catch {
+    return [];
+  }
+}
+
+function fetchMissingCatalogVersions(directory) {
+  const missing = missingCatalogVersions(directory);
+  if (missing.length === 0) return;
+  git(directory, [
+    "-c", "fetch.negotiationAlgorithm=noop",
+    "fetch", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "--stdin", "origin",
+  ], `${missing.join("\n")}\n`);
 }
 
 const CHANGED_CATALOG_LINE = /^([+-]) {2}("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),?$/;
@@ -359,6 +382,7 @@ export function recordSourceHashes(directory = LOCALES_DIR) {
     ...Object.keys(state.locales).filter((code) => catalogs.has(code)),
     ...[...catalogs.keys()].filter((code) => !Object.hasOwn(state.locales, code)),
   ];
+  fetchMissingCatalogVersions(directory);
   let recorded = 0;
   let dropped = 0;
   let stale = 0;
