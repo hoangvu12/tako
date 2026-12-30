@@ -63,6 +63,25 @@ export const MAP = {
       "K4.1": ["Asked to copy a voice, a bot only puts a card in the chat", "Whatever the bot sends, no voice is made without the person's own press"],
     },
   },
+  "T-I1": {
+    says: "A saved password or key does its work, and stands nowhere",
+    code: [
+      "apps/server/bot-logins.ts", "apps/server/login", "apps/server/saved-secrets.ts", "apps/server/secret", "apps/server/vault", "apps/server/home/vault", "apps/server/host/vault", "apps/server/host/secret-cards.ts",
+      "apps/server/host-shell", "apps/server/browser-secret-hold.ts", "apps/server/browser-steps.ts", "apps/server/browser-evidence.ts", "apps/server/redact.ts", "apps/server/failed-turn-row.ts",
+      "apps/server/routes/logins.ts", "apps/server/routes/secret-cards.ts", "packages/shared/redact.ts", "packages/shared/login", "packages/shared/saved-secrets.ts", "packages/shared/failed-turn.ts",
+    ],
+    cases: {
+      "I1.1": [
+        "A bot signs in with a saved login",
+        "Right after it was filled in, the bot cannot read the password off the page",
+        "A bot uses a saved key in a command",
+        "Neither stands in the chat, an export, a notification, the log, an answer of the server, a file or what the AI was given",
+      ],
+      "M3.1": ["No recorded line of the browser's steps shows the password"],
+      "A7.1": ["A key in a command's output is masked, live, in what is stored and for the AI"],
+      "A9.2": ["When an AI fails and names a key and an email address, the key stands nowhere and the address not in the log"],
+    },
+  },
 } as const satisfies Record<string, MappedTest>;
 
 export type TestNumber = keyof typeof MAP;
