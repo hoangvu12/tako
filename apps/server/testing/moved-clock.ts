@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
+import { setTimeout as wait } from "node:timers/promises";
 
 export const MOVED_CLOCK = { TAKO_TEST_MOVED_CLOCK: "1" };
-const MOVE_ENDS_WITHIN_MS = 60_000;
+const MOVE_ENDS_WITHIN_MS = 60_000, PAST_DUE_MS = 1_000, NO_LATER_THAN_ON_THE_REAL_CLOCK_MS = 30_000, ASKS_AGAIN_AFTER_MS = 100;
 
 interface MoveOptions { mayCallsStayOpen?: boolean }
 
@@ -13,6 +14,7 @@ export interface MovedClock {
   moveTo(at: number, options?: MoveOptions): Promise<void>;
   moveOn(ms: number, options?: MoveOptions): Promise<void>;
   moveUntilItDies(at: number): Promise<void>;
+  happensBy(dueAt: number, lateMs: number, check: () => unknown): Promise<void>;
 }
 
 export function movedClock(dataDir: string): MovedClock {
@@ -43,5 +45,21 @@ export function movedClock(dataDir: string): MovedClock {
     if (answer) throw new Error(`the program outlived the move: ${JSON.stringify(answer)}`);
   }
 
-  return { now, moveTo, moveOn: (ms, options) => moveTo(now() + ms, options), moveUntilItDies };
+  async function happensBy(dueAt: number, lateMs: number, check: () => unknown): Promise<void> {
+    if (lateMs <= PAST_DUE_MS || lateMs > NO_LATER_THAN_ON_THE_REAL_CLOCK_MS) throw new Error(`${lateMs} ms late is not a limit after a move: more than ${PAST_DUE_MS}, at most ${NO_LATER_THAN_ON_THE_REAL_CLOCK_MS}`);
+    if (now() < dueAt + PAST_DUE_MS) await moveTo(dueAt + PAST_DUE_MS);
+    for (let hasHappened = false; !hasHappened;) {
+      try {
+        await check();
+        hasHappened = true;
+      } catch (error) {
+        if (now() >= dueAt + lateMs) throw error;
+        await wait(ASKS_AGAIN_AFTER_MS);
+      }
+    }
+    const late = now() - dueAt;
+    if (late > lateMs) throw new Error(`it happened ${late} ms after it was due, ${lateMs} allowed`);
+  }
+
+  return { now, moveTo, moveOn: (ms, options) => moveTo(now() + ms, options), moveUntilItDies, happensBy };
 }

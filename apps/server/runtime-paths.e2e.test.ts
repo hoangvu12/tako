@@ -250,8 +250,7 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   await f.clock.moveTo(askedAt + TEAMMATE_WAIT_MS - 1_000);
   await f.api("GET", "/api/health");
   expect(hasAnswer, "a second before the wait ends").toBe(false);
-  await f.clock.moveTo(peerRunsBy + TEAMMATE_WAIT_MS + 1_000);
-  await expect.poll(() => hasAnswer, { timeout: 5_000 }).toBe(true);
+  await f.clock.happensBy(peerRunsBy + TEAMMATE_WAIT_MS, 6_000, () => expect(hasAnswer).toBe(true));
   const asked = await answer;
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: true, results: [{ botId: f.peer.id, status: expect.stringMatching(/^(queued|running)$/) }] });
@@ -260,7 +259,7 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
 
   f.open("r3t-owner");
   f.open("r3t-peer");
-  await expect.poll(() => f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed]), { timeout: 45_000 }).toEqual([["O0", false], ["O1", true]]);
+  await f.clock.happensBy(peerRunsBy + TEAMMATE_WAIT_MS, 30_000, () => expect(f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed])).toEqual([["O0", false], ["O1", true]]));
   expect(f.told(f.turn("O1"))).toContain(`finished job ${asked.body.results[0].id}${SETTLED}`);
 }, MOVED_CLOCK), hostTimeout(120_000));
 

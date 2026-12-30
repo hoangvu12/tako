@@ -8,7 +8,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { MOVED_CLOCK, movedClock } from "./testing/moved-clock.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 
-const POLL = { timeout: 45_000, interval: 200 }, SOON = { timeout: 10_000, interval: 100 };
+const POLL = { timeout: 45_000, interval: 200 }, ANSWERS_LATE_AT_MOST_MS = 30_000;
 const CHECK_MS = 5_000, BACKGROUND_WORK_STARTS_WITHIN_MS = 3_000, RETRY_AFTER_A_RESTART_MS = 15_000;
 const FOLLOW_UP = "Stretch along.";
 
@@ -69,14 +69,16 @@ it.skipIf(process.platform === "win32").each([
     expect(existsSync(killed)).toBe(true);
     await server.stop();
     await server.start();
+    const startedAt = clock.now();
     await clock.moveOn(BACKGROUND_WORK_STARTS_WITHIN_MS);
 
     const chat = async (): Promise<any[]> => (await api("GET", `threads/${bot.threadId}/messages?limit=100`)).messages;
     const answers = async () => (await chat()).filter(({ text }) => text === "Stretching.").length;
-    await expect.poll(answers, POLL).toBe(1);
+    await clock.happensBy(startedAt, ANSWERS_LATE_AT_MOST_MS, async () => expect(await answers()).toBe(1));
+    const answeredBy = clock.now();
     await clock.moveOn(12_000);
     const starts = async () => (await api("GET", "routines")).runs.map((run: any) => run.status);
-    await expect.poll(async () => [await starts(), Boolean(await isBusy())], POLL).toEqual([["completed"], false]);
+    await clock.happensBy(answeredBy, ANSWERS_LATE_AT_MOST_MS, async () => expect([await starts(), Boolean(await isBusy())]).toEqual([["completed"], false]));
     expect(await answers()).toBe(1);
     expect((await chat()).filter(({ wait }) => wait)).toHaveLength(1);
     expect((await chat()).find(({ card }) => card?.waitRequest).card.waitRequest.settled).toBe("fired");
@@ -157,9 +159,9 @@ it("a follow-up cut off half-way goes on once, told what it had already done, an
     for (const bot of [looker, sender]) await api("POST", `bots/${bot.id}/messages`, { text: "Tell me when the report is there." });
     await expect.poll(async () => (await api("GET", "waits")).waits.length, POLL).toBe(2);
     writeFileSync(at("report.txt"), "done");
-    await clock.moveOn(CHECK_MS + 1_000);
-    expect((await api("GET", "waits")).waits, "both reminders have fired").toEqual([]);
-    for (const name of ["looker", "sender"]) await expect.poll(() => existsSync(at(`${name}-ready`)), POLL).toBe(true);
+    const firesBy = clock.now() + CHECK_MS;
+    await clock.happensBy(firesBy, 10_000, async () => expect((await api("GET", "waits")).waits, "both reminders have fired").toEqual([]));
+    await clock.happensBy(firesBy, ANSWERS_LATE_AT_MOST_MS, () => expect(["looker", "sender"].map((name) => existsSync(at(`${name}-ready`)))).toEqual([true, true]));
     await server.stop("SIGKILL");
     const startsAfter = clock.now();
     await server.start();
@@ -173,11 +175,10 @@ it("a follow-up cut off half-way goes on once, told what it had already done, an
     await clock.moveTo(startsAfter + RETRY_AFTER_A_RESTART_MS - 1_000);
     expect(await runOf(looker), "a second before the second try").toMatchObject([{ status: "queued" }]);
     expect(turns(looker).map((turn) => turn.planKey), "a second before the second try").not.toContain("again");
-    await clock.moveTo(startedBy + RETRY_AFTER_A_RESTART_MS + 1_000);
-    await expect.poll(async () => (await runOf(looker))[0].status, { ...SOON, message: "right after it is due" }).not.toBe("queued");
-    await expect.poll(() => turns(looker).map((turn) => turn.planKey), POLL).toContain("again");
+    await clock.happensBy(startsAgainAt, 11_000, async () => expect((await runOf(looker))[0].status, "right after it is due").not.toBe("queued"));
+    await clock.happensBy(startsAgainAt, ANSWERS_LATE_AT_MOST_MS, () => expect(turns(looker).map((turn) => turn.planKey)).toContain("again"));
     expect(JSON.stringify(turns(looker).find((turn) => turn.planKey === "again").prompt)).toMatch(/had already done this: 1\. .*list_bots.*Never repeat a step that changed something/);
-    await expect.poll(() => runOf(looker), POLL).toMatchObject([{ status: "completed" }]);
+    await clock.happensBy(startsAgainAt, ANSWERS_LATE_AT_MOST_MS, async () => expect(await runOf(looker)).toMatchObject([{ status: "completed" }]));
     expect(await runOf(sender)).toMatchObject([{ status: "failed", failedFor: "restarted", error: expect.stringContaining("not resumed, so nothing is done twice") }]);
     expect(turns(sender).filter((turn) => turn.planKey === "again")).toEqual([]);
   } finally {

@@ -137,3 +137,18 @@ it.concurrent("refuses to move past a network call that stays open, and says whi
   expect(words()).toEqual(["ready"]);
   expect(clock.now() - before).toBeLessThan(60_000);
 }, 30_000);
+
+it.concurrent("waits for what is due only as long as the test allows, moved seconds included", async ({ expect }) => {
+  const { clock, words, lines } = await program(`
+    setInterval(() => {}, ${HOUR});
+    setTimeout(() => say("due"), ${HOUR});
+    setTimeout(() => say("eight seconds late"), ${HOUR + 8_000});`);
+  const dueAt = lines().find(({ what }) => what === "ready")!.at + HOUR, happened = (what: string) => () => expect(words()).toContain(what);
+  await clock.happensBy(dueAt, 3_500, happened("due"));
+  expect(words()).toEqual(["ready", "due"]);
+  await expect(clock.happensBy(dueAt, 3_500, happened("eight seconds late"))).rejects.toThrow("eight seconds late");
+  await clock.happensBy(dueAt, 15_000, happened("eight seconds late"));
+  await clock.moveOn(20_000);
+  await expect(clock.happensBy(dueAt, 15_000, happened("due"))).rejects.toThrow("15000 allowed");
+  await expect(clock.happensBy(dueAt, 45_000, happened("due"))).rejects.toThrow("at most 30000");
+}, 30_000);

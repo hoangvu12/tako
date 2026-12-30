@@ -24,11 +24,11 @@ it("asks somebody new what they are working on, once, and then skips looks until
 
 it("leaves out the review at night after a day without anything", async () => {
   const before = (await world.view()).looks;
-  await world.restart((state: Saved) => {
+  const startedAt = await world.restart((state: Saved) => {
     nightHasCome(state);
     state.slotsHandledUntil = world.clock.now();
   });
-  await expect.poll(() => world.saved().reviewedUntil, { timeout: 20_000 }).toBeGreaterThan(world.clock.now() - HOUR);
+  await world.clock.happensBy(startedAt, 20_000, () => expect(world.saved().reviewedUntil).toBeGreaterThan(world.clock.now() - HOUR));
   expect((await world.view()).looks.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
 }, 60_000);
 
@@ -54,8 +54,8 @@ it("looks in quiet hours too, ends at once with a message that waits, also an ur
   }
   expect((await world.said()).filter((line) => /cheaper|cancelled/.test(line))).toEqual([]);
   await world.api("DELETE", "/api/check-in/tell-me", { rule: "quiet" });
-  await world.restart((state: Saved) => { state.slotsHandledUntil = world.clock.now(); state.reviewedUntil = world.clock.now(); });
-  await expect.poll(async () => (await world.said()).filter((line) => /cheaper|cancelled/.test(line)), { timeout: 20_000 }).toEqual(["Wood is cheaper."]);
+  const startedAt = await world.restart((state: Saved) => { state.slotsHandledUntil = world.clock.now(); state.reviewedUntil = world.clock.now(); });
+  await world.clock.happensBy(startedAt, 20_000, async () => expect((await world.said()).filter((line) => /cheaper|cancelled/.test(line))).toEqual(["Wood is cheaper."]));
   expect((await world.view()).looks.map(({ outcome }) => outcome).slice(0, 2)).toEqual([{ kind: "told", about: "Wood is cheaper" }, { kind: "quiet" }]);
 }, 150_000);
 
@@ -87,20 +87,24 @@ const askToLookInto = (name: string, lookInto: string, helper = [HAND_IN]) => wr
   ...helper.map((call) => ({ ...call, for: "the helper's part" })),
 ]));
 const QUIET_CHAT_MS = 5 * 60_000, LOOKS_AT_THE_CLOCK_EVERY_MS = 60_000;
-const SOON = { timeout: 10_000 };
+const STARTS_LATE_AT_MOST_MS = 11_000, ENDS_LATE_AT_MOST_MS = 30_000, FINDS_THE_START_TO_MS = 5_000;
 const followUps = async () => (await world.view()).looks.filter(({ kind }) => kind === "follow-up");
 const startedLooks = async () => (await followUps()).length + (world.saved().running ? 1 : 0);
+
+async function startOfLook(count: number, latestAt: number): Promise<number> {
+  while (await startedLooks() < count && world.clock.now() < latestAt) await world.clock.moveOn(FINDS_THE_START_TO_MS);
+  if (await startedLooks() !== count) await world.clock.happensBy(latestAt, STARTS_LATE_AT_MOST_MS, async () => expect(await startedLooks(), "looks started, a minute after one was due").toBe(count));
+  return world.saved().running?.look.at ?? (await followUps())[0]!.at;
+}
 
 it("looks once into what a chat left open, when the chat is quiet and the main bot asked for it", async () => {
   askToLookInto("Shed permit", "Whether a shed of 12 square metres needs a permit");
   const askedAt = world.clock.now();
   await world.write(world.main, "Remind me: Shed permit.");
-  const answeredBy = world.clock.now();
+  const looksBy = world.clock.now() + QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS;
   await world.clock.moveTo(askedAt + QUIET_CHAT_MS - 1_000);
   expect([await followUps(), world.saved().running], "a second before the chat is quiet long enough").toEqual([[], undefined]);
-  await world.clock.moveTo(answeredBy + QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS + 1_000);
-  await expect.poll(startedLooks, { ...SOON, message: "a minute after the chat is quiet long enough" }).toBe(1);
-  await expect.poll(followUps, { timeout: 60_000 }).toMatchObject([{ about: "Shed permit", outcome: { kind: "quiet" }, wokeBy: [{ kind: "chat", botId: world.main.id }] }]);
+  await world.clock.happensBy(await startOfLook(1, looksBy), ENDS_LATE_AT_MOST_MS, async () => expect(await followUps()).toMatchObject([{ about: "Shed permit", outcome: { kind: "quiet" }, wokeBy: [{ kind: "chat", botId: world.main.id }] }]));
   expect(world.promptsTo("the helper's part").at(-1)).toContain("Whether a shed of 12 square metres needs a permit");
   await world.write(world.main, "Once more: Shed permit.");
   await world.clock.moveOn(QUIET_CHAT_MS + 2 * LOOKS_AT_THE_CLOCK_EVERY_MS);
@@ -110,26 +114,25 @@ it("looks once into what a chat left open, when the chat is quiet and the main b
 it("looks into it again after a restart cut that look off", async () => {
   askToLookInto("Garden fence", "How high a fence may be", [HOLD]);
   await world.write(world.main, "Remind me: Garden fence.");
-  await world.clock.moveOn(QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS + 1_000);
-  await expect.poll(() => world.saved().running?.look.about, { timeout: 60_000 }).toBe("Garden fence");
+  const looksBy = world.clock.now() + QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS;
+  await world.clock.happensBy(looksBy, STARTS_LATE_AT_MOST_MS, () => expect(world.saved().running?.look.about).toBe("Garden fence"));
   askToLookInto("Garden fence", "How high a fence may be");
-  await world.restart((state: Saved) => { state.slotsHandledUntil = world.clock.now(); });
-  await expect.poll(async () => (await followUps()).map(({ about, outcome }) => [about, outcome.kind]), { timeout: 60_000 }).toEqual([["Garden fence", "quiet"], ["Garden fence", "failed"], ["Shed permit", "quiet"]]);
+  const startedAt = await world.restart((state: Saved) => { state.slotsHandledUntil = world.clock.now(); });
+  await world.clock.happensBy(startedAt, ENDS_LATE_AT_MOST_MS, async () => expect((await followUps()).map(({ about, outcome }) => [about, outcome.kind])).toEqual([["Garden fence", "quiet"], ["Garden fence", "failed"], ["Shed permit", "quiet"]]));
 }, 150_000);
 
 it("tries a look into one matter once more when it failed", async () => {
   askToLookInto("Old boiler", "Whether the old boiler is still allowed", []);
   await world.write(world.main, "Remind me: Old boiler.");
   const failsAfter = world.clock.now();
-  await world.clock.moveOn(QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS + 1_000);
-  await expect.poll(async () => (await followUps())[0], { timeout: 60_000 }).toMatchObject({ about: "Old boiler", outcome: { kind: "failed" } });
+  const failingLook = await startOfLook(await startedLooks() + 1, world.clock.now() + QUIET_CHAT_MS + LOOKS_AT_THE_CLOCK_EVERY_MS);
+  await world.clock.happensBy(failingLook, ENDS_LATE_AT_MOST_MS, async () => expect((await followUps())[0]).toMatchObject({ about: "Old boiler", outcome: { kind: "failed" } }));
   askToLookInto("Old boiler", "Whether the old boiler is still allowed");
   await world.restart((state: Saved) => { state.slotsHandledUntil = world.clock.now(); });
   const failedBy = world.clock.now(), before = await followUps();
   expect(world.saved().passes).toEqual([expect.objectContaining({ retryAt: expect.toSatisfy((at: number) => at >= failsAfter + QUIET_CHAT_MS + HOUR && at <= failedBy + HOUR) })]);
   await world.clock.moveTo(failsAfter + QUIET_CHAT_MS + HOUR - 1_000);
   expect([await followUps(), world.saved().running], "a second before the hour is over").toEqual([before, undefined]);
-  await world.clock.moveTo(failedBy + HOUR + LOOKS_AT_THE_CLOCK_EVERY_MS + 1_000);
-  await expect.poll(startedLooks, { ...SOON, message: "a minute after the hour is over" }).toBe(before.length + 1);
-  await expect.poll(async () => (await followUps())[0], { timeout: 60_000 }).toMatchObject({ about: "Old boiler", outcome: { kind: "quiet" } });
+  const secondTry = await startOfLook(before.length + 1, failedBy + HOUR + LOOKS_AT_THE_CLOCK_EVERY_MS);
+  await world.clock.happensBy(secondTry, ENDS_LATE_AT_MOST_MS, async () => expect((await followUps())[0]).toMatchObject({ about: "Old boiler", outcome: { kind: "quiet" } }));
 }, 150_000);

@@ -26,7 +26,7 @@ const handIn = (more: { report: string } | { quietBecause: string }) => own("che
 });
 const during = (part: string, calls: Call[]): Call[] => calls.map((call) => ({ ...call, for: part }));
 
-const BACKGROUND_WORK_STARTS_WITHIN_MS = 3_000, SEES_ITS_TURN_ENDED_EVERY_MS = 2_000, MOVES_PER_LOOK = 5;
+const BACKGROUND_WORK_STARTS_WITHIN_MS = 3_000, SEES_ITS_TURN_ENDED_EVERY_MS = 2_000, MOVES_PER_LOOK = 5, LOOK_ENDS_WITHIN_MS = 30_000;
 
 export async function startCheckInWorld({ hour = 10, env = {}, isClockMoved = false }: { hour?: number; env?: Record<string, string>; isClockMoved?: boolean } = {}) {
   const zone = zoneWhereItIs(hour);
@@ -63,38 +63,42 @@ export async function startCheckInWorld({ hour = 10, env = {}, isClockMoved = fa
   const stateFile = () => join(server.dataDir, "check-in.json");
   const saved = () => JSON.parse(readFileSync(stateFile(), "utf8"));
 
-  async function restart(change: (state: any) => void = () => {}): Promise<void> {
+  async function restart(change: (state: any) => void = () => {}): Promise<number> {
     await server.stop();
     const state = saved();
     state.slotsHandledUntil = clock.now() - 4 * HOUR;
     change(state);
     writeFileSync(stateFile(), JSON.stringify(state));
     await server.start();
+    const startedAt = clock.now();
     if (isClockMoved) await clock.moveOn(BACKGROUND_WORK_STARTS_WITHIN_MS);
+    return startedAt;
   }
   const isAtWork = async (): Promise<boolean> => (await api("GET", "/api/bots?messages=0")).bots.some((bot: any) => bot.busy);
-  async function lookEnds(hasEnded: () => Promise<boolean>): Promise<void> {
+  async function lookEnds(startedAt: number, hasEnded: () => Promise<boolean>): Promise<void> {
     let movesLeft = isClockMoved ? MOVES_PER_LOOK : 0;
-    await vi.waitFor(async () => {
+    const check = async () => {
       if (movesLeft && !(await hasEnded()) && !(await isAtWork())) {
         movesLeft -= 1;
         await clock.moveOn(SEES_ITS_TURN_ENDED_EVERY_MS);
       }
       expect(await hasEnded()).toBe(true);
-    }, { timeout: 30_000 });
+    };
+    await (isClockMoved ? clock.happensBy(startedAt, LOOK_ENDS_WITHIN_MS, check) : vi.waitFor(check, { timeout: LOOK_ENDS_WITHIN_MS }));
   }
   async function nextLook(change?: (state: any) => void): Promise<CheckInLook> {
     const before = (await view()).looks[0]?.id;
-    await restart(change);
-    await lookEnds(async () => (await view()).looks[0]?.id !== before);
+    await lookEnds(await restart(change), async () => (await view()).looks[0]?.id !== before);
     return (await view()).looks[0]!;
   }
   async function write(bot: { id: string; threadId: string }, text: string): Promise<void> {
     const replies = async () => (await messages(bot.threadId)).filter((message) => message.role === "bot" && message.kind === "text").length;
     const before = await replies();
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text }, 202);
-    await vi.waitFor(async () => { expect(await replies()).toBeGreaterThan(before); }, { timeout: 30_000 });
-    if (isClockMoved) await vi.waitFor(async () => { expect(await isAtWork()).toBe(false); }, { timeout: 30_000 });
+    await vi.waitFor(async () => {
+      expect(await replies()).toBeGreaterThan(before);
+      if (isClockMoved) expect(await isAtWork()).toBe(false);
+    }, { timeout: 30_000 });
   }
   async function switchOn(looksPerDay: LooksPerDay = 3): Promise<void> {
     expect(await api("PATCH", "/api/check-in", { enabled: true, looksPerDay })).toEqual({ enabled: true, looksPerDay });
