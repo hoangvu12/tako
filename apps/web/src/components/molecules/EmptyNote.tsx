@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { TakoPicture, type TakoPictureProps } from "./TakoPicture";
 
 const LOOKS = {
@@ -8,11 +7,10 @@ const LOOKS = {
   page: { box: "mx-auto w-full max-w-[300px] gap-1.5", titled: "px-6 py-10", picture: 96, art: "mb-3.5", title: "text-[18px] leading-6", words: "text-lead", action: "mt-4.5 flex flex-col items-center gap-2" },
 } as const;
 
-export function EmptyNote({ look = "inside", tako, picture, icon, title, children, action, className, ...rest }: {
+export function EmptyNote({ look = "inside", tako, picture, title, children, action, className, ...rest }: {
   look?: keyof typeof LOOKS;
   tako?: TakoPictureProps;
   picture?: ReactNode;
-  icon?: IconName;
   title?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
@@ -21,9 +19,7 @@ export function EmptyNote({ look = "inside", tako, picture, icon, title, childre
   "data-panel-empty"?: string;
 }) {
   const size = LOOKS[look];
-  const shown = tako ? <TakoPicture size={size.picture} {...tako} />
-    : icon ? <span className="flex size-14 items-center justify-center rounded-full border border-dashed border-hairline text-ink-secondary"><Icon name={icon} size={16} /></span>
-    : picture;
+  const shown = tako ? <TakoPicture size={size.picture} {...tako} /> : picture;
   return (
     <div {...rest} className={cn("flex flex-col items-center text-center", size.box, title ? size.titled : "p-4", className)}>
       {shown && <span data-empty-picture="" className={cn("flex", size.art)}>{shown}</span>}

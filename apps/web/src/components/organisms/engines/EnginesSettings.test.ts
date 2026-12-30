@@ -5,7 +5,7 @@ import type { Bot, InstanceInfo } from "@/state/store";
 import { EnginesSettings } from "./EnginesSettings";
 import { enginePageOf } from "./engine-pages";
 import { accountActions, accountInUse } from "./EngineAccounts";
-import { AntigravityFreeSpace, formatDiskSize } from "./AntigravityFreeSpace";
+import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
 import { SubPageContext } from "@/components/molecules/sub-page";
 
 const fixture = vi.hoisted(() => ({ instances: [] as InstanceInfo[], bots: [] as Bot[], config: undefined as Record<string, unknown> | undefined }));
@@ -291,7 +291,6 @@ describe("Settings → Models → Antigravity → Free up space", () => {
     }));
     expect(nothing).not.toContain("Freed");
     expect(nothing).toContain("Some files are still in use and were left alone.");
-    expect(formatDiskSize(10)).toBe("Less than 1 MB");
   });
 });
 

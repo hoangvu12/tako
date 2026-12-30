@@ -24,7 +24,7 @@ export interface DropdownOption<V extends string = string> {
 const LOOKS = {
   pill: "h-7 max-w-[240px] shrink-0 rounded-full pl-3 pr-2",
   field: "h-8 w-full rounded-field pl-2.5 pr-2",
-  card: `w-full rounded-field ${fieldSize("card")} tabular-nums bg-field aria-invalid:bg-danger-wash forced-colors:border`,
+  card: `w-full gap-2 rounded-field ${fieldSize("card")} tabular-nums bg-field aria-invalid:bg-danger-wash forced-colors:border`,
   bare: "",
   heading: "h-8 text-body font-medium tabular-nums drawer:text-lead",
 } as const;

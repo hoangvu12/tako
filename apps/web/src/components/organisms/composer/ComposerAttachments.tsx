@@ -1,3 +1,4 @@
+import { formatBytes } from "@/lib/format-bytes";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { ClipboardPaste, MessageSquareText, RotateCcw, X } from "@/icons";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -7,7 +8,6 @@ import { cn } from "@/lib/cn";
 import type { AttachNotice } from "@/lib/intake-files";
 import {
   attachmentImageUrl,
-  formatSize,
   type Attachment,
   type PasteAttachment,
 } from "@/lib/composer-attachments";
@@ -27,7 +27,7 @@ function attachmentLabel(attachment: Attachment): string {
 }
 
 function pasteSummary({ lines, size }: PasteAttachment): string {
-  return `${t(lines === 1 ? "scriptCard.lines.one" : "scriptCard.lines.other", { count: lines })}, ${formatSize(size)}`;
+  return `${t(lines === 1 ? "scriptCard.lines.one" : "scriptCard.lines.other", { count: lines })}, ${formatBytes(size)}`;
 }
 
 function AttachmentGlow({ lit }: { lit: boolean }) {
@@ -180,7 +180,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-body font-medium text-ink">{attachmentLabel(a)}</span>
-              <span className="block truncate text-label text-ink/68">{a.kind === "paste" ? pasteSummary(a) : a.failed ? t("attach.uploadFailed") : formatSize(a.size)}</span>
+              <span className="block truncate text-label text-ink/68">{a.kind === "paste" ? pasteSummary(a) : a.failed ? t("attach.uploadFailed") : formatBytes(a.size)}</span>
             </span>
             {a.kind === "file" && (
               <UploadRing id={a.id} name={a.name} uploading={Boolean(a.uploading)} failed={Boolean(a.failed)} radius={10}

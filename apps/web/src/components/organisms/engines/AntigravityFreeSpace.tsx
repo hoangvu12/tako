@@ -1,3 +1,4 @@
+import { formatBytes } from "@/lib/format-bytes";
 import { useState } from "react";
 import type { InstanceInfo } from "@/state/store";
 import { useLeftoverFiles } from "@/state/server-data/ai-apps";
@@ -14,15 +15,6 @@ type Phase =
   | { kind: "none" }
   | { kind: "deleting" }
   | { kind: "done"; freedBytes: number; remaining: number };
-
-const BYTES_IN_A_WINDOWS_MB = 1024 ** 2;
-
-export function formatDiskSize(bytes: number): string {
-  const mb = bytes / BYTES_IN_A_WINDOWS_MB;
-  if (mb < 1) return t("engines.freeSpace.underOneMb");
-  if (mb < 1024) return `${Math.round(mb)} MB`;
-  return `${(mb / 1024).toFixed(1)} GB`;
-}
 
 export function AntigravityFreeSpace({ instance, initial = { kind: "idle" } }: {
   instance: InstanceInfo;
@@ -60,9 +52,9 @@ export function AntigravityFreeSpace({ instance, initial = { kind: "idle" } }: {
   const status = phase.kind === "scanning" ? t("engines.freeSpace.scanning")
     : phase.kind === "deleting" ? t("engines.freeSpace.deleting")
       : phase.kind === "none" ? t("engines.freeSpace.none")
-        : phase.kind === "found" ? t(phase.complete ? "engines.freeSpace.found" : "engines.freeSpace.foundAtLeast", { size: formatDiskSize(phase.bytes) })
+        : phase.kind === "found" ? t(phase.complete ? "engines.freeSpace.found" : "engines.freeSpace.foundAtLeast", { size: formatBytes(phase.bytes) })
           : phase.kind === "done" ? <>
-            {(phase.freedBytes > 0 || phase.remaining === 0) && <span className="text-success">{t("engines.freeSpace.freed", { size: formatDiskSize(phase.freedBytes) })} </span>}
+            {(phase.freedBytes > 0 || phase.remaining === 0) && <span className="text-success">{t("engines.freeSpace.freed", { size: formatBytes(phase.freedBytes) })} </span>}
             {phase.remaining > 0 && t("engines.freeSpace.someLeft")}
           </> : null;
   return (

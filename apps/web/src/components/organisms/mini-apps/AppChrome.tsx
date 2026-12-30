@@ -1,3 +1,4 @@
+import { formatBytes } from "@/lib/format-bytes";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppWindow, CircleAlert, Info, RotateCw } from "@/icons";
 import { cn } from "@/lib/cn";
@@ -9,13 +10,6 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { Button } from "@/components/atoms/Button";
 
 export const APP_SURFACE = "w-full overflow-hidden rounded-2xl bg-(--chat-card) ring-1 ring-transparent";
-
-export function formatAppBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function AppHeader({
   title,
@@ -74,7 +68,7 @@ export function AppInfo({ id, network, bytes, className }: { id: string; network
     [t("app.info.connects"), <OriginList key="c" origins={network.connect} />],
   ];
   if (network.refused?.length) rows.push([t("app.info.refused"), <span key="x" className="[overflow-wrap:anywhere]">{network.refused.join(", ")}</span>]);
-  if (bytes > 0) rows.push([t("app.info.size"), formatAppBytes(bytes)]);
+  if (bytes > 0) rows.push([t("app.info.size"), formatBytes(bytes)]);
   rows.push([t("app.info.off"), t("app.info.offList")]);
   return (
     <div id={id} data-app-info className={cn("py-2.5 text-label", className)}>

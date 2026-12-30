@@ -71,7 +71,7 @@ describe("the chat's file card", () => {
   it("peeks at a Markdown file's first lines and says when it was updated", () => {
     const card: ChatDocumentCard = { ...sheetCard, kind: "markdown", grid: undefined, rows: undefined, columns: undefined, bytes: 2048, lines: ["Launch plan", "Ship on Monday"], change: "updated" };
     const host = mount(createElement(DocumentCard, { message: { id: "m1", role: "bot", kind: "text", text: "", at: 1, document: card } as never }));
-    expect(host.textContent).toContain("Updated · Document · 2.0 KB");
+    expect(host.textContent).toContain("Updated · Document · 2 KB");
     expect([...host.querySelectorAll("[data-document-peek=markdown] span")].map((line) => line.textContent)).toEqual(["Launch plan", "Ship on Monday"]);
   });
 });

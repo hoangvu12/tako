@@ -253,8 +253,6 @@ function Choices() {
       </StateLine>
       <Line name="With words" className="gap-x-6">
         <ChoiceLabel box={<Checkbox checked={pepper} onCheckedChange={setPepper} />}>Pepper</ChoiceLabel>
-        <ChoiceLabel box={<Checkbox checked="some" onCheckedChange={nothing} />}>Some of them</ChoiceLabel>
-        <ChoiceLabel box={<Checkbox checked={false} wrong onCheckedChange={nothing} />}>Still to choose</ChoiceLabel>
       </Line>
       <Line name="One of two">
         <RadioGroup label="Who can use it" value={who} onValueChange={setWho} className="flex flex-wrap gap-x-6 gap-y-3">
@@ -287,7 +285,7 @@ function Choices() {
               className="h-8 rounded-full bg-fill px-3 text-label data-checked:bg-primary data-checked:text-primary-ink touch:h-11">{extra}</CheckboxRow>
           ))}
         </div>
-        <span className="flex items-center gap-2"><RadioMark chosen /><RadioMark chosen={false} /><RadioMark chosen={false} wrong /><CheckboxMark checked /><CheckboxMark checked={false} /></span>
+        <span className="flex items-center gap-2"><RadioMark chosen /><RadioMark chosen={false} /><CheckboxMark checked /><CheckboxMark checked={false} /></span>
       </Line>
     </Group>
   );

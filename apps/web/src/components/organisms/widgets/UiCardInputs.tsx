@@ -225,12 +225,12 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
           <div role={both ? "group" : undefined} aria-labelledby={both ? captionId : undefined} className="flex min-w-0 flex-wrap gap-2">
             {component.enableDate === true && (
               <div style={DATE_OR_TIME}>
-                <DateField id={both ? undefined : uid} label={both ? t("uiCard.date", { label }) : label} value={date} min={dateIn(min)} max={dateIn(max)} disabled={disabled} onValueChange={(next) => join(next, time)} />
+                <DateField id={both ? undefined : uid} label={both ? t("uiCard.date", { label }) : label} value={date} min={dateIn(min)} max={dateIn(max)} disabled={disabled} onValueChange={(next) => join(next, time)} onClear={() => join("", time)} />
               </div>
             )}
             {component.enableTime === true && (
               <div style={DATE_OR_TIME}>
-                <TimePicker id={both ? undefined : uid} label={both ? t("uiCard.time", { label }) : label} value={time} min={min} max={max} disabled={disabled} onValueChange={(next) => join(date, next)} />
+                <TimePicker id={both ? undefined : uid} label={both ? t("uiCard.time", { label }) : label} value={time} min={min} max={max} disabled={disabled} onValueChange={(next) => join(date, next)} onClear={() => join(date, "")} />
               </div>
             )}
           </div>

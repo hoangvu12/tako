@@ -54,15 +54,6 @@ export const messageDraftOf = (message: MessageReview): EmailDraft => ({ to: mes
 
 export const messageDraftEdits = (draft: EmailDraft): MessageEdits | null => draft.body.trim() ? { text: draft.body } : null;
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 gap-3 text-label leading-5">
-      <span className="w-16 shrink-0 text-ink-tertiary">{label}</span>
-      <span dir="auto" className="min-w-0 flex-1 break-words text-ink">{children}</span>
-    </div>
-  );
-}
-
 export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardData["emailProblem"]> }) {
   return (
     <p role="alert" className="flex items-start gap-1.5 text-label text-warning">
@@ -72,39 +63,31 @@ export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardD
   );
 }
 
+const ORDER_ROW = "flex min-h-[34px] items-center justify-between gap-3 py-1.5";
+const ORDER_FACT = "flex items-start gap-2 text-label text-ink-secondary";
+
+export const orderTitle = ({ merchant }: PurchaseSummary) => t("purchase.recordTitle", { merchant });
+
 export function PurchaseSummaryView({ purchase }: { purchase: PurchaseSummary }) {
   return (
-    <div data-purchase-summary="" className="space-y-2.5 rounded-window bg-(--card-code-fill) px-3.5 py-3">
-      <p dir="auto" className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
-        <Store size={13} aria-hidden="true" className="shrink-0" />
-        <span className="min-w-0 truncate">{purchase.merchant}</span>
-      </p>
-      <ul data-purchase-items="" tabIndex={0} aria-label={t("purchase.recordTitle", { merchant: purchase.merchant })} className="max-h-40 space-y-1 overflow-y-auto overscroll-contain">
-        {purchase.items.map((item, index) => (
-          <li key={index} className="flex min-w-0 items-baseline gap-2 text-body text-ink">
-            <span className="shrink-0 tabular-nums text-ink-secondary">{item.quantity} ×</span>
-            <span dir="auto" className="min-w-0 flex-1 break-words">{item.name}</span>
-            {item.price && <span className="shrink-0 tabular-nums">{item.price}</span>}
-          </li>
-        ))}
-      </ul>
-      <div className="space-y-1">
-        {purchase.shipping && (
-          <div className="flex items-baseline justify-between gap-3 text-body text-ink-secondary">
-            <span>{t("purchase.shipping")}</span>
-            <span className="tabular-nums">{purchase.shipping}</span>
-          </div>
-        )}
-        <div className="flex items-baseline justify-between gap-3 text-lead font-semibold text-ink">
-          <span>{t("purchase.total")}</span>
-          <span className="tabular-nums">{purchase.total}</span>
-        </div>
+    <div data-purchase-summary="" className="space-y-3">
+      <div className="rounded-window bg-(--card-code-fill) px-3.5 py-1.5 text-body text-ink">
+        <ul tabIndex={0} aria-label={orderTitle(purchase)} className="max-h-40 overflow-y-auto overscroll-contain">
+          {purchase.items.map((item, index) => (
+            <li key={index} className={ORDER_ROW}>
+              <span dir="auto" className="min-w-0 flex-1 break-words"><span className="tabular-nums">{item.quantity} ×</span> {item.name}</span>
+              {item.price && <span className="shrink-0 tabular-nums">{item.price}</span>}
+            </li>
+          ))}
+        </ul>
+        {purchase.shipping && <p className={`${ORDER_ROW} text-ink-secondary`}><span>{t("purchase.shipping")}</span><span className="tabular-nums">{purchase.shipping}</span></p>}
+        <p className={`${ORDER_ROW} font-semibold`}><span>{t("purchase.total")}</span><span className="tabular-nums">{purchase.total}</span></p>
       </div>
       {(purchase.paymentMethod || purchase.address || purchase.delivery) && (
-        <div className="space-y-1">
-          {purchase.paymentMethod && <p dir="auto" className="flex items-center gap-1.5 text-[13px] text-ink-secondary"><CreditCard size={13} aria-hidden="true" className="shrink-0" />{purchase.paymentMethod}</p>}
-          {purchase.address && <p dir="auto" className="flex items-start gap-1.5 text-[13px] text-ink-secondary"><MapPin size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
-          {purchase.delivery && <Row label={t("purchase.arrives")}>{purchase.delivery}</Row>}
+        <div className="space-y-2.5">
+          {purchase.paymentMethod && <p dir="auto" className={ORDER_FACT}><CreditCard size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{purchase.paymentMethod}</p>}
+          {purchase.address && <p dir="auto" className={ORDER_FACT}><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
+          {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}
         </div>
       )}
     </div>
@@ -151,42 +134,21 @@ export function ReviewRecord({ card, threadId }: { card: OptionCardData; threadI
   );
 }
 
-const ORDER_ROW = "flex min-h-[34px] items-center justify-between gap-3 py-1.5";
-const ORDER_FACT = "flex items-start gap-2 text-label";
-
 export function PurchaseRecord({ card, threadId }: { card: OptionCardData; threadId?: string }) {
   const purchase = card.purchase!;
   const agreed = card.answered === "allow" && !card.expired;
   const { saved, onPhone, action, below } = useCardRule(card, threadId, !agreed && !card.expired);
   const ranOut = card.answered === "unavailable" || card.expired === true;
   const notBought = t(ranOut ? "purchase.expired" : "purchase.cancelled");
-  const title = t("purchase.recordTitle", { merchant: purchase.merchant });
+  const title = orderTitle(purchase);
   return (
     <CardSettledRow icon={<Store size={13} />} label={saved ? t("permCard.ruleSaved") : <bdi dir="auto">{purchase.merchant}</bdi>} tone={agreed ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
       summary={saved ?? (agreed ? `${t("purchase.confirmedBar")} · ${purchase.total}` : notBought)} summaryWraps={Boolean(saved)} title={title} action={action} below={below}
       detail={(
-        <div data-purchase-summary="" className="space-y-3 pt-2">
-          <div className="rounded-window bg-(--card-code-fill) px-3.5 py-1.5 text-body text-ink">
-            <ul tabIndex={0} aria-label={title} className="max-h-40 overflow-y-auto overscroll-contain">
-              {purchase.items.map((item, index) => (
-                <li key={index} className={ORDER_ROW}>
-                  <span dir="auto" className="min-w-0 flex-1 break-words"><span className="tabular-nums">{item.quantity} ×</span> {item.name}</span>
-                  {item.price && <span className="shrink-0 tabular-nums">{item.price}</span>}
-                </li>
-              ))}
-            </ul>
-            {purchase.shipping && <p className={`${ORDER_ROW} text-ink-secondary`}><span>{t("purchase.shipping")}</span><span className="tabular-nums">{purchase.shipping}</span></p>}
-            <p className={`${ORDER_ROW} font-semibold`}><span>{t("purchase.total")}</span><span className="tabular-nums">{purchase.total}</span></p>
-          </div>
-          {(purchase.paymentMethod || purchase.address || purchase.delivery) && (
-            <div className="space-y-2.5">
-              {purchase.paymentMethod && <p dir="auto" className={ORDER_FACT}><CreditCard size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{purchase.paymentMethod}</p>}
-              {purchase.address && <p dir="auto" className={ORDER_FACT}><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
-              {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}
-            </div>
-          )}
+        <div className="space-y-3 pt-2">
+          <PurchaseSummaryView purchase={purchase} />
           {card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : (
-            <p className="flex items-center gap-1.5 pt-[3px] text-label">
+            <p className="flex items-center gap-2 pt-[3px] text-label">
               {OUTCOME_MARK[agreed ? "done" : "not-done"]}
               <span className="min-w-0 break-words">{agreed ? t(card.autoApplied ? "purchase.notAsked" : "purchase.confirmed") : notBought}</span>
             </p>

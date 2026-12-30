@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Hand } from "@/icons";
 
 import type { ComputerHelpRef, SignInRequestCardData } from "../../../../../../packages/shared/wire";
@@ -19,8 +19,7 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { SignInScreen, signInScreenPath } from "./SignInScreen";
 import { LoginForm } from "@/components/organisms/keys/LoginForm";
 import { friendlyError } from "@/lib/plain-error";
-import { motionReduced } from "@/lib/ghost-exit";
-import { SCREEN_GROW_MS } from "@/components/organisms/computers/ComputerFullscreen";
+import { useSettleFold } from "./settle-fold";
 import { useSignInTakeover } from "./SignInTakeover";
 import { useOpenDeviceScreen } from "@/components/organisms/computers/use-open-device-screen";
 import { Problem } from "@/components/molecules/Problem";
@@ -46,34 +45,6 @@ type CardProps = {
   threadId: string;
   message: Message;
 };
-
-function useSettleMotion(settled: boolean) {
-  const box = useRef<HTMLDivElement>(null);
-  const height = useRef(0);
-  const was = useRef(settled);
-  useLayoutEffect(() => {
-    const node = box.current;
-    if (!node) return;
-    height.current = node.getBoundingClientRect().height;
-    const watch = new ResizeObserver(([entry]) => { if (entry) height.current = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height; });
-    watch.observe(node);
-    return () => watch.disconnect();
-  }, []);
-  useLayoutEffect(() => {
-    const node = box.current;
-    if (!node || was.current === settled) return;
-    was.current = settled;
-    const from = height.current;
-    const to = node.getBoundingClientRect().height;
-    if (!from || Math.abs(from - to) < 1) return;
-    const timing = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-    const motion = motionReduced()
-      ? node.animate([{ opacity: 0 }, { opacity: 1 }], timing)
-      : node.animate([{ height: `${from}px`, opacity: 0.5, overflow: "clip" }, { height: `${to}px`, opacity: 1, overflow: "clip" }], timing);
-    return () => motion.cancel();
-  }, [settled]);
-  return box;
-}
 
 export function SignInRequestCard({ botId, botName, threadId, message }: CardProps) {
   const { dispatch } = useStore();
@@ -114,8 +85,8 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const control = useSignInTakeover({ botId, threadId, name: botName, place: card.place, poster: frame, onDone: () => answer("done") });
 
   const stopped = card.stopped === true;
-  const box = useSettleMotion(Boolean(card.answeredInChat || card.superseded || stopped || outcome));
-  const wrap = (node: ReactNode) => <div ref={box} data-sign-in-card="">{node}</div>;
+  const box = useSettleFold<HTMLDivElement>(Boolean(card.answeredInChat || card.superseded || stopped || outcome));
+  const wrap = (node: ReactNode) => <div ref={box} data-sign-in-card="" className="w-full max-w-[560px]">{node}</div>;
   const source = { icon: <Icon name={card.place === "browser" ? "browser" : "laptop"} size={12} />, label: isThisPc ? t("signIn.source.local") : card.computer?.name ?? t(SOURCE[card.place]) };
   const instruction = t(card.check ? "signIn.humanCheck" : "signIn.instruction", { site: card.site });
   const settledLabel = card.check ? t("signIn.checkLabel", { site: card.site }) : instruction;

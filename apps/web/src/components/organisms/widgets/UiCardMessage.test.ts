@@ -324,6 +324,22 @@ describe("inputs on a UI card", () => {
     expect(seen()).toEqual({ when: "2026-12-18T19:30" });
   });
 
+  for (const [taken, left] of [["Date", "19:30"], ["Time", "2026-12-18"]] as const) {
+    it(`takes back a ${taken.toLowerCase()} picked by mistake and leaves the rest of the moment`, async () => {
+      mount(stored(FORM, 1, { form: { when: "2026-12-18T19:30" } }));
+      await tapOn(control("when", `button[aria-label="Clear ${taken} for When"]`));
+      expect(seen()).toEqual({ when: left });
+      await tap("book");
+      expect(posted()[0]).toEqual(["/api/bots/scout/ui-input", { threadId: "t1", uiInput: { messageId: "u1", componentId: "when", version: 1, value: left } }]);
+      expect(part("when")!.querySelector(`button[aria-label="Clear ${taken} for When"]`)).toBeNull();
+    });
+  }
+
+  it("offers nothing to take back on a card that is done", () => {
+    mount(stored(FORM, 1, { form: { when: "2026-12-18T19:30" } }, true));
+    expect(part("when")!.querySelector('button[aria-label^="Clear"]')).toBeNull();
+  });
+
   it("saves what the person entered to the card before the next card action is sent", async () => {
     mount(stored(FORM, 4, { form: { party: 2 } }));
     await type(control("note", "textarea"), "Window seat");

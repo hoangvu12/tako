@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatBytes } from "@/lib/format-bytes";
 import { Mail, Pencil, Send } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -6,7 +7,6 @@ import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../../../packages/shared/message-review";
-import { formatAppBytes } from "@/components/organisms/mini-apps/AppChrome";
 import { AppLogo, RuleLine, RuleOnOpenCard, Unasked, unaskedWords, useCardRule } from "./AnsweredBar";
 import { PausedByRule, useAlwaysAllow, WaitsUntil } from "./PermissionCard";
 import { AllowButton, DenyButton, WaysToAllow } from "./AnswerButtons";
@@ -94,7 +94,7 @@ function WhatGoesWithIt({ card }: { card: DraftCardData }) {
         <span className="shrink-0 text-ink-tertiary">{t("emailReview.files")}</span>
         <ul className="min-w-0 flex-1 text-ink-secondary">
           {files.map((file, index) => (
-            <li key={index} dir="auto" className="break-words">{file.name}{file.size !== undefined && <span className="tabular-nums text-ink-tertiary"> · {formatAppBytes(file.size)}</span>}</li>
+            <li key={index} dir="auto" className="break-words">{file.name}{file.size !== undefined && <span className="tabular-nums text-ink-tertiary"> · {formatBytes(file.size)}</span>}</li>
           ))}
         </ul>
       </div>

@@ -194,7 +194,7 @@ it("cleared attachments show what is left from the answer itself", async () => {
   await click("Clear attachments");
   await click("Clear now");
   await reply("POST /api/attachment-storage", { usedBytes: MB, maxBytes: 1024 * MB, removed: 4, freedBytes: 2 * MB, failed: 0 });
-  expect(text()).toContain("1 MB of 1024 MB used");
+  expect(text()).toContain("1 MB of 1 GB used");
   await pass(1_000);
   expect(sent(ATTACHMENTS)).toHaveLength(2);
 });

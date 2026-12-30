@@ -15,6 +15,12 @@ export function useSettleFold<T extends HTMLElement>(settled: boolean) {
   const ref = useRef<T>(null);
   const open = useRef<{ card: HTMLElement | null; height: number } | null>(null);
   useLayoutEffect(() => {
+    const node = ref.current!;
+    const watch = new ResizeObserver(() => { if (open.current) open.current.height = node.offsetHeight; });
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, []);
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     if (!settled) {
@@ -30,7 +36,8 @@ export function useSettleFold<T extends HTMLElement>(settled: boolean) {
       summary?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SETTLE_FOLD.summary.duration, easing: SETTLE_FOLD.summary.easing });
       return;
     }
-    const ghost = was.card && was.card !== row && !was.card.isConnected ? was.card : null;
+    const lostItsLivePicture = was.card?.querySelector("[data-sign-in-live]");
+    const ghost = was.card && was.card !== row && !was.card.isConnected && !lostItsLivePicture ? was.card : null;
     if (ghost) {
       Object.assign(ghost.style, { position: "absolute", top: "0", left: "0", right: "0", pointerEvents: "none", transformOrigin: "50% 0" });
       ghost.setAttribute("aria-hidden", "true");

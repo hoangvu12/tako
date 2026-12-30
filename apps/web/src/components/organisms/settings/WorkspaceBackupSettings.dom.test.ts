@@ -169,7 +169,7 @@ it("replaces everything only after the checked file and the typed word, then say
   const dialog = open("backup-restore")[0]!;
   expect(asksFor("upload")[0]!.body).toBeInstanceOf(File);
   expect(asksFor("preview")[0]!.body).toEqual({ id: "upload", password: PASSWORD });
-  for (const fact of ["1.0.0", "1.2 KB", "Routines will be paused", "External sign-ins"]) expect(dialog.textContent).toContain(fact);
+  for (const fact of ["1.0.0", "2 KB", "Routines will be paused", "External sign-ins"]) expect(dialog.textContent).toContain(fact);
   await type(dialog.querySelector<HTMLInputElement>("input")!, "replace");
   expect(button("Replace everything here", dialog).disabled).toBe(true);
   await type(dialog.querySelector<HTMLInputElement>("input")!, "REPLACE");

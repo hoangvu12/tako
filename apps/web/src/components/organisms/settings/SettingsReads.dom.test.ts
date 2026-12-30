@@ -61,7 +61,7 @@ async function show(screen: ReactElement, instances: InstanceInfo[] = []) {
 
 it.each<[string, ReactElement, string]>([
   ["the usage breakdown", createElement(UsageSection), "Runs"],
-  ["attachments", createElement(AttachmentStorageSettings), "3 MB of 1024 MB used"],
+  ["attachments", createElement(AttachmentStorageSettings), "3 MB of 1 GB used"],
   ["the list of AI companies", createElement(ModelDirectory), "Groq"],
   ["the disconnected AIs", createElement(HiddenEngines), "Hermes"],
 ])("%s says when it couldn't load, and loads on Try again", async (_what, screen, loaded) => {

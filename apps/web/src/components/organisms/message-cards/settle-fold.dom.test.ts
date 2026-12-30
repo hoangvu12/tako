@@ -59,6 +59,28 @@ describe("a secrets card settling", () => {
     expect(wrapper.style.position).toBe("");
   });
 
+  it("starts from the height the card grew to while it was open, not from the one it was first drawn with", () => {
+    let height = 200, grown!: () => void;
+    vi.stubGlobal("ResizeObserver", class { constructor(tell: () => void) { grown = tell; } observe() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+    reduce(false);
+    draw(false);
+    height = 260;
+    grown();
+    draw(true);
+    expect(runOn(host.firstElementChild)[0]!.keyframes[0]!.height).toBe("260px");
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps no card behind whose live picture ended with it", () => {
+    reduce(false);
+    draw(false);
+    host.querySelector("[data-open]")!.appendChild(document.createElement("div")).setAttribute("data-sign-in-live", "");
+    draw(true);
+    expect(host.querySelector("[data-open]")).toBeNull();
+    expect(runOn(host.firstElementChild)).toHaveLength(1);
+  });
+
   it("only fades the summary in under reduced motion, keeping no card behind", () => {
     reduce(true);
     draw(false);

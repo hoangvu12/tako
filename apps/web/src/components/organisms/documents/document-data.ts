@@ -1,6 +1,7 @@
 import {
   documentFileName, parseSheet, sheetExportCsv, type ChatDocumentCard, type DocumentKind, type DocumentMeta, type DocumentWithContent,
 } from "../../../../../../packages/shared/documents";
+import { formatBytes } from "@/lib/format-bytes";
 import { t } from "@/lib/i18n";
 import { saveFile } from "@/lib/save-file";
 
@@ -10,12 +11,6 @@ export const glyphName = (kind: DocumentKind) => (kind === "sheet" ? "sheet.csv"
 
 export function kindLabel(kind: DocumentKind): string {
   return t(kind === "sheet" ? "documents.kind.sheet" : kind === "html" ? "documents.kind.html" : "documents.kind.markdown");
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return t("documents.size.bytes", { n: bytes });
-  const kb = bytes / 1024;
-  return t("documents.size.kb", { n: kb < 10 ? kb.toFixed(1) : Math.round(kb) });
 }
 
 export function documentShapeLine(doc: Pick<DocumentMeta, "kind" | "bytes" | "rows" | "columns">): string {

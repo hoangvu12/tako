@@ -6,6 +6,7 @@ import type { Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
 import { Pressable } from "@/components/atoms/Pressable";
 import { BareField } from "@/components/atoms/BareField";
+import { PictureMark } from "@/components/atoms/PictureMark";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { useBotMarkState } from "@/components/organisms/sidebar/mascot-presence";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -78,17 +79,18 @@ export function PanelHero({ bot, patch, avatarRef, editorOpen, onToggleEditor }:
         data-tip-side="top"
         aria-expanded={editorOpen}
         onClick={onToggleEditor}
-        onPointerEnter={() => setHovered(true)}
+        onPointerEnter={(event) => setHovered(event.pointerType === "mouse")}
         onPointerLeave={() => setHovered(false)} className="group relative flex">
-        <span className="flex transition-[filter] duration-fast ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
+        <span className="flex transition-[filter] duration-fast ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] touch:filter-none! motion-reduce:transition-none">
           <BotAvatar bot={bot} size={64} state={markState} gaze={hovered ? EYES_CLEAR_OF_THE_PENCIL : undefined} />
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#f5f5f5] opacity-0 transition-opacity duration-fast ease-[ease] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100 touch:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#f5f5f5] opacity-0 transition-opacity duration-fast ease-[ease] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100 touch:hidden motion-reduce:transition-none"
         >
           <Icon name="pencil" size={14} />
         </span>
+        <PictureMark className="-bottom-1 -right-1 hidden size-6 touch:flex"><Icon name="pencil" size={12} /></PictureMark>
       </Pressable>
 
       <div data-panel-name-row className="mt-4 flex max-w-full flex-col items-center gap-1">

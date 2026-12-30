@@ -1,6 +1,5 @@
 import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { IconButton } from "@/components/atoms/IconButton";
-import { cn } from "@/lib/cn";
 
 export interface Weekday {
   value: string;
@@ -8,11 +7,10 @@ export interface Weekday {
   name: string;
 }
 
-export function WeekdayPicker({ days, picked, onPick, wrong, disabled, firstDay, ...group }: {
+export function WeekdayPicker({ days, picked, onPick, disabled, firstDay, ...group }: {
   days: readonly Weekday[];
   picked: readonly string[];
   onPick: (picked: string[]) => void;
-  wrong?: boolean;
   disabled?: boolean;
   firstDay?: { [hook: `data-${string}`]: string };
   id?: string;
@@ -21,8 +19,7 @@ export function WeekdayPicker({ days, picked, onPick, wrong, disabled, firstDay,
   "aria-describedby"?: string;
 }) {
   return (
-    <ToggleGroup {...group} multiple loop={false} value={[...picked]} onValueChange={(next) => onPick(next)} disabled={disabled} aria-invalid={wrong || undefined}
-      className={cn("flex flex-wrap gap-1.5 rounded-full", wrong && "-m-1 bg-danger-wash p-1")}>
+    <ToggleGroup {...group} multiple loop={false} value={[...picked]} onValueChange={(next) => onPick(next)} disabled={disabled} className="flex flex-wrap gap-1.5 rounded-full">
       {days.map(({ value, letter, name }, at) => (
         <Toggle key={value} value={value} {...(at === 0 && firstDay)}
           render={({ children, ...button }, { pressed }) => <IconButton {...button} size="day" label={name} look={pressed ? "primary" : "filled"} pressed={pressed === true}>{children}</IconButton>}>

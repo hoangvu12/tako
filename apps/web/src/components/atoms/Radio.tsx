@@ -1,7 +1,7 @@
 import { createContext, use, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { Radio as RadioPart, RadioGroup as RadioGroupPart, RadioIndicator } from "@ui-sdk/react/radio";
 import { cn } from "@/lib/cn";
-import { CHOICE_ROW, CHOICE_WRONG } from "./choice-look";
+import { CHOICE_ROW } from "./choice-look";
 import { AROUND_A_BOX_ALONE } from "./touch-area";
 
 const CIRCLE = "inline-flex size-4 shrink-0 items-center justify-center rounded-full";
@@ -31,11 +31,10 @@ function useGroupChoice(disabled = false) {
 
 type Named = { label: string; "aria-labelledby"?: undefined } | { label?: undefined; "aria-labelledby": string };
 
-export function RadioGroup<V extends string>({ value, onValueChange, label, chooses = "on-arrow", wrong, disabled = false, children, ...group }: {
+export function RadioGroup<V extends string>({ value, onValueChange, label, chooses = "on-arrow", disabled = false, children, ...group }: {
   value: V | null;
   onValueChange: (value: V) => void;
   chooses?: "on-arrow" | "on-press";
-  wrong?: boolean;
   required?: boolean;
   disabled?: boolean;
   id?: string;
@@ -48,7 +47,6 @@ export function RadioGroup<V extends string>({ value, onValueChange, label, choo
       {...group}
       disabled={disabled}
       aria-label={label}
-      aria-invalid={wrong || undefined}
       value={value}
       onValueChange={(next, change) => {
         if (chooses === "on-press" && change.reason === "list-navigation") return change.cancel();
@@ -60,11 +58,10 @@ export function RadioGroup<V extends string>({ value, onValueChange, label, choo
   );
 }
 
-export function Radio({ value, disabled, fades = true, wrong, id, className, ...named }: {
+export function Radio({ value, disabled, fades = true, id, className, ...named }: {
   value: string;
   disabled?: boolean;
   fades?: boolean;
-  wrong?: boolean;
   id?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
@@ -81,8 +78,7 @@ export function Radio({ value, disabled, fades = true, wrong, id, className, ...
       className={cn(
         CIRCLE, "relative not-forced-colors:outline-none transition-[background-color] duration-fast ease-[ease] forced-colors:border",
         AROUND_A_BOX_ALONE, fades && "off:opacity-[var(--answer-strength,50%)]",
-        wrong ? CHOICE_WRONG : "bg-fill-pressed ready:hover:bg-ink/18",
-        "data-checked:[--focus-tint:var(--color-focus-on-primary)] data-checked:bg-primary data-checked:text-primary-ink data-checked:ready:hover:bg-primary-hover",
+        "bg-fill-pressed ready:hover:bg-ink/18 data-checked:[--focus-tint:var(--color-focus-on-primary)] data-checked:bg-primary data-checked:text-primary-ink data-checked:ready:hover:bg-primary-hover",
         className,
       )}
     >
@@ -95,9 +91,9 @@ export function RadioRow({ className, disabled, ...row }: Pick<ComponentProps<ty
   return <RadioPart {...row} {...useGroupChoice(disabled)} className={cn(CHOICE_ROW, className)} />;
 }
 
-export function RadioMark({ chosen, wrong }: { chosen: boolean; wrong?: boolean }) {
+export function RadioMark({ chosen }: { chosen: boolean }) {
   return (
-    <span aria-hidden="true" className={cn(CIRCLE, "forced-colors:border", chosen ? "bg-primary text-primary-ink" : wrong ? CHOICE_WRONG : "bg-fill-pressed")}>
+    <span aria-hidden="true" className={cn(CIRCLE, "forced-colors:border", chosen ? "bg-primary text-primary-ink" : "bg-fill-pressed")}>
       {chosen && <span className={DOT} />}
     </span>
   );

@@ -3,9 +3,9 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { Check, Download, Eye, FileText, RotateCcw } from "@/icons";
 import { cn } from "@/lib/cn";
 import type { TranscriptFileAttachment } from "@/lib/composer-attachments";
+import { formatBytes } from "@/lib/format-bytes";
 import { t } from "@/lib/i18n";
 import { FileGlyph } from "./FileGlyph";
-import { folderFileSize } from "./FolderFiles";
 import { chipNameAction, SaveIconButton, useFilePreview } from "./HtmlFilePreview";
 import type { MessageAttachmentContext } from "./message-file";
 import { OutsideWorkspaceFile } from "./OutsideWorkspaceFile";
@@ -22,7 +22,7 @@ function FileCard({ file, save, preview, className }: {
   const base = dot > 0 ? file.name.slice(0, dot) : file.name;
   const ext = dot > 0 ? file.name.slice(dot) : "";
   const kind = ext.slice(1).toUpperCase() || t("attach.file");
-  const meta = save.state === "saving" ? t("attach.downloading") : save.state === "saved" ? t("attach.downloaded") : failed ? saveFailureText(save) : file.bytes ? `${kind} · ${folderFileSize(file.bytes)}` : kind;
+  const meta = save.state === "saving" ? t("attach.downloading") : save.state === "saved" ? t("attach.downloaded") : failed ? saveFailureText(save) : file.bytes ? `${kind} · ${formatBytes(file.bytes)}` : kind;
   return <>
     <section data-file-card="" className={cn("chat-file-card relative flex min-h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-tile bg-composer px-5 py-3", className)}
       title={save.state === "saved" && save.savedTo ? t("attach.savedTo", { path: save.savedTo }) : file.name}>

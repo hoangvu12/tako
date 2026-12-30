@@ -1,8 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { phoneApp } from "@/lib/store-app";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import { isProfileEmail, PROFILE_EMAIL_MAX, PROFILE_NAME_MAX } from "../../../../../../packages/shared/person-profile";
@@ -12,6 +10,7 @@ import { FormDialog, FormField } from "@/components/molecules/FormDialog";
 import { FramedPicture, PhotoStep } from "@/components/molecules/PhotoStep";
 import { openProfilePhoto, storeProfilePhoto, UNTOUCHED_FRAMING, type ProfilePhoto } from "@/components/molecules/profile-photo";
 import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/person-face";
+import { PictureMark } from "@/components/atoms/PictureMark";
 import { TextArea } from "@/components/atoms/TextArea";
 import { TextButton } from "@/components/atoms/TextButton";
 import { TextField } from "@/components/atoms/TextField";
@@ -36,7 +35,7 @@ function PhotoPicker({ saved, chosen, onPick, onRemove, problem }: {
         {chosen
           ? <span className="relative block overflow-hidden rounded-full" style={{ width: FACE_SIZE, height: FACE_SIZE }}><FramedPicture {...chosen} span={1} /></span>
           : <ProfileFace face={personFace(saved)} initials={profileInitials(saved)} size={FACE_SIZE} />}
-        <span aria-hidden="true" className={cn("absolute -bottom-0.5 -right-0.5 flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-app))] text-ink ring-3", phoneApp() ? "ring-(--m-sheet-page)" : "ring-app")}><Camera size={16} /></span>
+        <PictureMark className="-bottom-0.5 -right-0.5 size-8"><Camera size={16} /></PictureMark>
         <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label={t("settings.profile.avatar.choose")} className="sr-only" onChange={(event) => {
           const file = event.target.files?.[0];
           event.currentTarget.value = "";

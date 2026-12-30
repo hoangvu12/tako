@@ -38,12 +38,12 @@ A new part, look or size goes on that page, unless it draws nothing by itself or
 | `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
 | `BareButton` | A button of the island, the dock or the box for pointing. Those windows load neither the app's styles nor its words, so `className` names a rule of `ambient/ambient.css` or `ambient/point/point.css`. Every other button brings the app's words; the bare fields don't | | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour; `BotSwitch` in `molecules/` takes a bot's `color` | 20 high, 32 wide |
-| `Checkbox` | Yes, no or `"some"`, saved later | `wrong` | 16 |
+| `Checkbox` | Yes or no, saved later | | 16 |
 | `ChoiceLabel` | A `Checkbox` or `Radio` as `box` with its words, one line of a list; on touch the whole line is pressed, and the lines stand without a gap (`touch:gap-0`) | | `window`, `card` |
 | `CheckboxRow` | A whole row, card or chip that is ticked, several at once; `className` lays out what is in it | | its content |
-| `RadioGroup`, `Radio` | One of a few, each with room for words; `fades={false}` where it stays as easy to see when it is off | `wrong` | 16 |
+| `RadioGroup`, `Radio` | One of a few, each with room for words; `fades={false}` where it stays as easy to see when it is off | | 16 |
 | `RadioRow` | A whole row or card that is one of a few, inside a `RadioGroup`; `className` lays out what is in it | | its content |
-| `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | `wrong` (circle) | 16 |
+| `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | | 16 |
 | `SegmentedControl` | One of two to four short words | an option's `hint` shows on hover | 28, 36 on touch; `width`: `fit`, `equal` |
 | `Tabs`, `TabList`, `TabPanel` | Which view shows below; a tab's `count` stands quieter behind its words | | 26, 36 on touch |
 | `TextField`, `PasswordField` | One line | `wrong`; in a `TextField`, `start` and `end` for an icon or a key | `row` 28, 36 on touch; `window` 32, 44 on touch and 48 in a phone drawer; `card` 40, 44 on touch; `page` 44, 48 on touch, on a whole phone page |
@@ -77,7 +77,7 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `Menu` | Actions behind a button. `rows` are plain data: `icon`, `note`, `end`, `checked`, `danger`, `submenu`, `heading`, `startsGroup`; `dense` for long lists. `MenuTrigger` opens it, `MenuContextTrigger` opens it on a right click or a hold |
 | `SharedMenu` | One menu for many rows of a list: the row that opens it says what it is about |
 | `Dropdown` | One of several values, with groups, notes and previews; `look`: `pill`, `field`, `card` 40 in a chat card, `bare`, `heading` (the month and year above a calendar). `start` is an icon before the words; with `onClear` the pick can be taken back; `opensAt` says where a long list starts when nothing is picked. `focusAfterPick` names what takes the focus after a pick. Its rows are built when it opens. The phone apps draw their own list |
-| `TimePicker` | A time of day, one every `step` minutes from `min` to `max`; it opens near now |
+| `TimePicker` | A time of day, one every `step` minutes from `min` to `max`; it opens near now. With `onClear` it can be emptied again |
 | `NumberField` | A small number with a step down and up beside it; 40, 44 on touch |
 | `WeekdayPicker` | Any of the seven days |
 | `Popover` | A small card at a button, with anything in it |
@@ -99,8 +99,9 @@ Each takes a `size` in px, except `FileKindIcon`, always 24, and `WorkingTimer`,
 | `BotAvatar` | A bot: its Tako, or its own picture. `animated={false}` in a list. `LazyMenuAvatar` draws it only when its row of a long menu comes into view |
 | `BotName`, `BotsCounted` | A bot named in a line of words: its face right before its name, or a stack of up to four faces before "5 bots". The face keeps the line's height, stands still, and gets a white edge in the person's bubble. Both in `tako/BotName` |
 | `TakoAvatar` | A Tako that is no bot's; `TakoPicture` is one that stands still, for an empty page or a head |
+| `PictureMark` | A small round mark at the lower right corner of a picture that can be changed, only drawn; `className` gives its size and place |
 | `UserFace`, `InitialsAvatar` | A person: their photo or their drawn face; two letters where there is neither |
-| `Icon` | An icon by its `name`, 16 by itself; `variant="filled"`. `Notice`, `EmptyNote` and the rows take the same names as their `icon`; `SwitchRow` and `NoticeCard` take a drawing from `@/icons` itself, `Button` and `Menu` anything drawn |
+| `Icon` | An icon by its `name`, 16 by itself; `variant="filled"`. `Notice` and the rows take the same names as their `icon`; `SwitchRow` and `NoticeCard` take a drawing from `@/icons` itself, `Button` and `Menu` anything drawn |
 | `ServiceTile`, `TileStack` | An app's logo on its tile, or its first letter; several that overlap, with "+2" for the rest |
 | `FileKindIcon` | What kind of file a `name` is |
 | `InstanceProviderMark` | The mark of an AI service; `subtle` in a list: fainter until the mouse or the keyboard is on its row, which has the class `group` |
@@ -136,7 +137,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 
 | Part | For |
 |---|---|
-| `EmptyNote` | Nothing here yet: one line, one hint, at most one button; without a `title` one quiet line. `look="page"` for a phone's page that is empty altogether; above the words a Tako (`tako`), a small `icon`, or a `picture` of your own. `Gone` is the same line for a page whose thing is no longer there |
+| `EmptyNote` | Nothing here yet: one line, one hint, at most one button; without a `title` one quiet line. `look="page"` for a phone's page that is empty altogether; above the words a Tako (`tako`) or a `picture` of your own. `Gone` is the same line for a page whose thing is no longer there |
 | `LoadFailed` | It could not be loaded, with Try again. Never leave such a place silent |
 | `PageNotLoaded` | The same for a whole list or page that has nothing else to show |
 | `UntilLoaded` | A row that holds the place of an answer and turns into `LoadFailed` |

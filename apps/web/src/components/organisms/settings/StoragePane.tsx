@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 
 import { ChevronDown, ChevronRight } from "@/icons";
-import { botBytes, filesKey, formatSize, isSized, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
+import { botBytes, filesKey, isSized, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
+import { formatBytes } from "@/lib/format-bytes";
 import { cn } from "@/lib/cn";
 import { isAsking, partAge } from "@/lib/device-parts";
 import { activeLocale, t } from "@/lib/i18n";
@@ -56,7 +57,7 @@ function refusalLine(error: Error, botName: string | undefined): string | undefi
 function Size({ bytes, quiet = false }: { bytes: number | undefined; quiet?: boolean }) {
   return (
     <span data-storage-size="" className={cn(sizeCls, bytes === undefined || quiet ? "text-ink-secondary" : "text-ink")}>
-      {bytes === undefined ? t("storage.measuring") : formatSize(bytes)}
+      {bytes === undefined ? t("storage.measuring") : formatBytes(bytes)}
     </span>
   );
 }
@@ -87,13 +88,13 @@ function WhatGoes({ target }: { target: Target }) {
             {contents.items.map((item) => (
               <li key={item.name} className="flex items-center gap-3 px-2 py-1 text-ink">
                 <span className="min-w-0 flex-1 truncate" title={item.name}>{item.folder ? `${item.name}/` : item.name}</span>
-                <span className="shrink-0 tabular-nums">{formatSize(item.bytes)}</span>
+                <span className="shrink-0 tabular-nums">{formatBytes(item.bytes)}</span>
               </li>
             ))}
             {contents.otherCount > 0 && (
               <li className="flex items-center gap-3 px-2 py-1 text-ink">
                 <span className="min-w-0 flex-1">{contents.otherCount === 1 ? t("storage.confirm.other.one") : t("storage.confirm.other", { count: contents.otherCount })}</span>
-                <span className="shrink-0 tabular-nums">{formatSize(contents.otherBytes)}</span>
+                <span className="shrink-0 tabular-nums">{formatBytes(contents.otherBytes)}</span>
               </li>
             )}
           </ul>
@@ -214,7 +215,7 @@ function BotFilesPage() {
   const clean = async ({ bot, chat }: Target) => {
     setFreed("");
     const cleaned = await folders.clean(bot, chat.chatId).catch(() => null);
-    if (cleaned) setFreed(t("storage.clean.done", { size: formatSize(cleaned.freedBytes) }));
+    if (cleaned) setFreed(t("storage.clean.done", { size: formatBytes(cleaned.freedBytes) }));
   };
 
   const status = <p role="status" data-storage-status="" className="sr-only">{freed}</p>;
@@ -229,7 +230,7 @@ function BotFilesPage() {
   const severalDevices = report?.missingDevices !== undefined;
   const totalBytes = bots.reduce((sum, bot) => sum + botBytes(bot), 0);
   const biggest = Math.max(1, ...bots.map(botBytes));
-  const askedSize = formatSize(asked?.target.chat.contents?.bytes ?? 0);
+  const askedSize = formatBytes(asked?.target.chat.contents?.bytes ?? 0);
 
   return (
     <>
@@ -238,7 +239,7 @@ function BotFilesPage() {
           {!report ? <p role="status" className="m-0 text-label leading-8 text-ink-secondary">{t("storage.loading")}</p> : (
             <div aria-busy={report.measuring || asking} className="flex items-center gap-2">
               <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                <span data-storage-total="" className="min-w-30 text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
+                <span data-storage-total="" className="min-w-30 text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatBytes(totalBytes)}</span>
                 <span className="text-label text-ink-secondary">{report.measuring || asking ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
               </p>
               {reveal && report.bots.length > 0 && <Button size="row" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</Button>}

@@ -55,7 +55,7 @@ describe("the purchase card", () => {
   it("shows the whole order and goes ahead only on Confirm purchase", () => {
     const { button } = pendingView(card({ purchase }));
     const text = container.textContent ?? "";
-    for (const part of ["Confirm purchase", "Acme Kitchen", "2 ×", "Electric kettle", "$40.00", "Shipping", "$5.00", "Total", "$85.00", "Visa •••• 4242", "1 Main St, Springfield", "Fri, Nov 21"]) expect(text).toContain(part);
+    for (const part of ["Order at Acme Kitchen", "2 ×", "Electric kettle", "$40.00", "Shipping", "$5.00", "Total", "$85.00", "Visa •••• 4242", "1 Main St, Springfield", "Arrives Fri, Nov 21"]) expect(text).toContain(part);
     expect(button("Always allow")).toBeUndefined();
     act(() => button("Cancel")!.click());
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: "decideRequest", requestId: "r1", behavior: "deny" }));
@@ -251,7 +251,7 @@ describe("what an email card shows beside its text", () => {
   it("keeps Cc, Bcc and the files in sight while the person edits", () => {
     const button = draw(card({ title: "Send this email?", email: whole, outboundRequest }));
     const shown = () => `${container.textContent} ${[...container.querySelectorAll("input")].map((field) => field.value).join(" ")}`;
-    const parts = ["Cc", "lee@example.com", "Bcc", "boss@example.com", "Files", "plan.pdf", "2.0 KB"];
+    const parts = ["Cc", "lee@example.com", "Bcc", "boss@example.com", "Files", "plan.pdf", "2 KB"];
     for (const part of parts) expect(shown()).toContain(part);
     act(() => button("Edit")!.click());
     for (const part of parts) expect(shown(), "editing").toContain(part);

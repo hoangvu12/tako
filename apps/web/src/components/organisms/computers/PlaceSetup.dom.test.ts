@@ -40,7 +40,7 @@ it("a server of one's own is installed from this app's release, kept running on 
   vi.stubGlobal("takoDesktop", { workspaces, app: { version: "1.0.1", ownPage: true } });
   const onClose = vi.fn();
   await act(async () => { root.render(createElement(PlaceSetup, { onClose })); });
-  expect([...document.querySelectorAll("[data-setup-command]")].map((line) => line.textContent)).toEqual([
+  expect([...document.querySelectorAll("[data-copy-text]")].map((line) => line.textContent)).toEqual([
     `npm install -g ${RELEASES_PAGE}/download/v1.0.1/tako-1.0.1.tgz`,
     "tako service install --tailscale",
     "tako pair --label desktop",
@@ -129,6 +129,6 @@ it("the no-bots dialog shows once per place and closes on not now, Escape or a c
 it("a browser with no way to add a server says where to do it instead of an empty page (bug report dr-s489q74m7b)", async () => {
   vi.stubGlobal("takoDesktop", undefined);
   await act(async () => { root.render(createElement(OwnServerSetup, { inline: true, onClose: vi.fn() })); });
-  expect(q("[data-setup-command]")).toBeNull();
+  expect(q("[data-copy-text]")).toBeNull();
   expect(q("[data-setup-method=none]")?.textContent).toBe("Add a server of your own from the desktop app on your computer.");
 });

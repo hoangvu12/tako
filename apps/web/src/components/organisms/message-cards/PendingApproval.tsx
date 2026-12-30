@@ -24,7 +24,7 @@ import { SettingRows, SettingsTitle } from "./SettingsChangeCard";
 import { askFirstLine } from "@/lib/ask-first";
 import { waitsAsEmail } from "@/lib/script-list";
 import { RUN_COMMAND_TOOL } from "../../../../../../packages/shared/ask-first";
-import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
+import { EmailProblemLine, orderTitle, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
 import { ScriptCard } from "./ScriptCard";
 import { RuleOnOpenCard } from "./AnsweredBar";
@@ -123,7 +123,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   const outbound = card ? outboundSummary(card) : undefined;
   const ask = yourComputerAsk(card, botName ?? t("approval.someone"));
   const detail = pending.detail.trim();
-  if (card?.purchase) return { line: t("purchase.title"), detail: "" };
+  if (card?.purchase) return { line: orderTitle(card.purchase), detail: "" };
   if (card?.outboundRequest?.purchase) return { line: t("purchase.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (card?.waits) return { line: t("emailReview.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
@@ -212,7 +212,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
         {summary && <p dir="auto" className="break-words text-body text-ink-secondary">{summary}</p>}
       </div>
       {settings && <div className="px-4 pb-1.5 pt-2"><SettingRows change={settings} /></div>}
-      {purchase && <div className="px-4 pt-2"><PurchaseSummaryView purchase={purchase} /></div>}
+      {purchase && <div className="px-4 pb-1.5 pt-2"><PurchaseSummaryView purchase={purchase} /></div>}
       {problem && <div className="px-4 pt-3"><EmailProblemLine problem={problem} /></div>}
       {(inline || heldNote || open) && (
         <div className="space-y-2 p-4">
