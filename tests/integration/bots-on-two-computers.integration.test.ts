@@ -9,34 +9,39 @@ const network = new HomeNetwork();
 const desk = takoForThisFile({ permissionMode: "full", standsIn: network });
 const attic = takoForThisFile({ permissionMode: "full", standsIn: network });
 
-mappedTest("T-D10", ["D7.9"], async (step) => {
+const makesTwoWhoWrite = async (here: string, there: string) => {
   const receipts: string[] = [];
-  const ute: WireBot = await attic.person.makesBot("Ute", {
+  const ute: WireBot = await attic.person.makesBot(there, {
     "Count what is on the list": async (turn) => {
       const hasTheList = (await attic.placesWith("Four red chairs")).some((place) => place.includes("from-bots"));
       await turn.uses("message_bot", { bot: rob.id, message: hasTheList ? "Four chairs, from the list" : "There was no list", act: true });
-      return "I told Rob.";
+      return "I told them.";
     },
     "Lock the door": async (turn) => {
       await turn.uses("message_bot", { bot: rob.id, message: "The door is locked", act: true });
       return "I locked it.";
     },
   });
-  const rob: WireBot = await desk.person.makesBot("Rob", {
+  const rob: WireBot = await desk.person.makesBot(here, {
     "Have Ute count": async (turn) => {
       const list = /(\/\S+chairs\.txt)/.exec(await turn.uses("shell_run_command", { command: `echo "Four red chairs" > chairs.txt; echo "$PWD/chairs.txt"` }))![1];
-      receipts.push(await turn.uses("message_bot", { bot: "Ute", message: "Count what is on the list", act: true, files: [list] }));
+      receipts.push(await turn.uses("message_bot", { bot: there, message: "Count what is on the list", act: true, files: [list] }));
       return "I asked Ute.";
     },
     "Four chairs, from the list": async () => "Ute found four chairs.",
     "There was no list": async () => "The list got lost.",
     "Have the door locked": async (turn) => {
-      receipts.push(await turn.uses("message_bot", { bot: "Ute", message: "Lock the door", act: true }));
-      return "Ute hears of it later.";
+      receipts.push(await turn.uses("message_bot", { bot: there, message: "Lock the door", act: true }));
+      return "They hear of it later.";
     },
-    "The door is locked": async () => "Ute locked the door.",
+    "The door is locked": async () => "It is locked now.",
   });
   await Promise.all([desk.person.seesTheBotOfAnotherComputer(ute), attic.person.seesTheBotOfAnotherComputer(rob)]);
+  return { ute, rob, receipts };
+};
+
+mappedTest("T-D10", ["D7.9-with-a-file"], async (step) => {
+  const { rob, receipts } = await makesTwoWhoWrite("Rob", "Ute");
 
   await step("A message and its file reach a bot on another computer, and the answer comes back once", async () => {
     await desk.person.writes(rob, "Have Ute count");
@@ -44,19 +49,22 @@ mappedTest("T-D10", ["D7.9"], async (step) => {
     expect(receipts.at(-1)).toContain("delivered");
     await desk.person.seesHowAMessageStands(rob, "answered");
   });
+});
+
+mappedTest("T-D10", ["D7.9-while-that-computer-is-off"], async (step) => {
+  const { rob: tom, ute: ida, receipts } = await makesTwoWhoWrite("Tom", "Ida");
 
   await step("While that computer is off the message waits and the bot that wrote it hears so, and it arrives once when the computer is on again", async () => {
-    await attic.person.seesTheEndOfTheTurn(ute, "I told Rob.");
     await attic.isSwitchedOff();
-    await desk.person.writes(rob, "Have the door locked");
-    await desk.person.seesTheEndOfTheTurn(rob, "Ute hears of it later.");
+    await desk.person.writes(tom, "Have the door locked");
+    await desk.person.seesTheEndOfTheTurn(tom, "They hear of it later.");
     expect(receipts.at(-1)).toContain("waiting");
-    await desk.person.seesHowAMessageStands(rob, "waiting");
+    await desk.person.seesHowAMessageStands(tom, "waiting");
     await attic.isSwitchedOn();
-    await desk.person.sees(rob, "Ute locked the door.");
-    await desk.person.seesHowAMessageStands(rob, "answered");
-    expect((await attic.person.chatWith(ute)).filter(({ peerAsk, role }) => role === "user" && peerAsk?.botId === rob.id)).toHaveLength(2);
-    expect(await desk.person.hasHeard(rob, "Ute locked the door.")).toHaveLength(1);
+    await desk.person.sees(tom, "It is locked now.");
+    await desk.person.seesHowAMessageStands(tom, "answered");
+    expect((await attic.person.chatWith(ida)).filter(({ peerAsk, role }) => role === "user" && peerAsk?.botId === tom.id)).toHaveLength(1);
+    expect(await desk.person.hasHeard(tom, "It is locked now.")).toHaveLength(1);
   });
 });
 

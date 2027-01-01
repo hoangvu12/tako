@@ -270,6 +270,10 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   Within a moment after the voice has spoken Tako takes what it hears for an echo: `await service.hasFallenSilent()` first. Give a
   bot that is called an answer for the last message that Tako asks for after a call. A red test leaves its call open and the
   next ones are then refused: read the first.
+- **Let messages wait.** `page.sends(bot, text, sendId, "queue")` puts a line in the queue, `person.seesWaiting(bot)` reads the queue
+  and `person.takesBack(bot, line)` deletes one.
+- **Prepare before the test.** The second argument of `takoForThisFile` runs once before the tests of the file and does not count
+  in their seconds. What the test is about (the restart, the update) stays in the test.
 - **Give a bot a goal.** `person.setsAGoal(bot, text)`, and `await person.seesTheGoalEnd(bot, "completed")` gives its card.
 - **Be a script.** `await tako.runsAScript("run", bot.name, words)` starts the `tako` command and gives its exit code and what it
   said. `send` without `--thread` writes into the newest chat of the bot.

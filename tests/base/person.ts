@@ -18,6 +18,7 @@ import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
 
 const NEWEST_WELCOME = 1_000, LOOKS_AGAIN_AFTER_MS = 50, A_SECOND_MS = 1_000, A_MINUTE_MS = 60_000, WHOLE_CHAT = 500;
 
+interface Waiting { queueId: string; text: string }
 export interface Every { day: string; timeZone: string }
 interface Routine { id: string; name: string; nextRunAt: number; wakeAt?: number }
 interface Run { routineName: string; status: string }
@@ -447,6 +448,15 @@ export class Person {
   async addsToTheWork(bot: WireBot, text: string): Promise<void> {
     const { queueId } = await this.asks<{ queueId: string }>("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text, followUp: "queue" });
     await this.asks("POST", `/api/bots/${bot.id}/queue/${queueId}/steer`, { threadId: bot.threadId });
+  }
+
+  async seesWaiting(bot: WireBot): Promise<Waiting[]> {
+    const { botQueuedMessages } = await this.asks<{ botQueuedMessages: Record<string, Waiting[]> }>("GET", "/api/bots?messages=0");
+    return botQueuedMessages[bot.threadId] ?? [];
+  }
+
+  async takesBack(bot: WireBot, { queueId }: Waiting): Promise<void> {
+    await this.asks("DELETE", `/api/bots/${bot.id}/queue/${queueId}`, { threadId: bot.threadId });
   }
 
   async setsAGoal(bot: WireBot, goal: string): Promise<void> {

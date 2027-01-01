@@ -26,9 +26,11 @@ export const MAP = {
     says: "A routine asked for in the chat, tested, changed and run from its page",
     code: ["apps/web/src/components/organisms/routines", "apps/web/src/lib/routine", "apps/web/src/lib/automations", "apps/server/dry-run", ...ROUTINES],
     cases: {
-      "F1.6": [
+      "F1.6-test": [
         "A routine asked for in the chat has a page of its own",
         "Test reads, and sends or changes nothing",
+      ],
+      "F1.6-run": [
         "Run now does the work, and the run stands under Recent runs",
         "The changed time stays",
       ],
@@ -192,6 +194,9 @@ export const MAP = {
         "So are words added while it writes the end of that answer",
         "Each answer comes once, and then the bot is done",
       ],
+      "A5.2": [
+        "One waiting message is taken back and one is written anew: also after a restart only the two that are left are done, in order, each once",
+      ],
       "A5.3": [
         "Words that are to wait stand in the queue, and not yet in the chat",
         "Send now gives all of them to the bot in the work it is doing, in the order typed",
@@ -300,8 +305,8 @@ export const MAP = {
     says: "Bots on two computers write to each other",
     code: ["apps/server/host/bot-messages.ts", "apps/server/host/bot-message-arrival.ts", "apps/server/host/job-files.ts", "apps/server/device-link"],
     cases: {
-      "D7.9": [
-        "A message and its file reach a bot on another computer, and the answer comes back once",
+      "D7.9-with-a-file": ["A message and its file reach a bot on another computer, and the answer comes back once"],
+      "D7.9-while-that-computer-is-off": [
         "While that computer is off the message waits and the bot that wrote it hears so, and it arrives once when the computer is on again",
       ],
       "D7.12": ["Stopping the first bot also stops what it asked of a bot on another computer"],

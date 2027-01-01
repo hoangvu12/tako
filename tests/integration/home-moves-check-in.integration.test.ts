@@ -7,10 +7,8 @@ import { takoForThisFile } from "../base/tako.ts";
 const at = (time: string) => Date.parse(`2030-05-06T${time}:00Z`);
 const network = new HomeNetwork();
 const desk = takoForThisFile({ permissionMode: "full", standsIn: network, startsAt: at("11:59") });
-const attic = takoForThisFile({ permissionMode: "full", standsIn: network, startsAt: at("11:59") });
-
-mappedTest("T-N3", ["N2.2-check-in"], async (step) => {
-  const came: string[] = [], aboutThePlants = "Your plants are dry.";
+const came: string[] = [], aboutThePlants = "Your plants are dry.";
+const attic = takoForThisFile({ permissionMode: "full", standsIn: network, startsAt: at("11:59") }, async () => {
   await desk.person.makesThisComputerHome();
   await attic.person.seesHomeOnAnotherComputer();
   await attic.person.seesTheMainBotOn("another computer");
@@ -23,7 +21,9 @@ mappedTest("T-N3", ["N2.2-check-in"], async (step) => {
   const basil = await attic.person.makesBot("Basil", { "plants look dry": async () => "Give them water." });
   await attic.person.writes(basil, "My plants look dry");
   await attic.person.sees(basil, "Give them water.");
+});
 
+mappedTest("T-N3", ["N2.2-check-in"], async (step) => {
   await step("After Home moves and the check-in is switched on there, it comes from the new Home, once though the old one is still on", async () => {
     await attic.person.makesThisComputerHome();
     const mainBotNow = await attic.person.seesTheMainBotOn("this computer");

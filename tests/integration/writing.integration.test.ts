@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vite-plus/test";
 import type { WireBot } from "../../packages/shared/wire.ts";
+import { GetsStuck } from "../base/gets-stuck.ts";
 import { mappedTest } from "../base/mapped-test.ts";
 import { takoForThisFile } from "../base/tako.ts";
 import { withinTimeLeft } from "../base/time-left.ts";
@@ -74,28 +75,57 @@ mappedTest("T-A6", ["A5.3"], async (step) => {
   });
   const page = await person.opensAPretendPage();
   const wordsOfThePerson = async () => (await person.chatWith(mia)).filter(({ role, kind }) => role === "user" && kind === "text").map(({ text }) => text);
-  const waiting = async () => (await person.asks<{ botQueuedMessages: Record<string, { queueId: string; text: string }[]> }>("GET", "/api/bots?messages=0")).botQueuedMessages[mia.threadId] ?? [];
 
   await step("Words that are to wait stand in the queue, and not yet in the chat", async () => {
     await person.writes(mia, "Water the garden");
     await withinTimeLeft("the bot works", isWorking.promise);
     await page.sends(mia, "Roses first", randomUUID(), "queue");
     await page.sends(mia, "Tomatoes too", randomUUID(), "queue");
-    expect((await waiting()).map(({ text }) => text)).toEqual(["Roses first", "Tomatoes too"]);
+    expect((await person.seesWaiting(mia)).map(({ text }) => text)).toEqual(["Roses first", "Tomatoes too"]);
     expect(await wordsOfThePerson()).toEqual(["Water the garden"]);
   });
   await step("Send now gives all of them to the bot in the work it is doing, in the order typed", async () => {
-    const [first] = await waiting();
+    const [first] = await person.seesWaiting(mia);
     await person.asks("POST", `/api/bots/${mia.id}/queue/${first!.queueId}/steer`, { threadId: mia.threadId });
     wordsAreSentNow.resolve();
     await person.sees(mia, "The garden is watered.");
     expect(heardInThisWork).toMatch(/Roses first[^]*Tomatoes too/);
   });
   await step("Each stands in the chat once, and nothing waits or is answered a second time", async () => {
-    expect(await waiting()).toEqual([]);
+    expect(await person.seesWaiting(mia)).toEqual([]);
     await person.writes(mia, "Thank you");
     await person.sees(mia, "Any time.");
     expect(await wordsOfThePerson()).toEqual(["Water the garden", "Roses first", "Tomatoes too", "Thank you"]);
     expect(await person.hasHeard(mia, "The tomatoes came later.")).toEqual([]);
+  });
+});
+
+mappedTest("T-A6", ["A5.2"], async (step) => {
+  const { person } = tako, tidying = new GetsStuck("the tidying"), heard: string[] = [];
+  const buys = async (turn: { heard: string }) => { heard.push(turn.heard); return "Bought."; };
+  const mia = await person.makesBot("Mia", {
+    "Tidy the desk": async () => { await tidying.theFirstTime(); return "The desk is tidy."; },
+    "Buy nails": buys,
+    "Buy glue": buys,
+    "Buy rope": buys,
+    "Buy paint": buys,
+    "Thank you": async () => "Any time.",
+  });
+  const page = await person.opensAPretendPage();
+  await person.writes(mia, "Tidy the desk");
+  await tidying.isInTheMiddle();
+  for (const words of ["Buy rope", "Buy nails", "Buy paint"]) await page.sends(mia, words, randomUUID(), "queue");
+  const [rope, , paint] = await person.seesWaiting(mia);
+  await person.takesBack(mia, rope!);
+  await person.takesBack(mia, paint!);
+  await page.sends(mia, "Buy glue", randomUUID(), "queue");
+
+  await step("One waiting message is taken back and one is written anew: also after a restart only the two that are left are done, in order, each once", async () => {
+    await tako.isSwitchedOffAndOn();
+    await person.sees(mia, "Bought.");
+    await person.writes(mia, "Thank you");
+    await person.seesTheEndOfTheTurn(mia, "Any time.");
+    expect(heard.join("\n").match(/Buy \w+/g)).toEqual(["Buy nails", "Buy glue"]);
+    expect((await person.chatWith(mia)).filter(({ role, text }) => role === "user" && text?.startsWith("Buy")).map(({ text }) => text)).toEqual(["Buy nails", "Buy glue"]);
   });
 });

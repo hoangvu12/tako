@@ -8,13 +8,28 @@ import { takoForThisFile } from "../base/tako.ts";
 const PASSWORD = "a long pretend password", OLD_KEY = "sk-pretend-of-the-old-computer", NEW_KEY = "sk-pretend-of-the-new-computer";
 const PICTURE = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 const COMES_ALONG = ["profile", "language", "threads", "features", "browserProfiles"];
-const oldComputer = takoForThisFile({ permissionMode: "full" }), newComputer = takoForThisFile({ permissionMode: "full" });
 const answers: Answers = { "Look at my cat": async () => "What a lovely cat.", "Good morning": async () => "Good morning, Ada." };
 
 type Settings = Record<string, unknown>;
 const settingsOf = async (person: Person) => await person.asks<Settings>("GET", "/api/config");
 const namesOf = async (person: Person) => (await person.asks<{ bots: WireBot[] }>("GET", "/api/bots")).bots.map(({ name }) => name).toSorted();
 const factsOf = async (person: Person, bot: WireBot) => (await person.asks<{ facts: { text: string }[] }>("GET", `/api/bots/${bot.id}/library`)).facts.map(({ text }) => text);
+
+let mia: WireBot, settingsHere: Settings;
+const oldComputer = takoForThisFile({ permissionMode: "full" }), newComputer = takoForThisFile({ permissionMode: "full" }, async ({ person: here }) => {
+  const { person: there } = oldComputer;
+  mia = await there.makesBot("Mia", answers, await there.connectsTheirOwnAi(oldComputer.webAi.address, OLD_KEY));
+  await there.asks("PATCH", "/api/config", { profile: { aboutMe: "I live in Porto." }, language: "de" });
+  await there.choosesMode("supervised");
+  await there.addsRule("askFirst", "Writing to my landlord");
+  await there.sendsAPicture(mia, PICTURE, "Look at my cat");
+  await there.seesTheEndOfTheTurn(mia, "What a lovely cat.");
+  await there.asks("POST", `/api/bots/${mia.id}/library/facts`, { type: "behavior", fact: "Tea is at five." });
+  await there.makesRoutine(mia, "news", "Good morning", { day: "8:00", timeZone: "UTC" });
+  await there.asks("POST", "/api/webhooks", { name: "door", botId: mia.id, prompt: "Good morning" });
+  await here.makesBot("Zoe", answers, await here.connectsTheirOwnAi(newComputer.webAi.address, NEW_KEY));
+  settingsHere = await settingsOf(here);
+});
 
 mappedTest("T-S3", ["S2.2"], async (step) => {
   const { person } = newComputer;
@@ -35,17 +50,6 @@ mappedTest("T-S3", ["S2.2"], async (step) => {
 
 mappedTest("T-S3", ["S2.1"], async (step) => {
   const { person: there } = oldComputer, { person: here } = newComputer;
-  const mia = await there.makesBot("Mia", answers, await there.connectsTheirOwnAi(oldComputer.webAi.address, OLD_KEY));
-  await there.asks("PATCH", "/api/config", { profile: { aboutMe: "I live in Porto." }, language: "de" });
-  await there.choosesMode("supervised");
-  await there.addsRule("askFirst", "Writing to my landlord");
-  await there.sendsAPicture(mia, PICTURE, "Look at my cat");
-  await there.seesTheEndOfTheTurn(mia, "What a lovely cat.");
-  await there.asks("POST", `/api/bots/${mia.id}/library/facts`, { type: "behavior", fact: "Tea is at five." });
-  await there.makesRoutine(mia, "news", "Good morning", { day: "8:00", timeZone: "UTC" });
-  await there.asks("POST", "/api/webhooks", { name: "door", botId: mia.id, prompt: "Good morning" });
-  await here.makesBot("Zoe", answers, await here.connectsTheirOwnAi(newComputer.webAi.address, NEW_KEY));
-  const settingsHere = await settingsOf(here);
   await here.bringsBack(await there.makesABackup(PASSWORD));
   await newComputer.isSwitchedOffAndOn();
 
