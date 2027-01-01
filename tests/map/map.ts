@@ -705,10 +705,8 @@ export const MAP = {
         "Changed on both computers while they can't reach each other, a setting is on both what it was changed to last",
         "What lost can still be fetched, and then stands on both",
       ],
-      "N3.2": [
-        "A computer with a damaged list of logins takes none from the other one, and keeps the damaged file when a new login is saved",
-        "One that lost its file of settings undoes nothing that was changed meanwhile",
-      ],
+      "N3.2-damaged": ["A computer with a damaged list of logins takes none from the other one, and keeps the damaged file when a new login is saved"],
+      "N3.2-lost": ["A computer that lost its file of settings undoes nothing that was changed meanwhile"],
       "N3.2-home-away": ["While Home is away, a message to a bot that needs a key from there waits, and goes out by itself afterwards"],
     },
   },

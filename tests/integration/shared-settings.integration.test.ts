@@ -45,12 +45,11 @@ mappedTest("T-N4", ["N3.1"], async (step) => {
   });
 });
 
-mappedTest("T-N4", ["N3.2"], async (step) => {
+mappedTest("T-N4", ["N3.2-damaged"], async (step) => {
   const { person } = desk, damaged = "these are no logins any more";
   await theDeskIsHome();
   await person.savesLogin("bank.localhost", "ada", "plum-tree-7", []);
-  const atticHas = async (sites: string[]) => await attic.person.findsOut(`the attic has ${sites.join(" and ")}`, async () => expect(await attic.person.logins()).toEqual(sites));
-  await atticHas(["bank.localhost"]);
+  await attic.person.findsOut("the attic has the login", async () => expect(await attic.person.logins()).toEqual(["bank.localhost"]));
 
   await step("A computer with a damaged list of logins takes none from the other one, and keeps the damaged file when a new login is saved", async () => {
     await attic.isSwitchedOffAndOn(() => attic.spoilsItsFileOfLogins(damaged));
@@ -62,7 +61,15 @@ mappedTest("T-N4", ["N3.2"], async (step) => {
     await person.findsOut("the desk has the new login too", async () => expect(await person.logins()).toEqual(["bank.localhost", "shop.localhost"]));
     expect(attic.filesWith(damaged)).toHaveLength(1);
   });
-  await step("One that lost its file of settings undoes nothing that was changed meanwhile", async () => {
+});
+
+mappedTest("T-N4", ["N3.2-lost"], async (step) => {
+  await theDeskIsHome();
+  await callsThem(desk, "Ada");
+  await speaks(desk, "de");
+  await bothShow("Ada", "de");
+
+  await step("A computer that lost its file of settings undoes nothing that was changed meanwhile", async () => {
     await attic.isSwitchedOffAndOn(async () => {
       attic.losesItsFileOfSettings();
       await callsThem(desk, "Ada, still here");
