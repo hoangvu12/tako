@@ -324,9 +324,21 @@ export class Tako {
   }
 
   async hasAClaudeAccount(name: string): Promise<AiAccount> {
+    const { account, folder } = await this.#addsAClaudeAccount(name);
+    this.claudeAccounts.signsIn(name, folder);
+    return account;
+  }
+
+  async hasAClaudeAccountNotSignedInYet(name: string): Promise<AiAccount> {
+    const { account, folder } = await this.#addsAClaudeAccount(name);
+    this.claudeAccounts.isNotSignedInYet(name, folder);
+    await this.person.looksAtTheModelsOf(account.id);
+    return account;
+  }
+
+  async #addsAClaudeAccount(name: string): Promise<{ account: AiAccount; folder: string }> {
     const { instanceId, instances } = await this.person.asks<{ instanceId: string; instances: { instanceId: string; claudeAccount?: { configDir: string } }[] }>("POST", "/api/instances/claude-accounts", { displayName: name });
-    this.claudeAccounts.signsIn(name, instances.find((one) => one.instanceId === instanceId)!.claudeAccount!.configDir);
-    return { id: instanceId };
+    return { account: { id: instanceId }, folder: instances.find((one) => one.instanceId === instanceId)!.claudeAccount!.configDir };
   }
 
   async connects(mailbox: PretendMailbox): Promise<void> {
@@ -420,13 +432,14 @@ function startsTodaysVersionOnce(): void {
   beforeAll(() => tako.ends());
 }
 
-export function takoForThisFile(settings: TakoSettings): Tako {
+export function takoForThisFile(settings: TakoSettings, isMadeReady?: (tako: Tako) => Promise<void>): Tako {
   const tako = new Tako(settings);
   if (settings.startsAs) startsTodaysVersionOnce();
   if (settings.botsHaveABrowser) beforeAll(startsChromeOnce, LONGEST_FIRST_START_OF_CHROME_MS);
   beforeAll(async () => {
     startTimeLeft();
     await tako.starts();
+    await isMadeReady?.(tako);
   });
   afterAll(() => tako.ends());
   return tako;

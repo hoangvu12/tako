@@ -44,6 +44,7 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Get a server.** `takoForThisFile({ permissionMode, startsAt })` starts one for the file, in an empty folder, and ends it.
   The tests of a file share it and run one after the other, so each makes its own bots. A test that kills Tako or cannot
   live with what another left gets a file of its own. A start costs one to three seconds.
+  A second word, `takoForThisFile(settings, async ({ person }) => …)`, makes ready what has to stand there before the test begins.
 - **Make a bot.** `person.makesBot(name, answers)`. The key is a piece of what the bot hears, the function is what it does:
   `turn.uses(tool, input)` calls one of its tools and gives back what the tool said, the returned text is its answer. When
   several keys fit, the one said last counts. When none fits, the pretend AI refuses and the test goes red at once. A last `"program"` gives the bot the pretend
@@ -167,6 +168,9 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `person.makesBot("Ann", answers, work)`. In a bot's answer `turn.signedInAs` is the account it works with.
   `tako.claudeAccounts.signInRunsOutSoon("work")` lets the pretend Claude program renew that sign-in at its next start, with a
   key that works once, as the real one does.
+- **Let a person connect an AI.** `tako.ai.doesNotKnowTheKey("wrong-key")` lets the pretend company refuse that one key.
+  `await tako.hasAClaudeAccountNotSignedInYet("home")` is an account whose sign-in the test walks through, and
+  `tako.claudeAccounts.codeFor("home")` is the code its page would show; any other code is refused.
 - **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer. A routine's run asks the AI a second time before it
   counts as failed. `person.makesRoutineEvery(5, mia, name, prompt)` comes every five minutes, and `person.notificationsOf(mia)` is what
   the person was told.

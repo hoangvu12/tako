@@ -13,6 +13,7 @@ interface Heard { type: string; uuid?: string; request_id?: string; request?: { 
 
 const VERSION = "2.1.354 (Claude Code)\n";
 const USD_FOR_A_TURN = 1;
+const SIGN_IN_PAGE = "https://claude.com/cai/oauth/authorize?code=true&client_id=pretend";
 const SERVER_OF: Readonly<Record<string, keyof ToolServers>> = { ask_user: "tako", control: "browser", run_app_action: "apps" };
 const NOT_LOGGED_IN = "Not logged in · Please run /login";
 const REFUSED_AS_SIGNED_OUT = [
@@ -139,6 +140,11 @@ export class PretendProgramAi {
     const { words, folder, startedIn, lastLine } = JSON.parse(started.value) as { words: string[]; folder: string; startedIn: string; lastLine: string };
     if (words[0] === "--version") caller.end(VERSION);
     else if (words[0] === "auth" && words[1] === "status") caller.end(JSON.stringify({ loggedIn: this.accounts.isSignedIn(folder), authMethod: "claude.ai", apiProvider: "firstParty" }));
+    else if (words[0] === "auth" && words[1] === "login") {
+      caller.write(`Open this page to sign in: ${SIGN_IN_PAGE}\n`);
+      const { value: code } = await lines.next();
+      caller.end(this.accounts.takesTheCode(folder, code) ? "Login successful\n" : "Invalid authorization code\n");
+    }
     else if (words[0] === "auth" && words[1] === "logout") {
       this.accounts.signsOut(folder);
       caller.end("{}");

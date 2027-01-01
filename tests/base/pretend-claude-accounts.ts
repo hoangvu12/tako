@@ -31,6 +31,24 @@ export class PretendClaudeAccounts {
     saves(folder, this.#newSignIn(account));
   }
 
+  isNotSignedInYet(account: string, folder: string): void {
+    mkdirSync(folder, { recursive: true });
+    this.#folders.set(folder, account);
+    this.#signedOut.add(folder);
+  }
+
+  codeFor(account: string): string {
+    return `pretend-code-of-${account}`;
+  }
+
+  takesTheCode(folder: string, code: string | undefined): boolean {
+    const account = this.#folders.get(folder) ?? THE_COMPUTERS_OWN;
+    if (code !== this.codeFor(account)) return false;
+    this.#signedOut.delete(folder);
+    this.signsIn(account, folder);
+    return true;
+  }
+
   signsOut(folder: string): void {
     rmSync(fileIn(folder), { force: true });
     this.#signedOut.add(folder);

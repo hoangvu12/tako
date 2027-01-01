@@ -91,6 +91,7 @@ export class PretendWebAi {
   readonly #resultOf = new Map<string, TurnOverTheWeb>();
   readonly #server: Server;
   readonly keysUsed: string[] = [];
+  readonly #refusedKeys = new Set<string>();
 
   constructor(ai: PretendAi) {
     this.#ai = ai;
@@ -110,19 +111,25 @@ export class PretendWebAi {
     return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}/v1`;
   }
 
+  doesNotKnowTheKey(key: string): void {
+    this.#refusedKeys.add(key);
+  }
+
   closes(): void {
     this.#server.closeAllConnections();
     this.#server.close();
   }
 
   async #answers(request: IncomingMessage, reply: ServerResponse): Promise<void> {
+    const key = request.headers.authorization?.replace("Bearer ", "") ?? "none";
+    if (this.#refusedKeys.has(key)) return void reply.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "Incorrect API key provided", code: "invalid_api_key" } }));
     if (request.method === "GET") {
       const isModelList = request.url === "/v1/models";
       reply.writeHead(isModelList ? 200 : 404, { "content-type": "application/json" }).end(JSON.stringify(isModelList ? { data: this.#ai.models.map((id) => ({ id })) } : {}));
       return;
     }
     const given = await text(request);
-    this.keysUsed.push(request.headers.authorization?.replace("Bearer ", "") ?? "none");
+    this.keysUsed.push(key);
     this.#ai.everythingGiven += given;
     const { model, stream, messages, tools = [] } = JSON.parse(given) as Asked;
     const newest = wordsOf(messages.at(-1)!);

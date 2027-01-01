@@ -79,41 +79,47 @@ mappedTest("T-I4", ["I2.1"], async (step) => {
   });
 });
 
-mappedTest("T-I4", ["M2.1"], async (step) => {
-  const { person, clock } = tako;
+async function makesLea() {
+  const { person } = tako;
   const library = pretendLibrary();
   await library.opens();
   const lea = await person.makesBot("Lea", {
     "What did I borrow": asksForASignIn(library),
     "Can you see it?": async (turn) => {
       const page = await turn.uses("control", { steps: [{ do: "read" }] });
-      return /Password again|Password/.exec(page)?.[0] ?? "I can't look while you have the browser.";
+      return /Password/.exec(page)?.[0] ?? "I can't look while you have the browser.";
     },
   });
   await person.writes(lea, "What did I borrow");
-  const takesOverAndTypes = async (pageBefore: string, text: string, pageAfter: string) => {
+  const answers = async (answer: string) => {
+    await person.writes(lea, "Can you see it?");
+    await person.sees(lea, answer);
+  };
+  const takesOverAndTypesTheName = async () => {
     const app = await person.opensTheApp();
     await takesOver(app);
-    await types(app, lea, pageBefore, text, pageAfter);
+    await types(app, lea, "Name", "ada", "Password");
+    await answers("I can't look while you have the browser.");
     return app;
   };
-  const answers = async (answer: string, times = 1) => {
-    await person.writes(lea, "Can you see it?");
-    await person.sees(lea, answer, times);
-  };
+  return { takesOverAndTypesTheName, answers };
+}
 
+mappedTest("T-I4", ["M2.1-loses-the-connection"], async (step) => {
+  const { takesOverAndTypesTheName, answers } = await makesLea();
   await step("The person takes over and loses the connection: after a while the bot can go on", async () => {
-    const app = await takesOverAndTypes("Name", "ada", "Password");
-    await answers("I can't look while you have the browser.");
+    const app = await takesOverAndTypesTheName();
     await app.close();
-    await clock.goesOnTo(clock.now() + 3 * MINUTE, { mayCallsStayOpen: true });
+    await tako.clock.goesOnTo(tako.clock.now() + 3 * MINUTE, { mayCallsStayOpen: true });
     await answers("Password");
   });
+});
 
+mappedTest("T-I4", ["M2.1-walks-away"], async (step) => {
+  const { takesOverAndTypesTheName, answers } = await makesLea();
   await step("The person takes over and walks away: after a while the bot can go on", async () => {
-    await takesOverAndTypes("Password", "wrong", "Password again");
-    await answers("I can't look while you have the browser.", 2);
-    await clock.goesOnTo(clock.now() + 6 * MINUTE, { mayCallsStayOpen: true });
-    await answers("Password again");
+    await takesOverAndTypesTheName();
+    await tako.clock.goesOnTo(tako.clock.now() + 6 * MINUTE, { mayCallsStayOpen: true });
+    await answers("Password");
   });
 });

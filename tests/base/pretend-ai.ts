@@ -31,6 +31,8 @@ const SIDE_REQUESTS: Readonly<Record<string, string>> = {
   "You write the answer options for the first message of a new bot": JSON.stringify(["Sort my morning letters", "Find a quiet cafe", "Compare two train tickets", "Draft a birthday card", "Check the garden weather"]),
   "You write one short chat message for": "SKIP",
   "The conversation so far, oldest first": "",
+  "Write a context checkpoint of this conversation": "## Goal\nnone",
+  "Say ok.": "ok",
 };
 const CHECK_OF_A_STEP = "You check one step that a person's assistant bot is about to take";
 const LAST_ASKED = 10, LINE_LENGTH = 300;

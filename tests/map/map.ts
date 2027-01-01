@@ -850,7 +850,8 @@ export const MAP = {
     ],
     cases: {
       "I2.1": ["While the person types, the bot sees nothing of the page and does nothing there", "After Done the bot goes on by itself, signed in"],
-      "M2.1": ["The person takes over and loses the connection: after a while the bot can go on", "The person takes over and walks away: after a while the bot can go on"],
+      "M2.1-loses-the-connection": ["The person takes over and loses the connection: after a while the bot can go on"],
+      "M2.1-walks-away": ["The person takes over and walks away: after a while the bot can go on"],
     },
   },
   "T-I6": {
@@ -912,6 +913,100 @@ export const MAP = {
       ],
       "S2.2": ["A wrong password or a damaged file changes nothing"],
       "S2.2-power-cut": ["After a power cut in the middle there is one complete version, the old one or the new one"],
+    },
+  },
+  "T-C1": {
+    says: "Two conversations with one bot stay apart",
+    code: ["apps/server/routes/tasks.ts", "apps/server/main-thread.ts", "apps/server/store.ts"],
+    cases: {
+      "C1.1": ["A bot works in two chats at the same time, and each answer lands in its own", "What was said in one the bot is not given in the other"],
+    },
+  },
+  "T-C2": {
+    says: "Conversations are deleted",
+    code: ["apps/server/routes/tasks.ts", "apps/server/routes/bulk-delete.ts", "apps/server/store.ts", "apps/server/message-db.ts"],
+    cases: {
+      "C1.2": [
+        "Deleted, a conversation is gone with all that was said and sent in it, and the others stay",
+        "One in which the bot works stays, also when all are deleted, and the person is told which one",
+      ],
+    },
+  },
+  "T-C4": {
+    says: "A bot hands work to a thread",
+    code: ["apps/server/host/thread-results.ts", "apps/server/routes/internal-threads.ts", "apps/server/thread-result-log.ts", "apps/server/drivers/agents-thread-tools.ts"],
+    cases: {
+      "C3.1": ["While a thread works on its own, the bot answers the person", "Its result comes back once, and the bot goes on from it"],
+      "C3.2": ["Stop on a chat ends the thread it started, and no result of it comes later"],
+    },
+  },
+  "T-A13": {
+    says: "A reply fails, or the AI falls silent",
+    code: ["packages/shared/failed-turn.ts", "apps/server/turn-outcome.ts", "apps/server/drivers/claude-stored-login.ts", "apps/server/routes/bot-messages.ts"],
+    cases: {
+      "A9.1": ["When the AI refuses the sign-in, the chat says that it is signed out"],
+      "A9.4": ["An AI that falls silent is asked again, and its answer comes once", "When it stays silent the reply ends and says so, and Try again answers"],
+    },
+  },
+  "T-A16": {
+    says: "A conversation begins afresh",
+    code: ["apps/server/routes/bot-messages.ts", "apps/server/delta-context.ts", "apps/server/compaction-rows.ts"],
+    cases: {
+      "A11.1": ["After a reset the bot no longer knows what was said before, and still knows what it remembers"],
+    },
+  },
+  "T-A17": {
+    says: "A conversation grows too long for the AI",
+    code: ["apps/server/context-overflow.ts", "apps/server/compaction-summary.ts", "apps/server/compaction-rows.ts"],
+    cases: {
+      "A11.2": ["A chat that is too long for the AI is shortened once, and the same message is answered", "What the person said themselves the bot still knows"],
+    },
+  },
+  "T-D1": {
+    says: "A new bot",
+    code: ["apps/server/routes/bots-create.ts", "apps/server/bot-look.ts", "apps/server/store.ts"],
+    cases: {
+      "D1.1": ["A bot made with a name and a look stands there once, with that look, also after a restart"],
+    },
+  },
+  "T-D3": {
+    says: "A bot's instructions are changed",
+    code: ["apps/server/routes/bot-patch.ts", "apps/server/profile-revision.ts", "apps/web/src/lib/soul.ts"],
+    cases: {
+      "D3.1": ["After a change of its instructions the very next message follows the new ones, and no longer the old"],
+    },
+  },
+  "T-L5": {
+    says: "The person and a bot write in one document",
+    code: ["apps/server/bot-documents.ts", "apps/server/routes/bot-documents.ts"],
+    cases: {
+      "L6.1": [
+        "What the person changes in a bot's document is saved, and the bot works on from it",
+        "A change from a version that is no longer the newest is refused, and the bot's newer words stay",
+      ],
+    },
+  },
+  "T-J1": {
+    says: "An AI is connected, by key and by signing in",
+    code: ["apps/server/routes/model-providers.ts", "apps/server/routes/instances.ts", "apps/server/drivers/claude-login-auth.ts", "packages/shared/model-providers.ts"],
+    cases: {
+      "J1.1-key": ["A wrong key is refused, the person hears that it is the key, and nothing is half connected", "With the right key a bot answers"],
+      "J1.1-sign-in": ["A sign-in that is cancelled, and one with a wrong code, leave the account signed out", "With the right code it is signed in, and a bot answers with that account"],
+    },
+  },
+  "T-J4": {
+    says: "Another model is chosen",
+    code: ["apps/server/thread-model.ts", "apps/server/routes/bot-patch.ts"],
+    cases: {
+      "J4.1": ["Another model answers the very next message, and the other bots keep theirs"],
+    },
+  },
+  "T-Q1": {
+    says: "The first start",
+    code: ["apps/server/default-bot.ts", "apps/server/default-model-selection.ts", "apps/server/config.ts"],
+    cases: {
+      "Q1.1": ["The bot that waits in an empty Tako answers the first message once an AI is connected"],
+      "Q1.2": ["After a restart the welcome that was finished is not begun again"],
     },
   },
 } as const satisfies Record<string, MappedTest>;
