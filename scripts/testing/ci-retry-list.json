@@ -64,6 +64,14 @@
       "reason": "Red, then green on the same commit in main's run 52810354217: one of ten waits was 1744 ms, at most 1700; the other nine were 1457 to 1469. The middle wait is the same as in the eleven green runs before it. Sixty more turns, on quiet and on busy machines, took 1452 to 1488 ms, so what held up that one turn is not known. The limit stays as it is, because it is what the test promises.",
       "since": "2026-12-30",
       "expires": "2027-01-13"
+    },
+    {
+      "file": "scripts/testing/windows-ui.e2e.test.ts",
+      "test": "a window in a real browser > lets Escape close one thing at a time: the open list, then the window",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in the browser pass 53069241352: the open list stayed after Escape. The test presses Escape about 5 ms after the list opens, and the list takes the keyboard a few ms later; an Escape in between is lost. On a freshly loaded page that was 5 of 47 tries at full speed, none of 89 on a slowed-down page, and the next Escape closed the list every time. A person does not press that fast.",
+      "since": "2027-01-01",
+      "expires": "2027-01-15"
     }
   ]
 }
