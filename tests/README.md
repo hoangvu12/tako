@@ -118,7 +118,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `bank.got` is every form it received. `bank.address("/", "bank.evil")` is the same site under another name. The browser's
   first use costs about a second and a half, and the file two seconds more. Chrome is started once before the file's Tako
   starts, because its first start on a machine takes up to 17 seconds: no test shows how a bot copes with that first one.
-  Give a page a title and something to press: on a bare one the bot's look takes a second longer. `person.letsBotsOpenThisNetwork(false)`
+  Give a page a title and something to press: on a bare one the bot's look takes a second longer. `person.sitesThatKnow(bot)`
+  and `person.signsOutOf(site, bot)` are the list of sites in the bot's settings, and `person.letsBotsOpenThisNetwork(false)`
   shuts every pretend website for the bots.
   Each bot's Chrome stays open until the file ends, and a pile of them makes the last tests of a file two to three times as
   slow. A file with several such tests says `botsHaveABrowser: "one for all"`: its bots share one browser, as bots with the
@@ -234,6 +235,31 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Knock at every address.** `letsIn(tako.address, headers, addresses)` from `base/addresses.ts` asks each one and gives what was
   not refused. The file lists the server's addresses under who may use them; a new address of the server gets its line there.
 - **Ask as a program.** `person` is signed in. `tako.answersAProgram(…)` is not, like a program that a bot runs.
+- **Cut the line between two computers.** `network.line.isCut()` breaks every connection between the computers of a
+  `HomeNetwork`, `isMended()` lets new ones through. To break it in the middle of something, `stopsAfter(bytes)` holds the line
+  after so many bytes, `await isInTheMiddle()` waits for that, and then `isCut()` or `goesOn()`. Something big has to go over the
+  line, or it never gets there. Give a bot of the pretend Claude program work on the other computer only after
+  `attic.person.looksAtTheModelsOf("claude")`, or that computer does not offer its model yet.
+- **Move work to another computer.** `person.movesToTheOtherComputer(bot)` and `seesTheMoveOf(bot, "moved")`, or for a thread
+  `movesTheThreadTo("computer-2", thread)` and `seesTheThreadHave("moved", thread)`. `botsThatLiveHere()` says who is where.
+- **Press Stop as a window does.** `person.stops(bot)` stops whatever runs. A pretend page knows which turn it shows and what
+  was written so far: `page.pressesStop(bot)`, and `page.pressesStop(bot, page.turnOf(bot))` for a press that comes late.
+  `person.stopsTheCommand(bot, label)` ends one command alone.
+- **Call a bot.** `const service = new PretendVoiceService()`, `takoForThisFile({ permissionMode, voiceService: service })`, then
+  `person.choosesTheVoiceService("deepgram", key)` and `const call = await person.calls(bot)`. `service.linesOpen` counts the lines
+  that cost money. Nothing is said on such a call.
+- **Use a web address of a bot.** `const door = await person.makesAWebAddress(bot, name, prompt)`, and `await door.takes(text)`
+  says whether it was let in.
+- **Let the disk refuse one file.** `tako.whileItCannotSaveItsBots(act)` lets only the list of bots fail to be saved.
+  `tako.spoilsItsFileOfLogins(words)` and `tako.losesItsFileOfSettings()` are for a Tako that is off.
+- **Look whether words are really gone.** `tako.store.holds(words)` says whether any saved message still has them.
+- **Switch fast mode.** `person.choosesTheSpeedOf(bot, "fast")` and `"normal"`; an answer of the pretend Claude program reads
+  `turn.isInFastMode`. Number such answers, or a later step is satisfied by the words of an earlier one.
+- **Use another AI program.** `PretendCodex`, `PretendPi`, `PretendMuseCode` and `PretendAcpProgram` (for every program that talks
+  the Agent Client Protocol) answer like the others, with Tako's tools. `takoForThisFile({ permissionMode, engines: [codex] })`
+  puts them where Tako finds them, `await person.looksAtTheModelsOf(codex.chosen.id)` lets Tako read what they offer, and
+  `person.makesBot(name, answers, codex.chosen)` gives one to a bot. `await turn.mayRun(command)` is a step of the program's own
+  that may need a yes, for Claude Code too. When a test is red, the last lines each program heard and said are in the report.
 
 ## See it red once
 

@@ -9,7 +9,7 @@ import { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 
 interface ToolServer { url: string; headers: Record<string, string> }
 interface ToolServers { agents: ToolServer; tako?: ToolServer; browser?: ToolServer; apps?: ToolServer }
-interface Heard { type: string; uuid?: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
+interface Heard { type: string; uuid?: string; request_id?: string; request?: { subtype: string; settings?: { fastMode?: true | null } }; response?: { request_id: string; response: { behavior: "allow" | "deny" } }; message?: { content: string | { text?: string }[] } }
 
 const VERSION = "2.1.354 (Claude Code)\n";
 const USD_FOR_A_TURN = 1;
@@ -35,23 +35,33 @@ const wordAfter = (words: string[], flag: string) => words.includes(flag) ? word
 class TurnInTheProgram implements Turn {
   static #made = 0;
   readonly signedInAs: string;
+  readonly isInFastMode: boolean;
   readonly #says: (frame: Record<string, unknown>) => void;
   readonly #tools: ToolServers;
   readonly #ai: PretendAi;
   readonly #programEnds: AbortSignal;
+  readonly #askedFor: Map<string, (isAllowed: boolean) => void>;
   readonly heard: string;
   readonly knows: string;
   readonly worksIn: string;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServers, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string, knows: string, worksIn: string) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServers, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, isInFastMode: boolean, heard: string, knows: string, worksIn: string, askedFor: Map<string, (isAllowed: boolean) => void>) {
     this.worksIn = worksIn;
+    this.#askedFor = askedFor;
     this.heard = heard;
     this.knows = knows;
     this.#ai = ai;
     this.signedInAs = signedInAs;
+    this.isInFastMode = isInFastMode;
     this.#programEnds = programEnds;
     this.#says = says;
     this.#tools = tools;
+  }
+
+  async mayRun(command: string): Promise<boolean> {
+    const request_id = `step-${++TurnInTheProgram.#made}`, answer = new Promise<boolean>((resolve) => this.#askedFor.set(request_id, resolve));
+    this.#says({ type: "control_request", request_id, request: { subtype: "can_use_tool", tool_name: "Bash", tool_use_id: request_id, input: { command } } });
+    return await answer;
   }
 
   writes(): void {
@@ -152,15 +162,18 @@ export class PretendProgramAi {
     const tools = config && (JSON.parse(readFileSync(config, "utf8")) as { mcpServers: ToolServers }).mcpServers;
     const session = wordAfter(words, "--session-id") ?? wordAfter(words, "--resume")!;
     const says = (frame: Record<string, unknown>) => { caller.write(`${JSON.stringify({ session_id: session, ...frame })}\n`); };
-    const goesWrong = Promise.withResolvers<never>(), unread: Heard[] = [], program = new AbortController();
-    let work = Promise.resolve();
+    const goesWrong = Promise.withResolvers<never>(), unread: Heard[] = [], program = new AbortController(), askedFor = new Map<string, (isAllowed: boolean) => void>();
+    let work = Promise.resolve(), isInFastMode = false;
     const account = await this.accounts.startsIn(folder);
     const listens = async () => {
       for await (const line of lines) {
         const heard = JSON.parse(line) as Heard;
         if (heard.type === "control_request") {
-          const response = heard.request!.subtype === "initialize" ? { models: this.#ai.models.map((value) => ({ value, displayName: value })) } : {};
+          const response = heard.request!.subtype === "initialize" ? { models: this.#ai.models.map((value) => ({ value, displayName: value, supportsFastMode: true })) } : {};
+          if (heard.request!.subtype === "apply_flag_settings") isInFastMode = heard.request!.settings?.fastMode === true;
           says({ type: "control_response", response: { subtype: "success", request_id: heard.request_id, response } });
+        } else if (heard.type === "control_response") {
+          askedFor.get(heard.response!.request_id)!(heard.response!.response.behavior === "allow");
         } else if (heard.type === "user" && model && tools) {
           unread.push(heard);
           work = work.then(async () => {
@@ -173,7 +186,7 @@ export class PretendProgramAi {
             const limit = await this.#takesTurn(model, unread, says, (said) => {
               const heard = `${this.#heardIn.get(session) ?? ""}\n${said}`;
               this.#heardIn.set(session, heard);
-              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said, `${heard}\n${skillsThatClaudeFinds(words, startedIn)}`, startedIn);
+              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, isInFastMode, said, `${heard}\n${skillsThatClaudeFinds(words, startedIn)}`, startedIn, askedFor);
             });
             if (limit) {
               for (const frame of refusedAtTheLimit(limit.until)) says(frame);

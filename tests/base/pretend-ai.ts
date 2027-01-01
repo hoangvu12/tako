@@ -3,11 +3,13 @@ import { complain, onRedTell } from "./witness.ts";
 
 export interface Turn {
   readonly signedInAs: string;
+  readonly isInFastMode: boolean;
   readonly heard: string;
   readonly knows: string;
   readonly worksIn: string;
   uses(tool: string, input: Record<string, unknown>): Promise<string>;
   writes(piece: string): void;
+  mayRun(command: string): Promise<boolean>;
 }
 export type Answer = (turn: Turn) => Promise<string>;
 export type Answers = Readonly<Record<string, Answer>>;

@@ -9,7 +9,7 @@ type News =
   | { kind: "hello"; cursor: string; resumed: boolean }
   | { kind: "message" | "message.patch"; threadId: string; message: WireMessage }
   | { kind: "thread"; threadId: string; activeLeafId: string }
-  | { kind: "runtime"; event: { type: string; threadId: string; streamKind?: string; delta?: string } }
+  | { kind: "runtime"; event: { type: string; threadId: string; turnId?: string; streamKind?: string; delta?: string } }
   | { kind: "bot"; bot: WireBot }
   | { kind: "other" };
 
@@ -19,6 +19,7 @@ export class PretendPage {
   readonly #bots = new Map<string, WireBot>();
   readonly #chats = new Map<string, Chat>();
   readonly #beingWritten = new Map<string, string>();
+  readonly #turns = new Map<string, string>();
   readonly #notSentYet: Sent[] = [];
   #sending = Promise.resolve();
   #line = new AbortController();
@@ -56,6 +57,15 @@ export class PretendPage {
 
   showsBeingWritten(bot: WireBot): string {
     return this.#beingWritten.get(bot.threadId) ?? "";
+  }
+
+  turnOf(bot: WireBot): string {
+    return this.#turns.get(bot.threadId)!;
+  }
+
+  async pressesStop(bot: WireBot, turnId = this.turnOf(bot)): Promise<void> {
+    const said = this.showsBeingWritten(bot);
+    await this.#person.asks("POST", `/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId, turnId, ...(said ? { said } : {}) });
   }
 
   async sends(bot: WireBot, text: string, sendId: string, followUp?: "queue"): Promise<void> {
@@ -106,6 +116,8 @@ export class PretendPage {
       if (news.kind === "message" && !chat.messages.has(news.message.id)) chat.newest = news.message.id;
       chat.messages.set(news.message.id, news.message);
       if (news.message.role === "bot") this.#beingWritten.delete(news.threadId);
+    } else if (news.kind === "runtime" && news.event.type === "turn.started") {
+      this.#turns.set(news.event.threadId, news.event.turnId!);
     } else if (news.kind === "runtime" && news.event.type === "content.delta" && news.event.streamKind === "assistant_text") {
       const { threadId, delta } = news.event;
       this.#beingWritten.set(threadId, (this.#beingWritten.get(threadId) ?? "") + delta);

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { onTestFinished } from "vite-plus/test";
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
+import { Call } from "./call.ts";
 import type { Clock } from "./clock.ts";
 import { GitFolder } from "./git-folder.ts";
 import { LiveConnection } from "./live-connection.ts";
@@ -9,6 +10,7 @@ import type { PretendApp } from "./pretend-app.ts";
 import { PretendPage } from "./pretend-page.ts";
 import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
+import { WebAddress } from "./web-address.ts";
 import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
 
 const NEWEST_WELCOME = 1_000, LOOKS_AGAIN_AFTER_MS = 50, A_SECOND_MS = 1_000, A_MINUTE_MS = 60_000, WHOLE_CHAT = 500;
@@ -20,7 +22,8 @@ interface MailEdits { to?: string[]; subject?: string; body?: string }
 interface OfferedJob { messageId: string; offerId: string }
 export interface Form { messageId: string; version: number; holds: unknown }
 export interface AiAccount { id: string }
-type ChosenAi = "web" | "program" | AiAccount;
+export interface EngineAi { id: string; provider?: string }
+type ChosenAi = "web" | "program" | AiAccount | EngineAi;
 interface CheckIn { looks: { outcome: { kind: string } }[]; weekUsd: number }
 interface Wait { id: string; label: string }
 interface Home { home: string | null; reachable: boolean; devices: { id: string; self: boolean }[] }
@@ -111,7 +114,8 @@ export class Person {
   }
 
   #modelThat(answers: Answers, ai: ChosenAi): { instanceId: string; model: string } {
-    return { instanceId: ai === "web" ? this.webAi : ai === "program" ? "claude" : ai.id, model: this.#ai.learns(answers) };
+    const { id, provider }: EngineAi = ai === "web" ? { id: this.webAi } : ai === "program" ? { id: "claude" } : ai, model = this.#ai.learns(answers);
+    return { instanceId: id, model: provider ? `${provider}/${model}` : model };
   }
 
   async givesAnAiTo(bot: WireBot, answers: Answers, ai: ChosenAi = "web"): Promise<void> {
@@ -337,6 +341,42 @@ export class Person {
     }, LOOKS_AGAIN_AFTER_MS);
   }
 
+  async seesAnotherComputer(): Promise<void> {
+    await this.#live.until("another computer is on", async () => (await this.asks<{ devices: { self: boolean; online: boolean }[] }>("GET", "/api/devices")).devices.some(({ self, online }) => !self && online), LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async movesToTheOtherComputer(bot: WireBot): Promise<void> {
+    const { devices } = await this.asks<Home>("GET", "/api/home"), deviceId = devices.find(({ self }) => !self)!.id;
+    const { confirm } = await this.asks<{ confirm?: string }>("GET", `/api/device-moves/${bot.id}/plan?deviceId=${deviceId}`);
+    await this.asks("POST", `/api/device-moves/${bot.id}`, { deviceId, confirm });
+  }
+
+  async seesTheMoveOf(bot: WireBot, ended: "moved" | "failed"): Promise<void> {
+    await this.#live.until(`the move of ${bot.name} has ${ended}`, async () => (await this.asks<{ move?: { state: string } }>("GET", `/api/device-moves/${bot.id}`)).move?.state === ended, LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async botsThatLiveHere(): Promise<string[]> {
+    const { bots } = await this.asks<{ bots: (WireBot & { device?: unknown; movedTo?: unknown })[] }>("GET", "/api/bots?messages=0");
+    return bots.filter(({ device, movedTo }) => !device && !movedTo).map(({ name }) => name);
+  }
+
+  async opensAThreadIn({ path }: GitFolder, bot: WireBot, title: string): Promise<WireBot> {
+    const { task } = await this.asks<{ task: { threadId: string } }>("POST", `/api/bots/${bot.id}/tasks`, { title, cwd: path, select: false });
+    return { ...bot, threadId: task.threadId };
+  }
+
+  async movesTheThreadTo(computer: string, { id, threadId }: WireBot): Promise<void> {
+    await this.asks("POST", `/api/bots/${id}/tasks/${threadId}/device`, { device: computer });
+  }
+
+  async seesTheThreadHave(ended: "moved" | "stayed", thread: WireBot, times = 1): Promise<void> {
+    await this.#live.until(`the chat of ${thread.name} says that it ${ended}`, async () => (await this.chatWith(thread)).filter(({ event }) => event?.kind === "moved" && event.state === ended).length >= times, LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async logins(): Promise<string[]> {
+    return (await this.asks<{ logins: { site: string }[] }>("GET", "/api/logins")).logins.map(({ site }) => site).toSorted();
+  }
+
   async seesTheKeyOfTheirOwnAi(last4: string | undefined): Promise<void> {
     await this.#live.until(`the settings show the key ending in ${last4 ?? "nothing"}`, async () => (await this.asks<{ openaiCompat: { last4?: string } }>("GET", "/api/config")).openaiCompat.last4 === last4);
   }
@@ -360,6 +400,12 @@ export class Person {
 
   async stops(bot: WireBot): Promise<void> {
     await this.asks("POST", `/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId });
+  }
+
+  async stopsTheCommand({ id, threadId }: WireBot, label: string): Promise<void> {
+    const commands = async () => (await this.asks<{ bots: WireBot[] }>("GET", "/api/bots")).bots.find((bot) => bot.id === id)?.tasks?.find((task) => task.threadId === threadId)?.commands ?? [];
+    const command = await this.#live.until(`the person sees ${label} running`, async () => (await commands()).find((one) => one.label === label && one.canStop));
+    await this.asks("POST", `/api/threads/${threadId}/commands/${command.id}/stop`);
   }
 
   async choosesMode(mode: "auto" | "full" | "supervised"): Promise<void> {
@@ -389,6 +435,18 @@ export class Person {
     const sealed = await sealsValues(await this.#sealKey(), "config", [path], { [path]: key });
     await this.asks("PATCH", "/api/config", { openaiCompat: { url }, sealed, sealedPaths: [path] });
     return { id: "openaiCompat" };
+  }
+
+  async choosesTheVoiceService(service: "deepgram", key: string): Promise<void> {
+    const path = "tts.deepgramKey";
+    const sealed = await sealsValues(await this.#sealKey(), "config", [path], { [path]: key });
+    await this.asks("PATCH", "/api/config", { sealed, sealedPaths: [path] });
+    await this.asks("PATCH", "/api/voice/settings", { callService: service });
+  }
+
+  async calls(bot: WireBot): Promise<Call> {
+    const { call } = await this.asks<{ call: { callId: string } }>("POST", "/api/voice/call/start", { botId: bot.id, threadId: bot.threadId, client: "web" });
+    return await Call.isOpenedOn(this.#url, call.callId, this);
   }
 
   async connectsClaudeWithAPaidKey(displayName: string): Promise<AiAccount> {
@@ -480,6 +538,26 @@ export class Person {
     await this.asks("PATCH", `/api/bots/${bot.id}`, { notifications: false });
   }
 
+  async makesAWebAddress(bot: WireBot, name: string, prompt: string): Promise<WebAddress> {
+    return new WebAddress((await this.asks<{ credential: { url: string } }>("POST", "/api/webhooks", { name, prompt, botId: bot.id })).credential.url);
+  }
+
+  async archives(bot: WireBot): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { hidden: true });
+  }
+
+  async takesOutOfTheArchive(bot: WireBot): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { hidden: false });
+  }
+
+  async looksAtTheModelsOf(...instanceIds: string[]): Promise<void> {
+    await this.asks("POST", "/api/instances/refresh-models", { instanceIds });
+  }
+
+  async choosesTheSpeedOf({ id, modelSelection }: WireBot, speed: "fast" | "normal"): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${id}`, { modelSelection: { ...modelSelection, ...(speed === "fast" ? { fastMode: true } : {}) } });
+  }
+
   async reads(bot: WireBot): Promise<void> {
     await this.asks("POST", `/api/bots/${bot.id}/read`, { threadId: bot.threadId });
   }
@@ -538,6 +616,14 @@ export class Person {
       const now = await this.#routine(name), isLooking = now.wakeAt === undefined && now.nextRunAt > clock.now();
       return !isLooking;
     }, LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async sitesThatKnow(bot: WireBot): Promise<string[]> {
+    return (await this.asks<{ sites: { site: string }[] }>("GET", `/api/browser-sites?bot=${bot.id}`)).sites.map(({ site }) => site);
+  }
+
+  async signsOutOf(site: string, bot: WireBot): Promise<void> {
+    await this.asks("POST", "/api/browser-sites/sign-out", { bot: bot.id, site });
   }
 
   async letsBotsOpenThisNetwork(isAllowed: boolean): Promise<void> {

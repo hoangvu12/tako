@@ -106,6 +106,22 @@ export const MAP = {
       ],
     },
   },
+  "T-A8": {
+    says: "Stop ends an answer at once and keeps what was written",
+    code: ["apps/server/host/person-stop.ts", "apps/server/person-stops.ts", "apps/server/host/streamed-reply.ts"],
+    cases: {
+      "A6.1": ["Stopped in the middle of an answer, the half that was written stays, nothing comes after it, and the next message is answered"],
+    },
+  },
+  "T-A9": {
+    says: "Stop really ends what runs on the computer, and only that",
+    code: ["apps/server/host/person-stop.ts", "apps/server/person-stops.ts", "apps/server/procs.ts", "apps/server/host-shell-mcp.ts", "apps/server/running-commands.ts", "apps/server/jobs/supervisor.ts"],
+    cases: {
+      "A6.2": ["Stopped while a command runs, the command is gone, and so is what it had sent off on its own"],
+      "A6.3": ["One command alone is stopped: it is gone, the other one runs on, and so does the bot's work"],
+      "A6.4": ["A second press that comes late does not stop the work that came next"],
+    },
+  },
   "T-A11": {
     says: "After an edit the bot answers the new words and no longer knows the old ones",
     code: ["apps/server/routes/bot-messages.ts", "apps/server/store.ts", "apps/server/turn-context.ts", "apps/server/message-db.ts"],
@@ -439,6 +455,7 @@ export const MAP = {
     says: "A site signed out of stays so, and no page leads a bot's browser into Tako",
     code: ["apps/server/browser-sites.ts", "apps/server/routes/browser-sites.ts", "apps/server/browser/egress", "apps/desktop/egress-addresses.mjs"],
     cases: {
+      "M1.2": ["After a restart the site that the person signed the bot out of doesn't know it, and another site still does"],
       "M1.3": [
         "A page leads the bot's browser into Tako neither with a link, nor with a redirect, nor behind the page",
         "On a server, once its own network is closed to the bots, a page that is still open reaches nothing else there either",
@@ -617,6 +634,100 @@ export const MAP = {
         "Opened and answered on one device, the alert is gone on every other",
       ],
       "O3.1": ["A question already read on the computer does not reach the phone, and a silenced bot gives no alert at all"],
+    },
+  },
+  "T-J6": {
+    says: "A limit in the middle of the work holds it up, and it goes on by itself after the reset",
+    code: ["apps/server/host/limit-hold.ts", "apps/server/limit-resume.ts", "apps/server/limit-resets.ts"],
+    cases: {
+      "J5.1": [
+        "A message that the limit cuts off in the middle waits, also over a restart, and goes on by itself after the reset",
+        "It does so once, and what was done before is not done again",
+      ],
+    },
+  },
+  "T-J5": {
+    says: "An AI that costs extra is never switched on without the person's own choice",
+    code: ["apps/server/host/limit-takeover.ts", "apps/server/automatic-recovery.ts", "apps/server/limit-failover.ts", "apps/server/drivers/claude-effort.ts", "apps/server/default-model-selection.ts"],
+    cases: {
+      "J4.2-fast": ["Fast mode, which costs extra, is on for the bot that the person switched it on for", "Switched off again, it is off"],
+    },
+  },
+  "T-K2": {
+    says: "The paid line to the voice service is really closed when a call is over",
+    code: ["apps/server/voice/controller.ts", "apps/server/voice/sound-socket.ts", "apps/server/voice/page-socket.ts", "apps/server/voice/deepgram.ts", "apps/server/voice/service-socket.ts", "apps/server/routes/voice-calls.ts"],
+    cases: {
+      "K1.2": [
+        "Hung up, the paid line to the voice service is closed",
+        "So it is when the page of the call is closed",
+        "And soon after the connection is lost without a word",
+      ],
+    },
+  },
+  "T-L3": {
+    says: "A list of many alike jobs that was cut off does only those that are left",
+    code: ["apps/server/batch-checklist.ts", "apps/server/routes/checklist.ts", "apps/server/host/batch-continue.ts", "apps/server/drivers/agents-checklist-tool.ts"],
+    cases: {
+      "L4.1-stop": ["After Stop a list of many alike jobs goes on only when the person asks for it", "Then it does those that are left, and none of the finished ones again"],
+      "L4.1-restart": ["After a restart in the middle it does those that are left, and none of the finished ones again"],
+    },
+  },
+  "T-D4": {
+    says: "A deleted bot is gone with all its work, and one from the archive is back with all of it",
+    code: ["apps/server/bot-archive-pause.ts", "apps/server/store.ts", "apps/server/webhooks.ts", "apps/server/waits.ts", "apps/server/jobs", ...ROUTINES],
+    cases: {
+      "D4.1": [
+        "When the disk refuses to save that a bot is deleted, the bot, its chat and its routine are all still there",
+        "A second try deletes it with its chat, its routine and its web address, and nothing of it runs any more",
+        "Every other bot has its chat, its routine and its web address as before",
+      ],
+      "D4.2": [
+        "While a bot is in the archive nothing of it runs: no routine, web address, reminder or program",
+        "Taken out again, a routine that missed several times runs once, and the reminder comes once and says that it is late",
+        "Its chat is there, its web address and its program work again, and what was paused before stays paused",
+      ],
+    },
+  },
+  "T-N4": {
+    says: "Two computers of one person have the same settings and logins, whatever happened while they were apart",
+    code: ["apps/server/home", "apps/server/device-link", "apps/server/login-store.ts", "packages/shared/kept-values.ts", "packages/shared/home.ts"],
+    cases: {
+      "N3.1": [
+        "Changed on both computers while they can't reach each other, a setting is on both what it was changed to last",
+        "What lost can still be fetched, and then stands on both",
+      ],
+      "N3.2": [
+        "A computer with a damaged list of logins takes none from the other one, and keeps the damaged file when a new login is saved",
+        "One that lost its file of settings undoes nothing that was changed meanwhile",
+      ],
+      "N3.2-home-away": ["While Home is away, a message to a bot that needs a key from there waits, and goes out by itself afterwards"],
+    },
+  },
+  "T-N5": {
+    says: "Work that a bot starts on another computer is done there once, and its result comes back",
+    code: ["apps/server/remote-threads", "apps/server/carried-work", "apps/server/device-link", "apps/server/projects"],
+    cases: {
+      "N4.1": ["Work started on another computer is done there, and its result comes back once, also when that computer was off in between"],
+      "N4.2": [
+        "A project that isn't on the other computer is sent there for the work, and the fix comes back once with the answer, as a branch",
+        "Nothing is overwritten on either side",
+      ],
+      "N4.2-cut": ["When the line breaks while a project is sent, nothing half stays there, and the next try works"],
+    },
+  },
+  "T-N6": {
+    says: "A bot or a thread that moves to another computer is in one place, with all it had",
+    code: ["apps/server/device-move", "apps/server/thread-moves", "apps/server/bot-moves.ts", "apps/server/device-link"],
+    cases: {
+      "N5.1": ["A bot that has moved has its chat, memory, file, routine and settings there, works there, and is no longer here"],
+      "N5.2-line": ["When the line breaks in the middle, the bot lives on where it was with all it had, and the next try moves it"],
+      "N5.2-killed": ["When the other computer is killed in the middle, the bot lives in one place, with all it had"],
+      "N7.1": [
+        "A thread that has moved has its chat, its commits and its unfinished change there, and the next message goes on there",
+        "Its file with secrets stays behind",
+        "Moved back home, it has what was done there",
+      ],
+      "N7.2": ["When the line breaks in the middle, the thread works on where it was with all it had, and its chat says that it stayed"],
     },
   },
   "T-J7": {

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,8 +25,10 @@ import type { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import type { PretendMailbox } from "./pretend-mailbox.ts";
 import type { PretendNpm } from "./pretend-npm.ts";
+import type { PretendEngine } from "./pretend-engine.ts";
 import { PretendProgramAi } from "./pretend-program-ai.ts";
 import type { PretendPhone, PretendPhones } from "./pretend-phones.ts";
+import type { PretendVoiceService } from "./pretend-voice-service.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { familyOf, stillRunning, type Running } from "./processes.ts";
 import { serverCommand } from "./server-command.ts";
@@ -56,12 +58,14 @@ export interface TakoSettings {
   botsLeaveProgramsRunning?: true;
   hasTheFreeAi?: true;
   phones?: PretendPhones;
+  voiceService?: PretendVoiceService;
+  engines?: PretendEngine[];
 }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
 
 const MORE_ROOM_THAN_ANY_DISK_HAS_MB = "1000000000", TAKO_LOOKS_AT_THE_DISK_WITHIN_MS = 6_000, COMPUTERS_LOOK_FOR_EACH_OTHER_WITHIN_MS = 6_000;
-const END_OF_LOG = 3_000;
+const END_OF_LOG = 3_000, FILE_OF_LOGINS = "logins.json.enc";
 
 const LONGEST_FIRST_START_OF_CHROME_MS = 60_000;
 const PORTS_OF_THIS_PROCESS = 10, FIRST_PORT = 20_000, PROCESSES = 1_200;
@@ -101,6 +105,7 @@ export class Tako {
   #browser: Record<string, string> = {};
   #app: Record<string, string> = {};
   #phones: Record<string, string> = {};
+  #voiceService: Record<string, string> = {};
   #network: Record<string, string> = {};
   #updates: Record<string, string> = {};
   #isUpdated = false;
@@ -136,9 +141,13 @@ export class Tako {
     if (this.#settings.botsLeaveProgramsRunning) symlinkSync(whereIs("ps"), join(this.#programs, "ps"));
     if (this.#settings.hasTheFreeAi) this.#getsTheFreeAi(join(this.#programs, "opencode"));
     await this.#programAi.movesInto(this.#programs);
+    for (const engine of this.#settings.engines ?? []) await engine.movesInto(this.#programs, this.#home, this.#ai);
+    const instances = Object.assign({}, ...(this.#settings.engines ?? []).map((engine) => engine.instances)) as Record<string, unknown>;
+    if (Object.keys(instances).length > 0) writeFileSync(join(this.#dataDir, "config.json"), JSON.stringify({ instances }));
     this.#ports = [await freePort(), await freePort()];
     if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
     if (this.#settings.phones) this.#phones = await this.#settings.phones.opens();
+    if (this.#settings.voiceService) this.#voiceService = await this.#settings.voiceService.opens();
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
     const webAi = await this.webAi.opens();
     if (this.#settings.standsIn) this.#network = await this.#settings.standsIn.connects(this.#folder, webAi);
@@ -162,9 +171,9 @@ export class Tako {
     if (this.#settings.botsHaveABrowser === "one for all") await this.person.sharesOneBrowserWithAllBots();
   }
 
-  async isOffUntil(at: number, meanwhile = () => {}): Promise<void> {
+  async isOffUntil(at: number, meanwhile: () => void | Promise<void> = () => {}): Promise<void> {
     await this.#goesDown("SIGTERM");
-    meanwhile();
+    await meanwhile();
     this.clock.isSetTo(at);
     await this.#comesUpAgain();
   }
@@ -177,7 +186,7 @@ export class Tako {
     await this.#comesUpAgain();
   }
 
-  async isSwitchedOffAndOn(meanwhile?: () => void): Promise<void> {
+  async isSwitchedOffAndOn(meanwhile?: () => void | Promise<void>): Promise<void> {
     await this.isOffUntil(this.clock.now(), meanwhile);
   }
 
@@ -188,6 +197,26 @@ export class Tako {
 
   async getsAFinishedVoice(voice: FinishedVoice): Promise<void> {
     await this.isSwitchedOffAndOn(() => savesAFinishedVoice(this.#dataDir, voice));
+  }
+
+  spoilsItsFileOfLogins(words: string): void {
+    writeFileSync(join(this.#dataDir, FILE_OF_LOGINS), words);
+  }
+
+  losesItsFileOfSettings(): void {
+    rmSync(join(this.#dataDir, "shared-settings.json"));
+  }
+
+  async whileItCannotSaveItsBots(act: () => Promise<void>): Promise<void> {
+    const bots = join(this.#dataDir, "bots.json"), aside = `${bots}.aside`;
+    renameSync(bots, aside);
+    mkdirSync(bots);
+    try {
+      await act();
+    } finally {
+      rmdirSync(bots);
+      renameSync(aside, bots);
+    }
   }
 
   async isUpdated(): Promise<void> {
@@ -248,6 +277,10 @@ export class Tako {
 
   filesWith(words: string): string[] {
     return filesWith(words, this.#folder);
+  }
+
+  hasAFolderCalled(name: string): boolean {
+    return readdirSync(this.#folder, { recursive: true, withFileTypes: true }).some((entry) => entry.name === name && entry.isDirectory());
   }
 
   async isAskedForItsBots(by: "the person's other computer" | "somebody else's computer"): Promise<{ status: number; said: string }> {
@@ -334,7 +367,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#phones, ...this.#updates, ...this.#network,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#phones, ...this.#voiceService, ...this.#updates, ...this.#network,
         ...(this.#settings.hasGit ? GIT_KNOWS_NOBODY : {}),
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),

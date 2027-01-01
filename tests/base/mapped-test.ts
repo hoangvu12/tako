@@ -6,9 +6,9 @@ import { unlessSomebodyComplains, whatWasSeen } from "./witness.ts";
 
 export type Step<Line> = <Result>(line: Line, act: () => Promise<Result>) => Promise<Result>;
 
-export function mappedTest<T extends TestNumber, C extends CaseOf<T>>(number: T, cases: readonly C[], story: (step: Step<LineOf<T, C>>) => Promise<void>, thisTime = ""): void {
+export function mappedTest<T extends TestNumber, C extends CaseOf<T>>(number: T, cases: readonly C[], story: (step: Step<LineOf<T, C>>) => Promise<void>, thisTime = "", longestMs?: number): void {
   const { says, cases: mappedCases } = mapped[number]!;
-  test(`${number} ${cases.join(" ")}: ${says}${thisTime && ` (${thisTime})`}`, async ({ task, skip }) => {
+  test(`${number} ${cases.join(" ")}: ${says}${thisTime && ` (${thisTime})`}`, longestMs ? { timeout: longestMs } : {}, async ({ task, skip }) => {
     const notReached = new Set<string>(cases.flatMap((one) => mappedCases[one]!));
     startTimeLeft(task.timeout);
     let underWay = "before the first step";

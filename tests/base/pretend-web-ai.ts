@@ -12,6 +12,7 @@ const saidSinceTheLastAnswer = (messages: Said[]) => messages.slice(messages.fin
 
 class TurnOverTheWeb implements Turn {
   readonly signedInAs = "the web AI";
+  readonly isInFastMode = false;
   static #made = 0;
   readonly #resultOf: Map<string, TurnOverTheWeb>;
   readonly #tools: string[];
@@ -45,6 +46,10 @@ class TurnOverTheWeb implements Turn {
     this.knows = JSON.stringify(messages);
     this.#reply = reply;
     this.#result.resolve(result);
+  }
+
+  mayRun(): Promise<boolean> {
+    throw new Error("an AI behind a key has no steps of its own, only Tako's tools");
   }
 
   writes(piece: string): void {

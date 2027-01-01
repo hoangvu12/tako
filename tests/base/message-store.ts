@@ -17,6 +17,15 @@ export class MessageStore {
     return readdirSync(this.#folder).filter((name) => /^messages\.db\.damaged-\d+$/.test(name));
   }
 
+  holds(words: string): boolean {
+    const store = new DatabaseSync(this.#file, { readOnly: true });
+    try {
+      return store.prepare("SELECT 1 FROM messages WHERE text = ?").get(words) !== undefined;
+    } finally {
+      store.close();
+    }
+  }
+
   isDamagedWhereItSays(words: string): void {
     const bytes = readFileSync(this.#file);
     const pageSize = bytes.readUInt16BE(PAGE_SIZE_AT);
