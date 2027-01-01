@@ -60,8 +60,16 @@ class TurnInTheProgram implements Turn {
   }
 
   async mayRun(command: string): Promise<boolean> {
+    return await this.#may("Bash", { command });
+  }
+
+  async maySearchTheWeb(query: string): Promise<boolean> {
+    return await this.#may("WebSearch", { query });
+  }
+
+  async #may(tool_name: string, input: Record<string, unknown>): Promise<boolean> {
     const request_id = `step-${++TurnInTheProgram.#made}`, answer = new Promise<boolean>((resolve) => this.#askedFor.set(request_id, resolve));
-    this.#says({ type: "control_request", request_id, request: { subtype: "can_use_tool", tool_name: "Bash", tool_use_id: request_id, input: { command } } });
+    this.#says({ type: "control_request", request_id, request: { subtype: "can_use_tool", tool_name, tool_use_id: request_id, input } });
     return await answer;
   }
 
@@ -79,7 +87,7 @@ class TurnInTheProgram implements Turn {
   }
 
   async says(text: string): Promise<void> {
-    const { tools } = await this.#asks<{ tools: { name: string }[] }>("agents", "tools/list", {});
+    const tools = this.#tools.agents ? (await this.#asks<{ tools: { name: string }[] }>("agents", "tools/list", {})).tools : [];
     if (tools.some(({ name }) => name === "send_message")) await this.uses("send_message", { text, end_turn: true });
     else this.#says({ type: "assistant", message: { content: [{ type: "text", text }] } });
   }
@@ -189,7 +197,7 @@ export class PretendProgramAi {
               for (const frame of REFUSED_AS_SIGNED_OUT) says(frame);
               return;
             }
-            const limit = await this.#takesTurn(model, unread, says, (said) => {
+            const limit = await this.#takesTurn(model, { tools: wordAfter(words, "--tools")?.split(",") ?? [], permissionMode: wordAfter(words, "--permission-mode")! }, unread, says, (said) => {
               const heard = `${this.#heardIn.get(session) ?? ""}\n${said}`;
               this.#heardIn.set(session, heard);
               return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, isInFastMode, said, `${heard}\n${skillsThatClaudeFinds(words, startedIn)}`, startedIn, askedFor);
@@ -210,8 +218,8 @@ export class PretendProgramAi {
     caller.end();
   }
 
-  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => TurnInTheProgram): Promise<LimitReached | undefined> {
-    says({ type: "system", subtype: "init", model, tools: [] });
+  async #takesTurn(model: string, started: { tools: string[]; permissionMode: string }, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => TurnInTheProgram): Promise<LimitReached | undefined> {
+    says({ type: "system", subtype: "init", model, ...started });
     for (let heard = unread.shift(); heard; heard = unread.shift()) {
       const { uuid, message } = heard, content = message!.content;
       if (uuid) says({ type: "user", isReplay: true, uuid, message });

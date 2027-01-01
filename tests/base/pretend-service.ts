@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { json } from "node:stream/consumers";
 import { onTestFinished } from "vite-plus/test";
+import { SignInOfAService } from "./sign-in-of-a-service.ts";
 import { withinTimeLeft } from "./time-left.ts";
 import { complain, onRedTell } from "./witness.ts";
 
@@ -12,9 +13,13 @@ export class PretendService {
   readonly name: string;
   readonly got: { tool: string; input: Record<string, unknown> }[] = [];
   readonly #tools: Readonly<Record<string, "reads" | "changes">>;
+  readonly #signIn: SignInOfAService | undefined;
+  #hangs = false;
   readonly #server = createServer((request, reply) => void (async () => {
+    if (this.#signIn && !this.#signIn.knows(request)) return await this.#signIn.answers(request, reply);
     if (request.method !== "POST") return void reply.writeHead(405).end();
     const asked = await json(request) as Asked;
+    if (this.#hangs) return;
     if (asked.id === undefined) return void reply.writeHead(202).end();
     const result = await this.#answerTo(asked);
     reply.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: asked.id, result }));
@@ -22,8 +27,9 @@ export class PretendService {
   #gotOne = Promise.withResolvers<void>();
   #mayAnswerNext = Promise.resolve();
 
-  constructor(name: string, tools: Readonly<Record<string, "reads" | "changes">>) {
+  constructor(name: string, tools: Readonly<Record<string, "reads" | "changes">>, asks?: "asks for a sign-in") {
     this.name = name;
+    if (asks) this.#signIn = new SignInOfAService();
     this.#tools = tools;
     onRedTell(() => `The pretend service "${name}" got: ${JSON.stringify(this.got)}`);
   }
@@ -41,6 +47,10 @@ export class PretendService {
   holdsItsNextAnswer(): void {
     this.#mayAnswerNext = new Promise(() => {});
     this.#gotOne = Promise.withResolvers();
+  }
+
+  hangsFromNowOn(): void {
+    this.#hangs = true;
   }
 
   async getsOne(): Promise<void> {

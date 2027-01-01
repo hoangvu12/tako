@@ -10,12 +10,12 @@ import { shows } from "../base/window.ts";
 const PASSWORD = "harbour-Violin-38-tram", MINUTE = 60_000;
 const tako = takoForThisFile({ permissionMode: "full", botsHaveABrowser: true });
 
-const asksFor = (field: string, sentTo: string) => `<title>${field}</title><form method="post" action="${sentTo}"><label>${field} <input name="${field}" autofocus></label><button>Next</button></form>`;
+const asksFor = (field: string, sentTo: string, focus = "autofocus") => `<title>${field}</title><form method="post" action="${sentTo}"><label>${field} <input name="${field}" ${focus}></label><button>Next</button></form>`;
 
-function pretendLibrary() {
+function pretendLibrary(focusOnThePassword?: string) {
   return new PretendWebsite("library", {
     "/": ({ signedInAs }) => signedInAs ? `<title>Loans</title><p>${signedInAs} has two books</p>` : asksFor("Name", "/password"),
-    "/password": () => asksFor("Password", "/enter"),
+    "/password": () => asksFor("Password", "/enter", focusOnThePassword),
     "/enter": ({ form }) => form.Password === PASSWORD ? { goesTo: "/", signsIn: "Ada" } : asksFor("Password again", "/enter"),
   });
 }
@@ -81,7 +81,7 @@ mappedTest("T-I4", ["I2.1"], async (step) => {
 
 async function makesLea() {
   const { person } = tako;
-  const library = pretendLibrary();
+  const withoutABlinkingCursor = "", library = pretendLibrary(withoutABlinkingCursor);
   await library.opens();
   const lea = await person.makesBot("Lea", {
     "What did I borrow": asksForASignIn(library),

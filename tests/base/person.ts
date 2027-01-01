@@ -10,6 +10,9 @@ import type { PretendApp } from "./pretend-app.ts";
 import { PretendPage } from "./pretend-page.ts";
 import type { PretendService } from "./pretend-service.ts";
 import type { Answers, PretendAi } from "./pretend-ai.ts";
+import type { PretendDiscord } from "./pretend-discord.ts";
+import type { PretendPhone } from "./pretend-phones.ts";
+import type { Group, PretendTelegram, Somebody } from "./pretend-telegram.ts";
 import { WebAddress } from "./web-address.ts";
 import { sealsForCard, sealsValues, type SealKey } from "./seals.ts";
 
@@ -189,6 +192,26 @@ export class Person {
     await this.asks("POST", "/api/mcp/servers", { name: service.name, type: "http", url: await service.opens() });
     await this.asks("PATCH", `/api/mcp/servers/${service.name}`, { enabled: true });
     onTestFinished(async () => { await this.asks("DELETE", `/api/mcp/servers/${service.name}`); });
+  }
+
+  async removesThePhone({ token }: PretendPhone): Promise<void> {
+    const { devices } = await this.asks<{ devices: { id: string; name: string }[] }>("GET", "/api/mobile/devices");
+    await this.asks("DELETE", `/api/mobile/devices/${devices.find(({ name }) => name === token)!.id}`);
+  }
+
+  async addsABrokenToolServer(name: string): Promise<void> {
+    await this.asks("POST", "/api/mcp/servers", { name, command: process.execPath, args: ["-e", "process.exit(1)"] });
+    await this.asks("PATCH", `/api/mcp/servers/${name}`, { enabled: true });
+  }
+
+  async signsInToTheToolServer({ name }: PretendService): Promise<void> {
+    const { auth } = await this.asks<{ auth: { authorizationUrl: string } }>("POST", `/api/mcp/servers/${name}/sign-in`);
+    const back = await fetch(auth.authorizationUrl);
+    if (!back.ok) throw new Error(`the sign-in to ${name} ended with ${back.status}: ${await back.text()}`);
+  }
+
+  async takesItsToolServersAway(bot: WireBot): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { mcpServers: [] });
   }
 
   async waitsUntilFree(bot: WireBot): Promise<void> {
@@ -501,6 +524,10 @@ export class Person {
     await this.writes(bot, `${words}\n${(await this.uploads("picture.gif", "image/gif", picture)).line}`);
   }
 
+  async isRefusedAFileOf(bot: WireBot, message: WireMessage, path: string): Promise<string> {
+    return await this.isRefused("POST", `/api/threads/${bot.threadId}/messages/${message.id}/file`, { path });
+  }
+
   async opensAFileOf(bot: WireBot, message: WireMessage, path: string): Promise<Buffer> {
     const response = await fetch(`${this.#url}/api/threads/${bot.threadId}/messages/${message.id}/file`, { method: "POST", headers: { ...this.signIn, "content-type": "application/json" }, body: JSON.stringify({ path }) });
     return Buffer.from(await response.arrayBuffer());
@@ -540,6 +567,36 @@ export class Person {
 
   async makesAWebAddress(bot: WireBot, name: string, prompt: string): Promise<WebAddress> {
     return new WebAddress((await this.asks<{ credential: { url: string } }>("POST", "/api/webhooks", { name, prompt, botId: bot.id })).credential.url);
+  }
+
+  async givesAnotherKeyTo(name: string): Promise<WebAddress> {
+    const { webhooks } = await this.asks<{ webhooks: { id: string; name: string }[] }>("GET", "/api/webhooks");
+    const { id } = webhooks.find((one) => one.name === name)!;
+    return new WebAddress((await this.asks<{ credential: { url: string } }>("POST", `/api/webhooks/${id}/rotate`)).credential.url);
+  }
+
+  async talksOnTelegram(bot: WireBot, telegram: PretendTelegram, as: Somebody): Promise<void> {
+    const { pairCode } = await this.asks<{ pairCode: string }>("PUT", `/api/bots/${bot.id}/messengers/telegram`, { token: telegram.key });
+    onTestFinished(async () => { await this.asks("DELETE", `/api/bots/${bot.id}/messengers/telegram`); });
+    telegram.writes(as, `/start ${pairCode}`);
+    await telegram.shows(as, "");
+  }
+
+  async talksOnDiscord(bot: WireBot, discord: PretendDiscord): Promise<void> {
+    const { pairCode } = await this.asks<{ pairCode: string }>("PUT", `/api/bots/${bot.id}/messengers/discord`, { token: discord.key });
+    await discord.writes(pairCode);
+    await discord.shows("");
+  }
+
+  async groupChatOf(bot: WireBot, { title }: Group): Promise<WireBot> {
+    return await this.#live.until(`${bot.name} has a chat for the group ${title}`, async () => {
+      const task = (await this.asks<{ bots: WireBot[] }>("GET", "/api/bots")).bots.find(({ id }) => id === bot.id)?.tasks?.find((one) => one.title === title);
+      return task && { ...bot, threadId: task.threadId };
+    });
+  }
+
+  async letsItReadOtherChats(bot: WireBot, isAllowed: boolean): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { readsOtherChats: isAllowed });
   }
 
   async archives(bot: WireBot): Promise<void> {

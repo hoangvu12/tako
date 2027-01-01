@@ -185,6 +185,17 @@ jobs:
           TAKO_VITEST_SUBSET: ${{ !inputs.every-test && github.event_name != 'workflow_dispatch' && 'changed' || '' }}
           TAKO_VITEST_WORKERS: "4"
         run: vp test run $FILES --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
+      - name: once more, what was red (the job stays red)
+        if: ${{ failure() && steps.tests.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        working-directory: src
+        env:
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "4"
+        run: |
+          node scripts/testing/repeat-red.mjs
+          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - name: a new test on the version before, then five times
         if: ${{ !cancelled() && matrix.shard == 1 && needs.selection.outputs.new-tests }}
         working-directory: src
@@ -208,17 +219,6 @@ jobs:
           path: /tmp/tako-red-pictures/
           if-no-files-found: ignore
           retention-days: 7
-      - name: once more, what was red (the job stays red)
-        if: ${{ failure() && steps.tests.outcome == 'failure' }}
-        continue-on-error: true
-        timeout-minutes: 6
-        working-directory: src
-        env:
-          TAKO_VITEST_E2E: all
-          TAKO_VITEST_WORKERS: "4"
-        run: |
-          node scripts/testing/repeat-red.mjs
-          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ !cancelled() }}
         working-directory: src
         env:

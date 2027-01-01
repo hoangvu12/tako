@@ -60,7 +60,10 @@ export interface TakoSettings {
   phones?: PretendPhones;
   voiceService?: PretendVoiceService;
   engines?: PretendEngine[];
+  reaches?: OutsideService[];
 }
+
+interface OutsideService { opens(): Promise<Record<string, string>> }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
 
@@ -106,6 +109,7 @@ export class Tako {
   #app: Record<string, string> = {};
   #phones: Record<string, string> = {};
   #voiceService: Record<string, string> = {};
+  #reached: Record<string, string> = {};
   #network: Record<string, string> = {};
   #updates: Record<string, string> = {};
   #isUpdated = false;
@@ -148,6 +152,7 @@ export class Tako {
     if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
     if (this.#settings.phones) this.#phones = await this.#settings.phones.opens();
     if (this.#settings.voiceService) this.#voiceService = await this.#settings.voiceService.opens();
+    this.#reached = Object.assign({}, ...await Promise.all((this.#settings.reaches ?? []).map((service) => service.opens())));
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
     const webAi = await this.webAi.opens();
     if (this.#settings.standsIn) this.#network = await this.#settings.standsIn.connects(this.#folder, webAi);
@@ -379,7 +384,7 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#phones, ...this.#voiceService, ...this.#updates, ...this.#network,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#phones, ...this.#voiceService, ...this.#reached, ...this.#updates, ...this.#network,
         ...(this.#settings.hasGit ? GIT_KNOWS_NOBODY : {}),
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),

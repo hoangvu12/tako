@@ -10,6 +10,7 @@ export interface Turn {
   uses(tool: string, input: Record<string, unknown>): Promise<string>;
   writes(piece: string): void;
   mayRun(command: string): Promise<boolean>;
+  maySearchTheWeb?(query: string): Promise<boolean>;
 }
 export type Answer = (turn: Turn) => Promise<string>;
 export type Answers = Readonly<Record<string, Answer>>;

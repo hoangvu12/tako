@@ -34,6 +34,14 @@ export const MAP = {
       ],
     },
   },
+  "T-F5": {
+    says: "A web address starts its routine once for each thing that happened, and what the caller sends counts as foreign",
+    code: ["apps/server/webhooks.ts", "apps/server/webhook-ingress.ts", "apps/server/routes/webhooks.ts", "apps/server/memory-trust.ts", "apps/server/routines.ts"],
+    cases: {
+      "F2.1": ["A call to the right address starts the routine once, also when the service sends the same call again", "A wrong or an old address starts nothing"],
+      "F2.2": ["The bot gets what the caller sends, and what it wants to remember of it waits for the person, as other people's words do"],
+    },
+  },
   "T-F3": {
     says: "A routine that fails tells the person, and stops by itself when it keeps failing",
     code: [...ROUTINES, "apps/server/host/routine-guard.ts", "apps/server/routine-outcomes.ts", "apps/server/notify.ts"],
@@ -146,6 +154,20 @@ export const MAP = {
         "An edit that a full disk refuses leaves the old message and its answer as they were",
         "So does an edit that is refused because the bot is at work",
       ],
+    },
+  },
+  "T-A19": {
+    says: "A search shows no chat that the one who asks may not see",
+    code: ["apps/server/cross-bot-read.ts", "apps/server/agents-turn.ts", "apps/server/past-chats.ts", "apps/server/messengers"],
+    cases: {
+      "A12.2": ["A bot that may not read other chats finds nothing of another bot's chat", "Once it may, it finds it"],
+    },
+  },
+  "T-A20": {
+    says: "A file opens only from the message that shares it",
+    code: ["apps/server/message-file.ts", "apps/server/routes/threads.ts", "apps/server/attachments.ts"],
+    cases: {
+      "A14.1": ["From a message only the file that it shares opens: not one of another chat, nor a path that somebody made up"],
     },
   },
   "T-B4": {
@@ -613,6 +635,35 @@ export const MAP = {
       "H2.3": ["After Disconnect no bot can use the account, also not after a restart"],
     },
   },
+  "T-H4": {
+    says: "A person's own tool server, signed in to, switched off, broken or stuck",
+    code: ["apps/server/mcp-", "apps/server/routes/mcp-servers.ts", "apps/server/host/resumable-cards.ts", "apps/server/drivers/chat-mcp-tools.ts"],
+    cases: {
+      "H4.1": ["A bot uses a tool server once the person has signed in to it, and not before", "Switched off for one bot, its tools are gone for that bot alone"],
+      "H4.2": ["A tool server that is broken stops no bot from answering and from using another one", "Nor does one that worked and now never answers"],
+    },
+  },
+  "T-H5": {
+    says: "A person writes to a bot on Telegram or Discord, and gets each answer there once",
+    code: ["apps/server/messengers", "apps/server/host/messenger-chats.ts", "apps/server/direct-send.ts", "packages/shared/messengers.ts"],
+    cases: {
+      "H7.1": [
+        "What the person writes on Telegram is answered there once, and stands in the bot's chat in Tako",
+        "When the line to Telegram breaks, the answer and what was written meanwhile come through once afterwards",
+        "What was written while Tako was off is answered once after its start",
+        "On Discord a message is answered too",
+      ],
+    },
+  },
+  "T-H6": {
+    says: "On Telegram nobody but the person gets at their things, and a card answered there counts once",
+    code: ["apps/server/messengers", "apps/server/host/messenger-chats.ts", "apps/server/index.ts", "packages/shared/messengers.ts", "packages/shared/live-approval.ts"],
+    cases: {
+      "H7.2-things": ["A stranger gets nothing from the bot", "In a group the bot is given nothing of the person's chat, and reaches neither it nor their logins nor their apps"],
+      "H7.2-steps": ["In a group the bot may search the web without asking, and every other step asks the person first"],
+      "H7.3": ["A card answered on Telegram counts once, and is settled in Tako too", "A purchase can't be confirmed there, neither with a button nor with a word"],
+    },
+  },
   "T-J2": {
     says: "Each bot works with its own account of an AI, and keeps working when an account is renewed, signed out or taken away",
     code: [
@@ -799,6 +850,13 @@ export const MAP = {
     code: ["apps/server/sessions.ts", "apps/server/request-auth.ts", "apps/server/index.ts", "apps/server/live"],
     cases: {
       "N1.4": ["A browser linked with a code chats and sees the answer live", "Signed out from another device, its live view ends at once and everything it asks for is refused"],
+    },
+  },
+  "T-O1": {
+    says: "A linked phone rings until the person removes it",
+    code: ["apps/server/mobile/", "apps/server/sessions.ts"],
+    cases: {
+      "O1.1": ["A phone that the person removed rings no more, and the other one still does"],
     },
   },
   "T-I3": {

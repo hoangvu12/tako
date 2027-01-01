@@ -45,3 +45,22 @@ mappedTest("T-A3", ["A2.2"], async (step) => {
     expect(await usedBytes()).toBe(before + file.byteLength);
   });
 });
+
+mappedTest("T-A20", ["A14.1"], async (step) => {
+  const { person } = tako, answers = { "Keep this": async () => "Kept." };
+  const ida = await person.makesBot("Ida", answers), ole = await person.makesBot("Ole", answers);
+  const mine = await person.uploads("mine.txt", "text/plain", letter), other = await person.uploads("other.txt", "text/plain", Buffer.from("The other letter."));
+  const sends = async (bot: typeof ida, line: string) => {
+    await person.writes(bot, `Keep this\n${line}`);
+    await person.seesTheEndOfTheTurn(bot, "Kept.");
+    return (await person.chatWith(bot)).find(({ text }) => text?.startsWith("Keep this"))!;
+  };
+  const message = await sends(ida, mine.line);
+  const elsewhere = await sends(ole, other.line);
+
+  await step("From a message only the file that it shares opens: not one of another chat, nor a path that somebody made up", async () => {
+    expect(await person.opensAFileOf(ida, message, mine.path)).toEqual(letter);
+    expect(await person.opensAFileOf(ole, elsewhere, other.path)).toEqual(Buffer.from("The other letter."));
+    for (const path of [other.path, "/etc/hosts", `${mine.path}/../../config.json`]) expect(await person.isRefusedAFileOf(ida, message, path)).toContain("was answered with 403");
+  });
+});

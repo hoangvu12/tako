@@ -2,6 +2,7 @@ import { expect } from "vite-plus/test";
 import type { WireBot } from "../../packages/shared/wire.ts";
 import { HeldWork } from "../base/held-work.ts";
 import { mappedTest } from "../base/mapped-test.ts";
+import type { Turn } from "../base/pretend-ai.ts";
 import { takoForThisFile } from "../base/tako.ts";
 
 const tako = takoForThisFile({ permissionMode: "full" });
@@ -74,5 +75,31 @@ mappedTest("T-C2", ["C1.2"], async (step) => {
     expect(await chats()).toEqual([kitchen.threadId]);
     tea.goesOn();
     await person.sees(kitchen, "Here is your tea.");
+  });
+});
+
+mappedTest("T-A19", ["A12.2"], async (step) => {
+  const { person } = tako;
+  let found = "";
+  const searches = (answer: string) => async (turn: Turn) => {
+    found = await turn.uses("session_search", { bot: "Vera", query: "lighthouse" });
+    return answer;
+  };
+  const vera = await person.makesBot("Vera", { "The lighthouse key": async () => "I keep it to myself." });
+  const otto = await person.makesBot("Otto", { "Look for the lighthouse": searches("I can't look there."), "Look once more": searches("I looked again.") });
+  await person.writes(vera, "The lighthouse key lies under the third step");
+  await person.seesTheEndOfTheTurn(vera, "I keep it to myself.");
+
+  await step("A bot that may not read other chats finds nothing of another bot's chat", async () => {
+    await person.letsItReadOtherChats(otto, false);
+    await person.writes(otto, "Look for the lighthouse");
+    await person.seesTheEndOfTheTurn(otto, "I can't look there.");
+    expect(found).not.toContain("third step");
+  });
+  await step("Once it may, it finds it", async () => {
+    await person.letsItReadOtherChats(otto, true);
+    await person.writes(otto, "Look once more");
+    await person.seesTheEndOfTheTurn(otto, "I looked again.");
+    expect(found).toContain("third step");
   });
 });

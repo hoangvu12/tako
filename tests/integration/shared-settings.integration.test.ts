@@ -5,6 +5,7 @@ import { takoForThisFile, type Tako } from "../base/tako.ts";
 
 interface Kept { id: string; name: string; value: unknown }
 
+const SECOND = 1_000;
 const network = new HomeNetwork();
 const desk = takoForThisFile({ permissionMode: "full", standsIn: network });
 const attic = takoForThisFile({ permissionMode: "full", standsIn: network });
@@ -15,6 +16,7 @@ const theDeskIsHome = async () => {
 };
 const callsThem = async ({ person }: Tako, name: string) => { await person.asks("PATCH", "/api/config", { profile: { name } }); };
 const speaks = async ({ person }: Tako, language: string) => { await person.asks("PATCH", "/api/config", { language }); };
+const aMomentPasses = async () => { await Promise.all([desk, attic].map(({ clock }) => clock.goesOnTo(clock.now() + SECOND, { mayCallsStayOpen: true }))); };
 const bothShow = async (name: string, language: string) => {
   for (const { person } of [desk, attic]) {
     await person.findsOut(`both show ${name} and ${language}`, async () => expect(await person.asks("GET", "/api/config")).toMatchObject({ language, profile: { name } }));
@@ -31,6 +33,7 @@ mappedTest("T-N4", ["N3.1"], async (step) => {
     network.line.isCut();
     await callsThem(desk, "Ada at the desk");
     await speaks(attic, "de");
+    await aMomentPasses();
     await callsThem(attic, "Ada in the attic");
     await speaks(desk, "es");
     network.line.isMended();

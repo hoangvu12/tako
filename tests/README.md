@@ -109,7 +109,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   call is a second window. Find things by what a person reads (`app.getByRole("button", { name: "Run now" })`), never by how
   the page is built. A red test leaves a picture of its window; in the merge check it hangs on the run as `red-windows`.
 - **Add a pretend outside service.** `new PretendService(name, { tool: "reads" | "changes" })`, then `person.adds(service)`.
-  `service.got` is everything it received. A service of another kind goes into `base/` the same way: a small server on this
+  `service.got` is everything it received. With `"asks for a sign-in"` as the third word it lets nobody in before
+  `person.signsInToTheToolServer(service)`, and after `service.hangsFromNowOn()` it takes every request and answers none. A service of another kind goes into `base/` the same way: a small server on this
   computer, on a free port, closed when the test ends.
 - **Give a bot a website.** `takoForThisFile({ permissionMode, botsHaveABrowser: true })` gives the bots their own browser, a
   real Chrome. `new PretendWebsite("bank", { "/": () => "<form …>", "/letter": () => ({ goesTo: "/thanks" }) })` is a site
@@ -219,6 +220,11 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `const phone = await tako.linksAPhone(phones)`. `phone.rang` is every alert it got, opened with its own key, `phone.shows` is what still
   stands on it, and `phones.everythingSent` is what Google's service saw. Tako waits a few seconds before it rings a phone, so let the
   clock go on. `person.reads(bot)` opens a chat, which takes its alerts away; `person.silences(bot)` switches a bot's alerts off.
+  `person.removesThePhone(phone)` is Remove in the settings.
+- **Talk on Telegram or Discord.** `const telegram = new PretendTelegram(7000001)`, `takoForThisFile({ permissionMode, reaches: [telegram] })`,
+  then `person.talksOnTelegram(bot, telegram, ada)` connects one bot until the end of the test. `telegram.writes(ada, text)`,
+  `telegram.shows(ada, text)`, `telegram.presses(ada, "Allow", "")`; a group is `takesTheBotInto` and `writesToTheBotIn`.
+  `isCut()` and `isMended()` break its line. `PretendDiscord` does the same for one person, without groups.
 - **Answer a question.** A bot asks with `turn.uses("ask_user", { questions: [{ question, options: [{ label }] }] })`:
   `person.answers(bot, card, "The late one")` picks, and `person.writesMeanwhile(bot, text)` writes while the bot still waits.
   `person.isAskedOnACard(bot, old)` waits for a card other than the old one.
@@ -253,7 +259,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `person.choosesTheVoiceService("deepgram", key)` and `const call = await person.calls(bot)`. `service.linesOpen` counts the lines
   that cost money. Nothing is said on such a call.
 - **Use a web address of a bot.** `const door = await person.makesAWebAddress(bot, name, prompt)`, and `await door.takes(text)`
-  says whether it was let in.
+  says whether it was let in. A second argument is the number that a service gives each delivery.
+  `person.givesAnotherKeyTo(name)` makes the address new.
 - **Let the disk refuse one file.** `tako.whileItCannotSaveItsBots(act)` lets only the list of bots fail to be saved.
   `tako.spoilsItsFileOfLogins(words)` and `tako.losesItsFileOfSettings()` are for a Tako that is off.
 - **Look whether words are really gone.** `tako.store.holds(words)` says whether any saved message still has them.

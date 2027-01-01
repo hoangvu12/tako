@@ -55,3 +55,24 @@ mappedTest("T-F10", ["F7.1", "O3.1"], async (step) => {
     expect(rangWith("Which train?")).toHaveLength(1);
   });
 });
+
+mappedTest("T-O1", ["O1.1"], async (step) => {
+  const { person } = tako;
+  const kept = await tako.linksAPhone(phones), removed = await tako.linksAPhone(phones);
+  const ida = await person.makesBot("Ida", { "Is the tram late": async () => "The tram is late.", "Is the ferry late": async () => "The ferry is late." });
+  const ring = async (theirs: (typeof kept)[], answer: string) => {
+    await person.isNotified(ida, answer);
+    await alertsGoToPhones();
+    await person.findsOut("the phone rings", async () => { for (const { rang } of theirs) expect(rang.join()).toContain(answer); });
+  };
+  await person.writes(ida, "Is the tram late");
+  await ring([kept, removed], "The tram is late.");
+
+  await step("A phone that the person removed rings no more, and the other one still does", async () => {
+    await person.removesThePhone(removed);
+    await person.writes(ida, "Is the ferry late");
+    await ring([kept], "The ferry is late.");
+    await alertsGoToPhones();
+    expect(removed.rang.join()).not.toContain("The ferry is late.");
+  });
+});
