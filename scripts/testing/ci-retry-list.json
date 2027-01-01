@@ -72,6 +72,14 @@
       "reason": "Red, then green on the same commit in the browser pass 53069241352: the open list stayed after Escape. The test presses Escape about 5 ms after the list opens, and the list takes the keyboard a few ms later; an Escape in between is lost. On a freshly loaded page that was 5 of 47 tries at full speed, none of 89 on a slowed-down page, and the next Escape closed the list every time. A person does not press that fast.",
       "since": "2027-01-01",
       "expires": "2027-01-15"
+    },
+    {
+      "file": "scripts/testing/advanced-mode-live.e2e.test.ts",
+      "test": "plays a live turn in advanced mode without flicker",
+      "owner": "hoangvu12",
+      "reason": "Red twice in the browser pass 53113324076, green 12 of 12 times alone on the same commit and on the last green one; no app code changed between them. As the turn folds the chat glides 15, 23, 20 and 16 px a frame. When the machine leaves out the frame before the fold, the next one shows 30 px after 15, which the test takes for a jump. The same numbers came on a machine kept busy on purpose, with 34 ms for that frame instead of 17. The limit stays as it is.",
+      "since": "2027-01-01",
+      "expires": "2027-01-15"
     }
   ]
 }
