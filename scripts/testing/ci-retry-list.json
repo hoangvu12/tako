@@ -80,6 +80,14 @@
       "reason": "Red twice in the browser pass 53113324076, green 12 of 12 times alone on the same commit and on the last green one; no app code changed between them. As the turn folds the chat glides 15, 23, 20 and 16 px a frame. When the machine leaves out the frame before the fold, the next one shows 30 px after 15, which the test takes for a jump. The same numbers came on a machine kept busy on purpose, with 34 ms for that frame instead of 17. The limit stays as it is.",
       "since": "2027-01-01",
       "expires": "2027-01-15"
+    },
+    {
+      "file": "scripts/testing/surface-gallery.e2e.test.ts",
+      "test": "draws every settings page, panel tab, dialog and first-run step without overlap or clipping",
+      "owner": "hoangvu12",
+      "reason": "Red, then green on the same commit in the browser pass 53117929805: one of its many pages, the one with a bot's skills, was not on screen within the time the test allows. Repeated with six pages of a bot, none was missed in eight rounds on a quiet machine and four on a busy one; on a machine kept very busy, pages next to it were missed in three of four rounds. The limits stay as they are.",
+      "since": "2027-01-01",
+      "expires": "2027-01-15"
     }
   ]
 }
