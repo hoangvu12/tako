@@ -178,6 +178,39 @@ export const MAP = {
       ],
     },
   },
+  "T-C3": {
+    says: "A bot works in the right project, in its folder or in a copy of its own",
+    code: ["apps/server/projects", "apps/server/worktrees", "apps/server/host/thread-worktrees.ts", "apps/server/host/worktree-moves.ts", "apps/server/routes/projects.ts", "apps/server/bot-cwd.ts", "packages/shared/projects.ts", "packages/shared/worktree-clearing.ts"],
+    cases: {
+      "C2.1": [
+        "In a new chat the files land in the folder that is chosen now, and not in the one before",
+        "What a thread changes in a copy of its own leaves the project's files as they were",
+      ],
+      "C7.1": [
+        "Work in a repository that isn't on the computer is done in a folder it is fetched into",
+        "The next work goes into the same folder, and nothing is fetched again",
+        "The project removed, its folder, its files and its chats all stay",
+      ],
+      "C8.1": [
+        "Tako clears the finished copy by itself, and not one whose thread works or waits, or that holds a change without a commit",
+        "The commit of the cleared copy is not lost, and writing to the thread brings the copy back",
+      ],
+    },
+  },
+  "T-C7": {
+    says: "A program that a bot leaves running runs once, and ends with its bot",
+    code: ["apps/server/jobs", "apps/server/drivers/agents-catalog.ts"],
+    cases: {
+      "C6.1": [
+        "The program runs on after the bot's answer, and once again when Tako was off and on",
+      ],
+      "C6.1-power-cut": [
+        "Stopped by the bot, it is gone with the helper it started",
+        "So is the program of a bot that is deleted",
+        "After a power cut the one that is left runs once, and those that are gone do not come back",
+      ],
+    },
+  },
   "T-B3": {
     says: "Tako is killed, or switched off and on, in the middle of all kinds of work",
     code: ["apps/server/runtime", "apps/server/coordinator", "apps/server/turn-outcome.ts", "apps/server/secret-card", "apps/server/host/secret-cards.ts", "apps/server/remote-threads", "apps/server/graceful-shutdown.ts"],
@@ -402,6 +435,16 @@ export const MAP = {
       ],
     },
   },
+  "T-M2": {
+    says: "A site signed out of stays so, and no page leads a bot's browser into Tako",
+    code: ["apps/server/browser-sites.ts", "apps/server/routes/browser-sites.ts", "apps/server/browser/egress", "apps/desktop/egress-addresses.mjs"],
+    cases: {
+      "M1.3": [
+        "A page leads the bot's browser into Tako neither with a link, nor with a redirect, nor behind the page",
+        "On a server, once its own network is closed to the bots, a page that is still open reaches nothing else there either",
+      ],
+    },
+  },
   "T-F11": {
     says: "A check-in buys only what a rule allows beforehand, and never twice",
     code: [
@@ -565,6 +608,41 @@ export const MAP = {
       "J2.3": ["An account that a bot uses cannot be removed", "Disconnected, its bots move to another AI and answer there"],
     },
   },
+  "T-F10": {
+    says: "The person is told once, in the right place, and no more once it is answered",
+    code: ["apps/server/notify.ts", "apps/server/tako-notifications.ts", "apps/server/mobile", "packages/shared/notification.ts", "packages/shared/phone-activity.ts"],
+    cases: {
+      "F7.1": [
+        "A bot's question gives one alert that leads to its chat, and it reaches the linked phone once, readable only there",
+        "Opened and answered on one device, the alert is gone on every other",
+      ],
+      "O3.1": ["A question already read on the computer does not reach the phone, and a silenced bot gives no alert at all"],
+    },
+  },
+  "T-J7": {
+    says: "When its AI cannot go on, a bot goes on with the backup AI that was chosen for it",
+    code: [
+      "apps/server/quota-switch.ts", "apps/server/limit-failover.ts", "apps/server/limit-resets.ts", "apps/server/automatic-recovery.ts", "apps/server/host/limit-takeover.ts", "apps/server/host/limit-hold.ts",
+      "apps/server/drivers/engine-errors.ts",
+    ],
+    cases: {
+      "J5.2": [
+        "When the limit is reached, the backup AI answers the same message once, and the chat says who answers",
+        "When the limit is over, the bot is back on its own AI",
+      ],
+      "J5.2-in-the-middle": ["Cut off in the middle of its work, the backup AI goes on from there and does nothing a second time"],
+      "J5.2-signed-out": ["When its AI is signed out and so is the first backup, the next backup answers"],
+      "J5.3": ["With No backup no other AI answers when the limit is reached"],
+      "J5.3-ask-me": ["With Ask me another AI answers only after the person has said yes"],
+    },
+  },
+  "T-J10": {
+    says: "An update of an AI program that breaks off leaves the one that worked before",
+    code: ["apps/server/claude-update.ts", "apps/server/engine-install.ts", "apps/server/engine-roots.ts", "apps/server/env-path.ts"],
+    cases: {
+      "J8.1": ["When the download breaks off half way, the version from before still answers"],
+    },
+  },
   "T-J9": {
     says: "A spending limit stops routines, and leaves the person what is theirs",
     code: [
@@ -621,7 +699,10 @@ export const MAP = {
     code: ["apps/server/host/api-keys.ts", "apps/server/home/keys.ts", "apps/server/key-items.ts", "apps/server/key-hint.ts", "apps/server/keys-away.ts", "apps/server/config.ts", "apps/server/routes/config.ts", "apps/server/voice/own"],
     cases: {
       "I5.1": ["A bot works with the key that was saved", "The key is shown nowhere in full, only its last four characters", "Removed, it is used no more, also not after a restart"],
+      "I5.1-two-computers": ["A key saved on one computer works for a bot on the other", "Removed while that computer is off, it is used on neither"],
       "K4.2": ["Deleted, a voice leaves neither its recording nor its copy on the disk"],
+      "K4.2-two-computers": ["Deleted on one computer, a voice is gone from the other too"],
+      "K4.2-computer-that-was-off": ["Deleted while the other computer is off, it is gone there as soon as that one is on again"],
     },
   },
   "T-S6": {
@@ -632,6 +713,15 @@ export const MAP = {
         "Cleaned by hand, only the work files of the chosen chat go",
         "Cleaned by itself, only caches and old temporary files go",
       ],
+    },
+  },
+  "T-N3": {
+    says: "The person's own computers find each other, and Home moves to another one",
+    code: ["apps/server/device-link", "apps/server/device-bots", "apps/server/device-move", "apps/server/home", "apps/server/home-index", "apps/server/routes/home-plan.ts", "packages/shared/device-link.ts", "packages/shared/device-move.ts", "packages/shared/home.ts"],
+    cases: {
+      "N2.1": ["A computer of somebody else on the same network is told nothing"],
+      "N2.2": ["After Home moves, the main bot's routine and its reminder come from the new Home, once each though the old one is still on"],
+      "N2.2-check-in": ["After Home moves and the check-in is switched on there, it comes from the new Home, once though the old one is still on"],
     },
   },
   "T-I4": {

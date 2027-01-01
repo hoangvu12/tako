@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 
-const [, program, ...words] = process.argv;
+const [, startedAs, ...words] = process.argv, program = realpathSync(startedAs);
+if (words[0] === "--version" && existsSync(`${program}.version`)) {
+  console.log(readFileSync(`${program}.version`, "utf8"));
+  process.exit();
+}
 const folder = process.env.CLAUDE_CONFIG_DIR ?? join(process.env.HOME, ".claude");
 const door = connect({ port: Number(readFileSync(`${program}.port`, "utf8")), host: "127.0.0.1", allowHalfOpen: true });
 const lastLine = "the program has read all it was given";

@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 const { computers } = JSON.parse(readFileSync(join(import.meta.dirname, "computers.json"), "utf8"));
 const [question, , address] = process.argv.slice(2);
-const here = computers.find(({ folder }) => process.env.TAKO_DATA_DIR.startsWith(folder));
-const seen = ({ ip, name }) => ({ HostName: name, UserID: 1, TailscaleIPs: [ip], Online: true });
+const here = computers.find(({ folder }) => folder && process.env.TAKO_DATA_DIR.startsWith(folder));
+const seen = ({ ip, name, owner }) => ({ HostName: name, UserID: owner, TailscaleIPs: [ip], Online: true });
 const answers = {
   status: () => ({
     BackendState: "Running",
@@ -14,7 +14,7 @@ const answers = {
   }),
   whois: () => {
     const caller = computers.find(({ ip }) => ip === address);
-    return caller && { Node: { Name: `${caller.name}.pretend.ts.net.` }, UserProfile: { ID: 1, LoginName: "person@pretend" } };
+    return caller && { Node: { Name: `${caller.name}.pretend.ts.net.` }, UserProfile: { ID: caller.owner, LoginName: `person-${caller.owner}@pretend` } };
   },
 };
 const answer = answers[question]?.();

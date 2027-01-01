@@ -4,21 +4,30 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { skillsThatClaudeFinds } from "./claude-skills.ts";
-import type { PretendAi, Turn } from "./pretend-ai.ts";
+import { LimitReached, type PretendAi, type Turn } from "./pretend-ai.ts";
 import { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 
 interface ToolServer { url: string; headers: Record<string, string> }
-interface ToolServers { agents: ToolServer; browser?: ToolServer; apps?: ToolServer }
+interface ToolServers { agents: ToolServer; tako?: ToolServer; browser?: ToolServer; apps?: ToolServer }
 interface Heard { type: string; uuid?: string; request_id?: string; request?: { subtype: string }; message?: { content: string | { text?: string }[] } }
 
 const VERSION = "2.1.354 (Claude Code)\n";
 const USD_FOR_A_TURN = 1;
-const SERVER_OF: Readonly<Record<string, keyof ToolServers>> = { control: "browser", run_app_action: "apps" };
+const SERVER_OF: Readonly<Record<string, keyof ToolServers>> = { ask_user: "tako", control: "browser", run_app_action: "apps" };
 const NOT_LOGGED_IN = "Not logged in · Please run /login";
 const REFUSED_AS_SIGNED_OUT = [
   { type: "assistant", message: { model: "<synthetic>", content: [{ type: "text", text: NOT_LOGGED_IN }] }, error: "authentication_failed", is_api_error_message: true },
   { type: "result", is_error: true, stop_reason: "stop_sequence", terminal_reason: "api_error", result: NOT_LOGGED_IN, total_cost_usd: 0 },
 ];
+const LIMIT_REACHED = "You've hit your session limit";
+const refusedAtTheLimit = (until: number) => {
+  const rate_limit_info = { status: "rejected", rateLimitType: "five_hour", resetsAt: Math.floor(until / 1000) };
+  return [
+    { type: "rate_limit_event", rate_limit_info },
+    { type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text: LIMIT_REACHED }] }, error: "rate_limit", is_api_error_message: true, api_error: "usage_limit_reached", api_error_params: { rate_limit_info } },
+    { type: "result", subtype: "success", is_error: true, stop_reason: "stop_sequence", terminal_reason: "api_error", api_error: "usage_limit_reached", result: LIMIT_REACHED },
+  ];
+};
 const USAGE = { input_tokens: 10, output_tokens: 5 };
 
 const wordAfter = (words: string[], flag: string) => words.includes(flag) ? words[words.indexOf(flag) + 1] : undefined;
@@ -32,8 +41,10 @@ class TurnInTheProgram implements Turn {
   readonly #programEnds: AbortSignal;
   readonly heard: string;
   readonly knows: string;
+  readonly worksIn: string;
 
-  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServers, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string, knows: string) {
+  constructor(says: (frame: Record<string, unknown>) => void, tools: ToolServers, ai: PretendAi, programEnds: AbortSignal, signedInAs: string, heard: string, knows: string, worksIn: string) {
+    this.worksIn = worksIn;
     this.heard = heard;
     this.knows = knows;
     this.#ai = ai;
@@ -93,7 +104,12 @@ export class PretendProgramAi {
 
   async movesInto(folder: string): Promise<void> {
     await new Promise<void>((resolve) => this.#door.listen(0, "127.0.0.1", resolve));
+    this.isCopiedTo(folder);
+  }
+
+  isCopiedTo(folder: string, version?: string): void {
     const program = join(folder, "claude");
+    if (version) writeFileSync(`${program}.version`, `${version} (Claude Code)`);
     writeFileSync(`${program}.port`, String((this.#door.address() as AddressInfo).port));
     copyFileSync(fileURLToPath(new URL("pretend-claude.mjs", import.meta.url)), program);
     chmodSync(program, 0o755);
@@ -154,11 +170,15 @@ export class PretendProgramAi {
               for (const frame of REFUSED_AS_SIGNED_OUT) says(frame);
               return;
             }
-            await this.#takesTurn(model, unread, says, (said) => {
+            const limit = await this.#takesTurn(model, unread, says, (said) => {
               const heard = `${this.#heardIn.get(session) ?? ""}\n${said}`;
               this.#heardIn.set(session, heard);
-              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said, `${heard}\n${skillsThatClaudeFinds(words, startedIn)}`);
+              return new TurnInTheProgram(says, tools, this.#ai, program.signal, account, said, `${heard}\n${skillsThatClaudeFinds(words, startedIn)}`, startedIn);
             });
+            if (limit) {
+              for (const frame of refusedAtTheLimit(limit.until)) says(frame);
+              return;
+            }
             const spentInTheSession = (this.#spentIn.get(session) ?? 0) + USD_FOR_A_TURN;
             this.#spentIn.set(session, spentInTheSession);
             says({ type: "result", subtype: "success", is_error: false, stop_reason: "end_turn", total_cost_usd: spentInTheSession, usage: USAGE });
@@ -171,14 +191,17 @@ export class PretendProgramAi {
     caller.end();
   }
 
-  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => TurnInTheProgram): Promise<void> {
+  async #takesTurn(model: string, unread: Heard[], says: (frame: Record<string, unknown>) => void, begins: (said: string) => TurnInTheProgram): Promise<LimitReached | undefined> {
     says({ type: "system", subtype: "init", model, tools: [] });
     for (let heard = unread.shift(); heard; heard = unread.shift()) {
       const { uuid, message } = heard, content = message!.content;
       if (uuid) says({ type: "user", isReplay: true, uuid, message });
       const said = typeof content === "string" ? content : content.map(({ text = "" }) => text).join("\n");
       const turn = begins(said);
-      await turn.says(await this.#ai.answerTo(model, said)(turn));
+      const answer = await this.#ai.answerTo(model, said)(turn).catch((error: Error) => error);
+      if (answer instanceof LimitReached) return answer;
+      if (answer instanceof Error) throw answer;
+      await turn.says(answer);
     }
   }
 }

@@ -36,6 +36,10 @@ export class PretendClaudeAccounts {
     this.#signedOut.add(folder);
   }
 
+  losesItsSignIn(account: string): void {
+    this.signsOut([...this.#folders].find(([, name]) => name === account)![0]);
+  }
+
   get signedOut(): string[] {
     return [...this.#signedOut].map((folder) => this.#folders.get(folder) ?? THE_COMPUTERS_OWN);
   }

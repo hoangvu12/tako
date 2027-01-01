@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { afterAll, beforeAll, inject, onTestFinished } from "vite-plus/test";
 import { botsBrowser, startsChromeOnce } from "./bots-browser.ts";
 import { Clock } from "./clock.ts";
 import { filesWith } from "./files-with.ts";
+import { GIT_KNOWS_NOBODY, GitFolder, whereIs } from "./git-folder.ts";
 import type { HomeNetwork } from "./home-network.ts";
 import type { LastRelease } from "./last-release.ts";
 import { leavesLeftovers } from "./leftovers.ts";
@@ -23,7 +24,9 @@ import type { PretendCertificate } from "./pretend-certificate.ts";
 import type { PretendClaudeAccounts } from "./pretend-claude-accounts.ts";
 import type { PretendCheckingAi } from "./pretend-checking-ai.ts";
 import type { PretendMailbox } from "./pretend-mailbox.ts";
+import type { PretendNpm } from "./pretend-npm.ts";
 import { PretendProgramAi } from "./pretend-program-ai.ts";
+import type { PretendPhone, PretendPhones } from "./pretend-phones.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { familyOf, stillRunning, type Running } from "./processes.ts";
 import { serverCommand } from "./server-command.ts";
@@ -46,12 +49,18 @@ export interface TakoSettings {
   standsIn?: HomeNetwork;
   startsAs?: LastRelease;
   disk?: "nearly full";
+  voices?: FinishedVoice[];
   installed?: Installed;
+  hasGit?: true;
+  installsFrom?: PretendNpm;
+  botsLeaveProgramsRunning?: true;
+  hasTheFreeAi?: true;
+  phones?: PretendPhones;
 }
 
 type SignedIn = "with a token" | "in the app's window" | "for chats only";
 
-const MORE_ROOM_THAN_ANY_DISK_HAS_MB = "1000000000", TAKO_LOOKS_AT_THE_DISK_WITHIN_MS = 6_000;
+const MORE_ROOM_THAN_ANY_DISK_HAS_MB = "1000000000", TAKO_LOOKS_AT_THE_DISK_WITHIN_MS = 6_000, COMPUTERS_LOOK_FOR_EACH_OTHER_WITHIN_MS = 6_000;
 const END_OF_LOG = 3_000;
 
 const LONGEST_FIRST_START_OF_CHROME_MS = 60_000;
@@ -81,9 +90,9 @@ export class Tako {
   readonly #settings: TakoSettings;
   readonly #folder = mkdtempSync(join(tmpdir(), "tako-from-outside-"));
   readonly #live = new LiveConnection();
-  readonly #ai = new PretendAi();
-  readonly webAi = new PretendWebAi(this.#ai);
-  readonly #programAi = new PretendProgramAi(this.#ai);
+  readonly #ai: PretendAi;
+  readonly webAi: PretendWebAi;
+  readonly #programAi: PretendProgramAi;
   readonly #dataDir = join(this.#folder, "data");
   readonly #home = `${this.#dataDir}-home`;
   readonly #temp = join(this.#folder, "tmp");
@@ -91,16 +100,20 @@ export class Tako {
   #ports: number[] = [];
   #browser: Record<string, string> = {};
   #app: Record<string, string> = {};
+  #phones: Record<string, string> = {};
   #network: Record<string, string> = {};
   #updates: Record<string, string> = {};
   #isUpdated = false;
   #server: ChildProcess | undefined;
-  #family: Running[] = [];
+  readonly #family: Running[] = [];
   #log = "";
   person!: Person;
 
   constructor(settings: TakoSettings) {
     this.#settings = settings;
+    this.#ai = settings.standsIn?.ai ?? new PretendAi();
+    this.webAi = new PretendWebAi(this.#ai);
+    this.#programAi = new PretendProgramAi(this.#ai);
     this.clock = new Clock(this.#dataDir);
     this.store = new MessageStore(this.#dataDir);
     this.oldChatBetweenBots = new OldChatBetweenBots(this.#dataDir);
@@ -118,12 +131,19 @@ export class Tako {
   async startsInAnEmptyHome(): Promise<void> {
     for (const folder of [this.#dataDir, this.#home, this.#temp, this.#programs]) mkdirSync(folder);
     symlinkSync(process.execPath, join(this.#programs, "node"));
+    for (const voice of this.#settings.voices ?? []) savesAFinishedVoice(this.#dataDir, voice);
+    if (this.#settings.hasGit) symlinkSync(whereIs("git"), join(this.#programs, "git"));
+    if (this.#settings.botsLeaveProgramsRunning) symlinkSync(whereIs("ps"), join(this.#programs, "ps"));
+    if (this.#settings.hasTheFreeAi) this.#getsTheFreeAi(join(this.#programs, "opencode"));
     await this.#programAi.movesInto(this.#programs);
     this.#ports = [await freePort(), await freePort()];
     if (this.#settings.botsHaveABrowser) this.#browser = await botsBrowser();
+    if (this.#settings.phones) this.#phones = await this.#settings.phones.opens();
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
-    if (this.#settings.standsIn) this.#network = await this.#settings.standsIn.connects(this.#folder);
+    const webAi = await this.webAi.opens();
+    if (this.#settings.standsIn) this.#network = await this.#settings.standsIn.connects(this.#folder, webAi);
     if (this.#settings.installed) this.#updates = await this.#settings.installed.installsInto(this.#programs);
+    if (this.#settings.installsFrom) this.#updates = await this.#settings.installsFrom.opens(this.#programs, this.#programAi);
     if (this.#settings.startsAt) this.clock.isSetTo(this.#settings.startsAt);
     await this.#comesUp();
   }
@@ -135,10 +155,10 @@ export class Tako {
 
   async #isUsedBy(signIn: SignIn): Promise<void> {
     const connection = await new Person(this.address, this.#live, this.#ai, signIn, "").asks<{ instanceId: string }>("POST", "/api/instances/openai-compat", {
-      displayName: "Pretend AI", url: await this.webAi.opens(), key: "pretend-key", models: this.#ai.models,
+      displayName: "Pretend AI", url: this.webAi.address, key: "pretend-key", models: this.#ai.models,
     });
     this.person = new Person(this.address, this.#live, this.#ai, signIn, connection.instanceId);
-    if (this.#settings.botsHaveABrowser) await this.person.asks("PATCH", "/api/config", { browserEngine: { egress: { localNetwork: true } } });
+    if (this.#settings.botsHaveABrowser) await this.person.letsBotsOpenThisNetwork(true);
     if (this.#settings.botsHaveABrowser === "one for all") await this.person.sharesOneBrowserWithAllBots();
   }
 
@@ -150,7 +170,6 @@ export class Tako {
   }
 
   async isSwitchedOff(): Promise<void> {
-    this.#family = familyOf(this.#server!.pid!);
     await this.#goesDown("SIGTERM");
   }
 
@@ -227,6 +246,22 @@ export class Tako {
     return { status: response.status, said: await response.json() };
   }
 
+  filesWith(words: string): string[] {
+    return filesWith(words, this.#folder);
+  }
+
+  async isAskedForItsBots(by: "the person's other computer" | "somebody else's computer"): Promise<{ status: number; said: string }> {
+    return await this.#settings.standsIn!.isAskedForItsBots(this.#folder, by);
+  }
+
+  async hearsFromItsOtherComputers(): Promise<void> {
+    await this.clock.goesOnTo(this.clock.now() + COMPUTERS_LOOK_FOR_EACH_OTHER_WITHIN_MS, { mayCallsStayOpen: true });
+  }
+
+  async losesEveryFileWith(words: string): Promise<void> {
+    await comesTrue(`no file of this computer has "${words}"`, () => this.filesWith(words).length === 0);
+  }
+
   async placesWith(words: string): Promise<string[]> {
     const said = {
       "the server's log": this.#log,
@@ -234,11 +269,25 @@ export class Tako {
       "what the AI was given": this.#ai.everythingGiven,
       ...await this.person.everythingTheServerAnswers(),
     };
-    return [...Object.entries(said).filter(([, text]) => text.includes(words)).map(([place]) => place), ...filesWith(words, this.#folder)];
+    return [...Object.entries(said).filter(([, text]) => text.includes(words)).map(([place]) => place), ...this.filesWith(words)];
   }
 
   async personOnAnotherDevice(signedIn: SignedIn = "with a token"): Promise<Person> {
     return new Person(this.address, this.#live, this.#ai, await this.#signsAPersonIn(signedIn), this.person.webAi);
+  }
+
+  async linksAPhone(phones: PretendPhones): Promise<PretendPhone> {
+    const phone = phones.newPhone();
+    const { said: pairing } = await this.answersAProgram("POST", "/api/mobile/pairing", { scopes: ["admin", "client"], companion: [{ url: "http://192.168.1.4:8810", kind: "lan", priority: 30 }] });
+    const { secret } = (pairing as { payload: { grant: { secret: string } } }).payload.grant;
+    const { said: linked } = await this.answersAProgram("POST", "/api/mobile/redeem", { secret, attemptId: `${phone.token}-links-itself`, device: { name: phone.token, platform: "android" } });
+    const itself = new Person(this.address, this.#live, this.#ai, { authorization: `Bearer ${(linked as { token: string }).token}` }, this.person.webAi);
+    await itself.asks("PUT", "/api/mobile/push", { service: "fcm", token: phone.token, draws: true, previewKey: phone.previewKey });
+    return phone;
+  }
+
+  hasAProject(name: string): GitFolder {
+    return GitFolder.withAReadme(join(this.#folder, name));
   }
 
   async hasAClaudeAccount(name: string): Promise<AiAccount> {
@@ -250,6 +299,11 @@ export class Tako {
   async connects(mailbox: PretendMailbox): Promise<void> {
     const { said } = await this.answersAProgram("POST", "/api/email/accounts", await mailbox.opens());
     if (!(said as { sending?: { ok: boolean } }).sending?.ok) throw new Error(`the mailbox was not connected: ${JSON.stringify(said)}`);
+  }
+
+  #getsTheFreeAi(program: string): void {
+    copyFileSync(new URL("./pretend-opencode.mjs", import.meta.url), program);
+    chmodSync(program, 0o755);
   }
 
   async #signsAPersonIn(signedIn: SignedIn): Promise<SignIn> {
@@ -280,7 +334,8 @@ export class Tako {
         TAKO_DATA_DIR: this.#dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(webhookPort),
         HOME: this.#home, TMPDIR: this.#temp, TZ: "UTC",
         PATH: this.#programs, TAKO_TEST_SEALED_PATH: "1", TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#updates, ...this.#network,
+        TAKO_DEFAULT_PERMISSION_MODE: this.#settings.permissionMode, TAKO_TEST_MOVED_CLOCK: "1", TAKO_SELF_HOSTED: "1", ...OUTSIDE_LEADS_NOWHERE, ...this.#browser, ...this.#app, ...this.#phones, ...this.#updates, ...this.#network,
+        ...(this.#settings.hasGit ? GIT_KNOWS_NOBODY : {}),
         ...(this.#settings.trusts ? { NODE_EXTRA_CA_CERTS: this.#settings.trusts.file } : {}),
         ...(this.#settings.disk ? { TAKO_DISK_RESERVE_MB: MORE_ROOM_THAN_ANY_DISK_HAS_MB } : {}),
         ...(pageFolder ? { TAKO_STATIC_DIR: pageFolder } : {}),
@@ -309,6 +364,7 @@ export class Tako {
     this.#live.close();
     const isAlreadyDown = server.exitCode !== null || server.signalCode !== null;
     if (isAlreadyDown) return;
+    if (this.#settings.installed || this.#settings.botsLeaveProgramsRunning) this.#family.push(...familyOf(server.pid!));
     server.kill(signal);
     await once(server, "exit");
   }

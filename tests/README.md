@@ -77,6 +77,10 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   eight seconds, before the test begins), installs it and runs it with `tako serve`. `releases.offers(version, { starts, signedBy })`
   puts a tiny pretend version on the page, signed with a key made for this test. Move the clock with `{ mayTakoRestart: true }`:
   an update restarts Tako in the middle of it. `await tako.isBackByItself()` waits until the old version runs again.
+- **Install or update an AI program.** `const npm = pretendNpmForThisFile()`, then `takoForThisFile({ permissionMode, installsFrom: npm })`.
+  `npm.offersClaude("2.1.355")` puts a version of the pretend Claude program there, which the real npm installs, and
+  `npm.offersClaude("2.1.356", "half way, then the line breaks")` one whose download is cut. npm tries a download once instead
+  of three times, because it waits ten seconds before the second.
 - **Run the server package that npm installed.** `takoForThisTest({ permissionMode, installed: theInstalledPackage() })` inside the
   story, then `tako.startsInAnEmptyHome()` and `tako.pairsABrowserWithThePrintedCode()`. `TAKO_TEST_INSTALLED_TAKO` names the
   installed `tako` program. Where it is missing, as in every merge check, the test says that it was left out and why; `main.yml`
@@ -114,6 +118,8 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `bank.got` is every form it received. `bank.address("/", "bank.evil")` is the same site under another name. The browser's
   first use costs about a second and a half, and the file two seconds more. Chrome is started once before the file's Tako
   starts, because its first start on a machine takes up to 17 seconds: no test shows how a bot copes with that first one.
+  Give a page a title and something to press: on a bare one the bot's look takes a second longer. `person.letsBotsOpenThisNetwork(false)`
+  shuts every pretend website for the bots.
   Each bot's Chrome stays open until the file ends, and a pile of them makes the last tests of a file two to three times as
   slow. A file with several such tests says `botsHaveABrowser: "one for all"`: its bots share one browser, as bots with the
   same browser profile do. That leaves out what a bot with a browser of its own would do. When one of its tests is red, the
@@ -146,6 +152,16 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   with `review` for what waits for the person; `approvesTheFact` and `makesItForget` are its buttons.
 - **Switch a skill.** `person.switchesTheSkill(mia, "family-letters", false)`, and `person.hasReadTheSkill` is "I've read it". `turn.knows`
   names the skills the bot was told of. The pretend Claude program looks for them in its folders, as the real one does.
+- **Let a bot work in a project.** `takoForThisFile({ permissionMode, hasGit: true })` lets Tako find `git`, and nothing else of this
+  machine; that git knows no settings and no sign-in. `const pond = tako.hasAProject("pond")` is a fresh repository in the test's own
+  folder, with `pond.reads("readme.txt")` and `pond.git("status")`. A thread works in its folder only with the pretend Claude
+  program: `new GitFolder(turn.worksIn).writes("fish.txt", "Nine fish")` is what the bot does there, and
+  `(await person.threadOf(mia, "Fish")).folder` is that folder. `new PretendCodeHost("orchard")` is a place to fetch a repository from;
+  `host.timesFetched` counts. Tako looks at the threads' own copies every quarter of an hour.
+- **Let a bot leave a program running.** `takoForThisFile({ permissionMode, botsLeaveProgramsRunning: true })` lets Tako find `ps`, and ends
+  whatever is left of its own processes when the file ends, also a red one. `const program = new ProgramLeftRunning()`, then the bot
+  starts `await program.command()` with `background_job`: a program and a helper of it, which hold a line to the test as long as they
+  run. `program.running` counts them now, `program.begun` all that ever began. They end by themselves when the test lets go of the line.
 - **Give a bot its own account of an AI.** `const work = await tako.hasAClaudeAccount("work")`, then
   `person.makesBot("Ann", answers, work)`. In a bot's answer `turn.signedInAs` is the account it works with.
   `tako.claudeAccounts.signInRunsOutSoon("work")` lets the pretend Claude program renew that sign-in at its next start, with a
@@ -153,6 +169,10 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
 - **Let an AI fail.** `throw new AiFails("The words of the company")` in a bot's answer. A routine's run asks the AI a second time before it
   counts as failed. `person.makesRoutineEvery(5, mia, name, prompt)` comes every five minutes, and `person.notificationsOf(mia)` is what
   the person was told.
+- **Give a bot a backup AI.** `person.picksBackups(bot, { answers, ai })`. The first AI steps aside when its answer throws
+  `new LimitReached()` or after `tako.claudeAccounts.losesItsSignIn("work")`. A backup for a Claude bot is
+  `await person.connectsClaudeWithAPaidKey("Paid key")`: Tako never backs up with the same plan's other account, nor with an AI at a web
+  address. `hasTheFreeAi: true` in `takoForThisFile` puts a pretend free AI program (`opencode`) where Tako looks for one.
 - **Connect an app.** `const notes = new PretendApp("notes", { read_notes: "reads", add_note: "changes" })` beside
   `takoForThisFile({ permissionMode, offers: notes })`. `person.signsInTo(notes, "ada")` connects her account, and a bot uses it
   with `turn.uses("run_app_action", { app: "notes", action: "add_note", input: { text } })`. `notes.got` says which account did
@@ -183,6 +203,17 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   only chat. `const live = await otherDevice.watchesLive()` is that device's own live view: `live.shows("Good morning")` waits,
   `live.everythingSeen` and `live.isOpen` say the rest. After `live.close()`, `live.open(tako.address, { ...otherDevice.signIn })`
   goes on where it was, as the page does after a lost connection. A second computer is a second `takoForThisFile` in the same file.
+- **Link two computers.** `const network = new HomeNetwork()`, then `standsIn: network` in both `takoForThisFile`: they find each
+  other through a pretend Tailscale and reach the same pretend AI. `desk.person.makesThisComputerHome()`, then
+  `attic.person.seesHomeOnAnotherComputer()`, and they share settings and keys. `attic.isSwitchedOff()`, `attic.isSwitchedOn()`.
+  They look for each other every few seconds: `attic.hearsFromItsOtherComputers()` moves its clock past that.
+  After Home moves, `person.seesTheMainBotOn("this computer")` is true on the new one before the old one has let go, so wait for
+  `"another computer"` on the old one too. `person.givesAnAiTo(mainBot, answers)` lets a bot that is already there answer.
+  `voices: [voice]` in `takoForThisFile` is a voice that was made before the start.
+- **Link a phone.** `const phones = new PretendPhones()`, `takoForThisFile({ permissionMode, phones })`, then
+  `const phone = await tako.linksAPhone(phones)`. `phone.rang` is every alert it got, opened with its own key, `phone.shows` is what still
+  stands on it, and `phones.everythingSent` is what Google's service saw. Tako waits a few seconds before it rings a phone, so let the
+  clock go on. `person.reads(bot)` opens a chat, which takes its alerts away; `person.silences(bot)` switches a bot's alerts off.
 - **Answer a question.** A bot asks with `turn.uses("ask_user", { questions: [{ question, options: [{ label }] }] })`:
   `person.answers(bot, card, "The late one")` picks, and `person.writesMeanwhile(bot, text)` writes while the bot still waits.
   `person.isAskedOnACard(bot, old)` waits for a card other than the old one.

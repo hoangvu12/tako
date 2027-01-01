@@ -3,6 +3,7 @@ import { onTestFinished } from "vite-plus/test";
 import type { Page } from "playwright-core";
 import type { OptionCardData, WireBot, WireMessage } from "../../packages/shared/wire.ts";
 import type { Clock } from "./clock.ts";
+import { GitFolder } from "./git-folder.ts";
 import { LiveConnection } from "./live-connection.ts";
 import type { PretendApp } from "./pretend-app.ts";
 import { PretendPage } from "./pretend-page.ts";
@@ -22,7 +23,11 @@ export interface AiAccount { id: string }
 type ChosenAi = "web" | "program" | AiAccount;
 interface CheckIn { looks: { outcome: { kind: string } }[]; weekUsd: number }
 interface Wait { id: string; label: string }
-interface Notified { botId: string; kind: string; body: string }
+interface Home { home: string | null; reachable: boolean; devices: { id: string; self: boolean }[] }
+type VoiceOfAnotherComputer = { id: string } & ({ name: string } | { missing: string });
+interface Notified { botId: string; threadId: string; kind: string; body: string; read: boolean }
+type Thread = WireBot & { folder: GitFolder };
+interface Project { id: string; name: string; copies: { path: string }[] }
 interface PointedAt { chats?: WireBot[]; files?: string[] }
 interface Remembered { id: string; text: string }
 interface Memory { facts: Remembered[]; shared: Remembered[]; review: Remembered[] }
@@ -51,8 +56,28 @@ export class Person {
     return (await this.asks<{ bot: WireBot }>("POST", "/api/bots", { name, modelSelection, settings })).bot;
   }
 
+  async picksBackups(bot: WireBot, ...backups: { answers: Answers; ai: ChosenAi }[]): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { fallback: backups.map(({ answers, ai }) => this.#modelThat(answers, ai)) });
+  }
+
   async opensANewChatWith(bot: WireBot): Promise<WireBot> {
     return (await this.asks<{ bot: WireBot }>("POST", `/api/bots/${bot.id}/tasks`, {})).bot;
+  }
+
+  async choosesTheFolderOf(bot: WireBot, { path }: GitFolder): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { cwd: path });
+  }
+
+  async threadOf(bot: WireBot, title: string): Promise<Thread> {
+    const task = await this.#live.until(`${bot.name} has the thread "${title}"`, async () => {
+      const { bots } = await this.asks<{ bots: WireBot[] }>("GET", "/api/bots");
+      return bots.find(({ id }) => id === bot.id)!.tasks!.find((one) => one.title === title);
+    });
+    return { ...bot, threadId: task.threadId, folder: new GitFolder(task.cwd!) };
+  }
+
+  async projects(): Promise<Project[]> {
+    return (await this.asks<{ projects: Project[] }>("GET", "/api/projects")).projects;
   }
 
   async whatItRemembers(bot: WireBot): Promise<Memory> {
@@ -89,10 +114,14 @@ export class Person {
     return { instanceId: ai === "web" ? this.webAi : ai === "program" ? "claude" : ai.id, model: this.#ai.learns(answers) };
   }
 
+  async givesAnAiTo(bot: WireBot, answers: Answers, ai: ChosenAi = "web"): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { modelSelection: this.#modelThat(answers, ai) });
+  }
+
   async turnsTheCheckInOn(answers: Answers, ai: ChosenAi = "web"): Promise<WireBot> {
     const { bots } = await this.asks<{ bots: WireBot[] }>("GET", "/api/bots");
     const mainBot = bots.find(({ defaultBot }) => defaultBot)!;
-    await this.asks("PATCH", `/api/bots/${mainBot.id}`, { modelSelection: this.#modelThat(answers, ai) });
+    await this.givesAnAiTo(mainBot, answers, ai);
     await this.asks("PATCH", "/api/check-in", { enabled: true });
     await this.wantsCheckIns("three a day");
     return mainBot;
@@ -287,6 +316,43 @@ export class Person {
     await this.#live.until(`${name} stands in the list, and its computer is on`, async () => (await this.asks<{ bots: (WireBot & { deviceOffline?: boolean })[] }>("GET", "/api/bots?messages=0")).bots.some((bot) => bot.id === id && bot.deviceOffline === false));
   }
 
+  async makesThisComputerHome(): Promise<void> {
+    const { devices } = await this.asks<Home>("GET", "/api/home");
+    const home = devices.find(({ self }) => self)!.id;
+    const { confirm } = await this.asks<{ confirm?: string }>("GET", `/api/home/plan?home=${home}`);
+    await this.asks("PUT", "/api/home", { home, confirm });
+  }
+
+  async seesTheMainBotOn(which: "this computer" | "another computer"): Promise<WireBot> {
+    return await this.#live.until(`the only main bot is on ${which}`, async () => {
+      const mainBots = (await this.asks<{ bots: (WireBot & { device?: { id: string } })[] }>("GET", "/api/bots?messages=0")).bots.filter(({ defaultBot }) => defaultBot);
+      return mainBots.length === 1 && (mainBots[0]!.device === undefined) === (which === "this computer") && mainBots[0]!;
+    }, LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async seesHomeOnAnotherComputer(): Promise<void> {
+    await this.#live.until("this computer knows which one is Home, and reaches it", async () => {
+      const { home, reachable, devices } = await this.asks<Home>("GET", "/api/home");
+      return reachable && devices.some(({ id, self }) => id === home && !self);
+    }, LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async seesTheKeyOfTheirOwnAi(last4: string | undefined): Promise<void> {
+    await this.#live.until(`the settings show the key ending in ${last4 ?? "nothing"}`, async () => (await this.asks<{ openaiCompat: { last4?: string } }>("GET", "/api/config")).openaiCompat.last4 === last4);
+  }
+
+  async letsTheBotSpeakWith(bot: WireBot, voice: string): Promise<void> {
+    await this.asks("PUT", "/api/voice/presets/in-use", { id: "computer" });
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { voices: { own: voice } });
+  }
+
+  async seesTheVoiceOfAnotherComputer(voice: string, how: { name: string } | { missing: string }): Promise<void> {
+    await this.#live.until(`the voice settings show ${voice} as ${JSON.stringify(how)}`, async () => {
+      const { inUse } = await this.asks<{ inUse: { own?: { fromElsewhere?: VoiceOfAnotherComputer[] } } }>("GET", "/api/voice/presets/in-use/voices");
+      return inUse.own?.fromElsewhere?.some((one) => one.id === voice && Object.entries(how).every(([word, value]) => Object.entries(one).some(([key, said]) => key === word && said === value)));
+    }, LOOKS_AGAIN_AFTER_MS);
+  }
+
   async addsToTheWork(bot: WireBot, text: string): Promise<void> {
     const { queueId } = await this.asks<{ queueId: string }>("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text, followUp: "queue" });
     await this.asks("POST", `/api/bots/${bot.id}/queue/${queueId}/steer`, { threadId: bot.threadId });
@@ -323,6 +389,14 @@ export class Person {
     const sealed = await sealsValues(await this.#sealKey(), "config", [path], { [path]: key });
     await this.asks("PATCH", "/api/config", { openaiCompat: { url }, sealed, sealedPaths: [path] });
     return { id: "openaiCompat" };
+  }
+
+  async connectsClaudeWithAPaidKey(displayName: string): Promise<AiAccount> {
+    const provider = "custom-anthropic", sealed = await sealsValues(await this.#sealKey(), "model-provider", [provider], { key: "pretend-paid-key" });
+    const { instanceId } = await this.asks<{ instanceId: string }>("POST", "/api/model-providers/connect", {
+      provider, displayName, sealed, fields: { baseUrl: "http://127.0.0.1:9" }, models: this.#ai.models,
+    });
+    return { id: instanceId };
   }
 
   async typesTheSecretOnTheCard(bot: WireBot, secret: string): Promise<void> {
@@ -402,6 +476,14 @@ export class Person {
     return (await this.asks<{ notifications: Notified[] }>("GET", "/api/notifications")).notifications.filter(({ botId }) => botId === bot.id);
   }
 
+  async silences(bot: WireBot): Promise<void> {
+    await this.asks("PATCH", `/api/bots/${bot.id}`, { notifications: false });
+  }
+
+  async reads(bot: WireBot): Promise<void> {
+    await this.asks("POST", `/api/bots/${bot.id}/read`, { threadId: bot.threadId });
+  }
+
   async pausesRoutine(name: string): Promise<void> {
     await this.asks("PATCH", await this.#addressOfRoutine(name), { enabled: false });
   }
@@ -456,6 +538,10 @@ export class Person {
       const now = await this.#routine(name), isLooking = now.wakeAt === undefined && now.nextRunAt > clock.now();
       return !isLooking;
     }, LOOKS_AGAIN_AFTER_MS);
+  }
+
+  async letsBotsOpenThisNetwork(isAllowed: boolean): Promise<void> {
+    await this.asks("PATCH", "/api/config", { browserEngine: { egress: { localNetwork: isAllowed } } });
   }
 
   async idOfRoutine(name: string): Promise<string> {

@@ -7,6 +7,8 @@ import { afterAll, beforeAll } from "vite-plus/test";
 import type { PretendReleasePage } from "./release-page.ts";
 import { buildCommandIn, movedClockIn, serverRepository, SERVER_VERSION_FILE } from "./server-command.ts";
 
+export const npmGoesInto = (programs: string): void => symlinkSync(join(dirname(process.execPath), "npm"), join(programs, "npm"));
+
 const LONGEST_BUILD_MS = 60_000, FIRST_LOOK_MS = 60_000;
 
 export class InstalledTako {
@@ -33,7 +35,7 @@ export class InstalledTako {
   }
 
   async installsInto(programs: string): Promise<Record<string, string>> {
-    symlinkSync(join(dirname(process.execPath), "npm"), join(programs, "npm"));
+    npmGoesInto(programs);
     return {
       ...await this.releases.opens(), TAKO_AUTO_UPDATE_FIRST_LOOK_MS: String(FIRST_LOOK_MS),
       NPM_CONFIG_REGISTRY: "http://127.0.0.1:9", NPM_CONFIG_UPDATE_NOTIFIER: "false",

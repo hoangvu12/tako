@@ -5,6 +5,7 @@ export interface Turn {
   readonly signedInAs: string;
   readonly heard: string;
   readonly knows: string;
+  readonly worksIn: string;
   uses(tool: string, input: Record<string, unknown>): Promise<string>;
   writes(piece: string): void;
 }
@@ -12,6 +13,15 @@ export type Answer = (turn: Turn) => Promise<string>;
 export type Answers = Readonly<Record<string, Answer>>;
 
 export class AiFails extends Error {}
+
+export class LimitReached extends Error {
+  readonly until: number;
+
+  constructor(until: number) {
+    super("its limit is reached");
+    this.until = until;
+  }
+}
 
 const MODELS = Array.from({ length: 40 }, (_, index) => `pretend-vision-${index + 1}`);
 const SIDE_REQUESTS: Readonly<Record<string, string>> = {

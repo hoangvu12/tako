@@ -1,19 +1,25 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-function readUnlessGone(file: string): Buffer {
+function unlessGone<Found>(reads: () => Found, whenGone: Found): Found {
   try {
-    return readFileSync(file);
+    return reads();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return Buffer.alloc(0);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return whenGone;
     throw error;
   }
 }
 
+function filesIn(folder: string): string[] {
+  return unlessGone(() => readdirSync(folder, { withFileTypes: true }), []).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return filesIn(path);
+    return entry.isFile() ? [path] : [];
+  });
+}
+
 export function filesWith(words: string, folder: string): string[] {
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map(({ parentPath, name }) => join(parentPath, name))
-    .filter((file) => readUnlessGone(file).includes(words))
+  return filesIn(folder)
+    .filter((file) => unlessGone(() => readFileSync(file).includes(words), false))
     .map((file) => `the file ${relative(folder, file)}`);
 }

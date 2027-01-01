@@ -30,6 +30,10 @@ class TurnOverTheWeb implements Turn {
     this.#resultOf = resultOf;
   }
 
+  get worksIn(): never {
+    throw new Error("an AI by address works in no folder; give the bot the pretend Claude program");
+  }
+
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
     this.#result = Promise.withResolvers();
     this.#resultOf.set(this.#calls(tool, input), this);
