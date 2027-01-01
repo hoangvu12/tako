@@ -368,8 +368,30 @@ export class Person {
     await this.#live.until("another computer is on", async () => (await this.asks<{ devices: { self: boolean; online: boolean }[] }>("GET", "/api/devices")).devices.some(({ self, online }) => !self && online), LOOKS_AGAIN_AFTER_MS);
   }
 
+  async letsBotsUseTheOtherComputer(may: "always" | "ask" | "never"): Promise<void> {
+    await this.asks("PUT", `/api/computer-use/${await this.theOtherComputer()}`, { may });
+  }
+
+  async theOtherComputer(): Promise<string> {
+    return (await this.asks<Home>("GET", "/api/home")).devices.find(({ self }) => !self)!.id;
+  }
+
+  async rentsDesktops(key: string, bots: readonly WireBot[]): Promise<{ id: string }> {
+    const { computer } = await this.asks<{ computer: { id: string; alias: string } }>("POST", "/api/computers", { kind: "e2b", name: "Rented", address: "", secret: key });
+    for (const { id } of bots) await this.asks("PATCH", `/api/bots/${id}`, { vpsAlias: computer.alias, browser: false });
+    return computer;
+  }
+
+  async usesTheDesktopOf({ id }: WireBot): Promise<void> {
+    await this.#reads("POST", `/api/bots/${id}/computer/provision`, {}).catch(() => {});
+  }
+
+  async givesUpTheDesktops({ id }: { id: string }): Promise<void> {
+    await this.asks("DELETE", `/api/computers/${id}`);
+  }
+
   async movesToTheOtherComputer(bot: WireBot): Promise<void> {
-    const { devices } = await this.asks<Home>("GET", "/api/home"), deviceId = devices.find(({ self }) => !self)!.id;
+    const deviceId = await this.theOtherComputer();
     const { confirm } = await this.asks<{ confirm?: string }>("GET", `/api/device-moves/${bot.id}/plan?deviceId=${deviceId}`);
     await this.asks("POST", `/api/device-moves/${bot.id}`, { deviceId, confirm });
   }

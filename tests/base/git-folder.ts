@@ -5,7 +5,7 @@ import { join } from "node:path";
 export const GIT_KNOWS_NOBODY = { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "" };
 const AS_ADA = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
 
-export function whereIs(program: "git" | "ps"): string {
+export function whereIs(program: "git" | "ps" | "ssh" | "ssh-keygen"): string {
   return execFileSync("/bin/sh", ["-c", `command -v ${program}`], { encoding: "utf8" }).trim();
 }
 

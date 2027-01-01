@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { browserInstallCommand } from "./server-command.ts";
 
-const KEPT_FOR_THE_NEXT_TEST = join(tmpdir(), "tako-bots-browser"), INSTALLED_CHROME = "/opt/google/chrome/chrome";
+export const INSTALLED_CHROME = "/opt/google/chrome/chrome";
+const KEPT_FOR_THE_NEXT_TEST = join(tmpdir(), "tako-bots-browser");
 
 export async function startsChromeOnce(): Promise<void> {
   const profile = await mkdtemp(join(tmpdir(), "tako-chrome-once-"));

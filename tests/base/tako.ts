@@ -17,6 +17,7 @@ import { ManyFiles } from "./many-files.ts";
 import { MessageStore } from "./message-store.ts";
 import { OldChatBetweenBots } from "./old-chat-between-bots.ts";
 import { OUTSIDE_LEADS_NOWHERE } from "./outside-addresses.ts";
+import type { PersonsBrowser } from "./persons-browser.ts";
 import { Person, type AiAccount, type SignIn } from "./person.ts";
 import { PretendAi } from "./pretend-ai.ts";
 import type { PretendApp } from "./pretend-app.ts";
@@ -54,6 +55,7 @@ export interface TakoSettings {
   voices?: FinishedVoice[];
   installed?: Installed;
   hasGit?: true;
+  hasSsh?: true;
   installsFrom?: PretendNpm;
   botsLeaveProgramsRunning?: true;
   hasTheFreeAi?: true;
@@ -61,6 +63,7 @@ export interface TakoSettings {
   voiceService?: PretendVoiceService;
   engines?: PretendEngine[];
   reaches?: OutsideService[];
+  personsBrowser?: PersonsBrowser;
 }
 
 interface OutsideService { opens(): Promise<Record<string, string>> }
@@ -142,6 +145,7 @@ export class Tako {
     symlinkSync(process.execPath, join(this.#programs, "node"));
     for (const voice of this.#settings.voices ?? []) savesAFinishedVoice(this.#dataDir, voice);
     if (this.#settings.hasGit) symlinkSync(whereIs("git"), join(this.#programs, "git"));
+    if (this.#settings.hasSsh) for (const name of ["ssh", "ssh-keygen"] as const) symlinkSync(whereIs(name), join(this.#programs, name));
     if (this.#settings.botsLeaveProgramsRunning) symlinkSync(whereIs("ps"), join(this.#programs, "ps"));
     if (this.#settings.hasTheFreeAi) this.#getsTheFreeAi(join(this.#programs, "opencode"));
     await this.#programAi.movesInto(this.#programs);
@@ -153,6 +157,7 @@ export class Tako {
     if (this.#settings.phones) this.#phones = await this.#settings.phones.opens();
     if (this.#settings.voiceService) this.#voiceService = await this.#settings.voiceService.opens();
     this.#reached = Object.assign({}, ...await Promise.all((this.#settings.reaches ?? []).map((service) => service.opens())));
+    if (this.#settings.personsBrowser) Object.assign(this.#reached, await this.#settings.personsBrowser.opens(this.#dataDir));
     if (this.#settings.offers) this.#app = await this.#settings.offers.opens();
     const webAi = await this.webAi.opens();
     if (this.#settings.standsIn) this.#network = await this.#settings.standsIn.connects(this.#folder, webAi);
@@ -377,7 +382,7 @@ export class Tako {
     const { startsAs, installed } = this.#settings;
     const [program, ...words] = installed?.command ?? (this.#isUpdated ? undefined : startsAs?.command) ?? serverCommand();
     const pageFolder = inject("pageFolder");
-    const server = spawn(program!, words, {
+    const server = spawn(program!, [...this.#settings.personsBrowser?.startsTheServerWith ?? [], ...words], {
       cwd: this.#folder,
       stdio: ["ignore", "pipe", "pipe"],
       env: {

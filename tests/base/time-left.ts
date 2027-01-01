@@ -20,9 +20,9 @@ export async function withinTimeLeft<Result>(waitingFor: string, happens: Promis
   }
 }
 
-export async function comesTrue<Seen>(what: string, look: () => Seen | undefined | false): Promise<Seen> {
+export async function comesTrue<Seen>(what: string, look: () => Seen | undefined | false | Promise<Seen | undefined | false>): Promise<Seen> {
   for (;;) {
-    const seen = look();
+    const seen = await look();
     if (seen) return seen;
     await withinTimeLeft(what, new Promise((resolve) => { setTimeout(resolve, LOOKS_AGAIN_AFTER_MS); }));
   }

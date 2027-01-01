@@ -216,6 +216,14 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   After Home moves, `person.seesTheMainBotOn("this computer")` is true on the new one before the old one has let go, so wait for
   `"another computer"` on the old one too. `person.givesAnAiTo(mainBot, answers)` lets a bot that is already there answer.
   `voices: [voice]` in `takoForThisFile` is a voice that was made before the start.
+  `desk.person.letsBotsUseTheOtherComputer("ask")` is the choice under that computer, and a bot works there after
+  `turn.uses("select_computer", { computer })`. A computer's own screen cannot be tried here: no machine of the tests has one.
+- **Rent a desktop.** `const service = new PretendRentedDesktops()`, `takoForThisFile({ permissionMode, hasSsh: true, reaches: [service] })`,
+  then `person.rentsDesktops(service.key, bots)` and `person.usesTheDesktopOf(bot)`. `service.all` is every desktop it made, with what
+  became of it. Nothing runs inside one: that the files in it are still there is the service's word.
+- **Open the person's own Chrome.** `const browser = new PersonsBrowser()`, `takoForThisFile({ permissionMode, botsHaveABrowser: true, personsBrowser: browser })`,
+  then `browser.shows(url)` and `await browser.getsTheExtension()`. It is a real Chrome with Tako's extension; only the desktop app around
+  the server is pretended. `browser.tabsHeldByBots()` are the tabs a bot has in its hands.
 - **Link a phone.** `const phones = new PretendPhones()`, `takoForThisFile({ permissionMode, phones })`, then
   `const phone = await tako.linksAPhone(phones)`. `phone.rang` is every alert it got, opened with its own key, `phone.shows` is what still
   stands on it, and `phones.everythingSent` is what Google's service saw. Tako waits a few seconds before it rings a phone, so let the

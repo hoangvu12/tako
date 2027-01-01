@@ -852,6 +852,52 @@ export const MAP = {
       "N1.4": ["A browser linked with a code chats and sees the answer live", "Signed out from another device, its live view ends at once and everything it asks for is refused"],
     },
   },
+  "T-M1": {
+    says: "A bot works on a website in its own browser",
+    code: ["apps/server/control/", "apps/server/browser"],
+    cases: {
+      "M1.1": ["A bot fills in a form on a website, sends it, and reads the result"],
+    },
+  },
+  "T-E4": {
+    says: "A bot does a job on a website from memory, and stops when the page has changed",
+    code: ["apps/server/control/", "apps/server/browser"],
+    cases: {
+      "E4.1-again": ["A job done twice on a website is done a third time from memory, with the right result"],
+      "E4.1-changed": ["When the page has changed, the job stops before it presses anything wrong, and the bot goes on by itself"],
+    },
+  },
+  "T-M3": {
+    says: "A bot in the browser the person has open keeps to its own tabs",
+    code: ["apps/server/browser/open-browser/"],
+    cases: {
+      "M4.1": ["In the browser the person has open, a bot works only in the tabs it opened", "It lets go of them when the person presses Stop", "No web page can use the same road"],
+    },
+  },
+  "T-M4": {
+    says: "A bot works on the person's own computers only as far as the person lets it",
+    code: ["apps/server/computers/", "apps/server/device-commands.ts", "apps/server/device-link/"],
+    cases: {
+      "M5.1-ask": ["On a computer set to Ask every time nothing happens before the yes, in Supervised and in Auto"],
+      "M5.1-never": ["Set to Never allow, a bot's work there ends at once", "No mode gets round Never allow"],
+      "M5.2": ["The work lands on the computer that was chosen, and not on the one the bot lives on", "When that computer is off, the bot says so and does the work nowhere else"],
+    },
+  },
+  "T-N7": {
+    says: "Only the person gets at the screen of another own computer",
+    code: ["apps/server/screens/"],
+    cases: {
+      "N6.1": ["A program that a bot runs is refused the screen of another computer, and is not told whether it is shared, while the person's own request goes there"],
+    },
+  },
+  "T-M5": {
+    says: "Each bot has its own rented desktop, which sleeps when nobody uses it and is gone after Remove",
+    code: ["apps/server/e2b-", "apps/server/computers/e2b-computers.ts", "apps/server/vps-computer.ts"],
+    cases: {
+      "M6.1": ["Each bot gets a desktop of its own, and only once it uses it", "Used again, a bot wakes its own desktop with its files, and no other bot's"],
+      "M6.2": ["A desktop that nobody uses goes to sleep, and a plain message does not wake it", "After Remove every desktop is really gone at the service"],
+    },
+  },
   "T-O1": {
     says: "A linked phone rings until the person removes it",
     code: ["apps/server/mobile/", "apps/server/sessions.ts"],

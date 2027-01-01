@@ -22,3 +22,5 @@ export const serverCommand = (): string[] => {
 export const serverRepository = (): string => join(serverCommand().at(-1)!, "../../..");
 
 export const browserInstallCommand = (): string[] => [process.execPath, "--experimental-strip-types", join(THIS_REPOSITORY, "apps/server/tako.ts"), "browser", "install"];
+
+export const browserExtension = (): string => join(serverRepository(), "apps/server/browser/open-browser/extension");
