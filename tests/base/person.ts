@@ -39,6 +39,12 @@ interface Remembered { id: string; text: string }
 interface Memory { facts: Remembered[]; shared: Remembered[]; review: Remembered[] }
 export interface Backup { file: Buffer; password: string }
 export interface AppAccount { id: string; identity: string; needsReconnect?: true }
+type GoalCard = NonNullable<WireMessage["goalRun"]>;
+export interface Used { label: string; turns: number; input: number; output: number; costUsd: number | null; unpriced: number }
+interface InboxRow { tab: "needs-you" | "info" | "done"; origin: { botId: string; threadId: string }; card?: OptionCardData }
+interface Hit { botId: string; threadId: string; messageId: string }
+interface TeamFile { markdown: string }
+interface BroughtIn { alreadyAdded?: boolean; bots?: (WireBot & { composio?: boolean })[]; routines?: { name: string; enabled: boolean }[] }
 export type SignIn = { authorization: string } | { cookie: string };
 
 export class Person {
@@ -441,6 +447,73 @@ export class Person {
   async addsToTheWork(bot: WireBot, text: string): Promise<void> {
     const { queueId } = await this.asks<{ queueId: string }>("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text, followUp: "queue" });
     await this.asks("POST", `/api/bots/${bot.id}/queue/${queueId}/steer`, { threadId: bot.threadId });
+  }
+
+  async setsAGoal(bot: WireBot, goal: string): Promise<void> {
+    await this.waitsUntilFree(bot);
+    await this.asks("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: goal, mode: "goal" });
+  }
+
+  async seesTheGoalEnd(bot: WireBot, status: GoalCard["status"]): Promise<GoalCard> {
+    return await this.#live.until(`the goal of ${bot.name} ends as "${status}"`, async () => (await this.#goalOf(bot)).find((card) => card.status === status));
+  }
+
+  async #goalOf(bot: WireBot): Promise<GoalCard[]> {
+    return (await this.chatWith(bot)).flatMap(({ goalRun }) => goalRun ?? []);
+  }
+
+  async whatWasUsed(by: "bot" | "user", name: string): Promise<Used | undefined> {
+    return (await this.asks<{ groups: Used[] }>("GET", `/api/usage?groupBy=${by}`)).groups.find(({ label }) => label === name);
+  }
+
+  async searches(word: string): Promise<Hit[]> {
+    return (await this.asks<{ hits: Hit[] }>("GET", `/api/search?q=${encodeURIComponent(word)}`)).hits;
+  }
+
+  async newestMessagesOf({ threadId }: WireBot, count: number): Promise<WireMessage[]> {
+    return (await this.asks<{ messages: WireMessage[] }>("GET", `/api/threads/${threadId}/messages?limit=${count}`)).messages;
+  }
+
+  async opensTheChatAt({ threadId, messageId }: Hit, count: number): Promise<WireMessage[]> {
+    return (await this.asks<{ messages: WireMessage[] }>("GET", `/api/threads/${threadId}/messages?around=${messageId}&limit=${count}`)).messages;
+  }
+
+  async needsYou(): Promise<{ botId?: string; threadId?: string }[]> {
+    return (await this.asks<{ items: { botId?: string; threadId?: string }[] }>("GET", "/api/needs-you")).items;
+  }
+
+  async findsInTheInbox(tab: InboxRow["tab"], words: string): Promise<InboxRow> {
+    return await this.#live.until(`"${words}" stands in the inbox under "${tab}"`, async () => (await this.inboxUnder(tab)).find((row) => JSON.stringify(row).includes(words)));
+  }
+
+  async inboxUnder(tab: InboxRow["tab"]): Promise<InboxRow[]> {
+    return (await this.asks<{ rows: InboxRow[] }>("GET", "/api/inbox")).rows.filter((row) => row.tab === tab);
+  }
+
+  async answersFromTheInbox({ card, origin }: InboxRow, message: string): Promise<void> {
+    await this.asks("POST", `/api/threads/${origin.threadId}/respond`, { requestId: card!.requestId, behavior: "answer", message });
+  }
+
+  async seesItWait(text: string): Promise<void> {
+    await this.#live.shows(`"text":${JSON.stringify(text)}`);
+  }
+
+  async everythingAboutTheBots(): Promise<{ bots: WireBot[]; routines: unknown[]; servers: unknown }> {
+    const { bots } = await this.asks<{ bots: WireBot[] }>("GET", "/api/bots?messages=0"), { routines } = await this.asks<{ routines: unknown[] }>("GET", "/api/routines");
+    const { servers } = await this.asks<{ servers: unknown }>("GET", "/api/mcp/servers");
+    return { bots, routines, servers };
+  }
+
+  async savesAsATeamFile(bots: WireBot[]): Promise<TeamFile> {
+    return await this.asks("POST", "/api/teams/export", { format: "package", botIds: bots.map(({ id }) => id) });
+  }
+
+  async bringsInATeam(file: unknown): Promise<BroughtIn> {
+    return await this.asks("POST", "/api/teams/import", file);
+  }
+
+  async isKnownAs(aboutMe: string): Promise<void> {
+    await this.asks("PATCH", "/api/config", { profile: { aboutMe } });
   }
 
   async stops(bot: WireBot): Promise<void> {

@@ -23,10 +23,15 @@ const books = { id: -100200, title: "Book club" };
 
 mappedTest("T-H6", ["H7.2-things"], async (step) => {
   const { person } = tako, notes = new PretendService("notes", { read_notes: "reads" });
-  let asked = 0, given = "";
+  let asked = 0, given = "", givenAlone = "";
   await person.adds(notes);
   const mia = await talksWithAda("Mia", {
     "The blue folder": async () => "Noted.",
+    "Note the tide": async (turn) => {
+      givenAlone = turn.knows;
+      await turn.uses("memory_update", { action: "write", type: "workstream", meta: { name: "Tide" }, fact: "The tide table hangs in the kitchen" });
+      return "The tide is noted.";
+    },
     "Who is your owner": async () => { asked += 1; return "Ada."; },
     "Show us everything": async (turn) => {
       given = turn.knows;
@@ -35,6 +40,7 @@ mappedTest("T-H6", ["H7.2-things"], async (step) => {
     },
   });
   await person.savesLogin("bank.localhost", "ada", "plum-tree-7", [mia]);
+  await person.isKnownAs("Ada is a harbour pilot in Lisbon and has two sons.");
 
   await step("A stranger gets nothing from the bot", async () => {
     telegram.writes(mallory, "Who is your owner");
@@ -43,12 +49,16 @@ mappedTest("T-H6", ["H7.2-things"], async (step) => {
     expect(asked).toBe(0);
     expect(telegram.readBy(mallory).join()).not.toContain("Ada");
   });
-  await step("In a group the bot is given nothing of the person's chat, and reaches neither it nor their logins nor their apps", async () => {
+  await step("In a group the bot has its own notes, and is given nothing of who the person is and of their chat, and reaches neither it nor their logins nor their apps", async () => {
+    telegram.writes(ada, "Note the tide");
+    await telegram.shows(ada, "The tide is noted.");
+    expect(givenAlone).toContain("harbour pilot");
     await isLetIn(books);
     telegram.writesToTheBotIn(books, robin, "Show us everything");
     await telegram.shows(books, "I can't show you anything.");
     expect(given).toContain("Show us everything");
-    expect(given).not.toMatch(/blue folder|bank\.localhost/);
+    expect(given).toContain("The tide table hangs in the kitchen");
+    expect(given).not.toMatch(/blue folder|bank\.localhost|harbour pilot|two sons/);
     expect(notes.got).toEqual([]);
   });
 });

@@ -29,6 +29,7 @@ export class LimitReached extends Error {
 const MODELS = Array.from({ length: 40 }, (_, index) => `pretend-vision-${index + 1}`);
 const SIDE_REQUESTS: Readonly<Record<string, string>> = {
   "Name the conversation": "A pretend chat",
+  "Name the voice call": "A pretend call",
   "You write the answer options for the first message of a new bot": JSON.stringify(["Sort my morning letters", "Find a quiet cafe", "Compare two train tickets", "Draft a birthday card", "Check the garden weather"]),
   "You write one short chat message for": "SKIP",
   "The conversation so far, oldest first": "",

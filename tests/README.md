@@ -265,11 +265,25 @@ Three to copy from: `integration/reminders.integration.test.ts` (time, off and o
   `person.stopsTheCommand(bot, label)` ends one command alone.
 - **Call a bot.** `const service = new PretendVoiceService()`, `takoForThisFile({ permissionMode, voiceService: service })`, then
   `person.choosesTheVoiceService("deepgram", key)` and `const call = await person.calls(bot)`. `service.linesOpen` counts the lines
-  that cost money. Nothing is said on such a call.
+  that cost money. `await service.hears(words, job)` is the person speaking and the voice giving the bot a job,
+  `service.isAskedToSay(words)` is what Tako wants said, and `call.shows("bot", words)` is what the page of the call shows.
+  Within a moment after the voice has spoken Tako takes what it hears for an echo: `await service.hasFallenSilent()` first. Give a
+  bot that is called an answer for the last message that Tako asks for after a call. A red test leaves its call open and the
+  next ones are then refused: read the first.
+- **Give a bot a goal.** `person.setsAGoal(bot, text)`, and `await person.seesTheGoalEnd(bot, "completed")` gives its card.
+- **Be a script.** `await tako.runsAScript("run", bot.name, words)` starts the `tako` command and gives its exit code and what it
+  said. `send` without `--thread` writes into the newest chat of the bot.
+- **Carry a team in a file.** `person.savesAsATeamFile(bots)` and `person.bringsInATeam(file)`.
+- **Find the way back.** `person.searches(word)` and `person.opensTheChatAt(...)`; `person.needsYou()` is the list of what waits, and
+  `person.findsInTheInbox(tab, words)` with `person.answersFromTheInbox(row, label)` is the inbox.
+- **Read what was used.** `person.whatWasUsed("user", "The person")`. Counted by bot, Tako's own small jobs are in it too, and their
+  number varies.
+- **Say who the person is.** `person.isKnownAs(text)` fills in what every bot is told of them.
 - **Use a web address of a bot.** `const door = await person.makesAWebAddress(bot, name, prompt)`, and `await door.takes(text)`
   says whether it was let in. A second argument is the number that a service gives each delivery.
   `person.givesAnotherKeyTo(name)` makes the address new.
-- **Let the disk refuse one file.** `tako.whileItCannotSaveItsBots(act)` lets only the list of bots fail to be saved.
+- **Let the disk refuse one file.** `tako.whileItCannotSaveIts("bots", act)` lets only the list of bots fail to be saved, `"routines"` only
+  the routines.
   `tako.spoilsItsFileOfLogins(words)` and `tako.losesItsFileOfSettings()` are for a Tako that is off.
 - **Look whether words are really gone.** `tako.store.holds(words)` says whether any saved message still has them.
 - **Switch fast mode.** `person.choosesTheSpeedOf(bot, "fast")` and `"normal"`; an answer of the pretend Claude program reads

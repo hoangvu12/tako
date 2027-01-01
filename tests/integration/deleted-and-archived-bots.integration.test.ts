@@ -28,7 +28,7 @@ mappedTest("T-D4", ["D4.1"], async (step) => {
   const leo = await hasWork("Leo"), kim = await hasWork("Kim");
 
   await step("When the disk refuses to save that a bot is deleted, the bot, its chat and its routine are all still there", async () => {
-    await tako.whileItCannotSaveItsBots(async () => { await person.isRefused("DELETE", `/api/bots/${leo.bot.id}`); });
+    await tako.whileItCannotSaveIts("bots", async () => { await person.isRefused("DELETE", `/api/bots/${leo.bot.id}`); });
     expect(await isInTheList(leo.bot)).toBe(true);
     expect(await person.hasHeard(leo.bot, "Leo keeps the plum cake.")).toHaveLength(1);
     expect(await routines()).toContain(leo.routine);

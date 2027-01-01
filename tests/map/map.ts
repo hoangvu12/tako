@@ -659,7 +659,7 @@ export const MAP = {
     says: "On Telegram nobody but the person gets at their things, and a card answered there counts once",
     code: ["apps/server/messengers", "apps/server/host/messenger-chats.ts", "apps/server/index.ts", "packages/shared/messengers.ts", "packages/shared/live-approval.ts"],
     cases: {
-      "H7.2-things": ["A stranger gets nothing from the bot", "In a group the bot is given nothing of the person's chat, and reaches neither it nor their logins nor their apps"],
+      "H7.2-things": ["A stranger gets nothing from the bot", "In a group the bot has its own notes, and is given nothing of who the person is and of their chat, and reaches neither it nor their logins nor their apps"],
       "H7.2-steps": ["In a group the bot may search the web without asking, and every other step asks the person first"],
       "H7.3": ["A card answered on Telegram counts once, and is settled in Tako too", "A purchase can't be confirmed there, neither with a button nor with a word"],
     },
@@ -1111,6 +1111,90 @@ export const MAP = {
     cases: {
       "Q1.1": ["The bot that waits in an empty Tako answers the first message once an AI is connected"],
       "Q1.2": ["After a restart the welcome that was finished is not begun again"],
+    },
+  },
+  "T-K1": {
+    says: "A call to a bot",
+    code: ["apps/server/voice/controller.ts", "apps/server/voice/deepgram.ts", "apps/server/voice/call-results.ts", "apps/server/voice/call-task.ts", "apps/server/voice/after-call.ts"],
+    cases: {
+      "K1.1": [
+        "Words go both ways, and what the bot says is heard",
+        "A job given on the call is really done, and its result is said on the call",
+        "Afterwards the chat has the call, the job and the whole result",
+      ],
+    },
+  },
+  "T-K3": {
+    says: "A yes on a call allows only the step that was asked about",
+    code: ["apps/server/voice/controller.ts", "apps/server/voice/heard.ts", "apps/server/voice/running-call.ts", "packages/shared/call-consent.ts", "packages/shared/live-approval.ts"],
+    cases: {
+      "K1.3-yes": [
+        "A yes said before the question was heard allows nothing, and neither does the bot's own voice from the speaker",
+        "A yes that is meant for something else allows nothing",
+        "A clear yes to the question allows this one step",
+      ],
+      "K1.3-stop": ["Stop ends the bot's work, and is not taken for the answer to its question"],
+      "K1.3-buying": ["A purchase can't be allowed by voice"],
+    },
+  },
+  "T-J8": {
+    says: "What the bots used and what it cost",
+    code: ["apps/server/usage-ledger.ts", "apps/server/routes/usage.ts", "apps/server/model-prices.ts"],
+    cases: {
+      "J6.1": [
+        "Each reply is counted once with its tokens and its price, and one that was stopped or failed adds no money",
+        "A price that nobody knows is shown as unknown and not as free",
+        "After a restart the numbers are the same",
+      ],
+    },
+  },
+  "T-C6": {
+    says: "A bot works towards a goal",
+    code: ["apps/server/group-goal-run.ts", "apps/server/host/one-on-one-goals.ts", "apps/server/routes/bot-messages.ts", "packages/shared/group-goal-run.ts"],
+    cases: {
+      "C5.1-done": ["It goes on step after step by itself, and says that it is done when it is"],
+      "C5.1-limit": ["It stops by itself at its limit of steps, and says so"],
+      "C5.1-stop": ["Stop ends it for good"],
+    },
+  },
+  "T-D2": {
+    says: "A team from a file",
+    code: ["apps/server/package-import.ts", "apps/server/package-export.ts", "apps/server/routes/teams.ts", "packages/shared/package-format.ts"],
+    cases: {
+      "D2.1-file": ["No key is inside a saved team"],
+      "D2.1": [
+        "Brought in, its bots are new ones beside the person's, its routines are paused and no app is connected",
+        "Broken off halfway, nothing of it is left behind",
+      ],
+    },
+  },
+  "T-Q2": {
+    says: "Bots from another app",
+    code: ["apps/server/package-import.ts", "apps/server/routes/teams.ts"],
+    cases: {
+      "Q2.1": ["Brought in twice, the new bots stand there once, their routines are paused, and the bots that were there are as before"],
+    },
+  },
+  "T-S8": {
+    says: "A script sends a message and waits",
+    code: ["apps/server/headless", "apps/server/tako.ts"],
+    cases: {
+      "S5.2": ["It is told the truth: done with the answer, failed, or that the person is needed", "The same message sent twice stands there once"],
+    },
+  },
+  "T-A18": {
+    says: "A word is searched in old chats",
+    code: ["apps/server/routes/threads.ts", "apps/server/message-search-query.ts", "apps/server/message-search.worker.ts"],
+    cases: {
+      "A12.1": ["The hit names the chat and the message, and the chat opens there although that part was not loaded"],
+    },
+  },
+  "T-D7": {
+    says: "A bot waits for an answer",
+    code: ["apps/server/today.ts", "apps/server/routes/today.ts", "apps/server/routes/inbox.ts", "apps/server/host/place-inbox.ts"],
+    cases: {
+      "D6.1": ["It stands under Needs you with the chat in which it asked"],
+      "F7.2": ["Answered in the inbox, the bot goes on in that chat, and nothing waits any more"],
     },
   },
 } as const satisfies Record<string, MappedTest>;

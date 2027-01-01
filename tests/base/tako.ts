@@ -33,6 +33,7 @@ import type { PretendVoiceService } from "./pretend-voice-service.ts";
 import { PretendWebAi } from "./pretend-web-ai.ts";
 import { familyOf, stillRunning, type Running } from "./processes.ts";
 import { serverCommand } from "./server-command.ts";
+import { runsTheTakoCommand, type ScriptEnded } from "./tako-command.ts";
 import { comesTrue, startTimeLeft, withinTimeLeft } from "./time-left.ts";
 import { savesAFinishedVoice, type FinishedVoice } from "./voices.ts";
 import { onRedTell } from "./witness.ts";
@@ -217,16 +218,20 @@ export class Tako {
     rmSync(join(this.#dataDir, "shared-settings.json"));
   }
 
-  async whileItCannotSaveItsBots(act: () => Promise<void>): Promise<void> {
-    const bots = join(this.#dataDir, "bots.json"), aside = `${bots}.aside`;
-    renameSync(bots, aside);
-    mkdirSync(bots);
+  async whileItCannotSaveIts(what: "bots" | "routines", act: () => Promise<void>): Promise<void> {
+    const file = join(this.#dataDir, `${what}.json`), aside = `${file}.aside`;
+    renameSync(file, aside);
+    mkdirSync(file);
     try {
       await act();
     } finally {
-      rmdirSync(bots);
-      renameSync(aside, bots);
+      rmdirSync(file);
+      renameSync(aside, file);
     }
+  }
+
+  async runsAScript(...words: string[]): Promise<ScriptEnded> {
+    return await runsTheTakoCommand(this.address, this.#home, words);
   }
 
   async isUpdated(): Promise<void> {

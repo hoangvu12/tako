@@ -205,12 +205,6 @@ jobs:
         run: |
           git fetch -q --depth=1 origin "$BEFORE"
           node scripts/testing/new-tests.mjs --before "$BEFORE" $NEW_TESTS
-      - name: every test of tests/ three times, because their base changed
-        if: ${{ !cancelled() && matrix.shard == 1 && needs.selection.outputs.on-changed-base }}
-        working-directory: src
-        env:
-          ON_CHANGED_BASE: ${{ needs.selection.outputs.on-changed-base }}
-        run: node scripts/testing/new-tests.mjs --times 3 $ON_CHANGED_BASE
       - name: pictures of the windows of red tests
         if: ${{ failure() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -225,8 +219,37 @@ jobs:
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
         run: node scripts/testing/ci-retry-summary.mjs
 
+  every-new-test:
+    name: every test of tests/, because their base changed (round ${{ matrix.round }} of 3)
+    needs: selection
+    if: ${{ !cancelled() && needs.selection.outputs.on-changed-base }}
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - name: every test of tests/ once
+        working-directory: src
+        env:
+          ON_CHANGED_BASE: ${{ needs.selection.outputs.on-changed-base }}
+        run: node scripts/testing/new-tests.mjs --times 1 $ON_CHANGED_BASE
+      - name: pictures of the windows of red tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: red-windows-round-${{ matrix.round }}
+          path: /tmp/tako-red-pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+
   ready:
-    needs: [selection, rules, tests]
+    needs: [selection, rules, tests, every-new-test]
     if: ${{ always() && !inputs.only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -238,6 +261,7 @@ jobs:
           SELECTION: ${{ needs.selection.result }}
           RULES: ${{ needs.rules.result }}
           TESTS: ${{ needs.tests.result }}
+          ROUNDS: ${{ needs.every-new-test.result }}
           PARTS: ${{ inputs.parts || needs.selection.outputs.parts }}
         run: |
           say() {
@@ -249,6 +273,9 @@ jobs:
               -q '[.jobs[] | select(.name == "static and rules") | .steps[] | select(.conclusion == "failure") | .name] | join(", ")' || true)
             say error "Red in static and rules" "Red in \"static and rules\": ${red:-its log names the step}."
           fi
+          if [ "$ROUNDS" = failure ]; then
+            say error "Red in a round of every test" "A test of tests/ is red after the change of its base; the jobs named \"every test of tests/\" say which."
+          fi
           if [ "$PARTS" = "[]" ]; then
             say notice "No tests to run" "No tests to run: no test covers what this branch changed."
           elif [ -z "$PARTS" ]; then
@@ -258,6 +285,6 @@ jobs:
           elif [ "$RULES" = failure ]; then
             say notice "The tests ran" "The tests ran all the same: $TESTS."
           fi
-          echo "which tests: $SELECTION, static and rules: $RULES, tests: $TESTS"
+          echo "which tests: $SELECTION, static and rules: $RULES, tests: $TESTS, every test of tests/ three times: $ROUNDS"
           [ "$PARTS" != "[]" ] || TESTS=success
-          [ "$SELECTION" != failure ] && [ "$RULES $TESTS" = "success success" ]
+          [ "$SELECTION" != failure ] && [ "$RULES $TESTS" = "success success" ] && [[ "$ROUNDS" =~ ^(success|skipped)$ ]]
