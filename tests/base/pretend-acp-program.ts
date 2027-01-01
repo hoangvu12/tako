@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { EngineAi } from "./person.ts";
 import { PretendEngine, type Session, type Started, type Words } from "./pretend-engine.ts";
-import type { ToolServer } from "./tool-servers.ts";
+import { ToolServers, type ToolServer } from "./tool-servers.ts";
 import { TwoWayTalk } from "./two-way-talk.ts";
 
 interface Mounted { url?: string; headers?: { name: string; value: string }[]; command?: string; args?: string[]; env?: { name: string; value: string }[] }
@@ -39,7 +39,7 @@ export class PretendAcpProgram extends PretendEngine {
     const offers = (currentValue: string) => ({ configOptions: [{ id: "model", name: "Model", category: "model", type: "select", currentValue, options: this.ai.models.map((value) => ({ value, name: value })) }] });
     const opens = (id: string, { cwd = startedIn, mcpServers }: { cwd?: string; mcpServers: Mounted[] }) => {
       const tools = addedAtTheStart ? Object.values((JSON.parse(readFileSync(addedAtTheStart, "utf8")) as { mcpServers: Record<string, ToolServer> }).mcpServers) : mcpServers.map(({ url, headers, command, args = [], env }) => url ? { url, headers: byName(headers) } : { command: command!, args, env: byName(env) });
-      sessions.set(id, { id, programEnds: ends, model: modelAtTheStart, worksIn: cwd, tools });
+      sessions.set(id, { id, programEnds: ends, model: modelAtTheStart, worksIn: cwd, tools: new ToolServers(tools, ends) });
       return { sessionId: id, ...offers(modelAtTheStart) };
     };
     await talk.answers(hears, {

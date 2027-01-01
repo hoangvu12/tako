@@ -653,6 +653,15 @@ export const MAP = {
       "J4.2-fast": ["Fast mode, which costs extra, is on for the bot that the person switched it on for", "Switched off again, it is off"],
     },
   },
+  "T-J3": {
+    says: "Every kind of AI does the job of a bot",
+    code: ["apps/server/drivers/claude.ts", "apps/server/drivers/claude-asks.ts", "apps/server/drivers/codex.ts", "apps/server/drivers/pi.ts", "apps/server/drivers/muse-code.ts", "apps/server/drivers/acp/custom.ts"],
+    cases: {
+      "J3.1": ["It answers, and does something in Tako", "A step that needs a yes waits for it", "Stop ends its work, and it hears the next message", "After a restart it still knows what was said"],
+      "J3.1-claude": ["A step that needs a yes waits for it", "Stop ends its work, and it hears the next message"],
+      "J3.1-short": ["It starts and answers"],
+    },
+  },
   "T-K2": {
     says: "The paid line to the voice service is really closed when a call is over",
     code: ["apps/server/voice/controller.ts", "apps/server/voice/sound-socket.ts", "apps/server/voice/page-socket.ts", "apps/server/voice/deepgram.ts", "apps/server/voice/service-socket.ts", "apps/server/routes/voice-calls.ts"],

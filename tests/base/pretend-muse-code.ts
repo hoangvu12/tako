@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PretendAi } from "./pretend-ai.ts";
 import { PretendEngine, type Session, type Started, type Words } from "./pretend-engine.ts";
-import type { ToolServer } from "./tool-servers.ts";
+import { ToolServers, type ToolServer } from "./tool-servers.ts";
 import { TwoWayTalk } from "./two-way-talk.ts";
 
 const CHOICES = [{ choiceId: "yes", label: "Yes", decision: "approved", scope: "once" }, { choiceId: "no", label: "No", decision: "denied", scope: "once" }];
@@ -27,7 +27,7 @@ export class PretendMuseCode extends PretendEngine {
   protected async talks({ ends }: Started, hears: AsyncIterable<Words>, says: (words: Words) => void): Promise<void> {
     const talk = new TwoWayTalk(says), sessions = new Map<string, Session>(), asked = new Map<string, (isAllowed: boolean) => void>();
     const opens = (id: string, model: string, config?: { mcpServers?: Record<string, ToolServer> }) => {
-      sessions.set(id, { id, programEnds: ends, model, worksIn: this.#foldersOf.get(id)!, tools: Object.values(config?.mcpServers ?? {}) });
+      sessions.set(id, { id, programEnds: ends, model, worksIn: this.#foldersOf.get(id)!, tools: new ToolServers(Object.values(config?.mcpServers ?? {}), ends) });
       return { session: { sessionId: id, modelId: model, workspaceRoot: this.#foldersOf.get(id) } };
     };
     await talk.answers(hears, {

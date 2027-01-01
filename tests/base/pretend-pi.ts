@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PretendEngine, type Session, type Started, type Words } from "./pretend-engine.ts";
-import type { ToolServer } from "./tool-servers.ts";
+import { ToolServers, type ToolServer } from "./tool-servers.ts";
 
 type Mounted = { url?: string; headers?: Record<string, string>; command?: string; args?: string[]; env?: Record<string, string> };
 interface Config { mcpServers?: Record<string, Mounted>; toolScope?: unknown; scopeReadyPath?: string }
@@ -26,7 +26,7 @@ export class PretendPi extends PretendEngine {
 
   protected async talks(started: Started, hears: AsyncIterable<Words>, says: (words: Words) => void): Promise<void> {
     const asked = new Map<string, (isAllowed: boolean) => void>();
-    const session: Session = { id: "", programEnds: started.ends, model: this.ai.models[0]!, worksIn: started.startedIn, tools: toolServersIn(started) };
+    const session: Session = { id: "", programEnds: started.ends, model: this.ai.models[0]!, worksIn: started.startedIn, tools: new ToolServers(toolServersIn(started), started.ends) };
     const knows: Record<string, (words: Record<string, any>) => object | void> = {
       get_available_models: () => ({ models: this.ai.models.map((id) => ({ provider: PROVIDER, id, name: id })) }),
       get_state: () => ({ sessionId: session.id, sessionFile: session.id, isStreaming: false }),

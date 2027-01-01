@@ -5,12 +5,12 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { EngineAi } from "./person.ts";
 import type { PretendAi, Turn } from "./pretend-ai.ts";
-import { findsTool, usesTool, type ToolServer } from "./tool-servers.ts";
+import type { ToolServers } from "./tool-servers.ts";
 import { onRedTell } from "./witness.ts";
 
 export type Words = Record<string, unknown>;
 export interface Started { words: string[]; startedIn: string; env: Record<string, string>; ends: AbortSignal }
-export interface Session { id: string; programEnds: AbortSignal; model: string; worksIn: string; tools: ToolServer[] }
+export interface Session { id: string; programEnds: AbortSignal; model: string; worksIn: string; tools: ToolServers }
 export interface Speaks { says(text: string): void; mayRun(command: string): Promise<boolean>; reports?(tool: string): void }
 
 const LAST_LINES = 18, LINE_LENGTH = 260;
@@ -22,7 +22,7 @@ class TurnInAnEngine implements Turn {
   readonly knows: string;
   readonly worksIn: string;
   readonly mayRun: (command: string) => Promise<boolean>;
-  readonly #tools: ToolServer[];
+  readonly #tools: ToolServers;
   readonly #speaks: Speaks;
   readonly #ai: PretendAi;
   readonly #isStopped: AbortSignal;
@@ -45,23 +45,14 @@ class TurnInAnEngine implements Turn {
   }
 
   async uses(tool: string, input: Record<string, unknown>): Promise<string> {
-    const [name, given, server] = await this.#findsTheWayTo(tool, input);
-    const { content } = await this.#ai.waitsFor(tool, usesTool(server, name, given, this.#isStopped)), answer = content.map(({ text }) => text).join("\n");
+    const { content } = await this.#ai.waitsFor(tool, this.#tools.uses(tool, input, this.#isStopped)), answer = content.map(({ text }) => text).join("\n");
     this.#speaks.reports?.(tool);
     this.#notes(`${tool} ${answer}`);
     return answer;
   }
 
-  async #findsTheWayTo(tool: string, input: Record<string, unknown>): Promise<[string, Record<string, unknown>, ToolServer]> {
-    const server = await findsTool(this.#tools, tool, this.#isStopped);
-    if (server) return [tool, input, server];
-    const serverThatListsOnlyAFew = await findsTool(this.#tools, "use_tool", this.#isStopped);
-    if (serverThatListsOnlyAFew) return ["use_tool", { name: tool, arguments: input }, serverThatListsOnlyAFew];
-    throw new Error(`Tako gave this turn no tool ${tool}`);
-  }
-
   async says(text: string): Promise<void> {
-    if (await findsTool(this.#tools, "send_message", this.#isStopped)) await this.uses("send_message", { text, end_turn: true });
+    if (await this.#tools.has("send_message")) await this.uses("send_message", { text, end_turn: true });
     else this.#speaks.says(text);
   }
 }

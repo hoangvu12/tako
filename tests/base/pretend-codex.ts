@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { PretendEngine, type Session, type Started, type Words } from "./pretend-engine.ts";
-import type { ToolServer } from "./tool-servers.ts";
+import { ToolServers, type ToolServer } from "./tool-servers.ts";
 import { TwoWayTalk } from "./two-way-talk.ts";
 
 interface Mounted { url?: string; bearer_token_env_var?: string; env_http_headers?: Record<string, string>; command?: string; args?: string[]; env_vars?: string[]; env?: Record<string, string> }
@@ -31,10 +31,10 @@ export class PretendCodex extends PretendEngine {
   }
 
   protected async talks(started: Started, hears: AsyncIterable<Words>, says: (words: Words) => void): Promise<void> {
-    const talk = new TwoWayTalk(says), threads = new Map<string, Session>(), tools = toolServersIn(started);
+    const talk = new TwoWayTalk(says), threads = new Map<string, Session>(), mounted = toolServersIn(started), tools = new ToolServers(mounted, started.ends);
     const opens = (id: string, { model, cwd, sandbox, permissions }: ThreadWanted) => {
       threads.set(id, { id, programEnds: started.ends, model, worksIn: cwd, tools });
-      for (const { name } of tools) talk.tells("mcpServer/startupStatus/updated", { threadId: id, name, status: "ready", error: null });
+      for (const { name } of mounted) talk.tells("mcpServer/startupStatus/updated", { threadId: id, name, status: "ready", error: null });
       const type = sandbox === "danger-full-access" ? "dangerFullAccess" : sandbox === "workspace-write" ? "workspaceWrite" : "readOnly";
       return { thread: { id }, model, sandbox: { type }, ...(permissions ? { activePermissionProfile: { id: permissions, extends: null } } : {}) };
     };

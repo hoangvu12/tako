@@ -4,50 +4,74 @@ import { createInterface } from "node:readline";
 export type ToolServer = { url: string; headers: Record<string, string> } | { command: string; args: string[]; env: Record<string, string> };
 export interface ToolResult { isError?: boolean; content: { text: string }[] }
 
-interface Answer<Result> { id?: number; result?: Result; error?: { message: string } }
+type Params = Record<string, unknown>;
+type Asks = (method: string, params: Params, signal: AbortSignal) => Promise<unknown>;
+interface Answer { id?: number; result?: unknown; error?: { message: string } }
 
 const START = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "pretend", version: "1" } };
 
-const resultOf = <Result>({ result, error }: Answer<Result>): Result => {
-  if (error || !result) throw new Error(`a tool server of Tako refused: ${error?.message}`);
+const resultOf = ({ result, error }: Answer): unknown => {
+  if (error) throw new Error(`a tool server of Tako refused: ${error.message}`);
   return result;
 };
 
-async function asks<Result>(server: ToolServer, method: string, params: Record<string, unknown>, signal: AbortSignal): Promise<Result> {
-  if ("url" in server) {
-    const response = await fetch(server.url, {
-      method: "POST",
-      signal,
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...server.headers },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    });
-    return resultOf(await response.json() as Answer<Result>);
-  }
-  const program = spawn(server.command, server.args, { env: { ...process.env, ...server.env }, stdio: ["pipe", "pipe", "ignore"], signal });
-  program.on("error", () => {});
-  const says = (message: Record<string, unknown>) => program.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-  try {
-    says({ id: 0, method: "initialize", params: START });
-    says({ method: "notifications/initialized" });
-    says({ id: 1, method, params });
-    for await (const line of createInterface({ input: program.stdout })) {
-      const answer = JSON.parse(line) as Answer<Result>;
-      if (answer.id === 1) return resultOf(answer);
-    }
-    throw new Error("a tool server of Tako ended without an answer");
-  } finally {
-    program.kill();
-  }
-}
+const overHttp = (url: string, headers: Record<string, string>): Asks => async (method, params, signal) => {
+  const response = await fetch(url, {
+    method: "POST",
+    signal,
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  return resultOf(await response.json() as Answer);
+};
 
-export async function findsTool(servers: readonly ToolServer[], tool: string, signal: AbortSignal): Promise<ToolServer | undefined> {
-  for (const server of servers) {
-    const { tools } = await asks<{ tools: { name: string }[] }>(server, "tools/list", {}, signal);
-    if (tools.some(({ name }) => name === tool)) return server;
-  }
-  return undefined;
-}
+const asAProgram = (command: string, args: string[], env: Record<string, string>, programEnds: AbortSignal): Asks => {
+  const server = spawn(command, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "ignore"], signal: programEnds });
+  for (const part of [server, server.stdin]) part.on("error", () => {});
+  const waiting = new Map<number, (answer: Answer) => void>();
+  const says = (message: Params) => { server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`); };
+  createInterface({ input: server.stdout }).on("line", (line) => {
+    const answer = JSON.parse(line) as Answer;
+    if (answer.id !== undefined) waiting.get(answer.id)?.(answer);
+  });
+  let asked = 0;
+  says({ id: asked, method: "initialize", params: START });
+  says({ method: "notifications/initialized" });
+  return async (method, params) => {
+    const id = ++asked;
+    const answer = new Promise<Answer>((resolve) => waiting.set(id, resolve));
+    says({ id, method, params });
+    return resultOf(await answer);
+  };
+};
 
-export async function usesTool(server: ToolServer, tool: string, input: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
-  return await asks<ToolResult>(server, "tools/call", { name: tool, arguments: input }, signal);
+export class ToolServers {
+  readonly #servers: readonly ToolServer[];
+  readonly #programEnds: AbortSignal;
+  #offered: Promise<Map<string, Asks>> | undefined;
+
+  constructor(servers: readonly ToolServer[], programEnds: AbortSignal) {
+    this.#servers = servers;
+    this.#programEnds = programEnds;
+  }
+
+  async has(tool: string): Promise<boolean> {
+    return (await this.#offers()).has(tool);
+  }
+
+  async uses(tool: string, input: Params, signal: AbortSignal): Promise<ToolResult> {
+    const offered = await this.#offers(), asks = offered.get(tool), asksForOneThatIsNotListed = offered.get("use_tool");
+    if (asks) return await asks("tools/call", { name: tool, arguments: input }, signal) as ToolResult;
+    if (asksForOneThatIsNotListed) return await asksForOneThatIsNotListed("tools/call", { name: "use_tool", arguments: { name: tool, arguments: input } }, signal) as ToolResult;
+    throw new Error(`Tako gave this turn no tool ${tool}`);
+  }
+
+  async #offers(): Promise<Map<string, Asks>> {
+    this.#offered ??= Promise.all(this.#servers.map(async (server) => {
+      const asks = "url" in server ? overHttp(server.url, server.headers) : asAProgram(server.command, server.args, server.env, this.#programEnds);
+      const { tools } = await asks("tools/list", {}, this.#programEnds) as { tools: { name: string }[] };
+      return tools.map(({ name }) => [name, asks] as const);
+    })).then((lists) => new Map(lists.flat()));
+    return await this.#offered;
+  }
 }
